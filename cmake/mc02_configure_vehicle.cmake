@@ -17,7 +17,7 @@ if(NOT MC02_CHASSIS_TYPE STREQUAL MC02_VEHICLE_DEFAULT_CHASSIS OR
     message(FATAL_ERROR "Chassis and motor selection must match the current vehicle declaration")
 endif()
 mc02_require_production_core("${MC02_PROFILE}" "${MC02_VEHICLE_MECHANICS_CONFIRMED}"
-    "${MC02_VEHICLE_GIMBAL_IMPLEMENTED}")
+    "${MC02_VEHICLE_GIMBAL_IMPLEMENTED}" "${MC02_VEHICLE_GIMBAL_LIMITS_CONFIRMED}") # 生产固件要求几何、三轴业务和实物限位都确认。
 mc02_require_manual_input("${MC02_PROFILE}" "${MC02_BOARD_ROLE}" "${MC02_VEHICLE_MANUAL_INPUT_CONFIRMED}") # 命令侧必须有已确认的人工作用参数。
 if(MC02_COMMISSIONING_CHASSIS)
     # 一次报告所有未确认项，避免确认一组后重新配置才看到下一组。

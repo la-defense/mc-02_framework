@@ -93,9 +93,9 @@ function(mc02_prepare_power_rail out_stage out_mask profile rail stage declared 
     set(${out_mask} "${mask}" PARENT_SCOPE)
 endfunction()
 
-function(mc02_require_production_core profile mechanics gimbal)
-    if("${profile}" STREQUAL "robot" AND (NOT mechanics OR NOT gimbal))
-        message(FATAL_ERROR "sentinel core configuration is unconfirmed or unavailable: APP-10 mechanical data / MC02-0058 three-axis gimbal; robot firmware is forbidden")
+function(mc02_require_production_core profile mechanics gimbal limits)
+    if("${profile}" STREQUAL "robot" AND (NOT mechanics OR NOT gimbal OR NOT limits))
+        message(FATAL_ERROR "sentinel core configuration is unconfirmed or unavailable: APP-10 mechanical data / MC02-0058 three-axis gimbal and limits; robot firmware is forbidden")
     endif()
 endfunction()
 

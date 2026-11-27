@@ -511,7 +511,7 @@ int main(int argc, char **argv)
                    &unchanged) == MOTOR_FEEDBACK_NOT_READY);
     TEST_CHECK(unchanged.value == 77.0f && unchanged.sequence == 88u);
 
-    gimbal_configuration.gimbal_type = MINI_GIMBAL;
+    gimbal_configuration.gimbal_type = DUAL_GIMBAL; // 双云台构型仍未接入，不能登记任何电机。
     TEST_CHECK(GimbalInit() == 0u);
     TEST_CHECK(motor_init_count == 2u);
 

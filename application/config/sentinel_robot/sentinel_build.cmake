@@ -3,9 +3,10 @@ set(MC02_VEHICLE_DEFAULT_CHASSIS omni)
 set(MC02_VEHICLE_DRIVERS dji)
 set(MC02_VEHICLE_MECHANICS_CONFIRMED FALSE)
 set(MC02_VEHICLE_COMMISSIONING_CHASSIS_CONFIRMED FALSE) # 受限底盘的几何、方向、输出上限及供电条件尚未全部实测。
-set(MC02_VEHICLE_GIMBAL_IMPLEMENTED FALSE)
+set(MC02_VEHICLE_GIMBAL_IMPLEMENTED TRUE) # 业务已登记大 yaw、小 yaw、pitch 三台电机，并按配置限位钳位。
+set(MC02_VEHICLE_GIMBAL_LIMITS_CONFIRMED FALSE) # 实物零位、pitch 上下限与小 yaw 偏置尚未实测。
 set(MC02_VEHICLE_MANUAL_INPUT_CONFIRMED FALSE) # 遥控与键盘映射及积分间隔尚未确认。
-# 已确认的结构是大yaw、小yaw、pitch；当前业务尚不具备完整三轴控制。
+# 已确认的结构是大yaw、小yaw、pitch；自旋协调、扫描和目标跟踪仍未实现。
 set(MC02_VEHICLE_GIMBAL_AXES 3)
 set(MC02_VEHICLE_CONFIG_VERSION 1)
 set(MC02_VEHICLE_VIN_DIAGNOSTICS TRUE) # 本车型保留板载 VIN 电压诊断。

@@ -2159,6 +2159,21 @@ target_compile_definitions(gimbal_single_mode_test PRIVATE MC02_PROFILE_BENCH_SA
 target_compile_options(gimbal_single_mode_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(gimbal_single_mode_test PRIVATE m)
 add_test(NAME production_gimbal_single_generation COMMAND gimbal_single_mode_test)
+# 三轴构型：登记小 yaw、按配置限位钳位 pitch；不连接电机。
+add_executable(gimbal_three_axis_test gimbal_three_axis_test.c ../../application/gimbal/gimbal.c)
+target_include_directories(gimbal_three_axis_test BEFORE PRIVATE gimbal_mode_fakes)
+target_include_directories(gimbal_three_axis_test PRIVATE . ../../application ../../application/gimbal
+  ../../application/topics ../../modules/imu ../../modules/master_machine ../../modules/motor
+  ../../modules/motor/DJImotor ../../modules/algorithm ../../modules/daemon
+  ../../modules/message_center ../../modules ../../bsp/can ../../bsp/os)
+target_compile_definitions(gimbal_three_axis_test PRIVATE MC02_PROFILE_BENCH_SAFE=1 ONE_BOARD=1) # 与单板云台路径一致。
+target_compile_options(gimbal_three_axis_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+target_link_libraries(gimbal_three_axis_test PRIVATE m)
+add_test(NAME production_gimbal_three_axis COMMAND gimbal_three_axis_test)
+foreach(scenario IN ITEMS 1 2 3 4)
+  add_test(NAME production_gimbal_three_axis_startup_${scenario} COMMAND gimbal_three_axis_test ${scenario}) # 注入登记失败和非法限位。
+endforeach()
+set_tests_properties(production_gimbal_three_axis PROPERTIES TIMEOUT 10)
 foreach(release_result IN ITEMS success failure)
   add_test(NAME production_gimbal_release_${release_result} COMMAND gimbal_mode_test release-${release_result}) # 成功注册后再撤销。
   add_test(NAME production_chassis_release_${release_result} COMMAND chassis_task_configured_test release-${release_result}) # 保留其他模块的登记。

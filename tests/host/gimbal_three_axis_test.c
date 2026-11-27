@@ -1,0 +1,407 @@
+/**
+ * @file gimbal_three_axis_test.c
+ * @brief 通过 main() 调用生产云台任务，检查三轴登记、限位钳位和停止路径。
+ * @note 只替换 INS、消息中心和电机接口；不启动 RTOS，也不连接电机。
+ */
+#include "test_check.h"
+#include "gimbal.h"
+#include "config.h"
+#include "main.h"
+#include "message_center.h"
+#include "robot_def.h"
+#include "topics/robot_topics.h"
+#include "general_def.h"
+
+#include <math.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+/* 消息中心对象是不透明类型；测试只需稳定的占位存储。 */
+struct MessagePublisher
+{
+    uint8_t reserved;
+};
+
+struct MessageSubscriber
+{
+    uint8_t reserved;
+};
+
+typedef enum
+{
+    MOTOR_ACTION_STOP = 1,
+    MOTOR_ACTION_ENABLE,
+    MOTOR_ACTION_CHANGE_FEED,
+    MOTOR_ACTION_SET_REF
+} MotorAction_e;
+
+typedef struct
+{
+    MotorAction_e action;
+    uint8_t motor_index;
+    float reference;
+} MotorAction_s;
+
+/* 三台电机在测试中的顺序：0 大 yaw、1 小 yaw、2 pitch。 */
+enum
+{
+    MOTOR_YAW = 0,
+    MOTOR_MINI_YAW,
+    MOTOR_PITCH,
+    MOTOR_COUNT
+};
+
+CAN_HandleTypeDef hcan2 = {2u};
+
+static Gimbal_Config_s gimbal_configuration = {
+    .gimbal_type = MINI_GIMBAL, // 三轴构型：大 yaw、小 yaw、pitch。
+    .gimbal_offset = {
+        .mini_yaw_offset = -36.0f, // 小 yaw 保持角，单位度。
+        .yaw_offset = 118.0f,
+        .pitch_min_angle = -25.0f, // pitch 上下限，单位度。
+        .pitch_max_angle = 25.0f,
+    },
+    .yaw_motor_config = {
+        .can_init_config = {.can_bus = PLATFORM_CAN_BUS_2, .tx_id = 5u},
+        .controller_param_init_config = {
+            .angle_PID = {.Kp = 3.25f}, .speed_PID = {.Kp = 4.5f},
+        },
+        .controller_setting_init_config = {
+            .angle_feedback_source = OTHER_FEED,
+            .speed_feedback_source = OTHER_FEED,
+            .outer_loop_type = ANGLE_LOOP,
+            .close_loop_type = ANGLE_LOOP | SPEED_LOOP,
+            .motor_reverse_flag = MOTOR_DIRECTION_NORMAL,
+        },
+        .output_axis = {1.0f, MOTOR_AXIS_DIRECTION_NORMAL},
+        .motor_type = GM6020,
+    },
+    .mini_yaw_motor_config = {
+        .can_init_config = {.can_bus = PLATFORM_CAN_BUS_2, .tx_id = 1u},
+        .controller_param_init_config = {
+            .angle_PID = {.Kp = 5.5f}, .speed_PID = {.Kp = 6.5f},
+        },
+        .controller_setting_init_config = {
+            .angle_feedback_source = MOTOR_FEED, // 小 yaw 使用自己的编码器。
+            .speed_feedback_source = MOTOR_FEED,
+            .outer_loop_type = ANGLE_LOOP,
+            .close_loop_type = ANGLE_LOOP | SPEED_LOOP,
+            .motor_reverse_flag = MOTOR_DIRECTION_NORMAL,
+        },
+        .output_axis = {1.0f, MOTOR_AXIS_DIRECTION_NORMAL},
+        .motor_type = GM6020,
+    },
+    .pitch_motor_config = {
+        .can_init_config = {.can_bus = PLATFORM_CAN_BUS_2, .tx_id = 6u},
+        .controller_param_init_config = {
+            .angle_PID = {.Kp = 6.25f}, .speed_PID = {.Kp = 7.5f},
+        },
+        .controller_setting_init_config = {
+            .angle_feedback_source = OTHER_FEED,
+            .speed_feedback_source = OTHER_FEED,
+            .outer_loop_type = ANGLE_LOOP,
+            .close_loop_type = ANGLE_LOOP | SPEED_LOOP,
+            .motor_reverse_flag = MOTOR_DIRECTION_NORMAL,
+        },
+        .output_axis = {1.0f, MOTOR_AXIS_DIRECTION_NORMAL},
+        .motor_type = GM6020,
+    },
+};
+const Gimbal_Config_s *GimbalConfigFeed(void) { return &gimbal_configuration; }
+
+static attitude_t imu_storage = {.Roll = -99.0f}; // 与失败报告使用不同值，发现误读旧存储。
+static INS_Control_Snapshot_s ins_snapshot = {
+    .yaw_total_rad = 6.5f,
+    .pitch_rad = -0.5f,
+    .gyro_rad_s = {1.25f, -2.5f, 3.75f},
+    .attitude = {.Roll = 1.0f, .Pitch = 2.0f, .Yaw = 3.0f},
+    .timestamp_ms = 1234u,
+    .sequence = 17u,
+    .valid = 1u};
+static DJIMotorInstance motors[MOTOR_COUNT];
+static Motor_Init_Config_s motor_configs[MOTOR_COUNT];
+static const uint8_t expected_tx_id[MOTOR_COUNT] = {5u, 1u, 6u}; // 与车型配置声明一致。
+static unsigned motor_init_count;
+static unsigned motor_attempt; // 每次申请都计数，包括失败的申请。
+static unsigned startup_scenario; // 0 正常运行，其余注入启动失败或非法限位。
+static uint8_t rolled_back[MOTOR_COUNT];
+static unsigned rollback_count;
+static MotorAction_s actions[16];
+static size_t action_count;
+static Gimbal_Ctrl_Cmd_s incoming_command;
+static MessageStatus_t incoming_status = MESSAGE_ERR_EMPTY;
+static uint32_t current_time_ms;
+static uint32_t yaw_source_ms;
+static Gimbal_Upload_Data_s published_feedback;
+static unsigned publish_count;
+static unsigned invalidate_count;
+static unsigned topics_init_count;
+static struct MessagePublisher publisher_storage;
+static struct MessageSubscriber subscriber_storage;
+
+static uint8_t MotorIndex(const DJIMotorInstance *motor)
+{
+    for (uint8_t index = 0u; index < MOTOR_COUNT; ++index)
+        if (motor == &motors[index])
+            return index;
+    TEST_CHECK(0);
+    return 0u;
+}
+
+static void RecordMotorAction(MotorAction_e action, uint8_t motor_index, float reference)
+{
+    TEST_CHECK(action_count < sizeof(actions) / sizeof(actions[0]));
+    actions[action_count++] = (MotorAction_s){
+        .action = action, .motor_index = motor_index, .reference = reference}; // 记录动作和参考值。
+}
+
+attitude_t *INS_GetStorage(void) { return &imu_storage; }
+
+uint8_t INSGetControlSnapshot(INS_Control_Snapshot_s *snapshot)
+{
+    if (snapshot == NULL)
+        return 0u;
+    *snapshot = ins_snapshot;
+    return ins_snapshot.valid;
+}
+
+uint32_t PlatformTimeNowMs(void) { return current_time_ms; }
+
+uint8_t RobotTopicsInit(void)
+{
+    ++topics_init_count;
+    return 1u;
+}
+
+DJIMotorInstance *DJIMotorInit(const Motor_Init_Config_s *config)
+{
+    ++motor_attempt; // 失败申请也要计数，才能证明没有多登记。
+    if (startup_scenario >= 1u && startup_scenario <= 2u && motor_attempt == startup_scenario + 1u)
+        return NULL; // 场景 1、2 分别让第二、第三台申请失败。
+    TEST_CHECK(config != NULL);
+    TEST_CHECK(motor_init_count < MOTOR_COUNT);
+    TEST_CHECK(config->can_init_config.can_bus == PLATFORM_CAN_BUS_2);
+    TEST_CHECK(config->can_init_config.tx_id == expected_tx_id[motor_init_count]); // 登记顺序必须是 yaw、小 yaw、pitch。
+    motor_configs[motor_init_count] = *config;
+    motors[motor_init_count].measure.angle_single_round =
+        motor_init_count == MOTOR_YAW ? 42.0f : 17.0f;
+    return &motors[motor_init_count++];
+}
+
+uint8_t DJIMotorRollbackStartup(DJIMotorInstance *motor)
+{
+    for (unsigned index = 0u; index < MOTOR_COUNT; ++index)
+        if (motor == &motors[index] && !rolled_back[index])
+        {
+            rolled_back[index] = 1u; // 记录已释放的实例。
+            ++rollback_count; // 检查无遗漏和重复释放。
+            return 1u;
+        }
+    return 0u; // 未登记或重复回退均视为失败。
+}
+
+void DJIMotorStop(DJIMotorInstance *motor)
+{
+    RecordMotorAction(MOTOR_ACTION_STOP, MotorIndex(motor), 0.0f);
+}
+
+void DJIMotorEnable(DJIMotorInstance *motor)
+{
+    RecordMotorAction(MOTOR_ACTION_ENABLE, MotorIndex(motor), 0.0f);
+}
+
+void DJIMotorChangeFeed(DJIMotorInstance *motor, Closeloop_Type_e loop, Feedback_Source_e source)
+{
+    (void)source;
+    RecordMotorAction(MOTOR_ACTION_CHANGE_FEED, MotorIndex(motor), loop == ANGLE_LOOP ? 0.0f : 1.0f);
+}
+
+void DJIMotorSetRef(DJIMotorInstance *motor, float reference)
+{
+    RecordMotorAction(MOTOR_ACTION_SET_REF, MotorIndex(motor), reference);
+}
+
+uint8_t DJIMotorSetRefForGeneration(DJIMotorInstance *motor, float reference, uint32_t generation)
+{
+    (void)generation;
+    if (motor == NULL)
+        return 0u; // 无实例时拒绝写入。
+    DJIMotorSetRef(motor, reference);
+    return 1u;
+}
+
+void DJIMotorGetSummary(DJIMotorInstance *motor, DJIMotorSummary_t *summary)
+{
+    (void)motor;
+    (void)summary;
+}
+
+uint8_t DJIMotorGetSingleTurnAngle(const DJIMotorInstance *motor, float *angle_deg,
+                                   uint32_t *source_time_ms)
+{
+    TEST_CHECK(motor == &motors[MOTOR_YAW]); // 云台方向只使用大 yaw 编码器。
+    *angle_deg = motor->measure.angle_single_round;
+    *source_time_ms = yaw_source_ms;
+    return 1u;
+}
+
+MessageStatus_t MessageEndpointPairRegister(MessageTopicId_t pub_topic, MessageTopicId_t sub_topic,
+    MessageEndpointId_t endpoint, MessagePublisher_t **publisher, MessageSubscriber_t **subscriber)
+{
+    TEST_CHECK(pub_topic == ROBOT_TOPIC_GIMBAL_FEEDBACK && sub_topic == ROBOT_TOPIC_GIMBAL_COMMAND);
+    TEST_CHECK(endpoint == ROBOT_TOPIC_ENDPOINT_GIMBAL && publisher != NULL && subscriber != NULL);
+    *publisher = &publisher_storage;
+    *subscriber = &subscriber_storage;
+    return MESSAGE_OK;
+}
+
+MessageStatus_t MessageReadSnapshot(MessageSubscriber_t *subscriber, void *output,
+                                    size_t output_size, uint32_t now_ms,
+                                    MessageFreshness_t *freshness)
+{
+    TEST_CHECK(subscriber == &subscriber_storage);
+    TEST_CHECK(output != NULL && output_size == sizeof(incoming_command));
+    (void)now_ms;
+    (void)freshness;
+    if (incoming_status == MESSAGE_OK)
+        memcpy(output, &incoming_command, sizeof(incoming_command));
+    return incoming_status;
+}
+
+MessageStatus_t MessagePublishAtBounded(MessagePublisher_t *publisher, const void *data,
+    uint32_t source_time_ms, uint32_t received_time_ms, uint32_t published_time_ms,
+    MessageClockDomain_t source_clock, uint32_t source_max_age_ms)
+{
+    TEST_CHECK(publisher == &publisher_storage);
+    TEST_CHECK(data != NULL);
+    TEST_CHECK(source_clock == MESSAGE_CLOCK_LOCAL && source_time_ms == received_time_ms);
+    TEST_CHECK(source_max_age_ms > 0u && published_time_ms == current_time_ms);
+    memcpy(&published_feedback, data, sizeof(published_feedback));
+    ++publish_count;
+    return MESSAGE_OK;
+}
+
+MessageStatus_t MessagePublisherInvalidate(MessagePublisher_t *publisher)
+{
+    TEST_CHECK(publisher == &publisher_storage);
+    ++invalidate_count;
+    return MESSAGE_OK;
+}
+
+static void ResetActions(void)
+{
+    memset(actions, 0, sizeof(actions));
+    action_count = 0u;
+}
+
+static const MotorAction_s *FindAction(MotorAction_e action, uint8_t motor_index)
+{
+    for (size_t index = 0u; index < action_count; ++index)
+        if (actions[index].action == action && actions[index].motor_index == motor_index)
+            return &actions[index];
+    return NULL;
+}
+
+/* 检查本次目标按配置换算，并把越界 pitch 钳到限位。 */
+static void CheckTracking(float yaw_deg, float pitch_deg)
+{
+    incoming_command = (Gimbal_Ctrl_Cmd_s){
+        .yaw = yaw_deg, .pitch = pitch_deg, .gimbal_mode = GIMBAL_GYRO_MODE};
+    incoming_status = MESSAGE_OK;
+    ResetActions();
+    GimbalTask();
+
+    for (uint8_t index = 0u; index < MOTOR_COUNT; ++index)
+        TEST_CHECK(FindAction(MOTOR_ACTION_ENABLE, index) != NULL); // 三台电机都使能。
+    TEST_CHECK(FindAction(MOTOR_ACTION_STOP, MOTOR_YAW) == NULL);
+
+    const float clamped = fminf(fmaxf(pitch_deg, gimbal_configuration.gimbal_offset.pitch_min_angle),
+                                gimbal_configuration.gimbal_offset.pitch_max_angle); // 与配置同样的钳位规则。
+    const MotorAction_s *yaw_ref = FindAction(MOTOR_ACTION_SET_REF, MOTOR_YAW);
+    const MotorAction_s *mini_ref = FindAction(MOTOR_ACTION_SET_REF, MOTOR_MINI_YAW);
+    const MotorAction_s *pitch_ref = FindAction(MOTOR_ACTION_SET_REF, MOTOR_PITCH);
+    TEST_CHECK(yaw_ref != NULL && fabsf(yaw_ref->reference - yaw_deg * DEGREE_2_RAD) < 1e-6f);
+    TEST_CHECK(mini_ref != NULL &&
+               fabsf(mini_ref->reference -
+                     gimbal_configuration.gimbal_offset.mini_yaw_offset * DEGREE_2_RAD) < 1e-6f);
+    TEST_CHECK(pitch_ref != NULL && fabsf(pitch_ref->reference - clamped * DEGREE_2_RAD) < 1e-6f);
+}
+
+/* 检查停止分支对每台电机都给了停止标记和零参考。 */
+static void CheckStopped(void)
+{
+    ResetActions();
+    GimbalTask();
+    for (uint8_t index = 0u; index < MOTOR_COUNT; ++index)
+    {
+        TEST_CHECK(FindAction(MOTOR_ACTION_STOP, index) != NULL);
+        const MotorAction_s *reference = FindAction(MOTOR_ACTION_SET_REF, index);
+        TEST_CHECK(reference != NULL && reference->reference == 0.0f);
+    }
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 2)
+    {
+        startup_scenario = (unsigned)(argv[1][0] - '0'); // 独立进程选择失败场景。
+        TEST_CHECK(startup_scenario >= 1u && startup_scenario <= 4u);
+        if (startup_scenario == 3u)
+            gimbal_configuration.gimbal_offset.pitch_min_angle =
+                gimbal_configuration.gimbal_offset.pitch_max_angle; // 上下限相等不能当边界。
+        if (startup_scenario == 4u)
+            gimbal_configuration.gimbal_offset.mini_yaw_offset = NAN; // 小 yaw 保持角无法换算。
+        TEST_CHECK(GimbalInit() == 0u); // 依赖或限位不可用时不能启动模块。
+        if (startup_scenario <= 2u)
+        {
+            const unsigned expected = startup_scenario == 2u ? 2u : 1u; // 先前成功的电机都应撤销。
+            TEST_CHECK(rollback_count == expected && !GimbalInitRollbackFailed());
+            for (unsigned index = 0u; index < expected; ++index)
+                TEST_CHECK(rolled_back[index]);
+        }
+        else
+            TEST_CHECK(motor_attempt == 0u); // 限位检查在登记电机之前拦下。
+        return 0;
+    }
+
+    TEST_CHECK(GimbalInit() == 1u);
+    TEST_CHECK(topics_init_count == 1u && motor_init_count == MOTOR_COUNT);
+    TEST_CHECK(motor_configs[MOTOR_YAW].controller_param_init_config.angle_PID.Kp == 3.25f);
+    TEST_CHECK(motor_configs[MOTOR_MINI_YAW].controller_param_init_config.angle_PID.Kp == 5.5f);
+    TEST_CHECK(motor_configs[MOTOR_PITCH].controller_param_init_config.angle_PID.Kp == 6.25f);
+    for (uint8_t index = 0u; index < MOTOR_COUNT; ++index)
+        TEST_CHECK(motor_configs[index].output_role == MOTOR_OUTPUT_GIMBAL); // 三台都受云台许可约束。
+    TEST_CHECK(motor_configs[MOTOR_YAW].controller_setting_init_config.angle_feedback_source == OTHER_FEED);
+    TEST_CHECK(motor_configs[MOTOR_MINI_YAW].controller_setting_init_config.angle_feedback_source == MOTOR_FEED); // 小 yaw 保留自身编码器。
+    TEST_CHECK(motor_configs[MOTOR_PITCH].controller_setting_init_config.angle_feedback_source == OTHER_FEED);
+
+    current_time_ms = 1234u;
+    yaw_source_ms = current_time_ms - 4u;
+    GimbalUpdateFeedback(); // 先刷新反馈，再按周期运行控制。
+    TEST_CHECK(publish_count == 1u && published_feedback.yaw_motor_single_round_angle == 42u);
+
+    CheckTracking(10.0f, -60.0f); // 低于下限，钳到 -25 度。
+    CheckTracking(-90.0f, 90.0f); // 高于上限，钳到 25 度。
+    CheckTracking(0.0f, 10.0f); // 范围内保持原值。
+
+    incoming_command = (Gimbal_Ctrl_Cmd_s){
+        .yaw = 0.0f, .pitch = NAN, .gimbal_mode = GIMBAL_GYRO_MODE};
+    incoming_status = MESSAGE_OK;
+    CheckStopped(); // 非有限目标不能进入控制环。
+
+    incoming_command = (Gimbal_Ctrl_Cmd_s){
+        .yaw = 5.0f, .pitch = 5.0f, .gimbal_mode = GIMBAL_ZERO_FORCE};
+    incoming_status = MESSAGE_OK;
+    CheckStopped();
+
+    incoming_status = MESSAGE_ERR_EXPIRED; // 读取失败时不得沿用上一次目标。
+    CheckStopped();
+
+    ins_snapshot.valid = 0u;
+    const unsigned published = publish_count;
+    GimbalUpdateFeedback();
+    TEST_CHECK(publish_count == published && invalidate_count == 1u); // 姿态无效时撤销发布。
+
+    return 0;
+}

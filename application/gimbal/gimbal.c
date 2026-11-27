@@ -1,5 +1,6 @@
 /** @file gimbal.c
-* @brief 接收云台目标，设置 yaw、pitch 的电机参考和反馈来源，并回传姿态及电机单圈角度。
+* @brief 接收云台目标，设置 yaw、小 yaw、pitch 的电机参考和反馈来源，并回传姿态及 yaw 单圈角度。
+* @note 三轴构型要求配置的 pitch 上下限可用；两轴构型的限位迁移留到后续切片。
 */
 #include "gimbal.h"
 #include "robot_def.h"
@@ -10,10 +11,12 @@
 #include "topics/robot_topics.h"
 #include "general_def.h"
 #include "platform_sync.h"
+#include <math.h>
 #include <string.h>
 
 #define GIMBAL_INS_MAX_AGE_MS 5u // 云台外环和应用反馈共用现有 IMU 期限，单位 ms。
-static DJIMotorInstance *yaw_motor, *pitch_motor;
+#define GIMBAL_PITCH_LIMIT_DEG 90.0f // pitch 限位只能落在该行程内，单位度。
+static DJIMotorInstance *yaw_motor, *mini_yaw_motor, *pitch_motor;
 static const Gimbal_Config_s *gimbal_config;
 
 typedef enum
@@ -81,23 +84,115 @@ static MessageSubscriber_t *gimbal_sub;            // cmd控制消息订阅者
 static Gimbal_Ctrl_Cmd_s gimbal_cmd_recv;         // 来自cmd的控制信息
 static uint8_t gimbal_rollback_failed; // 记录启动资源无法撤销的故障。
 
+/* 判断当前配置是否为三轴构型：大 yaw、小 yaw、pitch。 */
+static uint8_t GimbalHasThreeAxes(void)
+{
+    return (uint8_t)(gimbal_config != NULL && gimbal_config->gimbal_type == MINI_GIMBAL);
+}
+
+/* 检查 pitch 限位能否作为钳位边界；三轴构型还要确认小 yaw 偏置可换算。 */
+static uint8_t GimbalLimitsUsable(const Gimbal_Measure_s *offset)
+{
+    if (offset == NULL)
+        return 0u; // 没有偏置与限位组时无法钳位。
+    const float min_deg = offset->pitch_min_angle; // 下限，单位度。
+    const float max_deg = offset->pitch_max_angle; // 上限，单位度。
+    if (!isfinite(min_deg) || !isfinite(max_deg) || !(min_deg < max_deg) ||
+        min_deg < -GIMBAL_PITCH_LIMIT_DEG || max_deg > GIMBAL_PITCH_LIMIT_DEG)
+        return 0u; // 倒置、超出行程或非有限值都不能当边界。
+    return (uint8_t)isfinite(offset->mini_yaw_offset); // 小 yaw 保持角同样要能参与弧度换算。
+}
+
+/* 停止一台已登记的电机并清零参考；未登记时什么也不做。 */
+static void StopAxis(DJIMotorInstance *motor)
+{
+    if (motor == NULL)
+        return; // 两轴构型没有小 yaw 实例。
+    DJIMotorStop(motor); // 停止标记让对应发送槽位清零。
+    DJIMotorSetRef(motor, 0.0f); // 普通参考也清零，重新使能时不会沿用旧目标。
+}
+
+/* 停止并清零当前构型的全部电机。 */
+static void StopAllAxes(void)
+{
+    StopAxis(yaw_motor);
+    StopAxis(mini_yaw_motor);
+    StopAxis(pitch_motor);
+}
+
+/* 三轴构型按配置的 pitch 上下限钳位；两轴构型保持原样。 */
+static float ClampPitchDeg(float pitch_deg)
+{
+    if (!GimbalHasThreeAxes())
+        return pitch_deg; // 两轴构型的限位迁移不在本切片范围。
+    const float min_deg = gimbal_config->gimbal_offset.pitch_min_angle; // 下限，单位度。
+    const float max_deg = gimbal_config->gimbal_offset.pitch_max_angle; // 上限，单位度。
+    if (pitch_deg < min_deg)
+        return min_deg; // 低于下限时只送到下限。
+    if (pitch_deg > max_deg)
+        return max_deg; // 高于上限时只送到上限。
+    return pitch_deg;
+}
+
+/* GYRO 与 FREE 目前都按外部姿态跟踪：使能各轴并下发本次目标。 */
+static void DriveTrackingAxes(void)
+{
+    if (!isfinite(gimbal_cmd_recv.yaw) || !isfinite(gimbal_cmd_recv.pitch))
+    {
+        StopAllAxes(); // 非有限目标不能进入控制环，直接停止。
+        return;
+    }
+    DJIMotorEnable(yaw_motor); // 使能之后才接受参考。
+    DJIMotorEnable(pitch_motor);
+    if (mini_yaw_motor != NULL)
+        DJIMotorEnable(mini_yaw_motor); // 小 yaw 与另外两轴一起使能。
+    DJIMotorChangeFeed(yaw_motor, ANGLE_LOOP, OTHER_FEED); // 外环使用外部姿态。
+    DJIMotorChangeFeed(yaw_motor, SPEED_LOOP, OTHER_FEED);
+    DJIMotorChangeFeed(pitch_motor, ANGLE_LOOP, OTHER_FEED);
+    DJIMotorChangeFeed(pitch_motor, SPEED_LOOP, OTHER_FEED);
+    const float yaw_ref = gimbal_cmd_recv.yaw * DEGREE_2_RAD; // 命令按度传入，这里换成弧度。
+    const float pitch_ref = ClampPitchDeg(gimbal_cmd_recv.pitch) * DEGREE_2_RAD; // 越界先钳位再换算。
+    const float mini_ref = GimbalHasThreeAxes()
+        ? gimbal_config->gimbal_offset.mini_yaw_offset * DEGREE_2_RAD : 0.0f; // 小 yaw 第一步只保持配置的偏置角。
+#if defined(ONE_BOARD)
+    const uint8_t yaw_ok = DJIMotorSetRefForGeneration(yaw_motor, yaw_ref, gimbal_cmd_recv.safety_generation);
+    const uint8_t pitch_ok = DJIMotorSetRefForGeneration(pitch_motor, pitch_ref, gimbal_cmd_recv.safety_generation);
+    const uint8_t mini_ok = mini_yaw_motor == NULL ? 1u
+        : DJIMotorSetRefForGeneration(mini_yaw_motor, mini_ref, gimbal_cmd_recv.safety_generation);
+    if (!yaw_ok || !pitch_ok || !mini_ok)
+        StopAllAxes(); // 任一轴未获许可时整组停止，避免只执行部分目标。
+#else
+    DJIMotorSetRef(yaw_motor, yaw_ref);
+    DJIMotorSetRef(pitch_motor, pitch_ref);
+    if (mini_yaw_motor != NULL)
+        DJIMotorSetRef(mini_yaw_motor, mini_ref);
+#endif
+}
+
 uint8_t GimbalInitRollbackFailed(void)
 {
     return gimbal_rollback_failed; // 启动协调任务读取最近一次回退结果。
 }
 
 uint8_t GimbalInit(void)
-{   
+{
     gimbal_rollback_failed = 0u; // 每次初始化从无回退故障开始。
     if (!RobotTopicsInit())
         return 0u;
     gimbal_config = GimbalConfigFeed();
-    if (gimbal_config == NULL || gimbal_config->gimbal_type != SINGLE_GIMBAL)
+    if (gimbal_config == NULL)
         return 0u;
+    const uint8_t three_axes = (uint8_t)(gimbal_config->gimbal_type == MINI_GIMBAL); // 大 yaw、小 yaw、pitch。
+    if (gimbal_config->gimbal_type != SINGLE_GIMBAL && !three_axes)
+        return 0u; // 双云台等其他构型尚未接入。
+    if (three_axes && !GimbalLimitsUsable(&gimbal_config->gimbal_offset))
+        return 0u; // 限位或偏置不能用于换算时不登记电机。
     if (INS_GetStorage() == NULL) return 0u; // 先确认 INS 提供姿态存储，实际读数等采样完成。
     Motor_Init_Config_s yaw_config = gimbal_config->yaw_motor_config;
+    Motor_Init_Config_s mini_config = gimbal_config->mini_yaw_motor_config;
     Motor_Init_Config_s pitch_config = gimbal_config->pitch_motor_config;
     yaw_config.output_role = MOTOR_OUTPUT_GIMBAL; // 大 yaw 使用云台功能许可。
+    mini_config.output_role = MOTOR_OUTPUT_GIMBAL; // 小 yaw 同样使用云台许可。
     pitch_config.output_role = MOTOR_OUTPUT_GIMBAL; // pitch 同样使用云台许可。
     yaw_config.controller_param_init_config.other_angle_feedback =
         (Motor_Signal_Source_s){ReadGimbalSignal, &yaw_position_context,
@@ -115,17 +210,26 @@ uint8_t GimbalInit(void)
     yaw_config.controller_setting_init_config.speed_feedback_source = OTHER_FEED;
     pitch_config.controller_setting_init_config.angle_feedback_source = OTHER_FEED;
     pitch_config.controller_setting_init_config.speed_feedback_source = OTHER_FEED;
-    // 这里只注册电机；实际是否运行由周期命令中的模式决定。
-    DJIMotorInstance *pending_yaw = DJIMotorInit(&yaw_config); // 先暂存大 yaw 实例。
-    if (pending_yaw == NULL) return 0u; // 第一台失败时没有已取得的电机。
-    DJIMotorInstance *pending_pitch = DJIMotorInit(&pitch_config); // 再申请 pitch 实例。
-    if (pending_pitch == NULL) goto rollback; // 第二台失败时撤销第一台。
+    // 小 yaw 沿用配置里的电机编码器反馈，不改成外部姿态；这里只登记电机，是否运行由周期命令决定。
+    DJIMotorInstance *pending_yaw = NULL; // 逐台登记，失败时按相反顺序撤销。
+    DJIMotorInstance *pending_mini = NULL;
+    DJIMotorInstance *pending_pitch = NULL;
     MessagePublisher_t *pending_pub = NULL; // 准备一次提交的发布句柄。
     MessageSubscriber_t *pending_sub = NULL; // 准备一次提交的订阅句柄。
+    pending_yaw = DJIMotorInit(&yaw_config); // 先登记大 yaw。
+    if (pending_yaw == NULL) return 0u; // 第一台失败时没有已取得的电机。
+    if (three_axes)
+    {
+        pending_mini = DJIMotorInit(&mini_config); // 三轴构型再登记小 yaw。
+        if (pending_mini == NULL) goto rollback; // 失败时撤销已登记的大 yaw。
+    }
+    pending_pitch = DJIMotorInit(&pitch_config); // 最后登记 pitch。
+    if (pending_pitch == NULL) goto rollback; // 失败时撤销此前登记的电机。
     if (MessageEndpointPairRegister(ROBOT_TOPIC_GIMBAL_FEEDBACK, ROBOT_TOPIC_GIMBAL_COMMAND,
                                     ROBOT_TOPIC_ENDPOINT_GIMBAL, &pending_pub, &pending_sub) != MESSAGE_OK)
         goto rollback; // 任一话题不足时两个端点均未新增。
-    yaw_motor = pending_yaw; // 发布 yaw 电机。
+    yaw_motor = pending_yaw; // 发布大 yaw 电机。
+    mini_yaw_motor = pending_mini; // 发布小 yaw 电机；两轴构型保持为空。
     pitch_motor = pending_pitch; // 发布 pitch 电机。
     gimbal_pub = pending_pub; // 发布反馈话题句柄。
     gimbal_sub = pending_sub; // 发布控制话题句柄。
@@ -134,17 +238,21 @@ uint8_t GimbalInit(void)
 rollback:
     if (pending_pitch != NULL && !DJIMotorRollbackStartup(pending_pitch))
         gimbal_rollback_failed = 1u; // pitch 无法撤销时必须通知整车。
+    if (pending_mini != NULL && !DJIMotorRollbackStartup(pending_mini))
+        gimbal_rollback_failed = 1u; // 小 yaw 无法撤销时同样上报。
     if (!DJIMotorRollbackStartup(pending_yaw))
-        gimbal_rollback_failed = 1u; // 即使前一步失败也尽力撤销 yaw。
+        gimbal_rollback_failed = 1u; // 即使前面失败也尽力撤销大 yaw。
     return 0u; // 不交付未完成的云台模块。
 }
 
 uint8_t GimbalReleaseStartupDevices(void)
 {
-    uint8_t released = 1u; // 即使一个撤销失败，也继续处理另一个实例。
-    if (pitch_motor != NULL && !DJIMotorRollbackStartup(pitch_motor)) released = 0u; // 先撤销后登记的 pitch。
+    uint8_t released = 1u; // 即使一个撤销失败，也继续处理其他实例。
+    if (pitch_motor != NULL && !DJIMotorRollbackStartup(pitch_motor)) released = 0u; // 先撤销最后登记的 pitch。
     pitch_motor = NULL; // 底层失败时也可能已释放软件实例，不保留旧指针。
-    if (yaw_motor != NULL && !DJIMotorRollbackStartup(yaw_motor)) released = 0u; // 再撤销 yaw。
+    if (mini_yaw_motor != NULL && !DJIMotorRollbackStartup(mini_yaw_motor)) released = 0u; // 再撤销小 yaw。
+    mini_yaw_motor = NULL;
+    if (yaw_motor != NULL && !DJIMotorRollbackStartup(yaw_motor)) released = 0u; // 最后撤销大 yaw。
     yaw_motor = NULL; // 后续诊断不能再解引用原实例。
     return released; // 无法撤销时由协调者禁止任务放行。
 }
@@ -185,10 +293,7 @@ void GimbalUpdateFeedback(void)
 void GimbalStopAndClear(void)
 {
     (void)MessagePublisherInvalidate(gimbal_pub); // 底盘等其他任务不能继续使用停更的方向。
-    DJIMotorStop(yaw_motor);
-    DJIMotorStop(pitch_motor);
-    DJIMotorSetRef(yaw_motor, 0.0f);
-    DJIMotorSetRef(pitch_motor, 0.0f);
+    StopAllAxes(); // 当前构型的每台电机都停止并清零参考。
 }
 
 /* 机器人云台控制核心任务 */
@@ -203,58 +308,20 @@ void GimbalTask()
     // GYRO 与 FREE 当前使用同一套外部 IMU 反馈；ZERO_FORCE 和未知模式停止输出。
     switch (gimbal_cmd_recv.gimbal_mode)
     {
-    // 停止
+    // 停止：当前构型的每台电机都停止并清零参考。
     case GIMBAL_ZERO_FORCE:
-        DJIMotorStop(yaw_motor);
-        DJIMotorStop(pitch_motor);
-        DJIMotorSetRef(yaw_motor, 0.0f);
-        DJIMotorSetRef(pitch_motor, 0.0f);
+        StopAllAxes();
         break;
     // yaw、pitch 命令以度接收，按电机配置的弧度参考转换后送入闭环。
     case GIMBAL_GYRO_MODE:
-        DJIMotorEnable(yaw_motor);
-        DJIMotorEnable(pitch_motor);
-        DJIMotorChangeFeed(yaw_motor, ANGLE_LOOP, OTHER_FEED);
-        DJIMotorChangeFeed(yaw_motor, SPEED_LOOP, OTHER_FEED);
-        DJIMotorChangeFeed(pitch_motor, ANGLE_LOOP, OTHER_FEED);
-        DJIMotorChangeFeed(pitch_motor, SPEED_LOOP, OTHER_FEED);
-#if defined(ONE_BOARD)
-        if (!DJIMotorSetRefForGeneration(yaw_motor, gimbal_cmd_recv.yaw * DEGREE_2_RAD, gimbal_cmd_recv.safety_generation) ||
-            !DJIMotorSetRefForGeneration(pitch_motor, gimbal_cmd_recv.pitch * DEGREE_2_RAD, gimbal_cmd_recv.safety_generation))
-        {
-            DJIMotorStop(yaw_motor); // 任一轴未获许可时停止两轴。
-            DJIMotorStop(pitch_motor); // 避免只执行部分目标。
-        }
-#else
-        DJIMotorSetRef(yaw_motor, gimbal_cmd_recv.yaw * DEGREE_2_RAD);
-        DJIMotorSetRef(pitch_motor, gimbal_cmd_recv.pitch * DEGREE_2_RAD);
-#endif
+        DriveTrackingAxes();
         break;
     // FREE 目前与 GYRO 行为相同，尚未实现独立的底盘跟随控制。
     case GIMBAL_FREE_MODE:
-        DJIMotorEnable(yaw_motor);
-        DJIMotorEnable(pitch_motor);
-        DJIMotorChangeFeed(yaw_motor, ANGLE_LOOP, OTHER_FEED);
-        DJIMotorChangeFeed(yaw_motor, SPEED_LOOP, OTHER_FEED);
-        DJIMotorChangeFeed(pitch_motor, ANGLE_LOOP, OTHER_FEED);
-        DJIMotorChangeFeed(pitch_motor, SPEED_LOOP, OTHER_FEED);
-#if defined(ONE_BOARD)
-        if (!DJIMotorSetRefForGeneration(yaw_motor, gimbal_cmd_recv.yaw * DEGREE_2_RAD, gimbal_cmd_recv.safety_generation) ||
-            !DJIMotorSetRefForGeneration(pitch_motor, gimbal_cmd_recv.pitch * DEGREE_2_RAD, gimbal_cmd_recv.safety_generation))
-        {
-            DJIMotorStop(yaw_motor); // 任一轴未获许可时停止两轴。
-            DJIMotorStop(pitch_motor); // 避免只执行部分目标。
-        }
-#else
-        DJIMotorSetRef(yaw_motor, gimbal_cmd_recv.yaw * DEGREE_2_RAD);
-        DJIMotorSetRef(pitch_motor, gimbal_cmd_recv.pitch * DEGREE_2_RAD);
-#endif
+        DriveTrackingAxes();
         break;
     default:
-        DJIMotorStop(yaw_motor);
-        DJIMotorStop(pitch_motor);
-        DJIMotorSetRef(yaw_motor, 0.0f);
-        DJIMotorSetRef(pitch_motor, 0.0f);
+        StopAllAxes();
         break;
     }
 
@@ -272,5 +339,5 @@ void Gimbal_GetMotorSummary(Gimbal_Motor_Summary_t *summary)
     *summary = (Gimbal_Motor_Summary_t){0};
 
     DJIMotorGetSummary(yaw_motor, &summary->yaw);
-    DJIMotorGetSummary(pitch_motor, &summary->pitch);
+    DJIMotorGetSummary(pitch_motor, &summary->pitch); // 小 yaw 暂不进入显示摘要，板载显示仍暂停。
 }

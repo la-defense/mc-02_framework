@@ -52,7 +52,7 @@ if(MC02_PROFILE STREQUAL "commissioning")
         message(FATAL_ERROR "Commissioning target is invalid")
     endif()
     if(MC02_COMMISSIONING_TARGET MATCHES "^(gimbal|both)$")
-        message(FATAL_ERROR "Commissioning motion requires confirmed mechanical limits and completed control integration: APP-10 / MC02-0144")
+        message(FATAL_ERROR "Commissioning gimbal still needs the gimbal command path and on-vehicle limits: MC02-0058 second slice / MC02_VEHICLE_GIMBAL_LIMITS_CONFIRMED") # 三轴业务已登记，但受限云台入口尚未接线。
     endif()
     if(NOT MC02_BOARD_ROLE STREQUAL "single")
         message(FATAL_ERROR "Commissioning currently supports the single MC-02 only")

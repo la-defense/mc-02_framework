@@ -304,10 +304,14 @@ file(WRITE "${{CMAKE_BINARY_DIR}}/selected-sources.txt" "${{MC02_SELECTED_SOURCE
         self.assertIn("cycle", result.stderr)
 
     def test_unconfirmed_core_rejected(self):
-        result = self.run_case('mc02_require_production_core(robot FALSE FALSE)\n')
+        result = self.run_case('mc02_require_production_core(robot FALSE FALSE FALSE)\n')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("APP-10", result.stderr)
-        self.assertEqual(self.run_case('mc02_require_production_core(bench_safe FALSE FALSE)\n').returncode, 0)
+        self.assertEqual(self.run_case('mc02_require_production_core(bench_safe FALSE FALSE FALSE)\n').returncode, 0)
+        # 三轴业务已实现但实物限位未确认时，生产固件同样必须被拒绝。
+        result = self.run_case('mc02_require_production_core(robot TRUE TRUE FALSE)\n')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("APP-10", result.stderr)
 
     def test_manual_input_confirmation_for_command_boards(self):
         # 仅测试规则；这里的 TRUE 不代表哨兵映射已经过实车确认。
