@@ -193,6 +193,7 @@ def main():
     parser.add_argument("--rc-diagnostics", action="store_true")
     parser.add_argument("--referee-diagnostics", action="store_true")
     parser.add_argument("--usb-diagnostics", action="store_true")
+    parser.add_argument("--motor-ident", action="store_true", help="确认只读电机识别固件不含控制入口")
     args = parser.parse_args()
     chassis_commissioning = args.profile == "commissioning" and args.commissioning_target == "chassis"
     if args.commissioning_target != "observe" and args.profile != "commissioning":
@@ -207,6 +208,9 @@ def main():
         parser.error("referee diagnostics require the separate named bench_safe artifact")
     if args.rc_diagnostics and (args.profile not in ("bench_safe", "commissioning") or "rcdiag" not in args.elf.name):
         parser.error("remote diagnostics require the named non-actuating diagnostic artifact")
+    if args.motor_ident and (args.profile != "bench_safe" or args.role != "single" or "_ident_" not in args.elf.name or
+                             args.rc_diagnostics or args.referee_diagnostics or args.usb_diagnostics):
+        parser.error("motor identification requires the separate named bench_safe/single artifact")
     expected_suffix = ("_commissioning_chassis.elf" if chassis_commissioning else
                        "_commissioning_observe_rcdiag.elf" if args.rc_diagnostics
                        else "_commissioning_observe.elf") if args.profile == "commissioning" else "_" + args.profile + ".elf"
@@ -246,10 +250,17 @@ def main():
         missing |= {"RefereeBenchInit", "RefereeBenchTask", "RefereeInit", "RefereeSubmit", "referee_bench_diag"} - symbols
     elif "referee_bench_diag" in symbols:
         raise SystemExit("normal profile contains automatic referee diagnostic traffic")
+    if args.motor_ident:
+        missing |= {"MotorIdentInit", "MotorIdentTask"} - functions
+        missing |= {"motor_ident_record"} - symbols
+    elif "motor_ident_record" in symbols:
+        raise SystemExit("normal profile contains the motor identification record")
     if chassis_commissioning:
         forbidden = ((ACTUATORS - COMMISSIONING_CHASSIS_ACTUATORS) |
                      {"VisionInit", "VisionSend", "MX_USB_DEVICE_Init", "USBTransportProcess",
                       "USBTransportProcessRx", "RemoteBenchTask"}) & functions  # 仅链接人工底盘控制。
+    elif args.motor_ident:
+        forbidden = (ACTUATORS - {"DJIMotorInit"}) & functions  # 识别固件只允许登记，不允许任何控制入口。
     elif args.profile in ("bench_safe", "commissioning"):
         forbidden = ACTUATORS & functions
     else:
@@ -411,6 +422,7 @@ def source_target(source: str, portable_sources: set[str], executable: str) -> s
     if source.startswith(("Core/", "USB_DEVICE/", "bsp/")) or source in {
         "application/vehicle_health_port_stm32.c",  # 整车健康的 STM32 来源适配。
         "application/chassis/chassis_supercap_legacy.c",  # 尚未选型的旧电容板级绑定。
+        "application/motor_ident/motor_ident.c",  # 只读电机识别：需要板级 CAN 启动与 DJI 解码。
         "modules/super_cap/super_cap.c",  # 尚未验证的旧电容板级协议实现。
     }:
         return "mc02_board_backend"

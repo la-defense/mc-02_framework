@@ -37,6 +37,10 @@ class PresetTests(unittest.TestCase):
             presets.artifact_name(lookup["robot-gimbal-rel"]),
             "Basic_Framework_MC02_gimbal_robot.elf",
         )
+        self.assertEqual(
+            presets.artifact_name(lookup["identdiag-debug"]),
+            "Basic_Framework_MC02_ident_bench_safe.elf",  # 只读识别固件有独立产物名。
+        )
 
     def test_profile_arguments_flag_rc_diagnostics(self) -> None:
         lookup = {preset.name: preset for preset in presets.OFFICIAL}
@@ -51,7 +55,7 @@ class PresetTests(unittest.TestCase):
 
     def test_default_builds_exclude_unconfirmed_robot(self) -> None:
         matrix = presets.github_matrix()
-        self.assertEqual(len(matrix), 4)
+        self.assertEqual(len(matrix), 5)  # 裸板基线四种预设加只读电机识别。
         self.assertEqual(presets.selected(None), list(presets.BUILDABLE))
         for row in matrix:
             self.assertTrue(row["artifact"].endswith(".elf"))

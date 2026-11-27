@@ -1256,5 +1256,54 @@ class ProbeSnapshotLiveTests(unittest.TestCase):
         self.assertEqual(probe_snapshot_live.classify_change(natural_wrap, after_wrap), "running")
 
 
+class MotorIdentDecodeTests(unittest.TestCase):
+    """校验只读电机识别记录的解码与拒绝条件。"""
+
+    @staticmethod
+    def record(count: int = 2, generation: int = 2) -> dict[str, list[int]]:
+        words = [probe_snapshot_live.MOTOR_IDENT_MAGIC, probe_snapshot_live.MOTOR_IDENT_VERSION,
+                 probe_snapshot_live.MOTOR_IDENT_LAYOUT, count, generation, 7, 12345]
+        words += [0] * (probe_snapshot_live.MOTOR_IDENT_WORDS - len(words))
+        for index in range(count):
+            base = probe_snapshot_live.MOTOR_IDENT_HEADER_WORDS + index * probe_snapshot_live.MOTOR_IDENT_ENTRY_WORDS
+            words[base:base + probe_snapshot_live.MOTOR_IDENT_ENTRY_WORDS] = [
+                1, 4 + index, 1, 1, 0, 1,
+                0xFFFFFFFF - 124, 1000 + index, 9, 0xFFFFD8F0, 0xFFFFFF9C, 33, 0,
+            ]
+        header = words[:probe_snapshot_live.MOTOR_IDENT_HEADER_WORDS]
+        split = probe_snapshot_live.MOTOR_IDENT_HEADER_WORDS + probe_snapshot_live.MOTOR_IDENT_ENTRY_WORDS_PER_READ
+        return {
+            "motor_ident_header": header,
+            "motor_ident_entries_a": words[probe_snapshot_live.MOTOR_IDENT_HEADER_WORDS:split],
+            "motor_ident_entries_b": words[split:],
+        }
+
+    def test_decodes_entries(self):
+        decoded = probe_snapshot_live.decode_motor_ident(self.record())
+        self.assertEqual(decoded["count"], 2)
+        self.assertEqual(decoded["tick_ms"], 12345)
+        first = decoded["motors"][0]
+        self.assertEqual((first["bus"], first["device_id"], first["motor_type"]), (1, 4, 1))
+        self.assertAlmostEqual(first["angle_deg"], -0.125, places=3)
+        self.assertAlmostEqual(first["speed_deg_s"], -10.0, places=3)
+        self.assertEqual(first["current_raw"], -100)
+        self.assertEqual(first["enabled"], 0)
+
+    def test_rejects_invalid_records(self):
+        bad_magic = self.record()
+        bad_magic["motor_ident_header"][0] = 0
+        with self.assertRaises(probe_snapshot_live.ProbeIOError):
+            probe_snapshot_live.decode_motor_ident(bad_magic)
+        odd_generation = self.record(generation=3)  # 奇数表示写入未完成。
+        with self.assertRaises(probe_snapshot_live.ProbeIOError):
+            probe_snapshot_live.decode_motor_ident(odd_generation)
+        empty = self.record(count=0)
+        with self.assertRaises(probe_snapshot_live.ProbeIOError):
+            probe_snapshot_live.decode_motor_ident(empty)
+        short = {"motor_ident_header": [1, 2, 3], "motor_ident_entries_a": [], "motor_ident_entries_b": []}
+        with self.assertRaises(probe_snapshot_live.ProbeIOError):
+            probe_snapshot_live.decode_motor_ident(short)
+
+
 if __name__ == "__main__":
     unittest.main()

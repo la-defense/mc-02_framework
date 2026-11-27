@@ -31,6 +31,7 @@ option(MC02_BENCH_CRASH_DIAGNOSTICS "仅bench_safe固件允许的一次性崩溃
 option(MC02_BENCH_LCD_DIAGNOSTICS "仅bench_safe固件运行四页LCD绘图自测" OFF)
 option(MC02_BENCH_USB_DIAGNOSTICS "仅bench_safe固件运行有限USB完成通知丢失诊断" OFF)
 option(MC02_BENCH_TIM5_DIAGNOSTICS "仅禁热单板裸板固件运行有限的 TIM5 周期唤醒检查" OFF)
+option(MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS "仅禁热单板裸板固件登记 DJI 电机反馈，不使能不发送" OFF)
 set(MC02_LOG_COMPILED_MAX_LEVEL "VERBOSE" CACHE STRING "日志最高编译等级")
 set_property(CACHE MC02_LOG_COMPILED_MAX_LEVEL PROPERTY STRINGS FAULT STATUS VERBOSE)
 if(MC02_LOG_COMPILED_MAX_LEVEL STREQUAL "FAULT")
@@ -166,7 +167,14 @@ if(MC02_BENCH_TIM5_DIAGNOSTICS AND
     MC02_BENCH_CRASH_DIAGNOSTICS OR MC02_BENCH_LCD_DIAGNOSTICS OR MC02_BENCH_USB_DIAGNOSTICS))
     message(FATAL_ERROR "TIM5诊断仅允许禁热、无冲突诊断的bench_safe/single配置")
 endif()
-foreach(option_name IN ITEMS MC02_BENCH_RC_DIAGNOSTICS MC02_BENCH_REFEREE_DIAGNOSTICS MC02_LOG_TEST MC02_ENABLE_REFEREE_UI MC02_BENCH_CRASH_DIAGNOSTICS MC02_BENCH_LCD_DIAGNOSTICS MC02_BENCH_USB_DIAGNOSTICS MC02_BENCH_TIM5_DIAGNOSTICS)
+if(MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS AND
+   (NOT MC02_PROFILE STREQUAL "bench_safe" OR NOT MC02_BOARD_ROLE STREQUAL "single" OR
+    MC02_ENABLE_HEATER OR MC02_BENCH_RC_DIAGNOSTICS OR MC02_BENCH_REFEREE_DIAGNOSTICS OR
+    MC02_BENCH_CRASH_DIAGNOSTICS OR MC02_BENCH_LCD_DIAGNOSTICS OR MC02_BENCH_USB_DIAGNOSTICS OR
+    MC02_BENCH_TIM5_DIAGNOSTICS))
+    message(FATAL_ERROR "电机识别诊断仅允许禁热、无冲突诊断的bench_safe/single配置")
+endif()
+foreach(option_name IN ITEMS MC02_BENCH_RC_DIAGNOSTICS MC02_BENCH_REFEREE_DIAGNOSTICS MC02_LOG_TEST MC02_ENABLE_REFEREE_UI MC02_BENCH_CRASH_DIAGNOSTICS MC02_BENCH_LCD_DIAGNOSTICS MC02_BENCH_USB_DIAGNOSTICS MC02_BENCH_TIM5_DIAGNOSTICS MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS)
     if(${option_name})
         if(option_name STREQUAL "MC02_LOG_TEST")
             add_compile_definitions(LOG_TEST=1)
@@ -236,6 +244,8 @@ elseif(MC02_BENCH_USB_DIAGNOSTICS)
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_usbtest_bench_safe")
 elseif(MC02_BENCH_TIM5_DIAGNOSTICS)
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_timertest_bench_safe") # 调试器可明确区分一次性计时诊断产物。
+elseif(MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS)
+    set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_ident_bench_safe") # 只读电机识别固件，与裸板和观察固件分开命名。
 endif()
 
 if(NOT CMAKE_BUILD_TYPE)
@@ -450,6 +460,7 @@ foreach(source IN LISTS MC02_EXECUTABLE_SOURCES)
     if(source MATCHES "^(Core/|USB_DEVICE/|bsp/)" OR
        source STREQUAL "application/vehicle_health_port_stm32.c" OR
        source STREQUAL "application/chassis/chassis_supercap_legacy.c" OR
+       source STREQUAL "application/motor_ident/motor_ident.c" OR
        source STREQUAL "modules/super_cap/super_cap.c")
         list(APPEND MC02_BOARD_BACKEND_SOURCES "${source}") # 板级初始化、系统适配和 BSP。
     elseif(source MATCHES "^(Drivers/|Middlewares/)")
@@ -462,7 +473,9 @@ if(MC02_EXECUTABLE_SOURCES)
     message(FATAL_ERROR "Selected sources have no isolated target: ${MC02_EXECUTABLE_SOURCES}")
 endif()
 add_library(mc02_board_backend OBJECT ${MC02_BOARD_BACKEND_SOURCES})
-target_include_directories(mc02_board_backend PRIVATE ${MC02_INCLUDE_DIRS} "${CMAKE_BINARY_DIR}/generated") # 保持当前板级适配所需路径。
+target_include_directories(mc02_board_backend PRIVATE ${MC02_INCLUDE_DIRS} "${CMAKE_BINARY_DIR}/generated"
+    application/motor_ident # 只读电机识别入口与车型电机编号。
+    application/config/sentinel_robot) # 保持板级适配所需路径。
 mc02_apply_format_diagnostics(mc02_board_backend)
 add_library(mc02_vendor_system OBJECT ${MC02_VENDOR_SYSTEM_SOURCES})
 target_include_directories(mc02_vendor_system PRIVATE ${MC02_INCLUDE_DIRS} "${CMAKE_BINARY_DIR}/generated") # 上游实现沿用当前平台配置。

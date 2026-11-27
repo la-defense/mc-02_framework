@@ -42,6 +42,7 @@ OFFICIAL: tuple[Preset, ...] = (
     Preset("rcdiag-debug", "bench_safe", "single", "Debug", "rc"),
     Preset("rcdiag-rel", "bench_safe", "single", "RelWithDebInfo", "rc"),
     Preset("commission-observe-rcdiag-debug", "commissioning", "single", "Debug", "rc"),  # 显式选择的无动作遥控观察入口。
+    Preset("identdiag-debug", "bench_safe", "single", "Debug", "ident"),  # 只登记电机反馈，不使能不发送。
     Preset("robot-single-debug", "robot", "single", "Debug"),
     Preset("robot-single-rel", "robot", "single", "RelWithDebInfo"),
     Preset("robot-chassis-debug", "robot", "chassis", "Debug"),
@@ -61,6 +62,8 @@ def artifact_name(preset: Preset) -> str:
         return f"Basic_Framework_MC02_commissioning_observe{suffix}.elf"
     if preset.diagnostics == "rc":
         return "Basic_Framework_MC02_rcdiag_bench_safe.elf"
+    if preset.diagnostics == "ident":
+        return "Basic_Framework_MC02_ident_bench_safe.elf"  # 只读电机识别固件有独立名字。
     if preset.profile == "bench_safe":
         return "Basic_Framework_MC02_bench_safe.elf"
     if preset.role == "single":
@@ -82,6 +85,8 @@ def profile_arguments(preset: Preset, build_dir: Path, elf: Path) -> list[str]:
         arguments.extend(("--commissioning-target", "observe"))  # 复核报告里的观察目标，避免误用运动 ELF。
     if preset.diagnostics == "rc":
         arguments.append("--rc-diagnostics")
+    if preset.diagnostics == "ident":
+        arguments.append("--motor-ident")  # 识别固件只允许登记反馈，禁止控制入口。
     return arguments
 
 

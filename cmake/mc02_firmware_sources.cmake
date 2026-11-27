@@ -372,6 +372,9 @@ else()
     if(MC02_BENCH_USB_DIAGNOSTICS)
         list(APPEND MC02_SELECTED_SOURCES bsp/usb/usb_diagnostic.c)
     endif()
+    if(MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS)
+        list(APPEND MC02_SELECTED_SOURCES application/motor_ident/motor_ident.c) # 只登记反馈的识别入口。
+    endif()
 endif()
 
 foreach(source IN LISTS MC02_SELECTED_SOURCES)

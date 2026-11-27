@@ -195,6 +195,28 @@ IDENTITY_SNAPSHOT_FIELDS = {
         "((uint32_t *)&bsp_observation_identity)[0]", "mdw", 32, OBSERVATION_IDENTITY_WORDS
     ),
 }
+# 只读电机识别记录：7 个字头 + 最多 12 台 × 13 个字。
+MOTOR_IDENT_MAGIC = 0x4D494431
+MOTOR_IDENT_VERSION = 1
+MOTOR_IDENT_LAYOUT = 0x4D490101
+MOTOR_IDENT_MAX_MOTORS = 12
+MOTOR_IDENT_HEADER_WORDS = 7
+MOTOR_IDENT_ENTRY_WORDS = 13
+MOTOR_IDENT_WORDS = MOTOR_IDENT_HEADER_WORDS + MOTOR_IDENT_MAX_MOTORS * MOTOR_IDENT_ENTRY_WORDS
+MOTOR_IDENT_ENTRY_WORDS_PER_READ = 78  # 单次读取上限 128 个字，记录分两段读取。
+MOTOR_IDENT_SNAPSHOT_FIELDS = {
+    "motor_ident_header": SnapshotField(
+        "((uint32_t *)&motor_ident_record)[0]", "mdw", 32, MOTOR_IDENT_HEADER_WORDS
+    ),
+    "motor_ident_entries_a": SnapshotField(
+        f"((uint32_t *)&motor_ident_record)[{MOTOR_IDENT_HEADER_WORDS}]", "mdw", 32,
+        MOTOR_IDENT_ENTRY_WORDS_PER_READ
+    ),
+    "motor_ident_entries_b": SnapshotField(
+        f"((uint32_t *)&motor_ident_record)[{MOTOR_IDENT_HEADER_WORDS + MOTOR_IDENT_ENTRY_WORDS_PER_READ}]",
+        "mdw", 32, MOTOR_IDENT_WORDS - MOTOR_IDENT_HEADER_WORDS - MOTOR_IDENT_ENTRY_WORDS_PER_READ
+    ),
+}
 PERFORMANCE_TASK_KEYS = (
     "tick_ms", "stats_layout", "stats_generation_before", "stats_sample_id",
     "stats_captured_ms", "stats_count", "stats_task_total", "stats_truncated",
@@ -507,6 +529,58 @@ RC_INPUT_SNAPSHOT_FIELDS = {
     "e_edges": SnapshotField("rc_ctrl[0].key_count[0][7]", "mdb", 8),
     "f_edges": SnapshotField("rc_ctrl[0].key_count[0][9]", "mdb", 8),
 }
+
+
+def _signed32(value: int) -> int:
+    """把 32 位无符号读值解释为有符号整数。"""
+    return value - 0x100000000 if value & 0x80000000 else value
+
+
+def decode_motor_ident(snapshot: dict[str, list[int]]) -> dict:
+    """校验只读电机识别记录，并逐台解出总线、编号、角度与速度。"""
+    header = snapshot.get("motor_ident_header")
+    entries_a = snapshot.get("motor_ident_entries_a")
+    entries_b = snapshot.get("motor_ident_entries_b")
+    if not isinstance(header, list) or not isinstance(entries_a, list) or not isinstance(entries_b, list):
+        raise ProbeIOError("motor identification record is missing one of its read blocks")
+    words = header + entries_a + entries_b
+    if len(words) != MOTOR_IDENT_WORDS:
+        raise ProbeIOError("motor identification record has an unexpected word count")
+    if words[0] != MOTOR_IDENT_MAGIC:
+        raise ProbeIOError("target has no initialized motor identification record")
+    if words[1] != MOTOR_IDENT_VERSION or words[2] != MOTOR_IDENT_LAYOUT:
+        raise ProbeIOError("motor identification record version or layout mismatch")
+    count = words[3]
+    if not 1 <= count <= MOTOR_IDENT_MAX_MOTORS:
+        raise ProbeIOError("motor identification record count is outside the supported range")
+    if words[4] & 1:
+        raise ProbeIOError("motor identification record was being rewritten while read")
+    motors = []
+    for index in range(count):
+        base = MOTOR_IDENT_HEADER_WORDS + index * MOTOR_IDENT_ENTRY_WORDS
+        entry = words[base:base + MOTOR_IDENT_ENTRY_WORDS]
+        motors.append({
+            "index": index + 1,
+            "bus": entry[0],
+            "device_id": entry[1],
+            "motor_type": entry[2],
+            "online": entry[3],
+            "enabled": entry[4],
+            "angle_valid": entry[5],
+            "angle_deg": round(_signed32(entry[6]) / 1000.0, 3),
+            "source_time_ms": entry[7],
+            "sample_count": entry[8],
+            "speed_deg_s": round(_signed32(entry[9]) / 1000.0, 3),
+            "current_raw": _signed32(entry[10]),
+            "temperature_c": entry[11],
+        })
+    return {
+        "tick_ms": words[6],  # 与 uwTick 同源，供变化分类使用。
+        "count": count,
+        "sample_id": words[5],
+        "generation": words[4],
+        "motors": motors,
+    }
 
 
 def decode_rc_input(raw: dict[str, int]) -> dict[str, int]:
@@ -1648,6 +1722,7 @@ def main(argv: list[str] | None = None) -> int:
     profile.add_argument("--rtos", action="store_true", help="read the fixed task-stack and timing profile")
     profile.add_argument("--usb", action="store_true", help="读取USB固定只读状态记录")
     profile.add_argument("--usb-diagnostic", action="store_true", help="读取具名USB诊断固件的有限注入记录")
+    profile.add_argument("--motor-ident", action="store_true", help="读取只读电机识别记录（不使能不发送）")
     profile.add_argument("--crash-v3", action="store_true", help="导出所选 ELF 中固定地址的 v3 崩溃记录")
     profile.add_argument("--crash-record", action="store_true", help="导出固定512字节崩溃记录保留区")
     args = parser.parse_args(argv)
@@ -1711,6 +1786,7 @@ def main(argv: list[str] | None = None) -> int:
             RTOS_SNAPSHOT_FIELDS if args.rtos else
             CRASH_RECORD_SNAPSHOT_FIELDS if args.crash_record else
             CRASH_V3_SNAPSHOT_FIELDS if args.crash_v3 else
+            MOTOR_IDENT_SNAPSHOT_FIELDS if args.motor_ident else
             ADC_SNAPSHOT_FIELDS if args.adc else
             RC_INPUT_SNAPSHOT_FIELDS if args.rc_input else
             RC_SNAPSHOT_FIELDS if args.rc else
@@ -1792,6 +1868,8 @@ def main(argv: list[str] | None = None) -> int:
                     decoded = decode_adc(raw)
                 elif args.rtos:
                     decoded = decode_rtos_snapshot(raw, stack_capacities=identity.get("task_stack_capacities"))
+                elif args.motor_ident:
+                    decoded = decode_motor_ident(raw)
                 else:
                     decoded = raw
                 status = "baseline" if previous is None else classify_change(previous, decoded)

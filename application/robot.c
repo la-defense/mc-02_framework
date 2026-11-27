@@ -38,6 +38,11 @@
 #endif
 #include "init_diagnostic.h"
 #include "vehicle_health.h"
+#if MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS
+/* 只读电机识别入口由板级后端提供；这里只声明机器人侧的调用点，避免给便携框架引入板级头文件路径。 */
+uint8_t MotorIdentInit(void); // 登记反馈，不使能不发送。
+void MotorIdentTask(void);    // 周期刷新只读记录。
+#endif
 #include "bsp_safety.h"
 #include "bsp_reset_recovery.h"
 #include "platform_feature_startup.h"
@@ -304,6 +309,15 @@ uint8_t RobotInit(void)
                                     (uint16_t)config_status);
         goto init_failed;
     }
+#if MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS
+    InitDiagnosticSetStage(INIT_STAGE_APPLICATION);
+    if (!MotorIdentInit()) // 先自己完成 CAN 初始化与启动，再登记只读电机实例。
+    {
+        InitDiagnosticReportFailure(INIT_STAGE_APPLICATION, INIT_MODULE_ROBOT,
+                                    INIT_FAILURE_RESOURCE, 0u);
+        goto init_failed; // 登记失败时不再进入设备启动，避免留下半登记状态。
+    }
+#endif
 #if defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
     const PlatformPeriodicConfig_t *command_timing = RobotGetTaskPeriod(ROBOT_PERIODIC_DIAGNOSTIC); // 整车任务也是受限底盘的命令发布者。
     if (!RobotCommissioningChassisInputFitsPeriod(&robot_config->manual_input, command_timing->period_us))
@@ -625,6 +639,9 @@ void RobotTask()
 #endif
 #if MC02_BENCH_REFEREE_DIAGNOSTICS
     RefereeBenchTask();
+#endif
+#if MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS
+    MotorIdentTask(); // 只刷新识别记录；接收派发与发送都在既有电机任务内。
 #endif
 #if MC02_FEATURE_VISION
 #if defined(MC02_CONFIG_GENERATED)

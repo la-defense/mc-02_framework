@@ -228,6 +228,18 @@
         "MC02_VISION_TRANSPORT": "usb",
         "MC02_ENABLE_REFEREE_UI": "OFF"
       }
+    },
+    {
+      "name": "identdiag-debug",
+      "displayName": "MC-02 bench_safe motor feedback identification (no output)",
+      "inherits": "arm-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "MC02_PROFILE": "bench_safe",
+        "MC02_BOARD_ROLE": "single",
+        "MC02_VISION_TRANSPORT": "usb",
+        "MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -236,6 +248,7 @@
     {"name": "crashdiag-debug", "configurePreset": "crashdiag-debug", "jobs": 4},
     {"name": "lcdtest-debug", "configurePreset": "lcdtest-debug", "jobs": 4},
     {"name": "usbtest-debug", "configurePreset": "usbtest-debug", "jobs": 4},
+    {"name": "identdiag-debug", "configurePreset": "identdiag-debug", "jobs": 4},
     {"name": "rcdiag-debug", "configurePreset": "rcdiag-debug", "jobs": 4},
     {"name": "rcdiag-rel", "configurePreset": "rcdiag-rel", "jobs": 4},
     {"name": "commission-observe-rcdiag-debug", "configurePreset": "commission-observe-rcdiag-debug", "jobs": 4},
