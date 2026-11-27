@@ -49,7 +49,7 @@ The pass edits expression only. It adds no number, source, or conclusion, drops 
 
 - Task state stays in [.Doc/TODO.md](../../.Doc/TODO.md). No skill may keep a second status field, and no skill may create external issues.
 - The default flow has no automatic code review, dual-agent review, push, or PR; see [issue-tracker.md](issue-tracker.md). `code-review` and `pr` run only when the user asks for that work as its own task.
-- Bare-board bench HIL only; generated vision commands stay fire-disabled.
+- Bare-board bench HIL by default; generated vision commands stay fire-disabled and the shooter stays de-energized. The restricted-chassis first motion follows the on-site gates in [哨兵实车上车调试](../development/哨兵实车上车调试.md) and runs only when the user executes it.
 - Every change ships a teaching document in [docs/学习笔记/](../../docs/学习笔记/README.md). That obligation is independent of whether `teach` is invoked.
 
 ## Local adaptations and upstream identity
