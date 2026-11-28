@@ -331,6 +331,9 @@ file(WRITE "${{CMAKE_BINARY_DIR}}/selected-sources.txt" "${{MC02_SELECTED_SOURCE
         # 测试声明只用于校验配置规则，不作为真实机器人供电参数。
         result = self.run_case('mc02_validate_power_plan(robot OFF BEFORE_DEVICES AFTER_DEVICES)\n')
         self.assertEqual(result.returncode, 0, result.stderr)
+        # 哨兵 2026-11-28 的现场声明是三路全部空置，这种组合也必须通过生产校验。
+        result = self.run_case('mc02_validate_power_plan(robot OFF OFF OFF)\n')
+        self.assertEqual(result.returncode, 0, result.stderr)
         # 任一路未确认都不能进入生产配置，非法阶段同样明确拒绝。
         for values in ('UNCONFIRMED OFF OFF', 'OFF UNCONFIRMED OFF',
                        'OFF OFF UNCONFIRMED', 'OFF UNKNOWN OFF', 'OFF OFF'):
@@ -339,7 +342,7 @@ file(WRITE "${{CMAKE_BINARY_DIR}}/selected-sources.txt" "${{MC02_SELECTED_SOURCE
                 self.assertNotEqual(result.returncode, 0)
 
     def test_power_consumers_and_board_selection(self):
-        # 人造声明仅用于测试规则；实际哨兵三路负载仍未确认。
+        # 人造声明仅用于测试规则；实际哨兵三路已确认空置并声明为 OFF。
         prefix = 'set(declared "SAFETY;IMU;LCD")\nset(enabled "SAFETY;IMU")\n'
         check = ('if(NOT stage EQUAL 1 OR NOT mask EQUAL 2)\n'
                  '  message(FATAL_ERROR "unexpected selected rail")\nendif()\n')

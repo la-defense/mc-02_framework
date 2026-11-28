@@ -11,13 +11,13 @@ set(MC02_VEHICLE_GIMBAL_AXES 3)
 set(MC02_VEHICLE_CONFIG_VERSION 1)
 set(MC02_VEHICLE_VIN_DIAGNOSTICS TRUE) # 本车型保留板载 VIN 电压诊断。
 
-# 三路受控电源的实际负载尚未确认；只读车型声明不能由命令行覆盖。
-set(MC02_VEHICLE_POWER_24V_1 UNCONFIRMED) # PC14：第一路 24V，负载和开启阶段待确认。
-set(MC02_VEHICLE_POWER_24V_2 UNCONFIRMED) # PC13：第二路 24V，负载和开启阶段待确认。
-set(MC02_VEHICLE_POWER_5V UNCONFIRMED) # PC15：5V 受控电源，负载和开启阶段待确认。
-set(MC02_VEHICLE_POWER_24V_1_MODULES "") # PC14 的供电模块待实物确认。
-set(MC02_VEHICLE_POWER_24V_2_MODULES "") # PC13 的供电模块待实物确认。
-set(MC02_VEHICLE_POWER_5V_MODULES "") # PC15 的供电模块待实物确认。
+# 2026-11-28 现场确认三路受控电源都没有接负载，声明为 OFF；轮子与云台由电池直接供电。
+set(MC02_VEHICLE_POWER_24V_1 OFF) # PC14：第一路 24V，已确认空置。
+set(MC02_VEHICLE_POWER_24V_2 OFF) # PC13：第二路 24V，已确认空置。
+set(MC02_VEHICLE_POWER_5V OFF) # PC15：5V 受控电源，已确认空置。
+set(MC02_VEHICLE_POWER_24V_1_MODULES "") # 空置电源没有使用者。
+set(MC02_VEHICLE_POWER_24V_2_MODULES "") # 空置电源没有使用者。
+set(MC02_VEHICLE_POWER_5V_MODULES "") # 空置电源没有使用者。
 
 # 车型声明自己的功能集合、各板角色可用功能和核心闭包；CMake入口只负责选择与校验。
 set(MC02_VEHICLE_MODULES SAFETY IMU COMMUNICATION LOG COMMAND CHASSIS GIMBAL SHOOTER
