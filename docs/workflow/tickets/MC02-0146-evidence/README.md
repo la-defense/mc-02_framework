@@ -105,32 +105,52 @@ command timing and speed slew limits
 | `huart5` `gState`/`RxState` | `0x20`/`0x20` | 句柄就绪，接收没有武装 |
 | bsp_usart 已注册数 | 2 | 失败后回滚到 2 |
 | `daemon_count` | 1 | 只注册了一个 daemon |
-| `xFreeBytesRemaining` / 最小值 | 0 / 0 | 25 KB 堆已耗尽 |
+| `xFreeBytesRemaining` / 最小值 | 0 / 0 | heap_4 尚未初始化，不能据此判断耗尽 |
 
-`RemoteControlInit` 在 UART 注册失败时会先注销 daemon 并把两个指针清空，所以单看空指针分不出是哪一步。但 `uart_ready` 位、`huart5` 状态和堆余量合起来说明：失败发生在 `DaemonRegister` 的 `calloc`，不是 UART 或 DMA。
+`RemoteControlInit` 在 UART 注册失败时会先注销 daemon 并把两个指针清空，所以单看空指针分不出是哪一步；`uart_ready` 位和 `huart5` 状态只能说明外设已初始化。堆的那两个 0 也不是耗尽：heap_4 的 `xFreeBytesRemaining` 在第一次 `pvPortMalloc` 之前保持 0，而失败启动没有创建任务。后来用 newlib 堆核对：`__sbrk_heap_end=0x24012D0C`，`_end=0x24012770`，上限 `_estack-_Min_Stack_Size=0x2401B000`，只用了 1436 字节。
 
-进一步核对时发现，后面几次"断电再上"并没有真正重启 MCU：恢复记录的 `sequence` 不变、`uwTick` 连续增长。因此只取得过一次干净的 POR，也还没有干净 POR 的堆余量读数，不能断言堆耗尽只出现在非 POR 复位。
+进一步核对时发现，后面几次"断电再上"并没有真正重启 MCU：恢复记录的 `sequence` 不变、`uwTick` 连续增长。因此只取得过一次干净的 POR。
 
-之后再上电，记录变成 `attempts=7`、`flags=2`（LOCKOUT）、`last_cause=6`（WATCHDOG），说明中间连续发生了多次看门狗复位；而当前这次启动本身是健康的：`init_failed=0`、遥控在线、`xFreeBytesRemaining=8536`、注册指针非空。也就是"启动能成，但复位记录已经锁死输出"。
+之后再上电，记录变成 `attempts=7`、`flags=2`（LOCKOUT）、`last_cause=6`（WATCHDOG），说明中间连续发生了多次看门狗复位；而当前这次启动本身是健康的：`init_failed=0`、遥控在线、注册指针非空。也就是"启动能成，但复位记录已经锁死输出"。
 
-同一天的两次读数里堆余量分别是 0 和 8536 字节，说明启动期分配量并不稳定，或者某次启动里有分配没有释放。这一点还没有定位到具体模块。
+一次全部断电后的干净上电（只接电池）给出了另一条线索：复位记录从 `attempts=7` 回到 0，说明 POR 成立；但随后又记录了 `last_cause=1`（CORE_TASK），`attempts` 涨到 2。`CORE_TASK` 来自任务监控：核心角色任务超过期限时先记录故障、再关断输出，随后看门狗复位，下一次启动就消耗一次恢复额度。反复上电把额度耗光的直接原因是任务期限违约，不是遥控或 CAN。
 
-一次全部断电后的干净上电（只接电池）给出了新线索：复位记录从 `attempts=7` 回到 0，说明 POR 成立；但随后又记录了 `last_cause=1`（CORE_TASK），`attempts` 涨到 2，没有置 LOCKOUT。`CORE_TASK` 来自任务监控：核心角色任务超过期限时先记录故障、再关断输出，随后看门狗复位，下一次启动就消耗一次恢复额度。也就是说，反复上电把额度耗光的直接原因是任务期限违约，而不是遥控或 CAN。
+同一次上电里遥控帧计数为 0、急停因遥控离线锁存；电池和虚拟串口 USB 同时接着时遥控在线。接收机供电是否依赖 USB 5V 仍待万用表确认；非 robot profile 的三路受控电源恒为关，也没有开启能力。
 
-同一次上电里遥控帧计数为 0、急停因遥控离线锁存。此前电池和虚拟串口 USB 同时接着时遥控在线，因此怀疑接收机供电依赖 USB 的 5V；而受限底盘构建里三路受控电源是声明关闭的，非机器人 profile 也没有开启能力。这个猜测尚未用电路或电压测量证实。
+### 插桩定位：UART5 接收 DMA 仍是 BUSY
+
+在 `build/scratch-remote`（临时工作树，不入库）加了两组全局轨迹：`g_rc_init_trace[4]` 记录 `RemoteControlInit` 的阶段与两个注册指针，`g_usart_trace[8]` 记录 `USARTRegister` 的进入状态、队列需求和失败点；只在该工作树把两个确认标志临时置真后构建。
+
+电池与 USB 同时接着，用只读配置 halt 900 ms 让 IWDG 复位；复位后的启动读到：
+
+| 轨迹 | 值 | 含义 |
+|---|---|---|
+| `g_rc_init_trace[0]` | `5` | daemon 已注册，串口注册失败后回滚 |
+| `g_rc_init_trace[1]` | `0x24012AF8` | daemon 实例地址 |
+| `rc_daemon_instance` / `rc_usart_instance` | 0 / 0 | 回滚后清空 |
+| bsp_usart `idx` / `usart_rxq_used` | 2 / `0x580` | 未登记 UART5，队列已退回 |
+| `g_usart_trace[0]` | `2` | 进入注册时已有 2 个串口 |
+| `g_usart_trace[1]` | `0x20` | `huart5.RxState` 为 READY |
+| `g_usart_trace[2]` | `1` | `hdmarx->State` 进入时为 READY |
+| `g_usart_trace[3]` | `0x90` | 本次接收队列需要 144 字节 |
+| `g_usart_trace[4]` | `5` | 失败点是 `USARTStartRx` |
+| `g_usart_trace[5]` | `0x20` | 失败时 UART 仍是 READY |
+| `g_usart_trace[6]` | `2` | 失败时 DMA 句柄是 BUSY |
+| `g_usart_trace[7]` | `0` | DMA 未记录错误码 |
+
+失败点在 `USARTStartRx` 的 `HAL_UARTEx_ReceiveToIdle_DMA`：UART 句柄就绪，但 DMA 流处于 BUSY，接收启动不成功。也就是说，上一次运行的 UART5 接收 DMA 在这次复位后仍然占着流，新固件直接启动接收就撞上忙状态。这与现场规律一致：干净 POR 时 DMA 被复位，启动正常；电池在、由看门狗或调试复位进入的启动则可能留下忙流。
 
 ### 未覆盖与下一步（补充）
 
-- 读 `monitor_items` 找出是哪一个核心任务违约、它的期限和 `fault_reason`；在此之前不改期限配置。
+- 修 `USARTStartRx`：检测到流仍使能或 DMA BUSY 时先做有界停止（`HAL_DMA_Abort` 或清 EN）再重配、重试一次，失败才返回错误；补主机回归覆盖"进入时 DMA BUSY"。
+- 连续做 5 次 halt 触发的看门狗复位，确认每次 UART5 都能注册；仍失败就查复位源是否真的复位了 DMA 时钟域。
 - 用万用表确认接收机 5V 来自哪一路，以及三路受控电源里 5V 那路是否实际给接收机供电；如果确实如此，电源声明要改，不能靠插 USB 绕过。
-- 堆余量 0 与 8536 的差异需要按模块统计分配量，MC02-0149 跟踪。
+- `xFreeBytesRemaining` 不再是待查项；MC02-0149 按本条证据改写。
 
 ### 未覆盖与下一步
 
-- 确认 MCU 真正断电（指示灯灭）后再上电，取得第二次 POR，并同时读 `xFreeBytesRemaining`。
-- 对比干净 POR 与普通复位启动时的堆分配，定位哪一段多耗了 25 KB；在定位前不改堆大小。
-- 启动失败时记录堆余量与最后一次分配失败，避免再把"内存不足"报成笼统的模块依赖失败。
-- 查清接电池后那次 `CORE_TASK` 故障的来源；它与堆耗尽是否同源还没有证据。
+- 确认 MCU 真正断电（指示灯灭）后再上电，取得第二次 POR，确认锁存清除。
+- 查清接电池后那次 `CORE_TASK` 故障是哪一个任务、哪种期限违约；在读到 `monitor_items` 的故障项之前不改期限配置。
 - 启动恢复后再做摇杆符号、使能、四轮方向与三项撤销。
 
 ## 2026-11-27 首次实车 G1
