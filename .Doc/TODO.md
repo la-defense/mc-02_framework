@@ -26,7 +26,7 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 - [ ] **MC02-0148** [enhancement] [needs-triage] 接入达妙 4310 的只读反馈，补齐 pitch 方向测量。验收：在不使能、不下发力矩的前提下登记 DM4310 并导出角度与速度，复用现有 DM 协议的接收路径；主机回归覆盖未登记与反馈中断，隔离 ARM 构建通过；现有 DM 扭矩路径保持原行为。pitch 当前在车型配置里写成 GM6020，与实物不一致，需同次修正。
 
-- [ ] **MC02-0149** [bug] [needs-triage] 非 POR 复位后 UART5 接收 DMA 仍处于 BUSY，REMOTE 注册失败并让受限底盘启动失败。插桩证据：`g_rc_init_trace[0]=5`、`g_usart_trace[4]=5`，进入注册时 `huart5.RxState=0x20`、`hdmarx->State=1`，失败时 DMA 句柄为 BUSY，队列需求 144 字节、`idx=2`。验收：`USARTStartRx` 检测到流仍使能或 DMA BUSY 时先做有界停止再重配、重试一次，失败才返回；主机回归覆盖"进入时 DMA BUSY"；连续 5 次 halt 触发的看门狗复位后 UART5 都能注册，干净 POR 行为不变。证据见[G3 插桩定位](../docs/workflow/tickets/MC02-0146-evidence/README.md#插桩定位uart5-接收-dma-仍是-busy)。
+- [x] **MC02-0149** [bug] 非 POR 复位后 UART5 接收 DMA 仍处于 BUSY，REMOTE 注册失败并让受限底盘启动失败。插桩证据：`g_rc_init_trace[0]=5`、`g_usart_trace[4]=5`，进入注册时 `huart5.RxState=0x20`、`hdmarx->State=1`，失败时 DMA 句柄为 BUSY，队列需求 144 字节、`idx=2`。已完成：`USARTStartRx` 首次失败时先 `HAL_UART_AbortReceive` 再重试一次，停止或重试失败才返回；新增主机用例 `production_uart_start_retry` 覆盖"首次启动失败、停止后重试成功"，并更新仲裁与回滚用例的计数。插桩构建上连续 5 次 halt 触发的看门狗复位，每轮都读回注册成功与重试标记，两个注册指针非空；`--host`、`--firmware` 通过。证据见[G3 插桩定位](../docs/workflow/tickets/MC02-0146-evidence/README.md#插桩定位uart5-接收-dma-仍是-busy)。
 
 - [ ] **MC02-0150** [bug] [needs-triage] 受限底盘启动后不久出现核心任务期限违约（`last_cause=CORE_TASK`），任务监控关断输出并由看门狗复位；多次复位把 `RESET_LOCKOUT` 额度耗光。已知 `monitor_items` 的 6 个任务为 INS/MOTOR/ROBOT/DAEMON/UART_TX/CHASSIS，其中 MOTOR、CHASSIS 与受限底盘的 ROBOT 使用硬期限。验收：抓到首个进入 FAULTED 的任务与 `fault_reason`（漏拍、超预算或时钟失败），按证据修配置或启动宽限；连续 3 次真 POR 启动后 60 秒内不再出现 CORE_TASK，且不消耗恢复额度。
 

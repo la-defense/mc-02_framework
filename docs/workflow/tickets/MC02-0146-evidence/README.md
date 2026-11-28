@@ -140,6 +140,20 @@ command timing and speed slew limits
 
 失败点在 `USARTStartRx` 的 `HAL_UARTEx_ReceiveToIdle_DMA`：UART 句柄就绪，但 DMA 流处于 BUSY，接收启动不成功。也就是说，上一次运行的 UART5 接收 DMA 在这次复位后仍然占着流，新固件直接启动接收就撞上忙状态。这与现场规律一致：干净 POR 时 DMA 被复位，启动正常；电池在、由看门狗或调试复位进入的启动则可能留下忙流。
 
+### 修复与验证
+
+`bsp/usart.c` 的 `USARTStartRx` 在首次启动失败时先做一次 `HAL_UART_AbortReceive`，再重试一次；停止失败或重试仍失败才返回错误。改动只影响"启动接收"这一次尝试，不改变失败后由 `USARTRegister` 回滚的既有语义。
+
+在带插桩的临时构建上验证（电池与 USB 同时接着）：
+
+| 验证 | 结果 |
+|---|---|
+| 修复后首次启动 | `g_usart_trace[4]=6`（注册成功）、`g_usart_trace[5]=0x5A`（首次失败、停止后重试成功） |
+| 注册指针 | `rc_daemon=0x24012AF8`、`rc_usart=0x24012C08`，均非空 |
+| 连续 5 次 halt 触发的 IWDG 复位 | 每轮都读回 `trace[4]=6`、`trace[5]=0x5A`，两个指针每轮都非空 |
+
+也就是说，之前每次看门狗复位后的启动失败，直接原因就是这条忙 DMA 流；加上有界停止与重试后，同一条件下不再失败。
+
 ### 未覆盖与下一步（补充）
 
 - 修 `USARTStartRx`：检测到流仍使能或 DMA BUSY 时先做有界停止（`HAL_DMA_Abort` 或清 EN）再重配、重试一次，失败才返回错误；补主机回归覆盖"进入时 DMA BUSY"。

@@ -11,6 +11,7 @@ static USARTInstance *instance;
 static unsigned callbacks;
 static HAL_StatusTypeDef receive_start_status = HAL_OK;
 static unsigned receive_start_count;
+static uint8_t fail_first_start; // 模拟上一次运行遗留接收状态，首次启动失败。
 static unsigned abort_receive_count;
 static HAL_StatusTypeDef abort_status = HAL_OK;
 static uint8_t start_interrupt;
@@ -51,6 +52,7 @@ HAL_StatusTypeDef HAL_UARTEx_ReceiveToIdle_DMA(UART_HandleTypeDef *h,uint8_t *p,
 {
     if (verify_start_irq) CHECK(uart_test_irq_mask == expected_start_irq); // 启动 DMA 时恢复调用方中断状态。
     ++receive_start_count;
+    if (fail_first_start && receive_start_count == 1u) return HAL_ERROR; // 首次启动模拟遗留忙状态。
     if (start_interrupt) {
         start_interrupt=0u;
         memset(p,0x31,n);
@@ -129,9 +131,18 @@ int main(int argc, char **argv)
     {
         // 启动及中止均失败后继续模拟中断，借用的内存仍须存在，但不能派发业务。
         receive_start_status=HAL_ERROR; abort_status=HAL_ERROR;
-        CHECK(USARTRegister(&config)==NULL && abort_receive_count==1u);
+        CHECK(USARTRegister(&config)==NULL && abort_receive_count==2u); // 重试前的停止与回滚各一次。
         CHECK(USARTRegister(&config)==NULL);
         HAL_UARTEx_RxEventCallback(&uart,18); USARTProcessRx(); CHECK(callbacks==0u);
+        return 0;
+    }
+    if (argc > 1 && strcmp(argv[1], "start-retry") == 0)
+    {
+        // 首次启动失败后先停止遗留接收再重试一次，注册应成功且只停止一次。
+        fail_first_start = 1u;
+        instance = USARTRegister(&config);
+        CHECK(instance != NULL);
+        CHECK(receive_start_count == 2u && abort_receive_count == 1u);
         return 0;
     }
     if (argc > 1 && strcmp(argv[1], "slots") == 0)
@@ -172,10 +183,10 @@ int main(int argc, char **argv)
 #endif
     receive_start_status=HAL_ERROR;
     CHECK(USARTRegister(&config)==NULL);
-    CHECK(abort_receive_count==1u);
+    CHECK(abort_receive_count==2u); // 重试前的停止与回滚各一次。
     receive_start_status=HAL_OK;
     instance=USARTRegister(&config);
-    CHECK(instance!=NULL && receive_start_count==2u);
+    CHECK(instance!=NULL && receive_start_count==3u); // 两次失败启动后第三次成功。
     CHECK(USARTRegister(&config)==NULL); /* Duplicate UART must not consume registry or DMA. */
     active_uart = &uart;
     now_ms = 0u; arrive(instance,0x25,18); now_ms = 50u; USARTProcessRx();

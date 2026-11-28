@@ -1864,6 +1864,7 @@ if(UNIX AND NOT APPLE)
 endif()
 add_test(NAME production_uart_immutable_dispatch COMMAND usart_snapshot_test)
 add_test(NAME production_uart_registration_irq_state COMMAND usart_snapshot_test registration-irq)
+add_test(NAME production_uart_start_retry COMMAND usart_snapshot_test start-retry) # 遗留接收忙时停止一次后重试成功。
 set_tests_properties(production_uart_immutable_dispatch PROPERTIES TIMEOUT 10)
 add_executable(remote_bench_test remote_control_test.c ../../bsp/usart/bsp_usart.c
   ${MC02_HOST_REMOTE_SOURCES} ../../modules/remote/remote_safety.c

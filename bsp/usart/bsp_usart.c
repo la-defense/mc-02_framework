@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file bsp_usart.c
  * @author neozng
 * @brief UART 注册与发送，中断复制入队，任务按接收顺序派发并处理错误恢复。
@@ -79,10 +79,18 @@ static uint8_t USARTStartRx(USARTInstance *_instance)
                                                             _instance->recv_buff,
                                                             _instance->recv_buff_size);
     if (status != HAL_OK)
-        return 0u;
-    // 关闭dma half transfer中断防止两次进入HAL_UARTEx_RxEventCallback()
+    {
+        // 非上电复位后，上一次运行可能仍占着接收 DMA；停止一次再重试，仍失败才交给上层。
+        if (HAL_UART_AbortReceive(_instance->usart_handle) != HAL_OK)
+            return 0u; // 停止失败时不再尝试，避免留下半配置的接收。
+        status = HAL_UARTEx_ReceiveToIdle_DMA(_instance->usart_handle,
+                                              _instance->recv_buff,
+                                              _instance->recv_buff_size);
+        if (status != HAL_OK)
+            return 0u;
+    }
+    // 关闭 dma half transfer 中断，避免两次进入 HAL_UARTEx_RxEventCallback()
     // HAL 会通知半传输、传输完成及空闲；这里只保留完成和空闲通知，避免重复处理半包。
-    // 我们只希望处理第一种和第三种情况,因此直接关闭DMA半传输中断
     __HAL_DMA_DISABLE_IT(_instance->usart_handle->hdmarx, DMA_IT_HT);
     return 1u;
 }
