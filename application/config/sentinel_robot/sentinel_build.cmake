@@ -2,10 +2,10 @@
 set(MC02_VEHICLE_DEFAULT_CHASSIS omni)
 set(MC02_VEHICLE_DRIVERS dji)
 set(MC02_VEHICLE_MECHANICS_CONFIRMED FALSE)
-set(MC02_VEHICLE_COMMISSIONING_CHASSIS_CONFIRMED FALSE) # 受限底盘的几何、方向、输出上限及供电条件尚未全部实测。
+set(MC02_VEHICLE_COMMISSIONING_CHASSIS_CONFIRMED FALSE) # 几何、滚动方向与限值已实测；首次架空运动未完成，遥控恢复后再临时开启。
 set(MC02_VEHICLE_GIMBAL_IMPLEMENTED TRUE) # 业务已登记大 yaw、小 yaw、pitch 三台电机，并按配置限位钳位。
 set(MC02_VEHICLE_GIMBAL_LIMITS_CONFIRMED FALSE) # 实物零位、pitch 上下限与小 yaw 偏置尚未实测。
-set(MC02_VEHICLE_MANUAL_INPUT_CONFIRMED FALSE) # 遥控与键盘映射及积分间隔尚未确认。
+set(MC02_VEHICLE_MANUAL_INPUT_CONFIRMED FALSE) # 映射已填，摇杆与键盘符号仍待上板逐轴核对。
 # 已确认的结构是大yaw、小yaw、pitch；自旋协调、扫描和目标跟踪仍未实现。
 set(MC02_VEHICLE_GIMBAL_AXES 3)
 set(MC02_VEHICLE_CONFIG_VERSION 1)
