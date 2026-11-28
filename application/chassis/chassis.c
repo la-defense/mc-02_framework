@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file chassis.c
  * @author NeoZeng neozng1@hnu.edu.cn
  * @brief 接收 robot_cmd 的控制命令，计算轮速目标并读取本地底盘反馈。
@@ -13,6 +13,7 @@
 
 #include "chassis.h"
 #include "chassis_motion.h"
+#include "platform_analog.h"
 #include "platform_sync.h"
 #include "robot_def.h"
 #include "config.h"
@@ -26,6 +27,7 @@
 #include "referee_task.h"
 #include "bsp_log.h"
 #include "general_def.h"
+#include <math.h>
 #ifdef CHASSIS_BOARD
 #include "robot_safety.h"
 #endif
@@ -277,9 +279,54 @@ uint8_t ChassisReleaseStartupDevices(void)
     return released; // 底层无法安全清理时禁止启动后续任务。
 }
 
+static float chassis_power_scale = 1.0f; // 上一轮功率缩放，停止时恢复为 1。
+static uint32_t chassis_power_last_ms; // 上一轮功率采样时刻，0 表示尚未采样。
+
+// 用四轮电流反馈和母线电压估算底盘功率；任一电机数据不可用时返回负值。
+static float ChassisMeasuredPowerW(const ChassisMotionLimits_s *limits)
+{
+    DJIMotorInstance *const motors[] = {motor_lf, motor_rf, motor_lb, motor_rb};
+    float total_current_a = 0.0f;
+    for (unsigned index = 0u; index < 4u; ++index)
+    {
+        DJIMotorSummary_t summary;
+        DJIMotorGetSummary(motors[index], &summary);
+        if (!summary.online || summary.feedback_sample_count == 0u ||
+            !summary.current_filter_valid || !isfinite(summary.current_feedback))
+            return -1.0f; // 任一路数据不可用时不把估计值当作有效功率。
+        total_current_a += fabsf(summary.current_feedback) / 16384.0f * 20.0f; // C620 原始电流到安培。
+    }
+    float vbus_v = 0.0f;
+    if (!PlatformAdcReadVolts(PLATFORM_ADC_VCC_IN, &vbus_v) || !isfinite(vbus_v) || vbus_v <= 0.0f)
+        vbus_v = limits->power.fallback_bus_voltage_v; // ADC 不可用时退回车型声明的电压。
+    return vbus_v * total_current_a;
+}
+
+// 按功率估计缩放本轮轮速目标；数据无效时让缩放平滑回到 1，由静态限值兜底。
+static void ChassisApplyPowerLimit(const ChassisMotionLimits_s *limits, ChassisMotionOutput_s *output,
+    uint32_t now_ms)
+{
+    if (limits == NULL || output == NULL || output->valid == 0u || limits->power.limit_w <= 0.0f)
+        return;
+    const float measured_power_w = ChassisMeasuredPowerW(limits);
+    const float budget_w = limits->power.limit_w - limits->power.margin_w;
+    const float usable_power_w = isfinite(measured_power_w) && measured_power_w >= 0.0f
+        ? measured_power_w : (budget_w > 0.0f ? budget_w : limits->power.limit_w);
+    const uint32_t previous_ms = chassis_power_last_ms;
+    chassis_power_last_ms = now_ms;
+    const float dt_s = previous_ms == 0u ? 0.0f : (float)(uint32_t)(now_ms - previous_ms) * 0.001f;
+    chassis_power_scale = ChassisPowerLimitScale(&limits->power, usable_power_w,
+                                                 chassis_power_scale, dt_s);
+    for (unsigned index = 0u; index < 4u; ++index)
+        output->motor_speed_deg_s[index] *= chassis_power_scale;
+    output->wz_deg_s *= chassis_power_scale;
+}
+
 void ChassisStopAndClear(void)
 {
     PlatformTaskCriticalEnter(); // 防止派发任务在部分轮位停用时读取另一部分旧目标。
+    chassis_power_scale = 1.0f; // 停机后下一轮从无缩放开始，避免沿用旧限幅。
+    chassis_power_last_ms = 0u;
     DJIMotorStop(motor_lf);
     DJIMotorStop(motor_rf);
     DJIMotorStop(motor_lb);
@@ -642,6 +689,7 @@ void ChassisTask()
     }
     else
     {
+        ChassisApplyPowerLimit(&chassis_config->motion_limits, &motion_output, PlatformTimeNowMs()); // 功率超限时同比缩小四轮目标。
         const float rotor_to_output = ChassisMotionRotorToOutputScale(&chassis_motion); // 用估速共用的方向约定将电机轴 deg/s 换成输出轴 rad/s。
 #if defined(ONE_BOARD)
         // 每台轮电机都用命令原有的代际；任何一台未获许可时清除四轮目标。

@@ -39,7 +39,7 @@ typedef struct {
     uint8_t feedback_wrong_unit; // 注入不符合接口的速度单位。
     unsigned stop_count, enable_count, set_ref_order, enable_order;
 } DJIMotorInstance;
-typedef struct { uint8_t online; } DJIMotorSummary_t;
+typedef struct { uint8_t online; uint8_t current_filter_valid; float current_feedback; uint32_t feedback_sample_count; } DJIMotorSummary_t;
 #define DJI_FEEDBACK_MAX_AGE_MS 20u // 与生产 DJI 反馈期限一致，单位 ms。
 enum { MOTOR_UNIT_RAD_S = 1, MOTOR_REFERENCE_OUTPUT_AXIS = 1 };
 typedef struct {

@@ -141,6 +141,41 @@ ChassisKinematicsStatus_t ChassisMotionPrepareVelocityEstimator(const ChassisMot
     return CHASSIS_KINEMATICS_UNSUPPORTED;
 }
 
+uint8_t ChassisPowerLimitConfigValid(const ChassisPowerLimitConfig_s *config)
+{
+    if (config == NULL || !isfinite(config->limit_w) || config->limit_w < 0.0f) return 0u;
+    if (config->limit_w == 0.0f) return 1u; // 全零参数表示关闭功率限幅。
+    return isfinite(config->margin_w) && config->margin_w >= 0.0f &&
+           config->margin_w < config->limit_w &&
+           isfinite(config->filter_ms) && config->filter_ms > 0.0f &&
+           isfinite(config->fallback_bus_voltage_v) && config->fallback_bus_voltage_v > 0.0f &&
+           isfinite(config->min_scale) && config->min_scale > 0.0f && config->min_scale <= 1.0f;
+}
+
+float ChassisPowerLimitScale(const ChassisPowerLimitConfig_s *config, float power_w,
+    float previous_scale, float dt_s)
+{
+    if (!isfinite(previous_scale) || previous_scale <= 0.0f) previous_scale = 1.0f;
+    if (previous_scale > 1.0f) previous_scale = 1.0f;
+    if (config == NULL || !ChassisPowerLimitConfigValid(config) || config->limit_w == 0.0f ||
+        !isfinite(power_w) || power_w <= 0.0f || !isfinite(dt_s) || dt_s <= 0.0f)
+        return previous_scale; // 数据无效时保持上一轮缩放，不放开也不继续收紧。
+    const float budget_w = config->limit_w - config->margin_w; // 只使用留有余量的部分。
+    float target = 1.0f;
+    if (power_w > budget_w)
+    {
+        target = budget_w / power_w; // 超出预算时按比例缩小轮速目标。
+        if (target < config->min_scale) target = config->min_scale;
+    }
+    if (target < previous_scale) return target; // 超功率时立即收紧，不等滤波。
+    const float tau_s = config->filter_ms * 0.001f; // 低于预算时按一阶时间常数缓慢恢复。
+    const float alpha = dt_s / (tau_s + dt_s); // 离散步长对应的权重。
+    const float next = previous_scale + (target - previous_scale) * alpha;
+    if (!isfinite(next)) return previous_scale;
+    if (next < config->min_scale) return config->min_scale;
+    return next > 1.0f ? 1.0f : next;
+}
+
 float ChassisMotionRotorToOutputScale(const ChassisMotionPrepared_s *prepared)
 {
     const float sign = prepared->model == CHASSIS_MOTION_MODEL_MECANUM ? mecanum_rotor_to_output_sign : 1.0f;

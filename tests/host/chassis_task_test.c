@@ -6,6 +6,7 @@
 #include "referee_task.h"
 #include "super_cap.h"
 #include "general_def.h"
+#include "platform_analog.h"
 #ifdef CHASSIS_BOARD
 #include "robot_safety.h"
 #endif
@@ -186,6 +187,8 @@ void DJIMotorEnable(DJIMotorInstance *motor)
 { if (motor) { motor->enabled = 1; ++motor->enable_count; motor->enable_order = ++operation_order; NoteWheelMutation(); } }
 void DJIMotorGetSummary(DJIMotorInstance *motor, DJIMotorSummary_t *summary)
 { if (summary) { memset(summary, 0, sizeof(*summary)); if (motor) summary->online = motor->feedback_online; } }
+uint8_t PlatformAdcReadVolts(PlatformAdcChannel_t channel, float *volts)
+{ (void)channel; if (volts) *volts = 0.0f; return 0u; } // 测试默认没有有效母线电压，底盘退回车型回退值。
 Motor_Feedback_Status_e DJIMotorGetFeedbackSnapshot(DJIMotorInstance *motor, uint32_t now_ms,
                                                      Motor_Feedback_Snapshot_s *snapshot)
 {

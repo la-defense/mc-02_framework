@@ -59,6 +59,16 @@ typedef struct
     float reduction_ratio;             ///< 电机轴转速与轮轴转速之比。
 } ChassisMotionPrepared_s;
 
+/** @brief 底盘功率限幅参数；limit_w 为 0 时关闭限幅。 */
+typedef struct
+{
+    float limit_w;                  ///< 规则允许的底盘功率上限，单位 W；0 表示不启用。
+    float margin_w;                 ///< 留在上限以下的余量，单位 W，须小于上限。
+    float filter_ms;                ///< 功率限幅缩放的平滑时间常数，单位 ms。
+    float fallback_bus_voltage_v;   ///< 母线电压读数无效时的回退值，单位 V。
+    float min_scale;                ///< 缩放系数的下限，范围 (0, 1]。
+} ChassisPowerLimitConfig_s;
+
 /** @brief 底盘和电机轴的转速设置，单位均为 deg/s（度/秒）。 */
 typedef struct
 {
@@ -66,6 +76,7 @@ typedef struct
     float max_wz_deg_s;             ///< 底盘转速的最大绝对值，必须大于0。
     float rotate_wz_deg_s;          ///< 旋转模式转速，可正可负，绝对值不超过 max_wz_deg_s。
     float max_motor_speed_deg_s;    ///< 电机轴转速的最大绝对值，必须大于0。
+    ChassisPowerLimitConfig_s power; ///< 功率限幅参数；limit_w 为 0 时不参与计算。
 } ChassisMotionLimits_s;
 
 /** @brief 本次计算得到的底盘转速和四轮电机轴目标速度。 */
@@ -133,5 +144,21 @@ float ChassisMotionRotorToOutputScale(const ChassisMotionPrepared_s *prepared);
  */
 uint8_t ChassisMotionCalculatePrepared(const ChassisMotionInput_s *input,
     const ChassisMotionPrepared_s *prepared, const ChassisMotionLimits_s *limits, ChassisMotionOutput_s *output);
+
+/** @brief 校验功率限幅参数。
+ * @param[in] config 待检查参数；可为 NULL。
+ * @return 1 表示参数可用；limit_w 为 0 时表示关闭限幅，也返回 1。
+ */
+uint8_t ChassisPowerLimitConfigValid(const ChassisPowerLimitConfig_s *config);
+
+/** @brief 由功率估计计算轮速缩放系数，并按滤波时间常数平滑。
+ * @param[in] config 功率限幅参数；NULL、未启用或数据无效时返回 1。
+ * @param[in] power_w 当前功率估计，单位 W。
+ * @param[in] previous_scale 上一轮缩放，范围 (0, 1]。
+ * @param[in] dt_s 距上一轮的秒数；非正时保留上一轮缩放。
+ * @return 缩放系数，范围 [min_scale, 1]。
+ */
+float ChassisPowerLimitScale(const ChassisPowerLimitConfig_s *config, float power_w,
+    float previous_scale, float dt_s);
 
 #endif

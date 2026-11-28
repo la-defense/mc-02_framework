@@ -71,9 +71,39 @@ static int test_si_frame_rotation(void)
     return 0;
 }
 
+/* 功率限幅参数与缩放：验证关闭、越界、超预算和平滑。 */
+static int test_power_limit_scale(void)
+{
+    ChassisPowerLimitConfig_s disabled = {0};
+    CHECK(ChassisPowerLimitConfigValid(&disabled) == 1u); // 全零表示关闭限幅。
+    CHECK(ChassisPowerLimitScale(&disabled, 500.0f, 1.0f, 0.01f) == 1.0f); // 关闭时保持 1。
+
+    ChassisPowerLimitConfig_s config = {
+        .limit_w = 100.0f, .margin_w = 10.0f, .filter_ms = 100.0f,
+        .fallback_bus_voltage_v = 24.0f, .min_scale = 0.2f,
+    };
+    CHECK(ChassisPowerLimitConfigValid(&config) == 1u);
+    config.margin_w = 100.0f;
+    CHECK(ChassisPowerLimitConfigValid(&config) == 0u); // 余量必须小于上限。
+    config.margin_w = 10.0f;
+    config.min_scale = 0.0f;
+    CHECK(ChassisPowerLimitConfigValid(&config) == 0u);
+    config.min_scale = 0.2f;
+
+    CHECK(ChassisPowerLimitScale(&config, 50.0f, 0.5f, 0.01f) > 0.5f); // 低于预算时向 1 恢复。
+    CHECK(near(ChassisPowerLimitScale(&config, 180.0f, 1.0f, 0.1f), 0.5f, 1e-5f)); // 超预算立即收紧到 0.5。
+    CHECK(ChassisPowerLimitScale(&config, 180.0f, 0.7f, 0.0f) == 0.7f); // 非法间隔保留上一轮。
+    float floor_scale = 1.0f;
+    for (unsigned i = 0u; i < 100u; ++i)
+        floor_scale = ChassisPowerLimitScale(&config, 1000.0f, floor_scale, 0.05f);
+    CHECK(near(floor_scale, 0.2f, 1e-3f)); // 长时间超限收敛到最小缩放。
+    return 0;
+}
+
 int main(void)
 {
     CHECK(test_si_frame_rotation() == 0);
+    CHECK(test_power_limit_scale() == 0);
     ChassisMotionOutput_s out;
     ChassisMotionInput_s in = input(CHASSIS_MOTION_MODE_FOLLOW, 0, 0, 0.5f);
     CHECK(ChassisMotionCalculate(&in, &geometry, &limits, &out));

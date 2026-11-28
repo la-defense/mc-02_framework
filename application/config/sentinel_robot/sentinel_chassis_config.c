@@ -47,6 +47,13 @@ static const ChassisMotionLimits_s sentinel_motion_limits = {
     .max_wz_deg_s = SENTINEL_CHASSIS_MAX_WZ_DEG_S,
     .rotate_wz_deg_s = SENTINEL_CHASSIS_ROTATE_WZ_DEG_S,
     .max_motor_speed_deg_s = SENTINEL_CHASSIS_MAX_MOTOR_SPEED_DEG_S,
+    .power = {
+        .limit_w = SENTINEL_CHASSIS_POWER_LIMIT_W, // 规则上限 100 W。
+        .margin_w = SENTINEL_CHASSIS_POWER_MARGIN_W, // 留 10 W 给采样和瞬态。
+        .filter_ms = SENTINEL_CHASSIS_POWER_FILTER_MS, // 缩放平滑时间常数。
+        .fallback_bus_voltage_v = SENTINEL_CHASSIS_BUS_VOLTAGE_FALLBACK_V, // ADC 无效时的回退电压。
+        .min_scale = SENTINEL_CHASSIS_POWER_SCALE_MIN, // 最小缩放，避免完全停车。
+    },
 };
 
 /* 各轴映射：input_limit 为来源原始量程，gain 为带符号比例，output_limit 为 SI 上限。 */
