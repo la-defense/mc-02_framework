@@ -28,7 +28,7 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 - [x] **MC02-0149** [bug] 非 POR 复位后 UART5 接收 DMA 仍处于 BUSY，REMOTE 注册失败并让受限底盘启动失败。插桩证据：`g_rc_init_trace[0]=5`、`g_usart_trace[4]=5`，进入注册时 `huart5.RxState=0x20`、`hdmarx->State=1`，失败时 DMA 句柄为 BUSY，队列需求 144 字节、`idx=2`。已完成：`USARTStartRx` 首次失败时先 `HAL_UART_AbortReceive` 再重试一次，停止或重试失败才返回；新增主机用例 `production_uart_start_retry` 覆盖"首次启动失败、停止后重试成功"，并更新仲裁与回滚用例的计数。插桩构建上连续 5 次 halt 触发的看门狗复位，每轮都读回注册成功与重试标记，两个注册指针非空；`--host`、`--firmware` 通过。证据见[G3 插桩定位](../docs/workflow/tickets/MC02-0146-evidence/README.md#插桩定位uart5-接收-dma-仍是-busy)。
 
-- [ ] **MC02-0150** [bug] [needs-triage] 受限底盘启动后不久出现核心任务期限违约（`last_cause=CORE_TASK`），任务监控关断输出并由看门狗复位；多次复位把 `RESET_LOCKOUT` 额度耗光。已知 `monitor_items` 的 6 个任务为 INS/MOTOR/ROBOT/DAEMON/UART_TX/CHASSIS，其中 MOTOR、CHASSIS 与受限底盘的 ROBOT 使用硬期限。验收：抓到首个进入 FAULTED 的任务与 `fault_reason`（漏拍、超预算或时钟失败），按证据修配置或启动宽限；连续 3 次真 POR 启动后 60 秒内不再出现 CORE_TASK，且不消耗恢复额度。
+- [ ] **MC02-0150** [bug] [needs-triage] 受限底盘启动后不久，电机派发任务报 `WORK_DEADLINE`，任务监控关断输出并由看门狗复位；多次复位把 `RESET_LOCKOUT` 额度耗光。采样证据：第一个故障任务是 `MOTOR`、原因 `WORK_DEADLINE`、监控期限 5 ms、第一次有效进度在启动后 507 ms、begin/complete 为 31/30；之后每次启动在 begin 计到 31 或 51 时重复，`attempts` 从 3 涨到 13。机制：派发周期、预算和 RTOS 刻度都是 1 ms，`CheckTaskCycleTiming` 的"已过去刻度 + 已用工作刻度 == 整周期"在唤醒落到下一刻度时就成立，属于刻度边界抖动而非持续超载。候选修法：受限底盘派发周期改 2 ms；或电机派发改软期限、由 5 ms 监控期限兜底；或只在开始检查中容忍一个刻度。验收：选定方向后补回归，连续 3 次上电、每次 60 秒不再出现 MOTOR 期限违约，恢复额度不再增长。证据见[核心任务违约定位](../docs/workflow/tickets/MC02-0146-evidence/README.md#核心任务违约定位motor-的执行预算)。
 
 ## 2026-11-15：WSL 会话僵死与验证入口超时
 
