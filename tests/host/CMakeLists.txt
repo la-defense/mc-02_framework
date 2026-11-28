@@ -1196,6 +1196,7 @@ add_test(NAME production_can_selftest_loopback_complete COMMAND lk_motor_bsp_can
 add_test(NAME production_can_selftest_stopped_clock_queued COMMAND lk_motor_bsp_can_test selftest-stopped-clock-queued) # 撤销未进入硬件的测试帧。
 set_tests_properties(production_can_selftest_stopped_clock PROPERTIES TIMEOUT 10) # 回归失败时避免长时间挂住测试。
 add_test(NAME production_dji_logical_send_groups COMMAND lk_motor_bsp_can_test dji-send-groups)
+add_test(NAME production_dji_feedback_gate COMMAND lk_motor_bsp_can_test dji-feedback-gate) # 本组收到反馈前不得发命令帧。
 add_test(NAME production_lk_motor_bsp_can_routing COMMAND lk_motor_bsp_can_test routing)
 add_test(NAME production_lk_motor_bsp_can_closed_loops COMMAND lk_motor_bsp_can_test closed_loops)
 add_test(NAME production_lk_motor_bsp_can_feedforward COMMAND lk_motor_bsp_can_test feedforward)

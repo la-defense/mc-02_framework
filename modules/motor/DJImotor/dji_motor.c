@@ -1,4 +1,4 @@
-﻿/** @file dji_motor.c
+/** @file dji_motor.c
 * @brief 解码 DJI 电调反馈，逐电机计算参考输出，并按总线与设备编号组成四电机 CAN 帧。
  */
 #include "dji_motor.h"
@@ -1206,6 +1206,17 @@ uint8_t DJIMotorSetChassisRefUntilWithPower(DJIMotorInstance *motor, float ref, 
 }
 
 // 为所有电机实例计算三环PID,发送控制报文
+// 该发送组是否已有任意一台电机收到过反馈；电调上电前不会应答，命令帧要等反馈出现再发。
+static uint8_t SenderGroupHasFeedback(uint8_t group)
+{
+    for (size_t index = 0u; index < idx; ++index)
+    {
+        const DJIMotorInstance *motor = dji_motor_instance[index];
+        if (motor != NULL && motor->sender_group == group && motor->feedback_sample_count != 0u) return 1u;
+    }
+    return 0u;
+}
+
 void DJIMotorControl()
 {
 #if defined(ONE_BOARD)
@@ -1494,6 +1505,9 @@ void DJIMotorControl()
     {
         if (sender_enable_flag[i])
         {
+            // DJI 电源模块先给主控上电、后给电调上电；本组一帧反馈都没有时命令帧没人应答，
+            // 会把总线推到错误被动甚至关闭并锁存故障，所以先监听、收到反馈再开始发送。
+            if (SenderGroupHasFeedback((uint8_t)i) == 0u) continue;
 #if defined(CHASSIS_BOARD)
             // 反馈异常先上报故障，再把许可检查与周期值复制放在同一临界区。
             const uint8_t feedback_healthy = DJIMotorChassisFeedbackIsHealthy(PlatformTimeNowMs());

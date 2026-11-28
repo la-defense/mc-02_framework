@@ -89,6 +89,7 @@ static uint8_t status_read_failure; // 模拟 HAL 查询失败。
 static uint8_t status_inject_recovery; // 在状态查询期间注入完整故障及控制器重启。
 static uint8_t status_inject_quarantine; // 在状态查询期间注入总线隔离。
 static uint8_t inject_submit_on_stop; // 在控制器停止期间模拟其他任务提交。
+static DJIMotorInstance *integration_chassis_motor; // 保留实例的电机指针，供用例投递一帧反馈。
 static CAN_TxSubmitStatus_t stop_submit_status; // 记录并发提交结果。
 static uint8_t fail_recovery_stop, fail_recovery_start; // 注入停止或重新启动失败。
 static uint8_t selftest_loopback_enabled, selftest_hook_busy; // 只在指定自测场景模拟中断。
@@ -124,6 +125,25 @@ void CANTestRestoreIrq(uint32_t value)
         pending_registration_irq = 0u; // 先清除标记，避免中断处理再次触发自身。
         HAL_FDCAN_RxFifo0Callback(&hfdcan1, FDCAN_IT_RX_FIFO0_NEW_MESSAGE); // 使用生产中断入口。
     }
+}
+
+// 命令帧只在本组收到反馈后才发；这些用例只关心发送分组，因此投递一帧合法反馈满足门控。
+static void FeedDjiFeedback(DJIMotorInstance *motor)
+{
+    TEST_CHECK(motor != NULL);
+    const unsigned bus = (unsigned)motor->motor_can_endpoint.can_bus - (unsigned)PLATFORM_CAN_BUS_1;
+    TEST_CHECK(bus < DEVICE_CAN_CNT && rx_frame_count[bus] < 64u);
+    TestRxFrame_t *item = &rx_frames[bus][rx_frame_count[bus]];
+    memset(item, 0, sizeof(*item));
+    item->header.Identifier = motor->motor_can_endpoint.rx_id;
+    item->header.RxFrameType = FDCAN_DATA_FRAME;
+    item->header.IdType = FDCAN_STANDARD_ID;
+    item->header.DataLength = 8u << 16u;
+    item->data[6] = 42u; // 温度非零，证明这一帧被解码并计入反馈计数。
+    ++rx_frame_count[bus];
+    FDCAN_HandleTypeDef *handle = bus == 0u ? &hfdcan1 : (bus == 1u ? &hfdcan2 : &hfdcan3);
+    HAL_FDCAN_RxFifo0Callback(handle, FDCAN_IT_RX_FIFO0_NEW_MESSAGE);
+    CANProcessRx();
 }
 
 #if defined(LK_TEST_ALLOC_WRAP)
@@ -779,7 +799,11 @@ static uint8_t start_module_with_topic_failure(void *context, unsigned module)
     config.can_init_config.can_bus = module == ROBOT_MODULE_CHASSIS ? PLATFORM_CAN_BUS_2 : PLATFORM_CAN_BUS_1; // 核心实例与待回退实例使用不同总线。
     DJIMotorInstance *motor = DJIMotorInit(&config); // 真实登记电机、来源监控和 CAN 端点。
     TEST_CHECK(motor != NULL);
-    if (module == ROBOT_MODULE_CHASSIS) return 1u; // 保留另一条总线的成功实例。
+    if (module == ROBOT_MODULE_CHASSIS)
+    {
+        integration_chassis_motor = motor; // 用例稍后给它投递一帧反馈，满足发送门控。
+        return 1u; // 保留另一条总线的成功实例。
+    }
     TEST_CHECK(module == ROBOT_MODULE_GIMBAL); // 下游模块不能越过失败依赖执行。
     MessagePublisher_t *publisher = NULL; // 成对登记失败不得发布半个端点。
     MessageSubscriber_t *subscriber = NULL; // 输出句柄在失败时保持为空。
@@ -855,6 +879,7 @@ static void test_module_driver_topic_failure(uint8_t core)
     if (!core) TEST_CHECK(state.blocked == ROBOT_MODULE_BIT(ROBOT_MODULE_SHOOTER)); // 辅助失败只阻塞下游。
     if (!core) // 只有辅助失败的计划允许进入后续周期处理。
     {
+        FeedDjiFeedback(integration_chassis_motor); // 保留实例先收到一帧反馈，命令组才会发送。
         DJIMotorControl(); // 统一电机循环只应遍历保留实例。
         CANProcessTx(); // 使用生产发送队列推进硬件替身。
         TEST_CHECK(tx_accept_count[0] == 0u && tx_accept_count[1] == 1u); // 回退总线不发送，另一条总线保留。
@@ -886,6 +911,7 @@ static void test_dji_startup_rollback(void)
     TEST_CHECK(replacement != NULL);
     TEST_CHECK(DJIMotorRollbackStartup(second)); // 继续撤销同组剩余电机。
     TEST_CHECK(DJIMotorRollbackStartup(replacement)); // 撤销替代电机，释放整个发送组。
+    FeedDjiFeedback(other); // 另一条总线的保留电机先收到反馈。
     DJIMotorControl(); // 只有另一条总线的电机仍在发送组内。
     CANProcessTx(); // 处理测试产生的周期帧。
     TEST_CHECK(tx_accept_count[0] == 0u && tx_accept_count[1] == 1u); // 空组不发送，其他组不受影响。
@@ -923,6 +949,7 @@ static void test_dji_startup_rollback_keeps_group(void)
     DJIMotorInstance *second = DJIMotorInit(&config); // 保留该实例。
     TEST_CHECK(first != NULL && second != NULL);
     TEST_CHECK(DJIMotorRollbackStartup(first)); // 只回退第一台电机。
+    FeedDjiFeedback(second); // 保留实例先收到反馈，命令组才会发送。
     DJIMotorControl(); // 让保留实例生成组帧。
     CANProcessTx(); // 提交至第一条总线。
     TEST_CHECK(tx_accept_count[0] == 1u && tx_id_history[0][0] == 0x200u); // 同组电机仍能发送。
@@ -1090,6 +1117,7 @@ static void test_device_filter_close_failure(void)
 // 真实队列验证三条总线上三类 DJI 分组均使用对应的标准帧 ID。
 static void test_dji_logical_send_groups(void)
 {
+    DJIMotorInstance *created[DEVICE_CAN_CNT][3] = {{NULL}}; // 按总线保存三组实例，稍后各自投递反馈。
     for (uint8_t bus = 0u; bus < DEVICE_CAN_CNT; ++bus) // 逐条总线创建相同的三组电机。
     {
         Motor_Init_Config_s config = {0}; // 每条总线使用独立的初始配置。
@@ -1098,12 +1126,18 @@ static void test_dji_logical_send_groups(void)
         config.controller_setting_init_config.close_loop_type = OPEN_LOOP; // 测试组帧，不依赖闭环参数。
         config.motor_type = M3508; // 3508 的 ID 1 属于 0x200 组。
         config.can_init_config.tx_id = 1u; // 设备编号从 1 开始。
-        TEST_CHECK(DJIMotorInit(&config) != NULL); // 注册第一组。
+        created[bus][0] = DJIMotorInit(&config); // 注册第一组。
+        TEST_CHECK(created[bus][0] != NULL);
         config.can_init_config.tx_id = 5u; // 3508 的 ID 5 属于 0x1ff 组。
-        TEST_CHECK(DJIMotorInit(&config) != NULL); // 注册第二组。
+        created[bus][1] = DJIMotorInit(&config); // 注册第二组。
+        TEST_CHECK(created[bus][1] != NULL);
         config.motor_type = GM6020; // 6020 的 ID 5 属于 0x2ff 组。
-        TEST_CHECK(DJIMotorInit(&config) != NULL); // 注册第三组。
+        created[bus][2] = DJIMotorInit(&config); // 注册第三组。
+        TEST_CHECK(created[bus][2] != NULL);
     }
+    for (uint8_t bus = 0u; bus < DEVICE_CAN_CNT; ++bus) // 三个发送组都要先收到反馈。
+        for (uint8_t group = 0u; group < 3u; ++group)
+            FeedDjiFeedback(created[bus][group]);
     DJIMotorControl(); // 分组提交周期帧，默认停止输出。
     for (uint8_t round = 0u; round < 3u; ++round) CANProcessTx(); // 每条总线推进三帧。
     for (uint8_t bus = 0u; bus < DEVICE_CAN_CNT; ++bus) // 检查没有跨总线误发。
@@ -1116,6 +1150,26 @@ static void test_dji_logical_send_groups(void)
             for (uint8_t byte = 0u; byte < 8u; ++byte) // 检查组帧中的每个电机字节。
                 TEST_CHECK(tx_data_history[bus][group][byte] == 0u); // 未启用时输出保持零。
     }
+}
+
+// 发送门控：本组还没有收到反馈时不发命令帧，收到一帧之后才开始发。
+static void test_dji_feedback_gate(void)
+{
+    Motor_Init_Config_s config = {0}; // 使用不依赖闭环参数的测试电机。
+    config.motor_type = M3508; // 3508 的 ID 1 属于 0x200 组。
+    config.output_axis = (Motor_Output_Axis_Config_s){1.0f, MOTOR_AXIS_DIRECTION_NORMAL}; // 输出轴不减速、不反向。
+    config.controller_setting_init_config.close_loop_type = OPEN_LOOP; // 只检查发送门控。
+    config.can_init_config.can_bus = PLATFORM_CAN_BUS_1; // 使用第一条总线。
+    config.can_init_config.tx_id = 1u; // 使用第一个电调编号。
+    DJIMotorInstance *motor = DJIMotorInit(&config); // 登记电机与接收端点。
+    TEST_CHECK(motor != NULL);
+    DJIMotorControl(); // 电调还没应答时不得提交命令帧。
+    CANProcessTx();
+    TEST_CHECK(tx_accept_count[0] == 0u); // 空总线上发帧会被判无应答，门控必须拦住。
+    FeedDjiFeedback(motor); // 投递一帧合法反馈，模拟电调上电。
+    DJIMotorControl();
+    CANProcessTx();
+    TEST_CHECK(tx_accept_count[0] == 1u && tx_id_history[0][0] == 0x200u); // 收到反馈后才发对应分组。
 }
 
 static void test_production_registration_rollback(void)
@@ -3108,6 +3162,8 @@ int main(int argc, char **argv)
         test_selftest_stopped_clock_queued();
     else if (strcmp(argv[1], "dji-send-groups") == 0)
         test_dji_logical_send_groups();
+    else if (strcmp(argv[1], "dji-feedback-gate") == 0)
+        test_dji_feedback_gate();
     else if (strcmp(argv[1], "platform-can") == 0)
         test_platform_can_queue();
     else if (strcmp(argv[1], "rollback") == 0)
