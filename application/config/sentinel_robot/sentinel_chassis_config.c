@@ -6,16 +6,16 @@
 #include "remote_control.h"
 
 /* 轮序与底盘运动计算一致：左前、右前、左后、右后。 */
-/* 滚动方向原按 2026-11-28 推车实测记录；当晚新编号后的架空方向测试发现车体坐标相对
- * 实测矩阵转了 90°（右摇杆上推得到左移、左推得到前进），旋转方向仍正确。因此把每个轮的
- * 驱动向量转置（交换 drive_x 与 drive_y），等效于交换左前与右后的向量。45° 单排全向轮取单位向量。 */
+/* 2026-11-28 晚按新编号重做手转方向后，把每个轮子的物理前进统一为输出正方向。
+ * 前进时四个轮子都向车头滚动，因此 drive_x 全为正；左移与自转的分量按 45° 全向轮
+ * 的对角线关系取符号：左前与右后同号，右前与左后同号。45° 单排全向轮取单位向量。 */
 static const OmniGeometry_t sentinel_omni_geometry = {
     .wheels = {
         [0] = {
             .x_m = SENTINEL_CHASSIS_HALF_WHEELBASE_M, // 左前在中心前方。
             .y_m = SENTINEL_CHASSIS_HALF_TRACK_M, // 左前在中心左侧。
-            .drive_x = -0.70710678f, // 前进时为负，左移时为正。
-            .drive_y = 0.70710678f,
+            .drive_x = 0.70710678f, // 前进时为正。
+            .drive_y = -0.70710678f, // 左移时为负。
             .radius_m = SENTINEL_WHEEL_RADIUS_M,
         },
         [1] = {
@@ -28,15 +28,15 @@ static const OmniGeometry_t sentinel_omni_geometry = {
         [2] = {
             .x_m = -SENTINEL_CHASSIS_HALF_WHEELBASE_M, // 左后。
             .y_m = SENTINEL_CHASSIS_HALF_TRACK_M,
-            .drive_x = -0.70710678f, // 前进与左移时都为负。
-            .drive_y = -0.70710678f,
+            .drive_x = 0.70710678f, // 前进与左移时都为正。
+            .drive_y = 0.70710678f,
             .radius_m = SENTINEL_WHEEL_RADIUS_M,
         },
         [3] = {
             .x_m = -SENTINEL_CHASSIS_HALF_WHEELBASE_M, // 右后。
             .y_m = -SENTINEL_CHASSIS_HALF_TRACK_M,
-            .drive_x = 0.70710678f, // 前进时为正，左移时为负。
-            .drive_y = -0.70710678f,
+            .drive_x = 0.70710678f, // 前进时为正。
+            .drive_y = -0.70710678f, // 左移时为负。
             .radius_m = SENTINEL_WHEEL_RADIUS_M,
         },
     },

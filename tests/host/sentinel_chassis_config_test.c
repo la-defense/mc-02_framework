@@ -51,22 +51,22 @@ static void CheckDirectionPrepared(void)
         TEST_CHECK(fabsf(fabsf(drive_x) - 0.70710678f) < 1e-4f);
         TEST_CHECK(fabsf(fabsf(drive_y) - 0.70710678f) < 1e-4f);
     }
-    /* 2026-11-28 架空方向实测后转置：前进时左前、左后为负，右前、右后为正。 */
-    TEST_CHECK(geometry->wheels[0].drive_x < 0.0f && geometry->wheels[1].drive_x > 0.0f);
-    TEST_CHECK(geometry->wheels[2].drive_x < 0.0f && geometry->wheels[3].drive_x > 0.0f);
-    /* 左移时左前、右前为正，左后、右后为负。 */
-    TEST_CHECK(geometry->wheels[0].drive_y > 0.0f && geometry->wheels[2].drive_y < 0.0f);
+    /* 2026-11-28 晚按新编号重做手转方向：物理前进统一为输出正，四个 drive_x 都为正。 */
+    TEST_CHECK(geometry->wheels[0].drive_x > 0.0f && geometry->wheels[1].drive_x > 0.0f);
+    TEST_CHECK(geometry->wheels[2].drive_x > 0.0f && geometry->wheels[3].drive_x > 0.0f);
+    /* 左移时左前、右后为负，右前、左后为正（45° 全向轮对角线关系）。 */
+    TEST_CHECK(geometry->wheels[0].drive_y < 0.0f && geometry->wheels[2].drive_y > 0.0f);
     TEST_CHECK(geometry->wheels[1].drive_y > 0.0f && geometry->wheels[3].drive_y < 0.0f);
 
-    /* 纯前进与纯左移的轮速符号必须与转置后的实测一致。 */
+    /* 纯前进时四轮同号，纯左移时对角同号。 */
     ChassisWheelSpeeds_t speeds = {0};
     const ChassisTwist_t forward = {.vx_m_s = 1.0f};
     TEST_CHECK(OmniCalculate(&forward, geometry, &speeds) == CHASSIS_KINEMATICS_OK);
-    TEST_CHECK(speeds.rad_s[0] < 0.0f && speeds.rad_s[1] > 0.0f);
-    TEST_CHECK(speeds.rad_s[2] < 0.0f && speeds.rad_s[3] > 0.0f);
+    TEST_CHECK(speeds.rad_s[0] > 0.0f && speeds.rad_s[1] > 0.0f);
+    TEST_CHECK(speeds.rad_s[2] > 0.0f && speeds.rad_s[3] > 0.0f);
     const ChassisTwist_t left = {.vy_m_s = 1.0f};
     TEST_CHECK(OmniCalculate(&left, geometry, &speeds) == CHASSIS_KINEMATICS_OK);
-    TEST_CHECK(speeds.rad_s[0] > 0.0f && speeds.rad_s[2] < 0.0f);
+    TEST_CHECK(speeds.rad_s[0] < 0.0f && speeds.rad_s[2] > 0.0f);
     TEST_CHECK(speeds.rad_s[1] > 0.0f && speeds.rad_s[3] < 0.0f);
 }
 

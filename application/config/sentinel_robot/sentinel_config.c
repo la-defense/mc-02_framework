@@ -210,12 +210,13 @@ const Robot_Config_s *SentinelConfigInit(void)
 #endif
         .chassis_param = {
             .wheel_motors = {
-                // 2026-11-28 晚用户重新确认：左前 1、右前 2、右后 3、左后 4。
-                // 方向按新编号后的架空实测修正：左侧两轮正常，右侧两轮反向，因此右前、右后互换方向。
+                // 2026-11-28 晚用户第二次更正编号：左前 3、右前 2、右后 1、左后 4。
+                // 方向按新编号后的手转实测：让轮子顶部朝车头转时，左前原始速度为正，
+                // 右前、右后、左后为负；因此后三个轮子取 REVERSE，把物理前进统一到输出正方向。
                 [MOTOR_LF] = {.device_id = SENTINEL_WHEEL_LF_ID, .direction = MOTOR_AXIS_DIRECTION_NORMAL},
                 [MOTOR_RF] = {.device_id = SENTINEL_WHEEL_RF_ID, .direction = MOTOR_AXIS_DIRECTION_REVERSE},
-                [MOTOR_LB] = {.device_id = SENTINEL_WHEEL_LB_ID, .direction = MOTOR_AXIS_DIRECTION_REVERSE},
-                [MOTOR_RB] = {.device_id = SENTINEL_WHEEL_RB_ID, .direction = MOTOR_AXIS_DIRECTION_NORMAL},
+                [MOTOR_LB] = {.device_id = SENTINEL_WHEEL_LB_ID, .direction = MOTOR_AXIS_DIRECTION_NORMAL},
+                [MOTOR_RB] = {.device_id = SENTINEL_WHEEL_RB_ID, .direction = MOTOR_AXIS_DIRECTION_REVERSE},
             },
 
             .wheel_type = OMNI_WHEEL,
