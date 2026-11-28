@@ -82,12 +82,42 @@ command timing and speed slew limits
 
 下次先做两件事：确认板子到底还有哪一路在供电（USB-C、虚拟串口、探针都算），拿到一次 `iwdg_reset_flag=0` 的启动；再用 bench 的遥控诊断固件单独验证接收机，把"硬件没帧"和"受限底盘固件里 UART5 未绑定"分开。
 
+### 干净上电对照（2026-11-28 晚）
+
+只插虚拟串口 USB、电池断开上电，得到一次真正的 POR：
+
+| 项目 | 结果 |
+|---|---|
+| 恢复记录 | 两槽 CRC 都校验通过；新槽 `sequence=2`、`attempts=0`、`flags=0`、`last_cause=0` |
+| `iwdg_reset_flag` | 0 |
+| `--init` | 无失败，stage 5 |
+| 遥控 | 在线，帧计数 2135→5919 |
+| `rc_daemon_instance` / `rc_usart_instance` | 都非空 |
+| `uart_ready` 位图 | `0x422`，含 USART1、UART5、USART10 |
+| bsp_usart 已注册数 | 3 |
+
+之后接上电池，记录出现一次 `attempts=1`、`last_cause=1`（CORE_TASK），并发生复位。复位后的启动失败在 REMOTE，同一时刻读到：
+
+| 项目 | 结果 | 含义 |
+|---|---|---|
+| `rc_daemon_instance` / `rc_usart_instance` | 都是 0 | 注册没有完成 |
+| `uart_ready` | 仍是 `0x422` | UART5 外设初始化成功 |
+| `huart5` `gState`/`RxState` | `0x20`/`0x20` | 句柄就绪，接收没有武装 |
+| bsp_usart 已注册数 | 2 | 失败后回滚到 2 |
+| `daemon_count` | 1 | 只注册了一个 daemon |
+| `xFreeBytesRemaining` / 最小值 | 0 / 0 | 25 KB 堆已耗尽 |
+
+`RemoteControlInit` 在 UART 注册失败时会先注销 daemon 并把两个指针清空，所以单看空指针分不出是哪一步。但 `uart_ready` 位、`huart5` 状态和堆余量合起来说明：失败发生在 `DaemonRegister` 的 `calloc`，不是 UART 或 DMA。
+
+进一步核对时发现，后面几次"断电再上"并没有真正重启 MCU：恢复记录的 `sequence` 不变、`uwTick` 连续增长。因此只取得过一次干净的 POR，也还没有干净 POR 的堆余量读数，不能断言堆耗尽只出现在非 POR 复位。
+
 ### 未覆盖与下一步
 
-- 查遥控接收机为什么没有帧（供电、接线、对频），启动要求遥控模块就绪。
-- 遥控恢复后重做一次真上电复位，确认门控下 CAN1 不再报故障、四台驱动计数增长。
-- 然后才做使能手势、四轮方向、失能／急停／失联撤销与停止时延粗估。
-- 两个确认标志已改回 `FALSE`：首次运动未完成，摇杆符号也还没在实机上核对；下次确认后再临时打开。
+- 确认 MCU 真正断电（指示灯灭）后再上电，取得第二次 POR，并同时读 `xFreeBytesRemaining`。
+- 对比干净 POR 与普通复位启动时的堆分配，定位哪一段多耗了 25 KB；在定位前不改堆大小。
+- 启动失败时记录堆余量与最后一次分配失败，避免再把"内存不足"报成笼统的模块依赖失败。
+- 查清接电池后那次 `CORE_TASK` 故障的来源；它与堆耗尽是否同源还没有证据。
+- 启动恢复后再做摇杆符号、使能、四轮方向与三项撤销。
 
 ## 2026-11-27 首次实车 G1
 
