@@ -111,6 +111,10 @@ command timing and speed slew limits
 
 进一步核对时发现，后面几次"断电再上"并没有真正重启 MCU：恢复记录的 `sequence` 不变、`uwTick` 连续增长。因此只取得过一次干净的 POR，也还没有干净 POR 的堆余量读数，不能断言堆耗尽只出现在非 POR 复位。
 
+之后再上电，记录变成 `attempts=7`、`flags=2`（LOCKOUT）、`last_cause=6`（WATCHDOG），说明中间连续发生了多次看门狗复位；而当前这次启动本身是健康的：`init_failed=0`、遥控在线、`xFreeBytesRemaining=8536`、注册指针非空。也就是"启动能成，但复位记录已经锁死输出"。
+
+同一天的两次读数里堆余量分别是 0 和 8536 字节，说明启动期分配量并不稳定，或者某次启动里有分配没有释放。这一点还没有定位到具体模块。
+
 ### 未覆盖与下一步
 
 - 确认 MCU 真正断电（指示灯灭）后再上电，取得第二次 POR，并同时读 `xFreeBytesRemaining`。

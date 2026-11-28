@@ -26,7 +26,7 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 - [ ] **MC02-0148** [enhancement] [needs-triage] 接入达妙 4310 的只读反馈，补齐 pitch 方向测量。验收：在不使能、不下发力矩的前提下登记 DM4310 并导出角度与速度，复用现有 DM 协议的接收路径；主机回归覆盖未登记与反馈中断，隔离 ARM 构建通过；现有 DM 扭矩路径保持原行为。pitch 当前在车型配置里写成 GM6020，与实物不一致，需同次修正。
 
-- [ ] **MC02-0149** [bug] [needs-triage] 受限底盘启动期堆耗尽会让 REMOTE 注册失败，并把它报成笼统的模块依赖失败。干净上电时启动成功、遥控在线；普通复位后 `DaemonRegister` 的 `calloc` 失败（`xFreeBytesRemaining=0`），`RemoteControlInit` 返回空，`--init` 只给出 module=ROBOT、reason=DEPENDENCY、resource=9。验收：干净 POR 与任意一次系统复位后都能通过启动；启动失败时能读到堆余量与分配失败记录，不再把内存不足报成依赖失败；定位到多耗 25 KB 的分配之前不调整堆大小、不跳过检查。证据见[G3 干净上电对照](../docs/workflow/tickets/MC02-0146-evidence/README.md)。
+- [ ] **MC02-0149** [bug] [needs-triage] 受限底盘启动期堆耗尽与看门狗复位连发会让输出被锁存，且原因被报成笼统的模块依赖失败。现场观察到：干净上电启动成功、遥控在线；另一次启动在 REMOTE 注册时 `DaemonRegister` 的 `calloc` 失败（`xFreeBytesRemaining=0`），`--init` 只给出 module=ROBOT、reason=DEPENDENCY、resource=9；之后再上电记录变成 `attempts=7`、`flags=2`（LOCKOUT）、`last_cause=6`，而该次启动本身健康、堆余 8536 字节。验收：干净 POR 与任意一次系统复位后都能通过启动且不触发 LOCKOUT；启动失败时能读到堆余量与分配失败记录，不再把内存不足报成依赖失败；定位到启动期多耗的分配之前不调整堆大小、不跳过检查。证据见[G3 干净上电对照](../docs/workflow/tickets/MC02-0146-evidence/README.md)。
 
 ## 2026-11-15：WSL 会话僵死与验证入口超时
 
