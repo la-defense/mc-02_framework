@@ -38,8 +38,14 @@
 #define SENTINEL_CHASSIS_TASK_DEADLINE_MS 20u
 #define SENTINEL_CHASSIS_STARTUP_GRACE_MS 100u
 #define SENTINEL_CHASSIS_TASK_STACK_WORDS 512u
+#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
+/* 受限底盘的派发周期是 2 ms，电机计算和发送必须与它对齐。 */
+#define SENTINEL_MOTOR_COMPUTE_US 2000u
+#define SENTINEL_MOTOR_TRANSMIT_US 2000u
+#else
 #define SENTINEL_MOTOR_COMPUTE_US 1000u
 #define SENTINEL_MOTOR_TRANSMIT_US 1000u
+#endif
 
 /** @brief 四轮全向轮几何；滚动方向未实测时四项为 0，校验会拒绝。 */
 const OmniGeometry_t *SentinelChassisGeometry(void);

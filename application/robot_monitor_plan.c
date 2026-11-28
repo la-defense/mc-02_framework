@@ -11,7 +11,11 @@
 
 #define ROBOT_DIAGNOSTIC_PERIOD_MS 5u // 整车诊断的名义周期，单位 ms。
 #define ROBOT_INS_PERIOD_MS 1u // 姿态任务的名义周期，单位 ms。
+#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
+#define ROBOT_COMM_PERIOD_MS 2u // 受限底盘首次运动把派发周期放到两个刻度，给调度抖动留出一个刻度的余量。
+#else
 #define ROBOT_COMM_PERIOD_MS 1u // 通信派发的名义周期，单位 ms。
+#endif
 #define ROBOT_DAEMON_PERIOD_MS 10u // 设备维护与监控的名义周期，单位 ms。
 
 #if defined(MC02_MONITOR_CONFIGURED_CAPACITY)
