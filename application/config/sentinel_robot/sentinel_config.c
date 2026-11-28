@@ -2,12 +2,13 @@
 * @brief 保存移入的哨兵配置，供 RobotConfigInit() 选择；来源说明保留如下。
  */
 #include "sentinel_config.h"
+#include "sentinel_chassis_config.h"
 #include "general_def.h"
 #include "robot_safety.h"
 #include "topics/robot_topics.h"
 #include "referee_protocol.h"
 
-#define SENTINEL_WHEEL_GEAR_RATIO 19.0f // 沿用历史轮电机减速比，实物确认前仍禁止生产构建。
+#define SENTINEL_WHEEL_GEAR_RATIO SENTINEL_WHEEL_REDUCTION_RATIO // 减速比只在底盘配置模块里维护。
 
 static const RefereeUIFieldConfig_t sentinel_referee_ui_fields[] = {
     {{'u', '0', '0'}, "stage:", 80u, 150u, 20u, 2u, UI_Color_Cyan,
@@ -131,17 +132,21 @@ static const RobotAlarmConfig_t sentinel_alarm_config = {
  */
 const Robot_Config_s *SentinelConfigInit(void)
 {
-    static const Robot_Config_s sentinel_config = {
+    static Robot_Config_s sentinel_config; // 对外按只读使用；首次调用一次性填充。
+    static uint8_t sentinel_config_filled; // 1 表示已完成填充，重复调用不再改写。
+    if (sentinel_config_filled == 0u)
+    {
+        static const Robot_Config_s template = {
         .control_tasks = {
             [ROBOT_CONTROL_TASK_CHASSIS] = {
                 .timing = {
-                    .period_us = 0u, // 底盘周期待根据实车端到端时限确认，单位 μs。
-                    .budget_us = 0u, // 单轮执行预算待配合周期确认，单位 μs。
+                    .period_us = SENTINEL_CHASSIS_TASK_PERIOD_US, // 约定 5 ms；首次上板后按实测复核。
+                    .budget_us = SENTINEL_CHASSIS_TASK_BUDGET_US, // 单轮执行预算，单位 μs。
                 },
                 .source = PLATFORM_PERIODIC_SOURCE_AUTO, // 优先使用能精确表示时间配置的 RTOS 刻度。
-                .deadline_ms = 0u, // 底盘进度监控期限待确认，单位 ms。
-                .startup_grace_ms = 0u, // 放行后的首次工作宽限待确认，单位 ms。
-                .stack_words = 0u, // 独立任务栈容量待确认，单位为字。
+                .deadline_ms = SENTINEL_CHASSIS_TASK_DEADLINE_MS, // 进度监控期限，单位 ms。
+                .startup_grace_ms = SENTINEL_CHASSIS_STARTUP_GRACE_MS, // 放行后的首次工作宽限。
+                .stack_words = SENTINEL_CHASSIS_TASK_STACK_WORDS, // 独立任务栈容量，单位为字。
             },
             [ROBOT_CONTROL_TASK_GIMBAL] = {
                 .timing = {
@@ -165,18 +170,18 @@ const Robot_Config_s *SentinelConfigInit(void)
             },
         },
         .motor_periods = {
-            .compute_us = 0u, // 电机计算周期待根据实际反馈和运行耗时确认，单位 μs。
-            .transmit_us = 0u, // CAN 发送服务周期待根据总线负载和截止时间确认，单位 μs。
+            .compute_us = SENTINEL_MOTOR_COMPUTE_US, // 电机计算周期，约定 1 ms。
+            .transmit_us = SENTINEL_MOTOR_TRANSMIT_US, // CAN 发送服务周期，约定 1 ms。
         },
         .can_recovery = {
             .feedback_stable_ms = 100u, // 哨兵候选稳定等待时间 100 ms，需结合真实反馈周期验证。
             .confirmed = 0u, // 尚未完成实车故障注入，不能凭此启用自动恢复。
         },
         .manual_input = {
-            .map = 0, // 操作映射、方向和输出上限尚未按实车确认。
-            .max_dt_ms = 0u, // 任务周期和允许的最大计算间隔尚未确认。
-            .commissioning_linear_accel_m_s2 = 0.0f, // 受限调试平移变化率待实车确认，单位 m/s²。
-            .commissioning_angular_accel_rad_s2 = 0.0f, // 受限调试绕上轴变化率待实车确认，单位 rad/s²。
+            .map = 0, // 首次调用时由 SentinelManualInputMap() 覆盖；模板里保留空指针。
+            .max_dt_ms = SENTINEL_MANUAL_MAX_DT_MS, // 允许的最大计算间隔，约定 20 ms。
+            .commissioning_linear_accel_m_s2 = SENTINEL_MANUAL_LINEAR_ACCEL_M_S2, // 平移变化率，单位 m/s²。
+            .commissioning_angular_accel_rad_s2 = SENTINEL_MANUAL_ANGULAR_ACCEL_RAD_S2, // 转动变化率，单位 rad/s²。
         },
         .alarm_config = &sentinel_alarm_config,
         .referee_ui_config = &sentinel_referee_ui_config,
@@ -213,12 +218,11 @@ const Robot_Config_s *SentinelConfigInit(void)
             },
 
             .wheel_type = OMNI_WHEEL,
-            .motion_limits = {.configured = 0u},
-            // 未测量轮位、滚动方向和限速；生产构建由车型确认状态拒绝。
-            .omni_geometry = {.wheels = {{0}}},
+            .motion_limits = {0}, // 首次调用时由 SentinelChassisMotionLimits() 覆盖。
+            .omni_geometry = {0}, // 首次调用时由 SentinelChassisGeometry() 覆盖。
             .odometry_max_gap_ms = 0u, // 轮速来源间隔待实测；0 关闭本地里程计。
             .chassis_motor_config = {
-                .dji_chassis_output_limit_raw = 0u, // 轮电机最终命令上限待实测，单位为电调原始值。
+                .dji_chassis_output_limit_raw = SENTINEL_WHEEL_OUTPUT_LIMIT_RAW, // 约定的保守电流上限。
                 .can_init_config.can_bus = PLATFORM_CAN_BUS_1,
                 .controller_param_init_config = {
                     .speed_PID = {
@@ -483,6 +487,12 @@ const Robot_Config_s *SentinelConfigInit(void)
             .loader_reverse_speed_rad_s = 500.0f * DEGREE_2_RAD / 36.0f,
         }
     };
+        sentinel_config = template; // 先复制静态初值，再用实测模块覆盖几何、限值和映射。
+        sentinel_config.chassis_param.omni_geometry = *SentinelChassisGeometry(); // 四轮实测位置、半径与滚动方向。
+        sentinel_config.chassis_param.motion_limits = *SentinelChassisMotionLimits(); // 约定转速上限。
+        sentinel_config.manual_input.map = SentinelManualInputMap(); // 摇杆与键鼠映射。
+        sentinel_config_filled = 1u; // 之后的重复调用保持同一份内容。
+    }
 
     return &sentinel_config;
 }

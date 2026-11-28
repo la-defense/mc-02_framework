@@ -225,6 +225,7 @@ set(MC02_APPLICATION_COMMON_C_SOURCES
     application/robot_def.c
     application/config/module_plan.c
     application/config/vehicle_selection.c
+    application/config/sentinel_robot/sentinel_chassis_config.c # 实测几何、限值与人工映射的唯一来源。
     application/config/sentinel_robot/sentinel_config.c)
 set(MC02_APPLICATION_SINGLE_C_SOURCES
     application/chassis/chassis.c

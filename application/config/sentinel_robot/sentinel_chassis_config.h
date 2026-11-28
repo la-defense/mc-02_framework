@@ -1,0 +1,53 @@
+/**
+ * @file sentinel_chassis_config.h
+ * @brief 哨兵底盘的实测几何、保守限值与人工输入映射；配置与主机回归共用的唯一来源。
+ * @note 数值来自 2026-11-28 现场实测与约定；滚动方向由推车实测后填入，未确认时保持 0。
+ */
+#ifndef SENTINEL_CHASSIS_CONFIG_H
+#define SENTINEL_CHASSIS_CONFIG_H
+
+#include <stdint.h>
+#include "chassis_motion.h"
+#include "omni.h"
+#include "std_cmd_remote.h"
+
+/* 几何：前后轮触地点 314.32 mm、左右轮触地点 349.65 mm，单位 m。 */
+#define SENTINEL_CHASSIS_HALF_WHEELBASE_M 0.157160f
+#define SENTINEL_CHASSIS_HALF_TRACK_M 0.174825f
+/* 轮直径 152.2 mm（辊子外缘）换算的半径，单位 m。 */
+#define SENTINEL_WHEEL_RADIUS_M 0.076100f
+/* M3508 配 P19 齿轮箱的减速比。 */
+#define SENTINEL_WHEEL_REDUCTION_RATIO 19.0f
+
+/* 受限调试的保守限值，全部待首次运动后复核。 */
+#define SENTINEL_WHEEL_OUTPUT_LIMIT_RAW 4000u
+#define SENTINEL_CHASSIS_MAX_WZ_DEG_S 90.0f
+#define SENTINEL_CHASSIS_ROTATE_WZ_DEG_S 60.0f
+#define SENTINEL_CHASSIS_MAX_MOTOR_SPEED_DEG_S 1000.0f
+#define SENTINEL_CHASSIS_LINEAR_SPEED_M_S 1.0f
+#define SENTINEL_CHASSIS_ANGULAR_SPEED_RAD_S 1.5707963f
+
+/* 人工运动的变化率与最大间隔；起步与停车是否足够平顺仍待实测。 */
+#define SENTINEL_MANUAL_MAX_DT_MS 20u
+#define SENTINEL_MANUAL_LINEAR_ACCEL_M_S2 0.5f
+#define SENTINEL_MANUAL_ANGULAR_ACCEL_RAD_S2 0.5f
+
+/* 任务时序：先取保守值，首次上板后按实测抖动与耗时复核。 */
+#define SENTINEL_CHASSIS_TASK_PERIOD_US 5000u
+#define SENTINEL_CHASSIS_TASK_BUDGET_US 1000u
+#define SENTINEL_CHASSIS_TASK_DEADLINE_MS 20u
+#define SENTINEL_CHASSIS_STARTUP_GRACE_MS 100u
+#define SENTINEL_CHASSIS_TASK_STACK_WORDS 512u
+#define SENTINEL_MOTOR_COMPUTE_US 1000u
+#define SENTINEL_MOTOR_TRANSMIT_US 1000u
+
+/** @brief 四轮全向轮几何；滚动方向未实测时四项为 0，校验会拒绝。 */
+const OmniGeometry_t *SentinelChassisGeometry(void);
+
+/** @brief 底盘转速与电机轴转速上限。 */
+const ChassisMotionLimits_s *SentinelChassisMotionLimits(void);
+
+/** @brief 摇杆与键盘到各运动通道的映射。 */
+const StdCmdRemoteMap_t *SentinelManualInputMap(void);
+
+#endif // SENTINEL_CHASSIS_CONFIG_H

@@ -87,6 +87,7 @@ PORTABLE_FRAMEWORK_SOURCES = {
 }
 # 可选文件只有被车型清单选中时才进入独立框架目标。
 OPTIONAL_PORTABLE_FRAMEWORK_SOURCES = {
+    "application/config/sentinel_robot/sentinel_chassis_config.c",  # 实测底盘几何、限值与人工映射。
     "modules/standard_cmd/std_cmd.c",  # 人工 SI 意图及来源期限。
     "modules/standard_cmd/std_cmd_remote.c",  # 遥控与键盘输入映射。
     "application/cmd/robot_manual_motion.c",  # 人工目标到旧应用单位的转换。
@@ -593,6 +594,7 @@ def check_portable_dependencies(deps: str, source_root: Path, build_dir: Path, s
                         source_root / "modules/motor/motor_task.h",  # 周期配置与派发接口不依赖厂商头。
                         source_root / "application/config/control_task_config.h",  # 公用周期、监控和栈参数。
                         source_root / "application/config/sentinel_robot/sentinel_config.h",
+                        source_root / "application/config/sentinel_robot/sentinel_chassis_config.h",  # 实测几何与人工映射。
                         source_root / "application/config/shoot_config_types.h",
                         source_root / "application/chassis/chassis_motion.h",
                         source_root / "application/chassis/chassis_feedback.h",  # 不含驱动类型的只读速度和位姿。
