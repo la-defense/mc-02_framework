@@ -205,10 +205,11 @@ const Robot_Config_s *SentinelConfigInit(void)
 #endif
         .chassis_param = {
             .wheel_motors = {
-                [MOTOR_LF] = {.device_id = 3u, .direction = 0}, // 左前保留历史编号，安装方向待实测。
-                [MOTOR_RF] = {.device_id = 2u, .direction = 0}, // 右前保留历史编号，安装方向待实测。
-                [MOTOR_LB] = {.device_id = 4u, .direction = 0}, // 左后保留历史编号，安装方向待实测。
-                [MOTOR_RB] = {.device_id = 1u, .direction = 0}, // 右后保留历史编号，安装方向待实测。
+                // 2026-11-28 手转实测：四个轮子朝车前进方向转时，前两轮反馈为正、后两轮为负。
+                [MOTOR_LF] = {.device_id = 4u, .direction = MOTOR_AXIS_DIRECTION_NORMAL},
+                [MOTOR_RF] = {.device_id = 1u, .direction = MOTOR_AXIS_DIRECTION_NORMAL},
+                [MOTOR_LB] = {.device_id = 3u, .direction = MOTOR_AXIS_DIRECTION_REVERSE},
+                [MOTOR_RB] = {.device_id = 2u, .direction = MOTOR_AXIS_DIRECTION_REVERSE},
             },
 
             .wheel_type = OMNI_WHEEL,
@@ -306,7 +307,7 @@ const Robot_Config_s *SentinelConfigInit(void)
             .mini_yaw_motor_config = {
                 .can_init_config = {
                     .can_bus = PLATFORM_CAN_BUS_2,
-                    .tx_id = 1,
+                    .tx_id = 6, // 2026-11-28 现场清单：小 yaw 在 CAN2 上编号 6；CAN2 反馈尚未接通，方向待测。
                 },
                 .controller_param_init_config = {
                     .angle_PID = {
