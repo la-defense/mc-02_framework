@@ -31,14 +31,59 @@ static void CheckWheelPositions(void)
         TEST_CHECK(fabsf(geometry->wheels[index].radius_m - SENTINEL_WHEEL_RADIUS_M) < 1e-6f);
 }
 
-/* 未确认滚动方向时，全向轮准备必须拒绝，避免配置被误当作可运动。 */
-static void CheckDirectionGate(void)
+/* 滚动方向实测后，几何准备必须成功，且与推车测到的符号一致。 */
+static void CheckDirectionPrepared(void)
 {
+    const OmniGeometry_t *geometry = SentinelChassisGeometry();
     ChassisWheelProjector_t projector = {0};
     ChassisVelocityEstimator_t estimator = {0};
-    TEST_CHECK(OmniPrepareProjector(SentinelChassisGeometry(), &projector) == CHASSIS_KINEMATICS_ARGUMENT);
+    TEST_CHECK(OmniPrepareProjector(geometry, &projector) == CHASSIS_KINEMATICS_OK);
+    TEST_CHECK(projector.ready == 1u);
+    TEST_CHECK(OmniPrepareEstimator(geometry, &estimator) == CHASSIS_KINEMATICS_OK);
+    TEST_CHECK(estimator.ready == 1u);
+
+    /* 每轮滚动方向是单位向量，并且落在四个对角方向之一。 */
+    for (unsigned index = 0u; index < CHASSIS_WHEEL_COUNT; ++index)
+    {
+        const float drive_x = geometry->wheels[index].drive_x;
+        const float drive_y = geometry->wheels[index].drive_y;
+        TEST_CHECK(fabsf(drive_x * drive_x + drive_y * drive_y - 1.0f) < 1e-4f);
+        TEST_CHECK(fabsf(fabsf(drive_x) - 0.70710678f) < 1e-4f);
+        TEST_CHECK(fabsf(fabsf(drive_y) - 0.70710678f) < 1e-4f);
+    }
+    /* 推车实测：正前推时左前、右前为正，左后、右后为负。 */
+    TEST_CHECK(geometry->wheels[0].drive_x > 0.0f && geometry->wheels[1].drive_x > 0.0f);
+    TEST_CHECK(geometry->wheels[2].drive_x < 0.0f && geometry->wheels[3].drive_x < 0.0f);
+    /* 正左推时右前、右后为正，左前、左后为负。 */
+    TEST_CHECK(geometry->wheels[0].drive_y < 0.0f && geometry->wheels[2].drive_y < 0.0f);
+    TEST_CHECK(geometry->wheels[1].drive_y > 0.0f && geometry->wheels[3].drive_y > 0.0f);
+
+    /* 纯前进与纯左移的轮速符号必须与实测推车一致。 */
+    ChassisWheelSpeeds_t speeds = {0};
+    const ChassisTwist_t forward = {.vx_m_s = 1.0f};
+    TEST_CHECK(OmniCalculate(&forward, geometry, &speeds) == CHASSIS_KINEMATICS_OK);
+    TEST_CHECK(speeds.rad_s[0] > 0.0f && speeds.rad_s[1] > 0.0f);
+    TEST_CHECK(speeds.rad_s[2] < 0.0f && speeds.rad_s[3] < 0.0f);
+    const ChassisTwist_t left = {.vy_m_s = 1.0f};
+    TEST_CHECK(OmniCalculate(&left, geometry, &speeds) == CHASSIS_KINEMATICS_OK);
+    TEST_CHECK(speeds.rad_s[0] < 0.0f && speeds.rad_s[2] < 0.0f);
+    TEST_CHECK(speeds.rad_s[1] > 0.0f && speeds.rad_s[3] > 0.0f);
+}
+
+/* 方向被清零时仍必须拒绝，保留"未确认不放行"的闸门。 */
+static void CheckZeroDirectionRejected(void)
+{
+    OmniGeometry_t cleared = *SentinelChassisGeometry();
+    for (unsigned index = 0u; index < CHASSIS_WHEEL_COUNT; ++index)
+    {
+        cleared.wheels[index].drive_x = 0.0f;
+        cleared.wheels[index].drive_y = 0.0f;
+    }
+    ChassisWheelProjector_t projector = {0};
+    ChassisVelocityEstimator_t estimator = {0};
+    TEST_CHECK(OmniPrepareProjector(&cleared, &projector) == CHASSIS_KINEMATICS_ARGUMENT);
     TEST_CHECK(projector.ready == 0u);
-    TEST_CHECK(OmniPrepareEstimator(SentinelChassisGeometry(), &estimator) == CHASSIS_KINEMATICS_ARGUMENT);
+    TEST_CHECK(OmniPrepareEstimator(&cleared, &estimator) == CHASSIS_KINEMATICS_ARGUMENT);
     TEST_CHECK(estimator.ready == 0u);
 }
 
@@ -86,6 +131,7 @@ int main(void)
     CheckWheelPositions();
     CheckMotionLimits();
     CheckManualMap();
-    CheckDirectionGate(); // 阶段 A：滚动方向未确认，必须是拒绝状态。
+    CheckDirectionPrepared(); // 推车实测后：几何准备成功且符号与实测一致。
+    CheckZeroDirectionRejected(); // 方向清零时仍必须拒绝。
     return 0;
 }

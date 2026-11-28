@@ -6,34 +6,36 @@
 #include "remote_control.h"
 
 /* 轮序与底盘运动计算一致：左前、右前、左后、右后。 */
+/* 滚动方向由 2026-11-28 推车实测：沿正前推时速度符号为 左前正、右前正、左后负、右后负；
+ * 沿正左推时为 左前负、右前正、左后负、右后正。45° 单排全向轮取单位向量。 */
 static const OmniGeometry_t sentinel_omni_geometry = {
     .wheels = {
         [0] = {
             .x_m = SENTINEL_CHASSIS_HALF_WHEELBASE_M, // 左前在中心前方。
             .y_m = SENTINEL_CHASSIS_HALF_TRACK_M, // 左前在中心左侧。
-            .drive_x = 0.0f, // 滚动方向待推车实测；0 表示未确认。
-            .drive_y = 0.0f,
+            .drive_x = 0.70710678f, // 前进时为正，左移时为负。
+            .drive_y = -0.70710678f,
             .radius_m = SENTINEL_WHEEL_RADIUS_M,
         },
         [1] = {
             .x_m = SENTINEL_CHASSIS_HALF_WHEELBASE_M, // 右前。
             .y_m = -SENTINEL_CHASSIS_HALF_TRACK_M,
-            .drive_x = 0.0f,
-            .drive_y = 0.0f,
+            .drive_x = 0.70710678f, // 前进与左移时都为正。
+            .drive_y = 0.70710678f,
             .radius_m = SENTINEL_WHEEL_RADIUS_M,
         },
         [2] = {
             .x_m = -SENTINEL_CHASSIS_HALF_WHEELBASE_M, // 左后。
             .y_m = SENTINEL_CHASSIS_HALF_TRACK_M,
-            .drive_x = 0.0f,
-            .drive_y = 0.0f,
+            .drive_x = -0.70710678f, // 前进与左移时都为负。
+            .drive_y = -0.70710678f,
             .radius_m = SENTINEL_WHEEL_RADIUS_M,
         },
         [3] = {
             .x_m = -SENTINEL_CHASSIS_HALF_WHEELBASE_M, // 右后。
             .y_m = -SENTINEL_CHASSIS_HALF_TRACK_M,
-            .drive_x = 0.0f,
-            .drive_y = 0.0f,
+            .drive_x = -0.70710678f, // 前进时为负，左移时为正。
+            .drive_y = 0.70710678f,
             .radius_m = SENTINEL_WHEEL_RADIUS_M,
         },
     },
