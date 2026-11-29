@@ -1,4 +1,4 @@
-﻿/** @file bsp_can.c
+/** @file bsp_can.c
 * @brief 按实例注册收发 ID；中断查找接收者并复制入队，任务逐帧解析和检查总线状态。
  */
 #include "bsp_can.h"
@@ -1362,6 +1362,13 @@ static uint8_t CANBusConfigure(FDCAN_HandleTypeDef *h)
     can_diag_state = (uint32_t)h->State;
     if (can_diag_start_ret != (uint32_t)HAL_OK)
         return 0u;
+    if ((h->Instance->CCCR & FDCAN_CCCR_INIT) != 0u) /* HAL 状态与硬件失配时 Start 可能没有清 INIT。 */
+    {
+        h->State = HAL_FDCAN_STATE_READY; // 对齐 HAL 状态后只重试一次启动。
+        (void)HAL_FDCAN_Start(h);
+    }
+    if ((h->Instance->CCCR & FDCAN_CCCR_INIT) != 0u)
+        return 0u; // 仍未离开初始化模式，不能把总线标记为可用。
     can_diag_act_ret = (uint32_t)HAL_FDCAN_ActivateNotification(
         h, FDCAN_RX_ACTIVE_ITS | FDCAN_TX_ACTIVE_ITS, FDCAN_TX_BUFFER_IT_MASK);
     can_diag_ie = h->Instance->IE;
