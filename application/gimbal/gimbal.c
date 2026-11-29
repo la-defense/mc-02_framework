@@ -11,6 +11,7 @@
 #include "gimbal_follow.h"
 #include "ins_task.h"
 #include "message_center.h"
+#include "platform_can.h"
 #include "topics/robot_topics.h"
 #include "general_def.h"
 #include "platform_sync.h"
@@ -337,6 +338,12 @@ uint8_t GimbalInit(void)
     DMMotorInstance *pending_dm_pitch = NULL; // DM 只能停止，不能注销，失败时停用后上报。
     MessagePublisher_t *pending_pub = NULL; // 准备一次提交的发布句柄。
     MessageSubscriber_t *pending_sub = NULL; // 准备一次提交的订阅句柄。
+    // 先启动总线再登记电机；否则没有发送帧时接收也不会启动，反馈许可永远等不到。
+#ifndef MC02_HOST_TEST
+    if (!PlatformCanStartBus(yaw_config.can_init_config.can_bus) ||
+        (three_axes && !PlatformCanStartBus(mini_config.can_init_config.can_bus)))
+        return 0u;
+#endif
     pending_yaw = DJIMotorInit(&yaw_config); // 先登记大 yaw。
     if (pending_yaw == NULL) return 0u; // 第一台失败时没有已取得的电机。
     if (three_axes)

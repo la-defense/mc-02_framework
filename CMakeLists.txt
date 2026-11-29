@@ -112,8 +112,8 @@ if(MC02_PROFILE STREQUAL "robot" AND MC02_ENABLE_HEATER)
 else()
     if(MC02_PROFILE STREQUAL "robot")
         add_compile_definitions(MC02_PROFILE_ROBOT=1 MC02_HEATER_ENABLED=0)
-    elseif(MC02_COMMISSIONING_CHASSIS)
-        add_compile_definitions(MC02_HEATER_ENABLED=0) # 受限底盘不申请 IMU 加热输出。
+    elseif(MC02_COMMISSIONING_CHASSIS OR MC02_COMMISSIONING_GIMBAL)
+        add_compile_definitions(MC02_HEATER_ENABLED=0) # 受限调试不申请 IMU 加热输出。
     else()
         add_compile_definitions(MC02_PROFILE_BENCH_SAFE=1 MC02_HEATER_ENABLED=0)
     endif()

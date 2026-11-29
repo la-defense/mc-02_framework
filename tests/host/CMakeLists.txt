@@ -2162,7 +2162,7 @@ target_include_directories(gimbal_mode_test PRIVATE . ../../application ../../ap
   ../../application/topics ../../modules/imu ../../modules/master_machine ../../modules/motor
   ../../modules/motor/DJImotor ../../modules/algorithm ../../modules/daemon
   ../../modules/message_center ../../modules ../../bsp/can ../../bsp/os)
-target_compile_definitions(gimbal_mode_test PRIVATE MC02_PROFILE_BENCH_SAFE=1)
+target_compile_definitions(gimbal_mode_test PRIVATE MC02_PROFILE_BENCH_SAFE=1 MC02_HOST_TEST=1)
 target_compile_options(gimbal_mode_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(gimbal_mode_test PRIVATE m)
 add_test(NAME production_gimbal_mode_state_transitions COMMAND gimbal_mode_test)
@@ -2173,7 +2173,7 @@ target_include_directories(gimbal_single_mode_test PRIVATE . ../../application .
   ../../application/topics ../../modules/imu ../../modules/master_machine ../../modules/motor
   ../../modules/motor/DJImotor ../../modules/algorithm ../../modules/daemon
   ../../modules/message_center ../../modules ../../bsp/can ../../bsp/os)
-target_compile_definitions(gimbal_single_mode_test PRIVATE MC02_PROFILE_BENCH_SAFE=1 ONE_BOARD=1) # 单板路径检查命令代际。
+target_compile_definitions(gimbal_single_mode_test PRIVATE MC02_PROFILE_BENCH_SAFE=1 ONE_BOARD=1 MC02_HOST_TEST=1) # 单板路径检查命令代际。
 target_compile_options(gimbal_single_mode_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(gimbal_single_mode_test PRIVATE m)
 add_test(NAME production_gimbal_single_generation COMMAND gimbal_single_mode_test)
@@ -2185,7 +2185,7 @@ target_include_directories(gimbal_three_axis_test PRIVATE . ../../application ..
   ../../application/topics ../../modules/imu ../../modules/master_machine ../../modules/motor
   ../../modules/motor/DJImotor ../../modules/algorithm ../../modules/daemon
   ../../modules/message_center ../../modules ../../bsp/can ../../bsp/os)
-target_compile_definitions(gimbal_three_axis_test PRIVATE MC02_PROFILE_BENCH_SAFE=1 ONE_BOARD=1) # 与单板云台路径一致。
+target_compile_definitions(gimbal_three_axis_test PRIVATE MC02_PROFILE_BENCH_SAFE=1 ONE_BOARD=1 MC02_HOST_TEST=1) # 与单板云台路径一致。
 target_compile_options(gimbal_three_axis_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(gimbal_three_axis_test PRIVATE m)
 # pitch 外部 IMU 闭环：目标钳位、输出方向、限幅与失效停止。

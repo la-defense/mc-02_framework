@@ -67,7 +67,8 @@ uint8_t RobotCanMotorPlanBuild(const Robot_Config_s *config, const RobotModulePl
             if (!AddMotor(&candidate, mini, MOTOR_OUTPUT_GIMBAL, mini->can_init_config.tx_id)) return 0u; // 不能漏掉第三轴。
         }
         const Motor_Init_Config_s *pitch = &config->gimbal_param.pitch_motor_config; // pitch 配置。
-        if (!AddMotor(&candidate, pitch, MOTOR_OUTPUT_GIMBAL, pitch->can_init_config.tx_id)) return 0u; // 最后检查 pitch。
+        if (pitch->motor_type != DM4310 &&
+            !AddMotor(&candidate, pitch, MOTOR_OUTPUT_GIMBAL, pitch->can_init_config.tx_id)) return 0u; // 达妙 pitch 不参与 DJI 反馈恢复。
     }
     if ((core & ROBOT_MODULE_BIT(ROBOT_MODULE_SHOOTER)) != 0u)
     {

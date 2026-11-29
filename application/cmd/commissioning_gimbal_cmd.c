@@ -12,6 +12,7 @@
 #include "remote_control.h"
 #include "remote_safety.h"
 #include "robot_def.h"
+#include "robot_control_feedback_runtime.h"
 #include "robot_safety.h"
 #include "topics/robot_topics.h"
 
@@ -19,6 +20,7 @@
 #include <string.h>
 
 static MessagePublisher_t *gimbal_cmd_pub;
+static MessageSubscriber_t *gimbal_feedback_sub;
 static RemoteSafetyGestures_s gestures;
 static const RobotManualInputConfig_s *manual_input;
 static Gimbal_Ctrl_Cmd_s last_command;
@@ -42,10 +44,13 @@ uint8_t CommissioningGimbalCmdInit(const RobotManualInputConfig_s *input)
         return 0u;
     MessagePublisher_t *publisher = MessagePublisherRegister(ROBOT_TOPIC_GIMBAL_COMMAND,
                                                               ROBOT_TOPIC_ENDPOINT_COMMAND);
-    if (publisher == NULL)
+    MessageSubscriber_t *feedback = MessageSubscriberRegister(ROBOT_TOPIC_GIMBAL_FEEDBACK,
+                                                               ROBOT_TOPIC_ENDPOINT_COMMAND);
+    if (publisher == NULL || feedback == NULL)
         return 0u;
     manual_input = input;
     gimbal_cmd_pub = publisher;
+    gimbal_feedback_sub = feedback;
     RemoteSafetyGesturesInit(&gestures);
     return 1u;
 }
@@ -77,6 +82,11 @@ void CommissioningGimbalCmdTask(void)
         .manual = {remote.radio_source_time_ms, REMOTE_RADIO_LEASE_MS, 1u},
     };
     (void)RobotSafetyPublishControlInputs(&inputs);
+    Gimbal_Upload_Data_s feedback = {0};
+    MessageFreshness_t pose = {0};
+    if (MessageReadSnapshot(gimbal_feedback_sub, &feedback, sizeof(feedback), now_ms, &pose) != MESSAGE_OK)
+        pose = (MessageFreshness_t){0};
+    (void)RobotControlFeedbackPoll(&pose); // 把云台电机和姿态反馈交给统一安全管理。
     RobotSafetyUpdate();
 
     RobotSafetySnapshot_t safety = {0};

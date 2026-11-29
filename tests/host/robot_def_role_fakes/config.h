@@ -28,14 +28,24 @@ typedef struct {
     ChassisWheelMotorConfig_t wheel_motors[CHASSIS_WHEEL_COUNT];
 } Chassis_Config_s;
 
-typedef enum { SINGLE_GIMBAL = 0 } Gimbal_Type_e;
+typedef enum { SINGLE_GIMBAL = 0, MINI_GIMBAL = 1 } Gimbal_Type_e;
 typedef struct {
     float yaw_offset, pitch_min_angle, pitch_max_angle;
 } Gimbal_Measure_s;
 typedef struct {
+    float torque_limit, gravity_gain, gravity_offset;
+    PID_Init_Config_s angle_pid, speed_pid;
+    uint32_t feedback_max_age_ms;
+} Gimbal_Pitch_Control_s;
+typedef struct {
     Gimbal_Type_e gimbal_type;
     Gimbal_Measure_s gimbal_offset;
-    Motor_Init_Config_s yaw_motor_config, pitch_motor_config;
+    Motor_Init_Config_s yaw_motor_config, mini_yaw_motor_config, pitch_motor_config;
+    Gimbal_Pitch_Control_s pitch_control;
+    int8_t yaw_sign, pitch_sign, mini_yaw_sign, big_yaw_sign;
+    uint8_t directions_confirmed;
+    float mini_yaw_center_deg;
+    float big_follow_max_dps, big_follow_start_deg, big_follow_stop_deg;
 } Gimbal_Config_s;
 
 typedef struct {

@@ -366,13 +366,16 @@ uint8_t RobotInit(void)
         .commissioning = 1u, // 只接受人工来源，禁止发射。
     };
     RobotCanMotorPlan_t gimbal_feedback = {0};
-    if (!RobotCanMotorPlanBuild(robot_config, gimbal_modules, &gimbal_feedback) ||
-        !RobotControlFeedbackStart(&gimbal_feedback) ||
-        !RobotSafetyConfigureControl(&gimbal_policy) ||
-        !RobotCanRecoveryStart(robot_config, gimbal_modules))
+    const uint8_t gimbal_plan_ok = RobotCanMotorPlanBuild(robot_config, gimbal_modules, &gimbal_feedback);
+    const uint8_t gimbal_feedback_ok = gimbal_plan_ok && RobotControlFeedbackStart(&gimbal_feedback);
+    const uint8_t gimbal_policy_ok = gimbal_feedback_ok && RobotSafetyConfigureControl(&gimbal_policy);
+    const uint8_t gimbal_recovery_ok = gimbal_policy_ok && RobotCanRecoveryStart(robot_config, gimbal_modules);
+    if (!gimbal_plan_ok || !gimbal_feedback_ok || !gimbal_policy_ok || !gimbal_recovery_ok)
     {
+        const uint16_t failed_step = (uint16_t)(!gimbal_plan_ok ? 1u : !gimbal_feedback_ok ? 2u :
+                                                 !gimbal_policy_ok ? 3u : 4u);
         InitDiagnosticReportFailure(INIT_STAGE_APPLICATION, INIT_MODULE_ROBOT,
-                                    INIT_FAILURE_DEPENDENCY, 0u);
+                                    INIT_FAILURE_DEPENDENCY, failed_step);
         goto init_failed;
     }
 #endif
