@@ -234,6 +234,7 @@ set(MC02_APPLICATION_SINGLE_C_SOURCES
     application/cmd/robot_manual_motion.c # 人工 SI 意图到现有应用单位的转换。
     application/gimbal/gimbal.c
     application/gimbal/gimbal_pitch.c # 达妙 pitch 的外部 IMU 闭环。
+    application/gimbal/gimbal_follow.c # 双 yaw 精瞄与追中计算。
     application/shoot/shoot.c)
 if(MC02_FEATURE_COMMAND AND MC02_FEATURE_REMOTE AND MC02_SELECTED_DRIVER_DJI)
     list(APPEND MC02_APPLICATION_SINGLE_C_SOURCES
@@ -250,6 +251,7 @@ set(MC02_APPLICATION_GIMBAL_C_SOURCES
     application/cmd/robot_manual_motion.c # 云台侧人工意图转换。
     application/gimbal/gimbal.c
     application/gimbal/gimbal_pitch.c # 云台 pitch 闭环在单板与云台板共用。
+    application/gimbal/gimbal_follow.c # 双 yaw 精瞄与追中计算。
     application/shoot/shoot.c)
 
 if(MC02_PROFILE STREQUAL "robot" OR MC02_COMMISSIONING_CHASSIS)

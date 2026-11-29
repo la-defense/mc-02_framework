@@ -2156,7 +2156,7 @@ add_test(NAME production_command_task_v2_independent_topics COMMAND robot_cmd_v2
 set_tests_properties(production_command_task_v2_independent_topics PROPERTIES TIMEOUT 10)
 # 直接编译生产云台任务；仅将 INS、消息中心和电机操作接到固定的主机替身。
 add_executable(gimbal_mode_test gimbal_mode_test.c ../../application/gimbal/gimbal.c
-  ../../application/gimbal/gimbal_pitch.c ../../modules/algorithm/controller.c)
+  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_follow.c ../../modules/algorithm/controller.c)
 target_include_directories(gimbal_mode_test BEFORE PRIVATE gimbal_mode_fakes)
 target_include_directories(gimbal_mode_test PRIVATE . ../../application ../../application/gimbal
   ../../application/topics ../../modules/imu ../../modules/master_machine ../../modules/motor
@@ -2167,7 +2167,7 @@ target_compile_options(gimbal_mode_test PRIVATE -Wall -Wextra -Werror -fno-fast-
 target_link_libraries(gimbal_mode_test PRIVATE m)
 add_test(NAME production_gimbal_mode_state_transitions COMMAND gimbal_mode_test)
 add_executable(gimbal_single_mode_test gimbal_mode_test.c ../../application/gimbal/gimbal.c
-  ../../application/gimbal/gimbal_pitch.c ../../modules/algorithm/controller.c)
+  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_follow.c ../../modules/algorithm/controller.c)
 target_include_directories(gimbal_single_mode_test BEFORE PRIVATE gimbal_mode_fakes)
 target_include_directories(gimbal_single_mode_test PRIVATE . ../../application ../../application/gimbal
   ../../application/topics ../../modules/imu ../../modules/master_machine ../../modules/motor
@@ -2179,7 +2179,7 @@ target_link_libraries(gimbal_single_mode_test PRIVATE m)
 add_test(NAME production_gimbal_single_generation COMMAND gimbal_single_mode_test)
 # 三轴构型：登记小 yaw、按配置限位钳位 pitch；不连接电机。
 add_executable(gimbal_three_axis_test gimbal_three_axis_test.c ../../application/gimbal/gimbal.c
-  ../../application/gimbal/gimbal_pitch.c ../../modules/algorithm/controller.c)
+  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_follow.c ../../modules/algorithm/controller.c)
 target_include_directories(gimbal_three_axis_test BEFORE PRIVATE gimbal_mode_fakes)
 target_include_directories(gimbal_three_axis_test PRIVATE . ../../application ../../application/gimbal
   ../../application/topics ../../modules/imu ../../modules/master_machine ../../modules/motor
@@ -2190,11 +2190,16 @@ target_compile_options(gimbal_three_axis_test PRIVATE -Wall -Wextra -Werror -fno
 target_link_libraries(gimbal_three_axis_test PRIVATE m)
 # pitch 外部 IMU 闭环：目标钳位、输出方向、限幅与失效停止。
 add_executable(gimbal_pitch_test gimbal_pitch_test.c
-  ../../application/gimbal/gimbal_pitch.c ../../modules/algorithm/controller.c)
+  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_follow.c ../../modules/algorithm/controller.c)
 target_include_directories(gimbal_pitch_test PRIVATE . ../../application/gimbal ../../modules/algorithm)
 target_compile_options(gimbal_pitch_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(gimbal_pitch_test PRIVATE m)
 add_test(NAME production_gimbal_pitch_loop COMMAND gimbal_pitch_test)
+add_executable(gimbal_follow_test gimbal_follow_test.c ../../application/gimbal/gimbal_follow.c)
+target_include_directories(gimbal_follow_test PRIVATE . ../../application/gimbal)
+target_compile_options(gimbal_follow_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+target_link_libraries(gimbal_follow_test PRIVATE m)
+add_test(NAME production_gimbal_follow COMMAND gimbal_follow_test)
 add_test(NAME production_gimbal_three_axis COMMAND gimbal_three_axis_test)
 foreach(scenario IN ITEMS 1 2 3 4)
   add_test(NAME production_gimbal_three_axis_startup_${scenario} COMMAND gimbal_three_axis_test ${scenario}) # 注入登记失败和非法限位。

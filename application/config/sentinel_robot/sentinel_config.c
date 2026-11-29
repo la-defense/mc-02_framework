@@ -299,8 +299,8 @@ const Robot_Config_s *SentinelConfigInit(void)
                     },
                 },
                 .controller_setting_init_config = {
-                    .angle_feedback_source = OTHER_FEED,
-                    .speed_feedback_source = OTHER_FEED,
+                    .angle_feedback_source = MOTOR_FEED, // 大 yaw 用自身编码器，追中由应用层合成。
+                    .speed_feedback_source = MOTOR_FEED,
                     .outer_loop_type = ANGLE_LOOP,
                     .close_loop_type = ANGLE_LOOP | SPEED_LOOP,
                     .motor_reverse_flag = MOTOR_DIRECTION_NORMAL,
@@ -392,9 +392,15 @@ const Robot_Config_s *SentinelConfigInit(void)
                 },
                 .feedback_max_age_ms = 20u,
             },
-            .yaw_sign = 1, // 待实测：物理左转对应 IMU yaw 增大时保持 +1。
-            .pitch_sign = 1, // 待实测：抬头对应 IMU pitch 增大时保持 +1。
-            .directions_confirmed = 0u, // 现场实测方向前，pitch 闭环不使能。
+            .yaw_sign = 1, // 实测：物理左转对应 IMU yaw 增大。
+            .pitch_sign = -1, // 实测：抬头对应 IMU pitch 减小。
+            .directions_confirmed = 1u,
+            .mini_yaw_center_deg = 284.21f, // 实测小 yaw 机械中位原始角。
+            .mini_yaw_sign = 1, // 实测：左转编码器增大。
+            .big_yaw_sign = 1, // 实测：左转编码器增大。
+            .big_follow_max_dps = 30.0f,
+            .big_follow_start_deg = 15.0f,
+            .big_follow_stop_deg = 10.0f,
         },
 
         // 发射参数含电机编号与传动比例；ShootTask() 按拨弹盘输出轴计算每发角度，单位为rad。

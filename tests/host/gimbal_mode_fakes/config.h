@@ -43,6 +43,12 @@ typedef struct
     int8_t yaw_sign;
     int8_t pitch_sign;
     uint8_t directions_confirmed;
+    float mini_yaw_center_deg;
+    int8_t mini_yaw_sign;
+    int8_t big_yaw_sign;
+    float big_follow_max_dps;
+    float big_follow_start_deg;
+    float big_follow_stop_deg;
 } Gimbal_Config_s;
 
 const Gimbal_Config_s *GimbalConfigFeed(void);

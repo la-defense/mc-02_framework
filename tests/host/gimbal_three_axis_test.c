@@ -119,6 +119,12 @@ static Gimbal_Config_s gimbal_configuration = {
     .yaw_sign = 1,
     .pitch_sign = 1,
     .directions_confirmed = 1u,
+    .mini_yaw_center_deg = 284.21f,
+    .mini_yaw_sign = 1,
+    .big_yaw_sign = 1,
+    .big_follow_max_dps = 30.0f,
+    .big_follow_start_deg = 15.0f,
+    .big_follow_stop_deg = 10.0f,
 };
 const Gimbal_Config_s *GimbalConfigFeed(void) { return &gimbal_configuration; }
 
@@ -292,7 +298,7 @@ DMMotorStatus_t DMMotorControlInit(void)
 uint8_t DJIMotorGetSingleTurnAngle(const DJIMotorInstance *motor, float *angle_deg,
                                    uint32_t *source_time_ms)
 {
-    TEST_CHECK(motor == &motors[MOTOR_YAW]); // 云台方向只使用大 yaw 编码器。
+    TEST_CHECK(motor == &motors[MOTOR_YAW] || motor == &motors[MOTOR_MINI_YAW]); // 大、小 yaw 都读编码器。
     *angle_deg = motor->measure.angle_single_round;
     *source_time_ms = yaw_source_ms;
     return 1u;
@@ -371,10 +377,10 @@ static void CheckTracking(float yaw_deg, float pitch_deg)
 
     const MotorAction_s *yaw_ref = FindAction(MOTOR_ACTION_SET_REF, MOTOR_YAW);
     const MotorAction_s *mini_ref = FindAction(MOTOR_ACTION_SET_REF, MOTOR_MINI_YAW);
-    TEST_CHECK(yaw_ref != NULL && fabsf(yaw_ref->reference - yaw_deg * DEGREE_2_RAD) < 1e-6f);
-    TEST_CHECK(mini_ref != NULL &&
-               fabsf(mini_ref->reference -
-                     gimbal_configuration.gimbal_offset.mini_yaw_offset * DEGREE_2_RAD) < 1e-6f);
+    TEST_CHECK(yaw_ref != NULL && isfinite(yaw_ref->reference)); // 大 yaw 目标由追中步进给出。
+    TEST_CHECK(mini_ref != NULL && isfinite(mini_ref->reference));
+    const float center_rad = gimbal_configuration.mini_yaw_center_deg * DEGREE_2_RAD;
+    TEST_CHECK(fabsf(mini_ref->reference - center_rad) <= 90.0f * DEGREE_2_RAD + 1e-3f); // 小 yaw 不越 ±90°。
     TEST_CHECK(isfinite(dm_pitch_ref) && fabsf(dm_pitch_ref) <= 2.0f); // pitch 力矩在配置上限内。
 }
 

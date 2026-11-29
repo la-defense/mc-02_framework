@@ -8,6 +8,7 @@
 #include "dji_motor.h"
 #include "dmmotor.h"
 #include "gimbal_pitch.h"
+#include "gimbal_follow.h"
 #include "ins_task.h"
 #include "message_center.h"
 #include "topics/robot_topics.h"
@@ -124,6 +125,12 @@ static void StopPitch(void)
         (void)DMMotorStop(dm_pitch_motor);
 }
 
+/* 双 yaw 追中状态；停止时一并复位。 */
+static GimbalFollowState_t gimbal_follow_state;
+static float big_yaw_target_deg;
+static uint8_t big_yaw_target_valid;
+static uint32_t big_yaw_last_ms;
+
 /* 停止并清零当前构型的全部电机。 */
 static void StopAllAxes(void)
 {
@@ -131,6 +138,54 @@ static void StopAllAxes(void)
     StopAxis(mini_yaw_motor);
     StopAxis(pitch_motor);
     StopPitch();
+    gimbal_follow_state.active = 0u;
+    big_yaw_target_valid = 0u;
+    big_yaw_last_ms = 0u;
+}
+
+/* 把编码器原始角换到以中心为 0 的相对角，范围 [-180, 180]。 */
+static float WrapRelativeDeg(float angle_deg, float center_deg)
+{
+    float relative = angle_deg - center_deg;
+    while (relative > 180.0f) relative -= 360.0f;
+    while (relative < -180.0f) relative += 360.0f;
+    return relative;
+}
+
+/* 计算三轴构型的大 yaw、小 yaw 参考；反馈不可用时返回 0。 */
+static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, uint32_t now_ms)
+{
+    INS_Control_Snapshot_s ins;
+    float mini_deg = 0.0f;
+    uint32_t mini_ms = 0u;
+    if (!INSGetControlSnapshot(&ins) || ins.sequence == 0u || !ins.valid ||
+        !DJIMotorGetSingleTurnAngle(mini_yaw_motor, &mini_deg, &mini_ms) ||
+        (uint32_t)(now_ms - ins.timestamp_ms) > GIMBAL_INS_MAX_AGE_MS ||
+        (uint32_t)(now_ms - mini_ms) > DJI_FEEDBACK_MAX_AGE_MS ||
+        (gimbal_config->mini_yaw_sign != 1 && gimbal_config->mini_yaw_sign != -1))
+        return 0u;
+
+    const float small_rel = gimbal_config->mini_yaw_sign *
+        WrapRelativeDeg(mini_deg, gimbal_config->mini_yaw_center_deg);
+    const float total_deg = ins.yaw_total_rad * RAD_2_DEGREE * gimbal_config->yaw_sign;
+    const float big_meas = total_deg - small_rel;
+    const float command_deg = gimbal_cmd_recv.yaw;
+    if (!big_yaw_target_valid)
+    {
+        big_yaw_target_deg = big_meas; // 使能时从当前大 yaw 起算，避免跳变。
+        big_yaw_target_valid = 1u;
+        big_yaw_last_ms = now_ms;
+    }
+    const float dt_s = (float)(uint32_t)(now_ms - big_yaw_last_ms) * 0.001f;
+    big_yaw_last_ms = now_ms;
+    big_yaw_target_deg = GimbalFollowBigStep(&gimbal_follow_state, big_yaw_target_deg, command_deg,
+        dt_s, gimbal_config->big_follow_max_dps, gimbal_config->big_follow_start_deg,
+        gimbal_config->big_follow_stop_deg);
+    const float small_cmd = GimbalFollowSmallTarget(command_deg, big_meas, -90.0f, 90.0f);
+    *big_ref_rad = big_yaw_target_deg * DEGREE_2_RAD;
+    *mini_ref_rad = (gimbal_config->mini_yaw_center_deg +
+                     gimbal_config->mini_yaw_sign * small_cmd) * DEGREE_2_RAD;
+    return 1u;
 }
 
 /* 三轴构型按配置的 pitch 上下限钳位；两轴构型保持原样。 */
@@ -180,18 +235,35 @@ static void DriveTrackingAxes(void)
     DJIMotorEnable(yaw_motor); // 使能之后才接受参考。
     if (mini_yaw_motor != NULL)
         DJIMotorEnable(mini_yaw_motor); // 小 yaw 与另外两轴一起使能。
-    DJIMotorChangeFeed(yaw_motor, ANGLE_LOOP, OTHER_FEED); // 外环使用外部姿态。
-    DJIMotorChangeFeed(yaw_motor, SPEED_LOOP, OTHER_FEED);
-    if (pitch_motor != NULL) // 两轴构型仍用 DJI 角度环。
+    const uint32_t now_ms = PlatformTimeNowMs();
+    float yaw_ref = 0.0f;
+    float mini_ref = 0.0f;
+    float pitch_ref = 0.0f;
+    if (GimbalHasThreeAxes())
     {
-        DJIMotorEnable(pitch_motor);
-        DJIMotorChangeFeed(pitch_motor, ANGLE_LOOP, OTHER_FEED);
-        DJIMotorChangeFeed(pitch_motor, SPEED_LOOP, OTHER_FEED);
+        if (!ComputeThreeAxisYawRefs(&yaw_ref, &mini_ref, now_ms))
+        {
+            StopAllAxes(); // IMU 或小 yaw 反馈不可用时整组停止。
+            return;
+        }
+        DJIMotorChangeFeed(yaw_motor, ANGLE_LOOP, MOTOR_FEED); // 大 yaw 用自身编码器。
+        DJIMotorChangeFeed(yaw_motor, SPEED_LOOP, MOTOR_FEED);
+        DJIMotorChangeFeed(mini_yaw_motor, ANGLE_LOOP, MOTOR_FEED); // 小 yaw 用自己的编码器。
+        DJIMotorChangeFeed(mini_yaw_motor, SPEED_LOOP, MOTOR_FEED);
     }
-    const float yaw_ref = gimbal_cmd_recv.yaw * DEGREE_2_RAD; // 命令按度传入，这里换成弧度。
-    const float pitch_ref = ClampPitchDeg(gimbal_cmd_recv.pitch) * DEGREE_2_RAD; // 越界先钳位再换算。
-    const float mini_ref = GimbalHasThreeAxes()
-        ? gimbal_config->gimbal_offset.mini_yaw_offset * DEGREE_2_RAD : 0.0f; // 小 yaw 第一步只保持配置的偏置角。
+    else
+    {
+        DJIMotorChangeFeed(yaw_motor, ANGLE_LOOP, OTHER_FEED); // 两轴构型沿用外部 IMU。
+        DJIMotorChangeFeed(yaw_motor, SPEED_LOOP, OTHER_FEED);
+        if (pitch_motor != NULL)
+        {
+            DJIMotorEnable(pitch_motor);
+            DJIMotorChangeFeed(pitch_motor, ANGLE_LOOP, OTHER_FEED);
+            DJIMotorChangeFeed(pitch_motor, SPEED_LOOP, OTHER_FEED);
+        }
+        yaw_ref = gimbal_cmd_recv.yaw * DEGREE_2_RAD;
+        pitch_ref = ClampPitchDeg(gimbal_cmd_recv.pitch) * DEGREE_2_RAD;
+    }
 #if defined(ONE_BOARD)
     const uint8_t yaw_ok = DJIMotorSetRefForGeneration(yaw_motor, yaw_ref, gimbal_cmd_recv.safety_generation);
     const uint8_t pitch_ok = pitch_motor == NULL ? 1u
@@ -211,7 +283,7 @@ static void DriveTrackingAxes(void)
         DJIMotorSetRef(mini_yaw_motor, mini_ref);
 #endif
     if (GimbalHasThreeAxes())
-        DrivePitch(PlatformTimeNowMs()); // 三轴构型的 pitch 由 DM 闭环出力。
+        DrivePitch(now_ms); // 三轴构型的 pitch 由 DM 闭环出力。
 }
 
 uint8_t GimbalInitRollbackFailed(void)
