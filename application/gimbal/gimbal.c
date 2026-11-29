@@ -218,9 +218,18 @@ static void DrivePitch(uint32_t now_ms)
     }
     const float pitch_meas = gimbal_config->pitch_sign * ins.pitch_rad; // 换算成物理抬头为正。
     const float rate_meas = gimbal_config->pitch_sign * ins.gyro_rad_s[X];
+    (void)DMMotorEnable(dm_pitch_motor); // 首次使能用于取得反馈；反馈未到时只发送零力矩。
+    DMMotorMeasure_t dm_measure;
+    if (DMMotorGetMeasure(dm_pitch_motor, &dm_measure) != DMMOTOR_STATUS_OK ||
+        dm_measure.update_ms == 0u ||
+        (uint32_t)(now_ms - dm_measure.update_ms) > gimbal_config->pitch_control.feedback_max_age_ms)
+    {
+        GimbalPitchStop(); // DM 反馈断流时清除闭环状态，IMU 有效也不能继续出力。
+        (void)DMMotorSetRef(dm_pitch_motor, 0.0f); // 保留协议轮询，等待新的电调反馈。
+        return;
+    }
     GimbalPitchSetTargetDeg(ClampPitchDeg(gimbal_config->pitch_sign * gimbal_cmd_recv.pitch)); // 命令从 IMU 系换到物理系。
     GimbalPitchSetEnabled(1u);
-    (void)DMMotorEnable(dm_pitch_motor); // 已使能时重复请求不重新发命令。
     const float torque = GimbalPitchUpdate(pitch_meas, rate_meas, ins.timestamp_ms, now_ms);
     (void)DMMotorSetRef(dm_pitch_motor, torque); // 力矩为 0 时也显式下发，避免沿用旧参考。
 }

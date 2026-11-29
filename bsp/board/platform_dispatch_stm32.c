@@ -19,4 +19,8 @@ void PlatformDispatchUartRx(void)
 void PlatformDispatchCanTx(CAN_TxCheckStartFn_t check, void *context)
 {
     CANProcessTxChecked(NULL, check, context); // 每条启用的总线都检查实际提交时刻。
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+    // CAN2 每 2 ms 同时需要一帧小 yaw 和一帧 DM；只发一帧会让期限较长的 DM 持续等待。
+    CANProcessTxChecked(NULL, check, context); // 第二次仍逐帧复查预算，预算不足时不会交给 HAL。
+#endif
 }

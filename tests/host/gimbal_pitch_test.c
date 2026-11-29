@@ -53,9 +53,12 @@ int main(void)
     const float torque = GimbalPitchUpdate(0.0f, 0.0f, 1001u, 1001u);
     CHECK(torque > 0.0f && torque <= 3.0f);
 
+    GimbalPitchSetEnabled(1u); // 应用每拍重复报告使能，不能让闭环每次都回到首帧。
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 1002u, 1002u) > 0.0f);
+
     /* 目标越界时按上限钳位，仍应朝正方向出力。 */
     GimbalPitchSetTargetDeg(100.0f);
-    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 1002u, 1002u) > 0.0f);
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 1003u, 1003u) > 0.0f);
 
     /* 样本过期时停止，之后需要重新使能。 */
     CHECK(GimbalPitchUpdate(0.0f, 0.0f, 900u, 1000u) == 0.0f);

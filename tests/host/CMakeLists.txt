@@ -1254,6 +1254,19 @@ if(UNIX)
 endif()
 
 # PID 本身只依赖标准 C；Linux 用真实线程检查不同实例同时计算。
+# 复用 DM 的 HAL/RTOS 替身，实际链接受限云台的 CAN 平台发送入口。
+add_executable(dm_gimbal_dispatch_test dm_motor_test.c ${MC02_HOST_DM_SOURCES}
+  ../../bsp/can/bsp_can.c ../../bsp/board/platform_dispatch_stm32.c ${MC02_HOST_DAEMON_SOURCES})
+get_target_property(dm_dispatch_includes dm_motor_test INCLUDE_DIRECTORIES)
+target_include_directories(dm_gimbal_dispatch_test PRIVATE ${dm_dispatch_includes})
+target_compile_definitions(dm_gimbal_dispatch_test PRIVATE DM_TEST_GIMBAL_DISPATCH=1
+  MC02_PROFILE_COMMISSIONING_GIMBAL=1)
+target_compile_options(dm_gimbal_dispatch_test PRIVATE -Wall -Wextra -Werror -Wno-type-limits
+  -ffunction-sections -fdata-sections)
+target_link_options(dm_gimbal_dispatch_test PRIVATE -Wl,--gc-sections)
+add_test(NAME production_dm_gimbal_shared_bus COMMAND dm_gimbal_dispatch_test shared-bus)
+set_tests_properties(production_dm_gimbal_shared_bus PROPERTIES TIMEOUT 10)
+
 add_executable(pid_test pid_test.c ../../modules/algorithm/controller.c ../../modules/motor/motor_pid.c)
 target_include_directories(pid_test PRIVATE ../../modules/algorithm ../../modules/motor)
 if(UNIX)

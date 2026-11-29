@@ -8,6 +8,9 @@
 #include "bsp_dwt.h"
 #include "cmsis_os.h"
 #include "test_check.h"
+#if defined(DM_TEST_GIMBAL_DISPATCH)
+#include "../../bsp/os/platform_dispatch.h"
+#endif
 #include <float.h>
 #include <math.h>
 #include <setjmp.h>
@@ -240,7 +243,11 @@ static void run_task(unsigned index, unsigned iterations)
             stop_during_tx = NULL;
             TEST_CHECK(DMMotorStop(motor) == DMMOTOR_STATUS_CANCELLED);
         }
+#if defined(DM_TEST_GIMBAL_DISPATCH)
+        PlatformDispatchCanTx(NULL, NULL); // 受限云台用真实的平台发送入口。
+#else
         CANProcessTx();
+#endif
     }
 }
 static uint16_t torque_field(const uint8_t frame[8])
@@ -328,7 +335,7 @@ static void test_frames(void)
     DMMotorInstance *motor = DMMotorInit(&config);
     DMMotorState_t state = {0};
     TEST_CHECK(motor != NULL && DMMotorControlInit() == DMMOTOR_STATUS_OK);
-    TEST_CHECK(DMMotorSetRef(motor, 9.0f) == DMMOTOR_STATUS_OK);
+    TEST_CHECK(DMMotorSetRef(motor, DM_T_MAX * 0.5f) == DMMOTOR_STATUS_OK);
     run_task(0u, 1u); TEST_CHECK(tx_calls == 0u);
     TEST_CHECK(DMMotorCaliEncoder(motor) == DMMOTOR_STATUS_QUEUED);
     TEST_CHECK(DMMotorGetState(motor, &state) == DMMOTOR_STATUS_OK);
@@ -350,7 +357,7 @@ static void test_frames(void)
 #if defined(DM_TEST_ALLOC_WRAP)
     unsigned allocations_before_runtime = allocation_calls;
 #endif
-    TEST_CHECK(DMMotorSetRef(motor, 9.0f) == DMMOTOR_STATUS_OK);
+    TEST_CHECK(DMMotorSetRef(motor, DM_T_MAX * 0.5f) == DMMOTOR_STATUS_OK);
     run_task(0u, 1u); TEST_CHECK(tx_accepts == 3u && torque_field(sent_frame[2]) == 0xbffu);
     TEST_CHECK(sent_id[2] == 0x123u);
     TEST_CHECK(DMMotorStop(motor) == DMMOTOR_STATUS_OK);
@@ -371,7 +378,7 @@ static void test_reverse(void)
     DMMotorInstance *motor = DMMotorInit(&config);
     TEST_CHECK(motor != NULL && DMMotorControlInit() == DMMOTOR_STATUS_OK);
     TEST_CHECK(DMMotorEnable(motor) == DMMOTOR_STATUS_QUEUED); run_task(0u, 2u);
-    TEST_CHECK(DMMotorSetRef(motor, 9.0f) == DMMOTOR_STATUS_OK); run_task(0u, 1u);
+    TEST_CHECK(DMMotorSetRef(motor, DM_T_MAX * 0.5f) == DMMOTOR_STATUS_OK); run_task(0u, 1u);
     TEST_CHECK(torque_field(sent_frame[1]) == 0x3ffu);
     TEST_CHECK(DMMotorSetRef(motor, FLT_MAX) == DMMOTOR_STATUS_OK); run_task(0u, 1u);
     TEST_CHECK(torque_field(sent_frame[2]) == 0x000u);
@@ -385,13 +392,14 @@ static void test_reverse(void)
     expect_zero_control_frame(6u);
 }
 
+/* 用协议量程的固定比例检查独立的黄金字节，兼容电调配置的不同力矩上限。 */
 static void test_normal_edges(void)
 {
     DMMotorInstance *motor = register_motor(&hfdcan1, 0x128u, 0x228u);
     TEST_CHECK(motor != NULL && DMMotorControlInit() == DMMOTOR_STATUS_OK);
     TEST_CHECK(DMMotorEnable(motor) == DMMOTOR_STATUS_QUEUED);
     run_task(0u, 2u);
-    const float references[] = {9.0f, -9.0f, DM_T_MIN, DM_T_MAX, 0.0f};
+    const float references[] = {DM_T_MAX * 0.5f, DM_T_MIN * 0.5f, DM_T_MIN, DM_T_MAX, 0.0f};
     const uint16_t expected[] = {0xbffu, 0x3ffu, 0x000u, 0xfffu, 0x7ffu};
     for (unsigned i = 0u; i < sizeof(references) / sizeof(references[0]); ++i)
     {
@@ -414,7 +422,7 @@ static void test_commands(void)
     TEST_CHECK(DMMotorGetState(motor, &state) == DMMOTOR_STATUS_OK);
     TEST_CHECK(state.running != 0u && state.command_result == DMMOTOR_COMMAND_ACCEPTED);
     TEST_CHECK(tx_calls == 2u && tx_accepts == 1u); expect_mode_frame(0u, DM_CMD_MOTOR_MODE);
-    TEST_CHECK(DMMotorSetRef(motor, 4.0f) == DMMOTOR_STATUS_OK);
+    TEST_CHECK(DMMotorSetRef(motor, DM_T_MAX * (2.0f / 9.0f)) == DMMOTOR_STATUS_OK);
     fail_tx_once = 1u;
     run_task(0u, 1u);
     TEST_CHECK(tx_calls == 3u && tx_accepts == 1u);
@@ -437,8 +445,8 @@ static void test_instance_routing(void)
     TEST_CHECK(sent_id[0] == 0x142u && sent_id[1] == 0x141u);
     run_task(0u, 1u);
     run_task(1u, 1u);
-    TEST_CHECK(DMMotorSetRef(first, 9.0f) == DMMOTOR_STATUS_OK);
-    TEST_CHECK(DMMotorSetRef(second, -9.0f) == DMMOTOR_STATUS_OK);
+    TEST_CHECK(DMMotorSetRef(first, DM_T_MAX * 0.5f) == DMMOTOR_STATUS_OK);
+    TEST_CHECK(DMMotorSetRef(second, DM_T_MIN * 0.5f) == DMMOTOR_STATUS_OK);
     run_task(0u, 1u);
     run_task(1u, 1u);
     TEST_CHECK(sent_id[2] == 0x141u);
@@ -549,6 +557,53 @@ static void test_resources(void)
     TEST_CHECK(register_motor(&hfdcan1, 0x130u, 0x230u) != NULL);
 }
 
+#if defined(DM_TEST_GIMBAL_DISPATCH)
+/* 只给第一帧预算，检查新增的第二次发送不会越过原任务期限。 */
+static uint8_t AllowFirstFrame(void *context)
+{
+    unsigned *checks = context;
+    return (uint8_t)((*checks)++ == 0u);
+}
+
+/* 两路电机同为 2 ms 周期；小 yaw 的较短期限不能让 DM 永远等不到发送。 */
+static void test_shared_bus_dispatch(void)
+{
+    DMMotorInstance *motor = register_motor(&hfdcan2, 0x01u, 0x11u);
+    TEST_CHECK(motor != NULL && DMMotorControlInit() == DMMOTOR_STATUS_OK);
+    TEST_CHECK(DMMotorEnable(motor) == DMMOTOR_STATUS_QUEUED);
+    run_task(0u, 3u); // 先完成 DM 协议使能，再复现两路周期帧竞争。
+    TEST_CHECK(DMMotorSetRef(motor, 1.0f) == DMMOTOR_STATUS_OK);
+    const unsigned baseline = tx_accepts;
+    static const uint8_t yaw_source = 0u;
+    const uint8_t data[8] = {0};
+    const CAN_TxFrame_t yaw_frame = {0x2ffu, CAN_TX_ID_STANDARD, data, 8u};
+    for (unsigned cycle = 0u; cycle < 20u; ++cycle)
+    {
+        uint32_t request = 0u;
+        TEST_CHECK(CANSubmitPeriodic(&hfdcan2, &yaw_source, 0u, &yaw_frame,
+            CAN_TX_PRIORITY_CONTROL, 4u, 2000u, &request) <= CAN_TX_SUBMIT_COALESCED);
+        run_task(0u, 1u); // 生产 DM 任务提交 10 ms 期限帧，模拟器只前进 2 ms。
+        HAL_FDCAN_TxBufferCompleteCallback(&hfdcan2, 0xffffu); // 本拍硬件帧完成，释放结果与邮箱。
+    }
+    unsigned dm_sent = 0u, yaw_sent = 0u;
+    for (unsigned index = baseline; index < tx_accepts; ++index)
+    {
+        if (sent_id[index] == 0x01u) ++dm_sent;
+        if (sent_id[index] == 0x2ffu) ++yaw_sent;
+    }
+    TEST_CHECK(dm_sent >= 19u && yaw_sent >= 19u); // 两路都应按拍发送，而非只有总帧数增长。
+    uint32_t request = 0u;
+    TEST_CHECK(CANSubmitOneShot(&hfdcan2, &yaw_source, &yaw_frame,
+        CAN_TX_PRIORITY_CONTROL, 4u, &request) == CAN_TX_SUBMIT_ACCEPTED);
+    TEST_CHECK(CANSubmitOneShot(&hfdcan2, &yaw_source, &yaw_frame,
+        CAN_TX_PRIORITY_CONTROL, 4u, &request) == CAN_TX_SUBMIT_ACCEPTED);
+    unsigned checks = 0u;
+    const unsigned before_budget = tx_accepts;
+    PlatformDispatchCanTx(AllowFirstFrame, &checks);
+    TEST_CHECK(tx_accepts == before_budget + 1u && checks == 2u); // 第二帧必须留在队列中。
+}
+#endif
+
 int main(int argc, char **argv)
 {
     TEST_CHECK(argc == 2);
@@ -563,6 +618,9 @@ int main(int argc, char **argv)
     else if (strcmp(argv[1], "quarantine") == 0) test_quarantine();
     else if (strcmp(argv[1], "submit-stop") == 0) test_stop_during_submit();
     else if (strcmp(argv[1], "resources") == 0) test_resources();
+#if defined(DM_TEST_GIMBAL_DISPATCH)
+    else if (strcmp(argv[1], "shared-bus") == 0) test_shared_bus_dispatch();
+#endif
 #if defined(DM_TEST_THREADS)
     else if (strcmp(argv[1], "threads") == 0) test_threads();
 #endif

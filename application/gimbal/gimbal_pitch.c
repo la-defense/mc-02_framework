@@ -57,6 +57,8 @@ void GimbalPitchSetEnabled(uint8_t enabled)
 {
     if (!pitch_prepared)
         return;
+    if (pitch_enabled == (enabled != 0u ? 1u : 0u))
+        return; // 应用每拍报告使能；只有状态变化时才清除 PID 和首帧标记。
     pitch_enabled = enabled != 0u ? 1u : 0u;
     pitch_has_sample = 0u;
     (void)PIDReset(&pitch_angle_pid);

@@ -257,6 +257,13 @@ DMMotorStatus_t DMMotorControlInit(void)
     return DMMOTOR_STATUS_OK;
 }
 
+DMMotorStatus_t DMMotorGetMeasure(const DMMotorInstance *motor, DMMotorMeasure_t *measure)
+{
+    (void)motor;
+    (void)measure;
+    return DMMOTOR_STATUS_NOT_READY; // 本文件只验两轴 DJI 构型，不提供 DM 反馈。
+}
+
 uint8_t DJIMotorGetSingleTurnAngle(const DJIMotorInstance *motor, float *angle_deg, uint32_t *source_time_ms)
 {
     TEST_CHECK(motor == &motors[0]); // 云台方向只使用 yaw 编码器。

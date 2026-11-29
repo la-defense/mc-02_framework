@@ -26,4 +26,16 @@ DMMotorStatus_t DMMotorStop(DMMotorInstance *motor);
 DMMotorStatus_t DMMotorSetRef(DMMotorInstance *motor, float ref);
 DMMotorStatus_t DMMotorControlInit(void);
 
+/* 与生产只读测量副本保持相同字段，测试可控制最后反馈的接收时刻。 */
+typedef struct
+{
+    float position;
+    float velocity;
+    float torque;
+    float mos_temperature;
+    float rotor_temperature;
+    uint32_t update_ms;
+} DMMotorMeasure_t;
+DMMotorStatus_t DMMotorGetMeasure(const DMMotorInstance *motor, DMMotorMeasure_t *measure);
+
 #endif

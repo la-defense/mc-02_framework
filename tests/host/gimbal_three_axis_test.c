@@ -264,6 +264,13 @@ static struct DMMotorInstance dm_pitch_instance;
 static float dm_pitch_ref;
 static uint32_t dm_pitch_stops;
 static uint32_t dm_init_count;
+static uint32_t dm_feedback_age_ms;
+DMMotorStatus_t DMMotorGetMeasure(const DMMotorInstance *motor, DMMotorMeasure_t *measure)
+{
+    TEST_CHECK(motor == &dm_pitch_instance && measure != NULL);
+    *measure = (DMMotorMeasure_t){.update_ms = current_time_ms - dm_feedback_age_ms};
+    return DMMOTOR_STATUS_OK;
+}
 DMMotorInstance *DMMotorInit(const Motor_Init_Config_s *config)
 {
     ++dm_init_count;
@@ -364,6 +371,9 @@ static const MotorAction_s *FindAction(MotorAction_e action, uint8_t motor_index
 /* 检查本次目标按配置换算，并把越界 pitch 钳到限位。 */
 static void CheckTracking(float yaw_deg, float pitch_deg)
 {
+    current_time_ms += 2u; // 每次调用模拟下一拍，IMU 与 yaw 反馈保持新鲜。
+    ins_snapshot.timestamp_ms = current_time_ms;
+    yaw_source_ms = current_time_ms - 4u;
     incoming_command = (Gimbal_Ctrl_Cmd_s){
         .yaw = yaw_deg, .pitch = pitch_deg, .gimbal_mode = GIMBAL_GYRO_MODE};
     incoming_status = MESSAGE_OK;
@@ -452,6 +462,14 @@ int main(int argc, char **argv)
 
     incoming_status = MESSAGE_ERR_EXPIRED; // 读取失败时不得沿用上一次目标。
     CheckStopped();
+
+    dm_feedback_age_ms = 21u; // DM 超过配置的 20 ms，即使 IMU 和两路 yaw 有效也必须给零力矩。
+    CheckTracking(0.0f, 10.0f);
+    TEST_CHECK(dm_pitch_ref == 0.0f);
+    dm_feedback_age_ms = 0u;
+    CheckTracking(0.0f, 10.0f);
+    CheckTracking(0.0f, 10.0f);
+    TEST_CHECK(dm_pitch_ref != 0.0f); // 新反馈恢复后，当前手动目标才可重新进入闭环。
 
     ins_snapshot.valid = 0u;
     const unsigned published = publish_count;
