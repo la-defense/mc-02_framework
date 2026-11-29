@@ -12,6 +12,8 @@
 
 后续已经接进三轴路径：大 yaw、小 yaw 继续用 DJI 角度环，pitch 走 `gimbal_pitch.c` 的 DM 闭环，两轴构型保留原来的 DJI pitch 路径。车型配置把 pitch 改成 CAN2、`tx_id=0x01`、`rx_id=0x11`、`OPEN_LOOP`，构建驱动列表加入 `dm`，DM 源码进入可移植框架清单。台架上用达妙助手把 CAN ID 设为 `0x01`、Master ID 设为 `0x11`，模式选 MIT。受限云台命令入口还没接，所以现在还不能只靠手柄单独点动云台。
 
+方向不能靠猜。IMU 的 pitch 正负取决于安装朝向，同一份代码换一个安装面就会反；所以配置里加了 `pitch_sign` 和 `directions_confirmed`，现场手推抬头读出符号、填进去并确认后，pitch 闭环才允许出力。物理限位按实测改成抬头 10°、低头 25°，配置里的上下限也用物理抬头为正表示。达妙“正力矩抬头”同样要用小力矩复核，不能只信铭牌。
+
 ## 相关材料
 
 - [云台应用](../../application/gimbal/gimbal.c)

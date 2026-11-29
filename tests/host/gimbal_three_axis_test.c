@@ -116,6 +116,9 @@ static Gimbal_Config_s gimbal_configuration = {
         .speed_pid = {.Kp = 2.0f, .DtMin_s = 0.0001f, .DtMax_s = 0.05f, .MaxOut = 2.0f},
         .feedback_max_age_ms = 20u,
     },
+    .yaw_sign = 1,
+    .pitch_sign = 1,
+    .directions_confirmed = 1u,
 };
 const Gimbal_Config_s *GimbalConfigFeed(void) { return &gimbal_configuration; }
 

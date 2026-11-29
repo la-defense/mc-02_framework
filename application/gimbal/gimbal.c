@@ -152,16 +152,20 @@ static void DrivePitch(uint32_t now_ms)
 {
     INS_Control_Snapshot_s ins;
     if (dm_pitch_motor == NULL || !gimbal_config->pitch_control.torque_limit ||
+        !gimbal_config->directions_confirmed ||
+        (gimbal_config->pitch_sign != 1 && gimbal_config->pitch_sign != -1) ||
         !INSGetControlSnapshot(&ins) || ins.sequence == 0u || !ins.valid ||
         (uint32_t)(now_ms - ins.timestamp_ms) > GIMBAL_INS_MAX_AGE_MS)
     {
         StopPitch();
         return;
     }
-    GimbalPitchSetTargetDeg(ClampPitchDeg(gimbal_cmd_recv.pitch)); // 目标先按配置限位钳位。
+    const float pitch_meas = gimbal_config->pitch_sign * ins.pitch_rad; // 换算成物理抬头为正。
+    const float rate_meas = gimbal_config->pitch_sign * ins.gyro_rad_s[X];
+    GimbalPitchSetTargetDeg(ClampPitchDeg(gimbal_config->pitch_sign * gimbal_cmd_recv.pitch)); // 命令从 IMU 系换到物理系。
     GimbalPitchSetEnabled(1u);
     (void)DMMotorEnable(dm_pitch_motor); // 已使能时重复请求不重新发命令。
-    const float torque = GimbalPitchUpdate(ins.pitch_rad, ins.gyro_rad_s[X], ins.timestamp_ms, now_ms);
+    const float torque = GimbalPitchUpdate(pitch_meas, rate_meas, ins.timestamp_ms, now_ms);
     (void)DMMotorSetRef(dm_pitch_motor, torque); // 力矩为 0 时也显式下发，避免沿用旧参考。
 }
 

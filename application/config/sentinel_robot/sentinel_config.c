@@ -266,8 +266,8 @@ const Robot_Config_s *SentinelConfigInit(void)
             .gimbal_offset = {
                 .mini_yaw_offset = -36.0f,
                 .yaw_offset = 118,
-                .pitch_min_angle = -25.0f,
-                .pitch_max_angle = 25.0f,
+                .pitch_min_angle = -25.0f, // 物理下限：低头 25 度。
+                .pitch_max_angle = 10.0f, // 物理上限：抬头 10 度。
             },
 
             .yaw_motor_config = {
@@ -391,7 +391,10 @@ const Robot_Config_s *SentinelConfigInit(void)
                     .MaxOut = 2.0f, // 与 torque_limit 一致，防止速度环单独抬高上限。
                 },
                 .feedback_max_age_ms = 20u,
-            }
+            },
+            .yaw_sign = 1, // 待实测：物理左转对应 IMU yaw 增大时保持 +1。
+            .pitch_sign = 1, // 待实测：抬头对应 IMU pitch 增大时保持 +1。
+            .directions_confirmed = 0u, // 现场实测方向前，pitch 闭环不使能。
         },
 
         // 发射参数含电机编号与传动比例；ShootTask() 按拨弹盘输出轴计算每发角度，单位为rad。

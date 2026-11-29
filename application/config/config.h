@@ -107,6 +107,9 @@ typedef struct
     Motor_Init_Config_s mini_yaw_motor_config;
     Motor_Init_Config_s pitch_motor_config;
     Gimbal_Pitch_Control_s pitch_control; ///< pitch 外部 IMU 闭环参数。
+    int8_t yaw_sign;              ///< 物理左转对应 IMU yaw 增大为 +1，否则 -1。
+    int8_t pitch_sign;            ///< 物理抬头对应 IMU pitch 增大为 +1，否则 -1。
+    uint8_t directions_confirmed; ///< 现场实测方向后才置 1；为 0 时闭环不使能。
 } Gimbal_Config_s;
 
 typedef struct

@@ -40,6 +40,9 @@ typedef struct
     Motor_Init_Config_s mini_yaw_motor_config;
     Motor_Init_Config_s pitch_motor_config;
     Gimbal_Pitch_Control_s pitch_control;
+    int8_t yaw_sign;
+    int8_t pitch_sign;
+    uint8_t directions_confirmed;
 } Gimbal_Config_s;
 
 const Gimbal_Config_s *GimbalConfigFeed(void);
