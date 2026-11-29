@@ -87,6 +87,24 @@ static void CheckZeroDirectionRejected(void)
     TEST_CHECK(estimator.ready == 0u);
 }
 
+/* 质量与阻力模型：质量已实测，其余系数允许是占位值，但必须通过有效性检查。 */
+static void CheckMassModel(void)
+{
+    const ChassisMassModelConfig_s *model = SentinelChassisMassModel();
+    TEST_CHECK(model != NULL);
+    TEST_CHECK(ChassisMassModelValid(model) == 1u);
+    TEST_CHECK(fabsf(model->mass_kg - 14.3f) < 1e-5f);
+    /* 0.6 m/s 匀速：只算滚动阻力。 */
+    const float rolling = model->rolling_resistance * model->mass_kg * model->gravity_m_s2 * 0.6f /
+                          model->drivetrain_efficiency;
+    TEST_CHECK(fabsf(ChassisMassModelPowerW(model, 0.6f, 0.0f) - rolling) < 1e-3f);
+    /* 同样速度下叠加 1.5 m/s² 加速，功率应增加。 */
+    TEST_CHECK(ChassisMassModelPowerW(model, 0.6f, 1.5f) > ChassisMassModelPowerW(model, 0.6f, 0.0f));
+    /* 静止时模型不限制加速度。 */
+    TEST_CHECK(ChassisMassModelAccelLimit(model, 0.0f, 90.0f) > 1e5f);
+    TEST_CHECK(ChassisMassModelAccelLimit(model, 0.6f, 90.0f) > 0.0f);
+}
+
 /* 限值都来自约定值，且自转不超过最大角速度。 */
 static void CheckMotionLimits(void)
 {
@@ -130,6 +148,7 @@ int main(void)
 {
     CheckWheelPositions();
     CheckMotionLimits();
+    CheckMassModel(); // 质量与阻力模型参数、功率和加速度上限。
     CheckManualMap();
     CheckDirectionPrepared(); // 推车实测后：几何准备成功且符号与实测一致。
     CheckZeroDirectionRejected(); // 方向清零时仍必须拒绝。

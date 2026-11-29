@@ -56,6 +56,15 @@ static const ChassisMotionLimits_s sentinel_motion_limits = {
     },
 };
 
+/* 质量与阻力模型：质量已实测，阻力、风阻和效率是待落地辨识的占位值。 */
+static const ChassisMassModelConfig_s sentinel_mass_model = {
+    .mass_kg = SENTINEL_CHASSIS_MASS_KG,
+    .rolling_resistance = SENTINEL_CHASSIS_ROLLING_RESISTANCE,
+    .drag_area_m2 = SENTINEL_CHASSIS_DRAG_AREA_M2,
+    .drivetrain_efficiency = SENTINEL_CHASSIS_DRIVETRAIN_EFFICIENCY,
+    .gravity_m_s2 = 9.81f,
+};
+
 /* 各轴映射：input_limit 为来源原始量程，gain 为带符号比例，output_limit 为 SI 上限。 */
 static const StdCmdRemoteMap_t sentinel_manual_map = {
     .remote_map = {
@@ -132,6 +141,11 @@ const OmniGeometry_t *SentinelChassisGeometry(void)
 const ChassisMotionLimits_s *SentinelChassisMotionLimits(void)
 {
     return &sentinel_motion_limits;
+}
+
+const ChassisMassModelConfig_s *SentinelChassisMassModel(void)
+{
+    return &sentinel_mass_model;
 }
 
 const StdCmdRemoteMap_t *SentinelManualInputMap(void)

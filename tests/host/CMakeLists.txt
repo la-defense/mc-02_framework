@@ -2088,13 +2088,16 @@ add_test(NAME production_commissioning_chassis_rate_wrap COMMAND commissioning_c
 # 实测底盘配置：核对几何、限值与人工映射的取值，并要求未确认方向时拒绝准备几何。
 add_executable(sentinel_chassis_config_test sentinel_chassis_config_test.c
   ../../application/config/sentinel_robot/sentinel_chassis_config.c # 生产配置的唯一来源。
+  ../../application/chassis/chassis_motion.c # 质量模型的纯函数实现。
   ../../application/chassis/chassis_kinematics.c ../../application/chassis/omni.c # 使用真实的全向轮准备。
+  ../../application/chassis/mecanum.c # 运动层同时引用麦轮准备接口。
   ../../modules/standard_cmd/std_cmd.c ../../modules/standard_cmd/std_cmd_remote.c) # 复用人工来源适配检查。
 target_include_directories(sentinel_chassis_config_test PRIVATE . ../../application
   ../../application/config ../../application/config/sentinel_robot ../../application/chassis
-  ../../modules ../../modules/standard_cmd ../../modules/remote ../../modules/motor)
+  ../../modules ../../modules/standard_cmd ../../modules/remote ../../modules/motor
+  ../../modules/algorithm)
 target_compile_options(sentinel_chassis_config_test PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(sentinel_chassis_config_test PRIVATE m)
+target_link_libraries(sentinel_chassis_config_test PRIVATE mc02_dsp_host m)
 add_test(NAME production_sentinel_chassis_config COMMAND sentinel_chassis_config_test) # 方向未确认时几何必须拒绝。
 target_include_directories(robot_cmd_task_test BEFORE PRIVATE robot_cmd_fakes)
 target_include_directories(robot_cmd_task_test PRIVATE ../../application ../../application/cmd ../../application/config

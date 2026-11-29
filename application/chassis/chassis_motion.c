@@ -141,6 +141,42 @@ ChassisKinematicsStatus_t ChassisMotionPrepareVelocityEstimator(const ChassisMot
     return CHASSIS_KINEMATICS_UNSUPPORTED;
 }
 
+uint8_t ChassisMassModelValid(const ChassisMassModelConfig_s *config)
+{
+    return config != NULL && isfinite(config->mass_kg) && config->mass_kg > 0.0f &&
+           isfinite(config->rolling_resistance) && config->rolling_resistance >= 0.0f &&
+           isfinite(config->drag_area_m2) && config->drag_area_m2 >= 0.0f &&
+           isfinite(config->drivetrain_efficiency) && config->drivetrain_efficiency > 0.0f &&
+           config->drivetrain_efficiency <= 1.0f &&
+           isfinite(config->gravity_m_s2) && config->gravity_m_s2 > 0.0f;
+}
+
+float ChassisMassModelPowerW(const ChassisMassModelConfig_s *config, float speed_m_s, float accel_m_s2)
+{
+    if (!ChassisMassModelValid(config) || !isfinite(speed_m_s) || !isfinite(accel_m_s2) ||
+        speed_m_s <= 0.0f)
+        return 0.0f; // 静止时模型无法区分堵转与正常加速，交给电流限幅处理。
+    const float rolling_force = config->rolling_resistance * config->mass_kg * config->gravity_m_s2;
+    const float drag_force = 0.5f * 1.225f * config->drag_area_m2 * speed_m_s * speed_m_s;
+    const float total_force = config->mass_kg * accel_m_s2 + rolling_force + drag_force;
+    const float mech_power = total_force * speed_m_s;
+    return mech_power / config->drivetrain_efficiency;
+}
+
+float ChassisMassModelAccelLimit(const ChassisMassModelConfig_s *config, float speed_m_s,
+    float power_budget_w)
+{
+    if (!ChassisMassModelValid(config) || !isfinite(speed_m_s) || !isfinite(power_budget_w) ||
+        power_budget_w <= 0.0f || speed_m_s < 0.05f)
+        return 1e6f; // 低速或数据无效时不按模型限制，交给电流与功率反馈限幅。
+    const float mech_budget = power_budget_w * config->drivetrain_efficiency;
+    const float rolling_force = config->rolling_resistance * config->mass_kg * config->gravity_m_s2;
+    const float drag_force = 0.5f * 1.225f * config->drag_area_m2 * speed_m_s * speed_m_s;
+    const float loss_power = (rolling_force + drag_force) * speed_m_s;
+    const float accel = (mech_budget - loss_power) / (config->mass_kg * speed_m_s);
+    return accel > 0.0f ? accel : 0.0f;
+}
+
 uint8_t ChassisPowerLimitConfigValid(const ChassisPowerLimitConfig_s *config)
 {
     if (config == NULL || !isfinite(config->limit_w) || config->limit_w < 0.0f) return 0u;

@@ -170,4 +170,34 @@ float ChassisPowerLimitScale(const ChassisPowerLimitConfig_s *config, float powe
  */
 float ChassisPowerAverage(float previous, float power_w, float dt_s, float window_ms);
 
+/** @brief 底盘质量与阻力模型参数；只用于功率预测和加速度规划。 */
+typedef struct
+{
+    float mass_kg;                  ///< 整车质量（含电池），单位 kg。
+    float rolling_resistance;       ///< 滚动阻力系数，无量纲。
+    float drag_area_m2;             ///< 风阻系数乘迎风面积 Cd·A，单位 m²；低速可置 0。
+    float drivetrain_efficiency;    ///< 传动与电驱效率，范围 (0, 1]。
+    float gravity_m_s2;             ///< 重力加速度，单位 m/s²。
+} ChassisMassModelConfig_s;
+
+/** @brief 校验质量模型参数；质量、效率和重力必须为正，阻力系数不得为负。 */
+uint8_t ChassisMassModelValid(const ChassisMassModelConfig_s *config);
+
+/** @brief 按质量模型估算匀速/加速时的机械功率需求（折算到电侧）。
+ * @param[in] config 质量模型参数。
+ * @param[in] speed_m_s 车速，单位 m/s；非正时返回 0。
+ * @param[in] accel_m_s2 纵向加速度，单位 m/s²。
+ * @return 估算电功率，单位 W；参数无效时返回 0。
+ */
+float ChassisMassModelPowerW(const ChassisMassModelConfig_s *config, float speed_m_s, float accel_m_s2);
+
+/** @brief 在给定功率预算下，按质量模型允许的最大加速度。
+ * @param[in] config 质量模型参数。
+ * @param[in] speed_m_s 当前车速，单位 m/s。
+ * @param[in] power_budget_w 电功率预算，单位 W。
+ * @return 加速度上限，单位 m/s²；低速或无效参数时返回一个很大的值，表示不由模型限制。
+ */
+float ChassisMassModelAccelLimit(const ChassisMassModelConfig_s *config, float speed_m_s,
+    float power_budget_w);
+
 #endif

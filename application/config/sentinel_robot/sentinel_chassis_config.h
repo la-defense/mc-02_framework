@@ -34,6 +34,13 @@
 #define SENTINEL_CHASSIS_BUS_VOLTAGE_FALLBACK_V 24.0f
 #define SENTINEL_CHASSIS_POWER_SCALE_MIN 0.2f
 
+/* 质量与阻力模型：14.3 kg 为 2026-11-29 实测，后续加设备或弹丸需更新。
+ * 阻力系数和风阻面积为待落地辨识的占位值；效率是电驱到机械的估算。 */
+#define SENTINEL_CHASSIS_MASS_KG 14.3f
+#define SENTINEL_CHASSIS_ROLLING_RESISTANCE 0.02f
+#define SENTINEL_CHASSIS_DRAG_AREA_M2 0.0f
+#define SENTINEL_CHASSIS_DRIVETRAIN_EFFICIENCY 0.8f
+
 /* 人工运动的变化率与最大间隔；起步与停车是否足够平顺仍待实测。 */
 #define SENTINEL_MANUAL_MAX_DT_MS 20u
 #define SENTINEL_MANUAL_LINEAR_ACCEL_M_S2 1.5f
@@ -59,6 +66,9 @@ const OmniGeometry_t *SentinelChassisGeometry(void);
 
 /** @brief 底盘转速与电机轴转速上限。 */
 const ChassisMotionLimits_s *SentinelChassisMotionLimits(void);
+
+/** @brief 质量与阻力模型；质量取 2026-11-29 实测 14.3 kg，阻力系数待落地辨识。 */
+const ChassisMassModelConfig_s *SentinelChassisMassModel(void);
 
 /** @brief 摇杆与键盘到各运动通道的映射。 */
 const StdCmdRemoteMap_t *SentinelManualInputMap(void);
