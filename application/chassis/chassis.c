@@ -281,8 +281,12 @@ uint8_t ChassisReleaseStartupDevices(void)
 
 static float chassis_power_scale = 1.0f; // 上一轮功率缩放，停止时恢复为 1。
 static uint32_t chassis_power_last_ms; // 上一轮功率采样时刻，0 表示尚未采样。
+volatile float chassis_diag_power_w; // 最近一次瞬时功率估计，单位 W。
+volatile float chassis_diag_power_avg_100ms_w; // 一阶低通近似的 100 ms 平均功率，单位 W。
+volatile float chassis_diag_power_peak_100ms_w; // 本次运行以来平均功率的最大值，单位 W。
+volatile float chassis_diag_power_scale; // 最近一次功率缩放系数，1 表示未限幅。
 
-// 用四轮电流反馈和母线电压估算底盘功率；任一电机数据不可用时返回负值。
+// 用四轮电流反馈的绝对值和与母线电压估算底盘功率；任一路数据不可用时返回负值。
 static float ChassisMeasuredPowerW(const ChassisMotionLimits_s *limits)
 {
     DJIMotorInstance *const motors[] = {motor_lf, motor_rf, motor_lb, motor_rb};
@@ -309,14 +313,19 @@ static void ChassisApplyPowerLimit(const ChassisMotionLimits_s *limits, ChassisM
     if (limits == NULL || output == NULL || output->valid == 0u || limits->power.limit_w <= 0.0f)
         return;
     const float measured_power_w = ChassisMeasuredPowerW(limits);
-    const float budget_w = limits->power.limit_w - limits->power.margin_w;
-    const float usable_power_w = isfinite(measured_power_w) && measured_power_w >= 0.0f
-        ? measured_power_w : (budget_w > 0.0f ? budget_w : limits->power.limit_w);
+    const float usable_power_w = isfinite(measured_power_w) && measured_power_w > 0.0f
+        ? measured_power_w : 0.0f; // 回馈或无效数据按 0 处理，不用负功率抬高限幅。
     const uint32_t previous_ms = chassis_power_last_ms;
     chassis_power_last_ms = now_ms;
     const float dt_s = previous_ms == 0u ? 0.0f : (float)(uint32_t)(now_ms - previous_ms) * 0.001f;
     chassis_power_scale = ChassisPowerLimitScale(&limits->power, usable_power_w,
                                                  chassis_power_scale, dt_s);
+    chassis_diag_power_w = usable_power_w; // 诊断只读：瞬时功率估计。
+    chassis_diag_power_avg_100ms_w = ChassisPowerAverage(chassis_diag_power_avg_100ms_w,
+                                                         usable_power_w, dt_s, 100.0f); // 10 Hz 结算前的平均近似。
+    if (chassis_diag_power_avg_100ms_w > chassis_diag_power_peak_100ms_w)
+        chassis_diag_power_peak_100ms_w = chassis_diag_power_avg_100ms_w; // 保留本次运行的平均峰值。
+    chassis_diag_power_scale = chassis_power_scale;
     for (unsigned index = 0u; index < 4u; ++index)
         output->motor_speed_deg_s[index] *= chassis_power_scale;
     output->wz_deg_s *= chassis_power_scale;
@@ -327,6 +336,10 @@ void ChassisStopAndClear(void)
     PlatformTaskCriticalEnter(); // 防止派发任务在部分轮位停用时读取另一部分旧目标。
     chassis_power_scale = 1.0f; // 停机后下一轮从无缩放开始，避免沿用旧限幅。
     chassis_power_last_ms = 0u;
+    chassis_diag_power_w = 0.0f; // 诊断峰值按一次运行复位。
+    chassis_diag_power_avg_100ms_w = 0.0f;
+    chassis_diag_power_peak_100ms_w = 0.0f;
+    chassis_diag_power_scale = 1.0f;
     DJIMotorStop(motor_lf);
     DJIMotorStop(motor_rf);
     DJIMotorStop(motor_lb);

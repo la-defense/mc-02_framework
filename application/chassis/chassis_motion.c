@@ -167,13 +167,23 @@ float ChassisPowerLimitScale(const ChassisPowerLimitConfig_s *config, float powe
         target = budget_w / power_w; // 超出预算时按比例缩小轮速目标。
         if (target < config->min_scale) target = config->min_scale;
     }
-    if (target < previous_scale) return target; // 超功率时立即收紧，不等滤波。
-    const float tau_s = config->filter_ms * 0.001f; // 低于预算时按一阶时间常数缓慢恢复。
+    const float tau_s = config->filter_ms * 0.001f; // 缩放变化按时间常数平滑，避免目标突变带来制动电流。
     const float alpha = dt_s / (tau_s + dt_s); // 离散步长对应的权重。
     const float next = previous_scale + (target - previous_scale) * alpha;
     if (!isfinite(next)) return previous_scale;
     if (next < config->min_scale) return config->min_scale;
     return next > 1.0f ? 1.0f : next;
+}
+
+float ChassisPowerAverage(float previous, float power_w, float dt_s, float window_ms)
+{
+    if (!isfinite(previous) || previous < 0.0f) previous = 0.0f;
+    if (!isfinite(power_w) || power_w < 0.0f || !isfinite(dt_s) || dt_s <= 0.0f ||
+        !isfinite(window_ms) || window_ms <= 0.0f)
+        return previous; // 数据无效时保留上一轮，不凭空抬高或压低。
+    const float alpha = dt_s / (window_ms * 0.001f + dt_s); // 一阶低通近似窗口平均。
+    const float next = previous + (power_w - previous) * alpha;
+    return isfinite(next) ? next : previous;
 }
 
 float ChassisMotionRotorToOutputScale(const ChassisMotionPrepared_s *prepared)

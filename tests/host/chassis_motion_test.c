@@ -91,12 +91,19 @@ static int test_power_limit_scale(void)
     config.min_scale = 0.2f;
 
     CHECK(ChassisPowerLimitScale(&config, 50.0f, 0.5f, 0.01f) > 0.5f); // 低于预算时向 1 恢复。
-    CHECK(near(ChassisPowerLimitScale(&config, 180.0f, 1.0f, 0.1f), 0.5f, 1e-5f)); // 超预算立即收紧到 0.5。
+    CHECK(near(ChassisPowerLimitScale(&config, 180.0f, 1.0f, 0.1f), 0.75f, 1e-5f)); // 90/180=0.5，100 ms 滤波一半。
     CHECK(ChassisPowerLimitScale(&config, 180.0f, 0.7f, 0.0f) == 0.7f); // 非法间隔保留上一轮。
     float floor_scale = 1.0f;
     for (unsigned i = 0u; i < 100u; ++i)
         floor_scale = ChassisPowerLimitScale(&config, 1000.0f, floor_scale, 0.05f);
     CHECK(near(floor_scale, 0.2f, 1e-3f)); // 长时间超限收敛到最小缩放。
+
+    /* 100 ms 平均功率：阶跃后按窗口时间常数上升，输入无效时保持。 */
+    float average = 0.0f;
+    for (unsigned i = 0u; i < 20u; ++i)
+        average = ChassisPowerAverage(average, 100.0f, 0.005f, 100.0f);
+    CHECK(average > 50.0f && average < 100.0f); // 100 ms 后接近阶跃值但未完全到达。
+    CHECK(ChassisPowerAverage(average, 999.0f, 0.0f, 100.0f) == average); // 非法间隔保留上一轮。
     return 0;
 }
 

@@ -161,4 +161,13 @@ uint8_t ChassisPowerLimitConfigValid(const ChassisPowerLimitConfig_s *config);
 float ChassisPowerLimitScale(const ChassisPowerLimitConfig_s *config, float power_w,
     float previous_scale, float dt_s);
 
+/** @brief 用一阶低通近似窗口平均功率，供 10 Hz 结算前的诊断使用。
+ * @param[in] previous 上一轮平均值，单位 W。
+ * @param[in] power_w 本次瞬时功率，单位 W。
+ * @param[in] dt_s 距上一轮的秒数。
+ * @param[in] window_ms 期望平均窗口，单位 ms。
+ * @return 新的平均值；输入无效时保留上一轮。
+ */
+float ChassisPowerAverage(float previous, float power_w, float dt_s, float window_ms);
+
 #endif
