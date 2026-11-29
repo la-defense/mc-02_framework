@@ -368,7 +368,7 @@ const Robot_Config_s *SentinelConfigInit(void)
                 .motor_type = DM4310,
             },
             .pitch_control = {
-                .torque_limit = 2.0f, // 协议力矩上限，先保守；量纲确认后再调。
+                .torque_limit = 2.0f, // 恢复已提交的初始上限；方向复核后再按现场表现调节。
                 .gravity_gain = 0.0f, // 前馈增益待台架标定。
                 .gravity_offset = 0.0f,
                 .angle_pid = {

@@ -449,6 +449,14 @@ int main(int argc, char **argv)
     CheckTracking(10.0f, -60.0f); // 低于下限，钳到 -25 度。
     CheckTracking(-90.0f, 90.0f); // 高于上限，钳到 25 度。
     CheckTracking(0.0f, 10.0f); // 范围内保持原值。
+    CheckTracking(0.0f, 10.0f);
+    TEST_CHECK(dm_pitch_ref > 0.0f); // 实测：DM 正位置对应抬头，低于目标时必须给正力矩。
+    ins_snapshot.pitch_rad = 0.0f;
+    ins_snapshot.gyro_rad_s[X] = 0.0f;
+    CheckTracking(0.0f, -10.0f);
+    TEST_CHECK(dm_pitch_ref < 0.0f); // 高于目标时给负力矩，不能因 IMU 安装反向再反转一次。
+    ins_snapshot.pitch_rad = -0.5f;
+    ins_snapshot.gyro_rad_s[X] = 1.25f;
 
     incoming_command = (Gimbal_Ctrl_Cmd_s){
         .yaw = 0.0f, .pitch = NAN, .gimbal_mode = GIMBAL_GYRO_MODE};

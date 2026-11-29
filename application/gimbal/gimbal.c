@@ -231,7 +231,7 @@ static void DrivePitch(uint32_t now_ms)
     GimbalPitchSetTargetDeg(ClampPitchDeg(gimbal_config->pitch_sign * gimbal_cmd_recv.pitch)); // 命令从 IMU 系换到物理系。
     GimbalPitchSetEnabled(1u);
     const float torque = GimbalPitchUpdate(pitch_meas, rate_meas, ins.timestamp_ms, now_ms);
-    (void)DMMotorSetRef(dm_pitch_motor, torque); // 力矩为 0 时也显式下发，避免沿用旧参考。
+    (void)DMMotorSetRef(dm_pitch_motor, torque); // 手推实测 DM 正位置对应抬头；物理力矩同向，不再随 IMU 反转。
 }
 
 /* GYRO 与 FREE 目前都按外部姿态跟踪：使能 yaw 并下发本次目标，pitch 走 DM 闭环。 */
