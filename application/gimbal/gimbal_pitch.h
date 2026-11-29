@@ -1,0 +1,45 @@
+/** @file gimbal_pitch.h
+ * @brief 达妙 pitch 轴的外部 IMU 角度闭环：目标角、角速度反馈和力矩输出。
+ * @note 只在云台任务上下文调用；输出仍为 DM 协议力矩量，物理量纲待标定。
+ */
+#ifndef GIMBAL_PITCH_H
+#define GIMBAL_PITCH_H
+
+#include <stdint.h>
+#include "controller.h"
+
+/** @brief pitch 闭环参数；角度单位度，力矩为 DM 协议量。 */
+typedef struct
+{
+    float min_deg;                 ///< 目标下限，单位度。
+    float max_deg;                 ///< 目标上限，单位度。
+    float torque_limit;            ///< 输出力矩绝对值上限，DM 协议量。
+    float gravity_gain;            ///< 重力前馈增益，按 sin(pitch) 缩放，单位协议量。
+    float gravity_offset;          ///< 重力前馈常值偏置，单位协议量。
+    PID_Init_Config_s angle_pid;   ///< 角度环，输入 rad，输出 rad/s。
+    PID_Init_Config_s speed_pid;   ///< 角速度环，输入 rad/s，输出协议力矩。
+    uint32_t feedback_max_age_ms;  ///< IMU 样本允许的最大年龄，单位 ms。
+} GimbalPitchConfig_s;
+
+/** @brief 初始化 pitch 闭环；配置非法或 PID 初始化失败时返回 0。 */
+uint8_t GimbalPitchInit(const GimbalPitchConfig_s *config);
+
+/** @brief 设置目标角，内部按配置上下限钳位；非有限值被忽略。 */
+void GimbalPitchSetTargetDeg(float target_deg);
+
+/** @brief 使能或停止 pitch 输出；停止时清零 PID 历史。 */
+void GimbalPitchSetEnabled(uint8_t enabled);
+
+/** @brief 用一帧 IMU 反馈计算力矩。
+ * @param[in] pitch_rad IMU pitch 角，单位 rad。
+ * @param[in] rate_rad_s IMU pitch 角速度，单位 rad/s。
+ * @param[in] sample_ms IMU 样本时刻，单位 ms。
+ * @param[in] now_ms 当前时刻，单位 ms。
+ * @return 本帧协议力矩；未使能、数据失效或样本过期时返回 0。
+ */
+float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, uint32_t now_ms);
+
+/** @brief 停止输出并清除历史，不改变目标角。 */
+void GimbalPitchStop(void);
+
+#endif /* GIMBAL_PITCH_H */

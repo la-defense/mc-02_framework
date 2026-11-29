@@ -2185,6 +2185,13 @@ target_include_directories(gimbal_three_axis_test PRIVATE . ../../application ..
 target_compile_definitions(gimbal_three_axis_test PRIVATE MC02_PROFILE_BENCH_SAFE=1 ONE_BOARD=1) # 与单板云台路径一致。
 target_compile_options(gimbal_three_axis_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(gimbal_three_axis_test PRIVATE m)
+# pitch 外部 IMU 闭环：目标钳位、输出方向、限幅与失效停止。
+add_executable(gimbal_pitch_test gimbal_pitch_test.c
+  ../../application/gimbal/gimbal_pitch.c ../../modules/algorithm/controller.c)
+target_include_directories(gimbal_pitch_test PRIVATE . ../../application/gimbal ../../modules/algorithm)
+target_compile_options(gimbal_pitch_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+target_link_libraries(gimbal_pitch_test PRIVATE m)
+add_test(NAME production_gimbal_pitch_loop COMMAND gimbal_pitch_test)
 add_test(NAME production_gimbal_three_axis COMMAND gimbal_three_axis_test)
 foreach(scenario IN ITEMS 1 2 3 4)
   add_test(NAME production_gimbal_three_axis_startup_${scenario} COMMAND gimbal_three_axis_test ${scenario}) # 注入登记失败和非法限位。

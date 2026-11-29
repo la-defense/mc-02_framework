@@ -83,6 +83,17 @@ typedef struct
     DMMotorCalculationStatus_t calculation_status; /**< 最近一轮力矩计算结果。 */
 } DMMotorState_t;
 
+/** @brief 最近一帧反馈的只读测量值；位置、速度、力矩仍为协议量纲。 */
+typedef struct
+{
+    float position; /**< 协议位置量，范围约 −12.5～12.5。 */
+    float velocity; /**< 协议速度量，范围约 −45～45。 */
+    float torque; /**< 协议力矩量，范围约 −18～18；量纲未标定。 */
+    float mos_temperature; /**< MOS 温度，单位摄氏度。 */
+    float rotor_temperature; /**< 转子温度，单位摄氏度。 */
+    uint32_t update_ms; /**< 最近一帧的接收时刻，单位 ms；0 表示尚未收到。 */
+} DMMotorMeasure_t;
+
 /**
  * @brief 注册 DM 电机并准备 CAN 与 Daemon 资源。
  * @param[in] config 初始化配置；标准 CAN 收发 ID 必须在0～0x7FF，同总线发送 ID 或接收 ID 不可重复，
@@ -154,5 +165,13 @@ DMMotorStatus_t DMMotorControlInit(void);
  * @note 查询不推进命令、不发送报文，也不修改实例。
  */
 DMMotorStatus_t DMMotorGetState(const DMMotorInstance *motor, DMMotorState_t *state);
+
+/**
+ * @brief 复制最近一帧反馈的测量值。
+ * @param[in] motor 已注册实例。
+ * @param[out] measure 输出结构；失败时原内容保持不变。
+ * @return 成功返回 OK；空参数或未注册实例返回对应错误。
+ */
+DMMotorStatus_t DMMotorGetMeasure(const DMMotorInstance *motor, DMMotorMeasure_t *measure);
 
 #endif /* MC02_DMMOTOR_H */

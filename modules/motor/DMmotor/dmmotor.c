@@ -22,6 +22,7 @@ typedef struct
     float torque;
     float mos_temperature;
     float rotor_temperature;
+    uint32_t update_ms;
 } DM_Motor_Measure_t;
 
 struct DMMotorInstance
@@ -99,6 +100,7 @@ static void DMMotorDecode(CANInstance *can_instance)
     motor->measure.torque = ((float)torque * (DM_T_MAX - DM_T_MIN) / 4095.0f) + DM_T_MIN;
     motor->measure.mos_temperature = (float)data[6];
     motor->measure.rotor_temperature = (float)data[7];
+    motor->measure.update_ms = can_instance->rx_timestamp_ms; // 记录反馈接收时刻，供上层判断新鲜度。
     (void)DaemonReportAt(motor->daemon, can_instance->rx_timestamp_ms,
         DAEMON_REPORT_TRANSPORT_VALID | DAEMON_REPORT_DATA_PRESENT | DAEMON_REPORT_DATA_VALID);
 }
@@ -602,5 +604,25 @@ DMMotorStatus_t DMMotorGetState(const DMMotorInstance *motor, DMMotorState_t *st
     candidate.calculation_status = motor->calculation_status;
     taskEXIT_CRITICAL();
     *state = candidate;
+    return DMMOTOR_STATUS_OK;
+}
+
+DMMotorStatus_t DMMotorGetMeasure(const DMMotorInstance *motor, DMMotorMeasure_t *measure)
+{
+    if (motor == NULL || measure == NULL)
+        return DMMOTOR_STATUS_INVALID_PARAMETER;
+    if (!DMMotorIsRegistered(motor))
+        return DMMOTOR_STATUS_NOT_REGISTERED;
+
+    DMMotorMeasure_t candidate;
+    taskENTER_CRITICAL();
+    candidate.position = motor->measure.position;
+    candidate.velocity = motor->measure.velocity;
+    candidate.torque = motor->measure.torque;
+    candidate.mos_temperature = motor->measure.mos_temperature;
+    candidate.rotor_temperature = motor->measure.rotor_temperature;
+    candidate.update_ms = motor->measure.update_ms;
+    taskEXIT_CRITICAL();
+    *measure = candidate;
     return DMMOTOR_STATUS_OK;
 }
