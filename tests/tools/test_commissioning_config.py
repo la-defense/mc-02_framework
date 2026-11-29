@@ -48,8 +48,6 @@ class CommissioningConfigTest(unittest.TestCase):
                 (["-DMC02_COMMISSIONING_TARGET=chassis", "-DMC02_BENCH_RC_DIAGNOSTICS=OFF",
                   "-DMC02_VEHICLE_COMMISSIONING_CHASSIS_CONFIRMED=TRUE",
                   "-DMC02_VEHICLE_MANUAL_INPUT_CONFIRMED=TRUE"], missing_chassis_confirmations),
-                (["-DMC02_COMMISSIONING_TARGET=gimbal"], ("Commissioning gimbal still needs",)),
-                (["-DMC02_COMMISSIONING_TARGET=both"], ("Commissioning gimbal still needs",)),
                 (["-DMC02_COMMISSIONING_TARGET=invalid"], ("Commissioning target is invalid",)),
                 (["-DMC02_COMMISSIONING_TARGET=observe", "-DMC02_ENABLE_HEATER=ON"], ("IMU",)),
                 (["-DMC02_COMMISSIONING_TARGET=observe", "-DMC02_ENABLE_HEATER=OFF",

@@ -182,23 +182,53 @@ static uint8_t ChassisConfigIsValid(const Chassis_Config_s *chassis)
 #endif
 
 #if MC02_FEATURE_GIMBAL
-// 校验当前两轴云台的角度范围、电机能力和 CAN 节点唯一性。
+/* 三轴 pitch 使用达妙力矩接口：只校验注册所需字段和闭环参数。 */
+static uint8_t DmPitchConfigValid(const Gimbal_Config_s *gimbal)
+{
+    const Motor_Init_Config_s *pitch = &gimbal->pitch_motor_config;
+    return pitch->motor_type == DM4310 &&
+           pitch->can_init_config.tx_id <= 0x7ffu && pitch->can_init_config.rx_id <= 0x7ffu &&
+           pitch->controller_setting_init_config.outer_loop_type == OPEN_LOOP &&
+           pitch->controller_setting_init_config.close_loop_type == OPEN_LOOP &&
+           pitch->controller_setting_init_config.feedforward_flag == FEEDFORWARD_NONE &&
+           isfinite(gimbal->pitch_control.torque_limit) && gimbal->pitch_control.torque_limit > 0.0f &&
+           isfinite(gimbal->pitch_control.gravity_gain) &&
+           isfinite(gimbal->pitch_control.gravity_offset) &&
+           gimbal->pitch_control.feedback_max_age_ms > 0u &&
+           PIDCheckConfig(&gimbal->pitch_control.angle_pid) == PID_OK &&
+           PIDCheckConfig(&gimbal->pitch_control.speed_pid) == PID_OK;
+}
+
+// 校验云台限位、电机能力和 CAN 节点唯一性；两轴保留 DJI，三轴 pitch 用达妙。
 static uint8_t GimbalConfigIsValid(const Gimbal_Config_s *gimbal)
 {
-    if (gimbal->gimbal_type != SINGLE_GIMBAL ||
-        !isfinite(gimbal->gimbal_offset.yaw_offset) ||
+    if (!isfinite(gimbal->gimbal_offset.yaw_offset) ||
         gimbal->gimbal_offset.yaw_offset < 0.0f ||
         gimbal->gimbal_offset.yaw_offset >= 360.0f ||
         !isfinite(gimbal->gimbal_offset.pitch_min_angle) ||
         !isfinite(gimbal->gimbal_offset.pitch_max_angle) ||
         gimbal->gimbal_offset.pitch_min_angle >= gimbal->gimbal_offset.pitch_max_angle ||
-        !IsSupportedDJIMotor(&gimbal->yaw_motor_config, 1u) ||
-        !IsSupportedDJIMotor(&gimbal->pitch_motor_config, 1u))
+        !IsSupportedDJIMotor(&gimbal->yaw_motor_config, 1u))
+        return 0u;
+    if (gimbal->gimbal_type == SINGLE_GIMBAL)
+        return IsSupportedDJIMotor(&gimbal->pitch_motor_config, 1u);
+    if (gimbal->gimbal_type != MINI_GIMBAL ||
+        !IsSupportedDJIMotor(&gimbal->mini_yaw_motor_config, 1u) ||
+        !DmPitchConfigValid(gimbal) ||
+        gimbal->directions_confirmed == 0u ||
+        (gimbal->mini_yaw_sign != 1 && gimbal->mini_yaw_sign != -1) ||
+        (gimbal->big_yaw_sign != 1 && gimbal->big_yaw_sign != -1) ||
+        (gimbal->pitch_sign != 1 && gimbal->pitch_sign != -1) ||
+        !isfinite(gimbal->mini_yaw_center_deg) ||
+        !isfinite(gimbal->big_follow_max_dps) || gimbal->big_follow_max_dps <= 0.0f ||
+        !isfinite(gimbal->big_follow_start_deg) || gimbal->big_follow_start_deg < 0.0f ||
+        !isfinite(gimbal->big_follow_stop_deg) || gimbal->big_follow_stop_deg < 0.0f ||
+        gimbal->big_follow_stop_deg > gimbal->big_follow_start_deg)
         return 0u;
     if (gimbal->yaw_motor_config.can_init_config.can_bus ==
-            gimbal->pitch_motor_config.can_init_config.can_bus &&
+            gimbal->mini_yaw_motor_config.can_init_config.can_bus &&
         gimbal->yaw_motor_config.can_init_config.tx_id ==
-            gimbal->pitch_motor_config.can_init_config.tx_id)
+            gimbal->mini_yaw_motor_config.can_init_config.tx_id)
         return 0u;
     return 1u;
 }

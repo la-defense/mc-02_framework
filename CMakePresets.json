@@ -115,6 +115,19 @@
       }
     },
     {
+      "name": "commission-gimbal-debug",
+      "displayName": "MC-02 commissioning/gimbal Debug (受限云台，仅现场确认参数后本地使用)",
+      "inherits": "arm-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "MC02_PROFILE": "commissioning",
+        "MC02_COMMISSIONING_TARGET": "gimbal",
+        "MC02_BOARD_ROLE": "single",
+        "MC02_VISION_TRANSPORT": "usb",
+        "MC02_ENABLE_LCD": "OFF"
+      }
+    },
+    {
       "name": "commission-chassis-debug",
       "displayName": "MC-02 commissioning/chassis Debug (受限底盘，仅现场确认参数后本地使用)",
       "inherits": "arm-base",
@@ -253,6 +266,7 @@
     {"name": "rcdiag-rel", "configurePreset": "rcdiag-rel", "jobs": 4},
     {"name": "commission-observe-rcdiag-debug", "configurePreset": "commission-observe-rcdiag-debug", "jobs": 4},
     {"name": "commission-chassis-debug", "configurePreset": "commission-chassis-debug", "jobs": 4},
+    {"name": "commission-gimbal-debug", "configurePreset": "commission-gimbal-debug", "jobs": 4},
     {"name": "refdiag-debug", "configurePreset": "refdiag-debug", "jobs": 4},
     {"name": "refdiag-rel", "configurePreset": "refdiag-rel", "jobs": 4},
     {"name": "robot-single-debug", "configurePreset": "robot-single-debug", "jobs": 4},

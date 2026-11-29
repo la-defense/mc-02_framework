@@ -13,8 +13,9 @@
 #include "robot_power.h"
 #include "robot_can_guard.h"
 #include "robot_can_runtime.h"
-#if defined(MC02_CONFIG_GENERATED) && (defined(MC02_PROFILE_ROBOT) || defined(MC02_PROFILE_COMMISSIONING_CHASSIS)) && defined(ONE_BOARD) && MC02_FEATURE_COMMAND && MC02_FEATURE_REMOTE && MC02_SELECTED_DRIVER_DJI
+#if defined(MC02_CONFIG_GENERATED) && (defined(MC02_PROFILE_ROBOT) || defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || defined(MC02_PROFILE_COMMISSIONING_GIMBAL)) && defined(ONE_BOARD) && MC02_FEATURE_COMMAND && MC02_FEATURE_REMOTE && MC02_SELECTED_DRIVER_DJI
 #include "robot_can_recovery_coordinator.h"
+#include "robot_can_motor_recovery.h"
 #include "robot_control_feedback_runtime.h"
 #endif
 #include "robot_can_capacity.h"
@@ -85,6 +86,8 @@ void MotorIdentTask(void);    // 周期刷新只读记录。
 #if defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
 #include "commissioning_chassis_cmd.h"
 #include "chassis/chassis_motion_diag.h"
+#elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+#include "commissioning_gimbal_cmd.h"
 #elif MC02_FEATURE_COMMAND || defined(ONE_BOARD) || defined(GIMBAL_BOARD)
 #include "robot_cmd.h"
 #endif
@@ -140,6 +143,8 @@ static uint8_t RobotStartConfiguredModule(void *context, unsigned module)
     case ROBOT_MODULE_COMMAND:
 #if defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
         return CommissioningChassisCmdInit(&config->manual_input); // 只登记人工底盘命令。
+#elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+        return CommissioningGimbalCmdInit(&config->manual_input); // 只登记人工云台命令。
 #elif MC02_FEATURE_COMMAND
         return RobotCMDInit();
 #else
@@ -349,6 +354,25 @@ uint8_t RobotInit(void)
     {
         InitDiagnosticReportFailure(INIT_STAGE_APPLICATION, INIT_MODULE_ROBOT,
                                     INIT_FAILURE_DEPENDENCY, 0u); // 禁止未完整绑定的人工许可进入设备启动。
+        goto init_failed;
+    }
+#endif
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+    const RobotModulePlan_t *gimbal_modules = RobotBuildGetPlan();
+    const RobotControlPolicy_t gimbal_policy = {
+        .enabled_functions = ROBOT_CONTROL_GIMBAL, // 只允许云台取得许可。
+        .configured = 1u,
+        .formal_autonomous = 0u,
+        .commissioning = 1u, // 只接受人工来源，禁止发射。
+    };
+    RobotCanMotorPlan_t gimbal_feedback = {0};
+    if (!RobotCanMotorPlanBuild(robot_config, gimbal_modules, &gimbal_feedback) ||
+        !RobotControlFeedbackStart(&gimbal_feedback) ||
+        !RobotSafetyConfigureControl(&gimbal_policy) ||
+        !RobotCanRecoveryStart(robot_config, gimbal_modules))
+    {
+        InitDiagnosticReportFailure(INIT_STAGE_APPLICATION, INIT_MODULE_ROBOT,
+                                    INIT_FAILURE_DEPENDENCY, 0u);
         goto init_failed;
     }
 #endif
@@ -662,6 +686,9 @@ void RobotTask()
 #if defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
     if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND))
         CommissioningChassisCmdTask(); // 由同一个整车任务处理人工来源。
+#elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+    if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND))
+        CommissioningGimbalCmdTask(); // 云台调试的人工来源。
 #elif MC02_FEATURE_COMMAND
     if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND))
         RobotCMDTask();

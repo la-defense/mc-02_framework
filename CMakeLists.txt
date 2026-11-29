@@ -53,7 +53,7 @@ if(MC02_PROFILE STREQUAL "commissioning")
         message(FATAL_ERROR "Commissioning target is invalid")
     endif()
     if(MC02_COMMISSIONING_TARGET MATCHES "^(gimbal|both)$")
-        message(FATAL_ERROR "Commissioning gimbal still needs the gimbal command path and on-vehicle limits: MC02-0058 second slice / MC02_VEHICLE_GIMBAL_LIMITS_CONFIRMED") # 三轴业务已登记，但受限云台入口尚未接线。
+        # 限位确认在读取车型声明后检查，见 mc02_configure_vehicle.cmake。
     endif()
     if(NOT MC02_BOARD_ROLE STREQUAL "single")
         message(FATAL_ERROR "Commissioning currently supports the single MC-02 only")
@@ -64,6 +64,11 @@ set(MC02_COMMISSIONING_CHASSIS FALSE) # 只在受限调试中为底盘目标选�
 if(MC02_PROFILE STREQUAL "commissioning" AND MC02_COMMISSIONING_TARGET STREQUAL "chassis")
     set(MC02_COMMISSIONING_CHASSIS TRUE) # 模块选择、编译宏与固件名称共用同一个判断。
     add_compile_definitions(MC02_PROFILE_COMMISSIONING_CHASSIS=1 ONE_BOARD) # 受限底盘只使用单板安全与 CAN 发送路径。
+endif()
+set(MC02_COMMISSIONING_GIMBAL FALSE) # 只在受限调试中为云台目标选择独立命令路径。
+if(MC02_PROFILE STREQUAL "commissioning" AND MC02_COMMISSIONING_TARGET STREQUAL "gimbal")
+    set(MC02_COMMISSIONING_GIMBAL TRUE)
+    add_compile_definitions(MC02_PROFILE_COMMISSIONING_GIMBAL=1 ONE_BOARD)
 endif()
 if(NOT MC02_BOARD_ROLE MATCHES "^(single|chassis|gimbal)$")
     message(FATAL_ERROR "MC02_BOARD_ROLE 必须是 single、chassis 或 gimbal")
@@ -201,6 +206,9 @@ else()
 endif()
 
 # 先检查车型、核心资料和模块依赖，再决定实际参与构建的源码。
+if(MC02_COMMISSIONING_GIMBAL)
+    set(MC02_ENABLE_LCD OFF CACHE BOOL "云台调试无底盘显示" FORCE) # 避免 LCD 读取底盘摘要。
+endif()
 include(cmake/mc02_configure_vehicle.cmake)
 set(MC02_PLATFORM_TIM5_PERIODIC FALSE) # 资源选择仅由已校验的车型功能和裸板诊断决定。
 if(MC02_BENCH_TIM5_DIAGNOSTICS OR MC02_FEATURE_CHASSIS)
@@ -217,6 +225,8 @@ endif()
 include(cmake/mc02_firmware_sources.cmake)
 if(MC02_COMMISSIONING_CHASSIS)
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_commissioning_chassis") # 受限运动与只读观察分别命名。
+elseif(MC02_COMMISSIONING_GIMBAL)
+    set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_commissioning_gimbal")
 elseif(MC02_PROFILE STREQUAL "commissioning")
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_commissioning_observe") # 产物名称不能与裸板或生产固件混淆。
 elseif(MC02_PROFILE STREQUAL "bench_safe")
@@ -386,7 +396,6 @@ set(MC02_OPTIONAL_PORTABLE_SOURCES
     modules/imu/imu_heater.c # 温控策略使用逻辑 PWM 与模拟输入。
     modules/motor/DJImotor/dji_motor.c # DJI 普通控制及逻辑 CAN 接口。
     modules/motor/DJImotor/dji_motor_control_config.c # 车型预检和 DJI 登记使用的纯配置检查。
-    modules/motor/DMmotor/dmmotor.c # 达妙直接力矩接口与独立控制任务。
     modules/motor/LKmotor/LK9025.c # LK 反馈及按逻辑总线组帧。
     modules/motor/HTmotor/HT04.c # HT 反馈、模式命令与周期控制。
     modules/motor/motor_task.c # 单一通信派发和电机周期任务。
@@ -414,6 +423,10 @@ set(MC02_OPTIONAL_PORTABLE_SOURCES
     application/robot_param_guard.c # 参数维护的任务监控与温控保护。
     application/robot_monitor_plan.c # 车型依赖到任务监控的映射。
     application/gimbal/gimbal.c # 云台命令、反馈和电机控制。
+    application/gimbal/gimbal_pitch.c # pitch 外部 IMU 闭环。
+    application/gimbal/gimbal_follow.c # 双 yaw 精瞄与追中计算。
+    application/config/commissioning_gimbal_config.c # 受限云台人工输入校验。
+    application/cmd/commissioning_gimbal_cmd.c # 受限云台人工命令入口。
     application/shoot/shoot.c # 发射命令和拨弹时序。
     application/chassis/chassis.c # 底盘命令、反馈和电机控制。
     application/chassis/chassis_motion.c # 底盘模式和轮速目标计算。
@@ -463,7 +476,8 @@ foreach(source IN LISTS MC02_EXECUTABLE_SOURCES)
        source STREQUAL "application/vehicle_health_port_stm32.c" OR
        source STREQUAL "application/chassis/chassis_supercap_legacy.c" OR
        source STREQUAL "application/motor_ident/motor_ident.c" OR
-       source STREQUAL "modules/super_cap/super_cap.c")
+       source STREQUAL "modules/super_cap/super_cap.c" OR
+       source STREQUAL "modules/motor/DMmotor/dmmotor.c")
         list(APPEND MC02_BOARD_BACKEND_SOURCES "${source}") # 板级初始化、系统适配和 BSP。
     elseif(source MATCHES "^(Drivers/|Middlewares/)")
         list(APPEND MC02_VENDOR_SYSTEM_SOURCES "${source}") # HAL、RTOS、USB 和 RTT 上游实现。
@@ -477,6 +491,7 @@ endif()
 add_library(mc02_board_backend OBJECT ${MC02_BOARD_BACKEND_SOURCES})
 target_include_directories(mc02_board_backend PRIVATE ${MC02_INCLUDE_DIRS} "${CMAKE_BINARY_DIR}/generated"
     application/motor_ident # 只读电机识别入口与车型电机编号。
+    modules/motor/DMmotor # 达妙驱动需要自己的公开头。
     application/config/sentinel_robot) # 保持板级适配所需路径。
 mc02_apply_format_diagnostics(mc02_board_backend)
 add_library(mc02_vendor_system OBJECT ${MC02_VENDOR_SYSTEM_SOURCES})
@@ -525,6 +540,7 @@ target_include_directories(mc02_portable_framework PRIVATE
     modules # 电机控制使用的公共单位定义。
     modules/motor # 电机能力、反馈及 PID 接口。
     modules/motor/DJImotor # DJI 电机公开控制接口。
+    modules/motor/DMmotor # 达妙 pitch 力矩接口。
     modules/motor/LKmotor # LK 电机公开控制接口。
     modules/motor/HTmotor # HT 电机公开控制接口。
     modules/lcd # 显示状态和绘图接口。
@@ -554,7 +570,8 @@ set_source_files_properties(Core/Src/freertos.c bsp/usb/usb_transport.c
     bsp/usb/usb_transport_port_stm32.c USB_DEVICE/Target/usbd_conf.c
     PROPERTIES COMPILE_OPTIONS "-fstack-usage")
 target_include_directories(${MC02_OUTPUT_BASENAME}.elf PRIVATE ${MC02_INCLUDE_DIRS})
-target_include_directories(${MC02_OUTPUT_BASENAME}.elf PRIVATE "${CMAKE_BINARY_DIR}/generated")
+target_include_directories(${MC02_OUTPUT_BASENAME}.elf PRIVATE "${CMAKE_BINARY_DIR}/generated"
+    modules/motor/DMmotor) # 云台 pitch 使用达妙力矩接口。
 mc02_apply_format_diagnostics(${MC02_OUTPUT_BASENAME}.elf)
 mc02_add_dsp(mc02_dsp FALSE)
 target_link_libraries(${MC02_OUTPUT_BASENAME}.elf PRIVATE mc02_dsp m)

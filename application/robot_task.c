@@ -33,6 +33,9 @@
 #if MC02_TASK_MOTOR_SPLIT
 #include "robot_safety.h"
 #endif
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+#include "commissioning_gimbal_cmd.h"
+#endif
 
 #include "bsp_log.h"
 #include "platform_probe.h"
@@ -423,6 +426,10 @@ __attribute__((noreturn)) void StartROBOTTASK(void const *argument)
     RobotTaskCycle_t cycle;
     OpenConfiguredTaskCycle(&cycle, RobotGetTaskPeriod(ROBOT_PERIODIC_DIAGNOSTIC), TASK_MONITOR_ROBOT, 1u,
                             PLATFORM_PERIODIC_SOURCE_RTOS, RobotStopCommissioningCommand); // 在报告时序故障前失能并撤销人工命令。
+#elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+    RobotTaskCycle_t cycle;
+    OpenConfiguredTaskCycle(&cycle, RobotGetTaskPeriod(ROBOT_PERIODIC_DIAGNOSTIC), TASK_MONITOR_ROBOT, 1u,
+                            PLATFORM_PERIODIC_SOURCE_RTOS, RobotStopCommissioningGimbalCommand);
 #else
     RobotTaskCycle_t cycle = OpenTaskCycle(ROBOT_PERIODIC_DIAGNOSTIC, TASK_MONITOR_ROBOT);
 #endif

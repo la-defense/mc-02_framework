@@ -253,6 +253,15 @@ set(MC02_APPLICATION_GIMBAL_C_SOURCES
     application/gimbal/gimbal_pitch.c # 云台 pitch 闭环在单板与云台板共用。
     application/gimbal/gimbal_follow.c # 双 yaw 精瞄与追中计算。
     application/shoot/shoot.c)
+set(MC02_APPLICATION_GIMBAL_COMMISSIONING_C_SOURCES
+    application/gimbal/gimbal.c
+    application/gimbal/gimbal_pitch.c
+    application/gimbal/gimbal_follow.c
+    application/cmd/commissioning_gimbal_cmd.c
+    application/config/commissioning_gimbal_config.c
+    application/topics/robot_topics.c
+    application/robot_control_feedback.c
+    application/robot_control_feedback_runtime.c)
 
 if(MC02_PROFILE STREQUAL "robot" OR MC02_COMMISSIONING_CHASSIS)
     list(APPEND MC02_APPLICATION_COMMON_C_SOURCES
@@ -317,6 +326,9 @@ if(NOT MC02_SELECTED_DRIVER_DJI)
     list(REMOVE_ITEM MC02_COMMON_MODULE_C_SOURCES bsp/board/dji_can_diagnostic_stm32.c) # 无 DJI 电机时不编入诊断。
     list(REMOVE_ITEM MC02_COMMON_MODULE_C_SOURCES modules/motor/DJImotor/dji_motor_control_config.c) # 无 DJI 电机时无需校验这类控制来源。
 endif()
+if(MC02_SELECTED_DRIVER_DM)
+    list(APPEND MC02_COMMON_MODULE_C_SOURCES modules/motor/DMmotor/dmmotor.c) # 达妙力矩驱动与独立任务。
+endif()
 if(MC02_PLATFORM_TIM5_PERIODIC)
     list(APPEND MC02_BSP_C_SOURCES bsp/board/platform_periodic_tim5_stm32.c) # 底盘唤醒或独立定时自测使用 TIM5。
 endif()
@@ -346,9 +358,10 @@ endif()
 
 # 按配置追加确实被入口调用的可选实现；其他保留模块不进入固件。
 set(MC02_SELECTED_SOURCES ${MC02_PLATFORM_C_SOURCES} ${MC02_BSP_C_SOURCES} ${MC02_COMMON_MODULE_C_SOURCES} ${MC02_APPLICATION_COMMON_C_SOURCES})
-if(MC02_COMMISSIONING_CHASSIS)
-    list(APPEND MC02_SELECTED_SOURCES
-        application/config/commissioning_chassis_config.c # 启动前检查受限底盘的人工配置。
+if(MC02_COMMISSIONING_GIMBAL)
+    list(APPEND MC02_SELECTED_SOURCES ${MC02_APPLICATION_GIMBAL_COMMISSIONING_C_SOURCES})
+elseif(MC02_COMMISSIONING_CHASSIS)
+    list(APPEND MC02_SELECTED_SOURCES        application/config/commissioning_chassis_config.c # 启动前检查受限底盘的人工配置。
         application/cmd/commissioning_chassis_cmd.c # 受限底盘只发布本地人工控制目标。
         application/cmd/robot_manual_motion.c # 复用既有人工单位换算。
         application/chassis/chassis.c # 四轮登记与独立底盘任务。
