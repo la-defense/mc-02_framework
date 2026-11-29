@@ -354,40 +354,43 @@ const Robot_Config_s *SentinelConfigInit(void)
             .pitch_motor_config = {
                 .can_init_config = {
                     .can_bus = PLATFORM_CAN_BUS_2,
-                    .tx_id = 6,
-                },
-                .controller_param_init_config = {
-                    .angle_PID = {
-                        .DtMin_s = MOTOR_PID_DT_MIN_S,
-                        .DtMax_s = MOTOR_PID_DT_MAX_S,
-                        .Kp = 10.0,
-                        .Ki = 0.0,
-                        .Kd = 0.2,
-                        .Improve = PID_Trapezoid_Intergral | PID_Integral_Limit | PID_Derivative_On_Measurement,
-                        .IntegralLimit = 100.0f * DEGREE_2_RAD,
-                        .MaxOut = 500.0f * DEGREE_2_RAD,
-                    },
-                    .speed_PID = {
-                        .DtMin_s = MOTOR_PID_DT_MIN_S,
-                        .DtMax_s = MOTOR_PID_DT_MAX_S,
-                        .Kp = 45.0,
-                        .Ki = 0.0,
-                        .Kd = 0.2,
-                        .Improve = PID_Trapezoid_Intergral | PID_Integral_Limit | PID_Derivative_On_Measurement,
-                        .IntegralLimit = 2500,
-                        .MaxOut = 20000,
-                    },
+                    .tx_id = 0x01, // 达妙 DM4310 的 CAN ID。
+                    .rx_id = 0x11, // Master ID，也是反馈帧 ID。
                 },
                 .controller_setting_init_config = {
-                    .angle_feedback_source = OTHER_FEED,
-                    .speed_feedback_source = OTHER_FEED,
-                    .outer_loop_type = ANGLE_LOOP,
-                    .close_loop_type = ANGLE_LOOP | SPEED_LOOP,
+                    .outer_loop_type = OPEN_LOOP, // DM 只接受直接力矩，外环在应用层。
+                    .close_loop_type = OPEN_LOOP,
+                    .feedforward_flag = FEEDFORWARD_NONE,
                     .motor_reverse_flag = MOTOR_DIRECTION_NORMAL,
                     .feedback_reverse_flag = FEEDBACK_DIRECTION_NORMAL,
                 },
                 .output_axis = {1.0f, MOTOR_AXIS_DIRECTION_NORMAL},
-                .motor_type = GM6020
+                .motor_type = DM4310,
+            },
+            .pitch_control = {
+                .torque_limit = 2.0f, // 协议力矩上限，先保守；量纲确认后再调。
+                .gravity_gain = 0.0f, // 前馈增益待台架标定。
+                .gravity_offset = 0.0f,
+                .angle_pid = {
+                    .DtMin_s = MOTOR_PID_DT_MIN_S,
+                    .DtMax_s = MOTOR_PID_DT_MAX_S,
+                    .Kp = 10.0f,
+                    .Ki = 0.0f,
+                    .Kd = 0.3f,
+                    .Improve = PID_Derivative_On_Measurement | PID_OutputFilter,
+                    .MaxOut = 10.0f, // 角速度参考上限，单位 rad/s。
+                    .Output_LPF_RC = 0.01f,
+                },
+                .speed_pid = {
+                    .DtMin_s = MOTOR_PID_DT_MIN_S,
+                    .DtMax_s = MOTOR_PID_DT_MAX_S,
+                    .Kp = 2.0f,
+                    .Ki = 0.0f,
+                    .Kd = 0.0f,
+                    .Improve = PID_Derivative_On_Measurement,
+                    .MaxOut = 2.0f, // 与 torque_limit 一致，防止速度环单独抬高上限。
+                },
+                .feedback_max_age_ms = 20u,
             }
         },
 

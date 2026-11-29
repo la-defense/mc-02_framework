@@ -6,6 +6,7 @@
 #include "test_check.h"
 #include "gimbal.h"
 #include "config.h"
+#include "dmmotor.h"
 #include "main.h"
 #include "message_center.h"
 #include "robot_def.h"
@@ -218,6 +219,42 @@ void DJIMotorGetSummary(DJIMotorInstance *motor, DJIMotorSummary_t *summary)
 {
     (void)motor;
     (void)summary;
+}
+
+/* 达妙 pitch 在测试里只记录力矩和停止次数，不连接 CAN。 */
+struct DMMotorInstance
+{
+    uint8_t reserved;
+};
+static struct DMMotorInstance dm_pitch_instance;
+static float dm_pitch_ref;
+static uint32_t dm_pitch_stops;
+DMMotorInstance *DMMotorInit(const Motor_Init_Config_s *config)
+{
+    (void)config;
+    return &dm_pitch_instance;
+}
+DMMotorStatus_t DMMotorEnable(DMMotorInstance *motor)
+{
+    (void)motor;
+    return DMMOTOR_STATUS_OK;
+}
+DMMotorStatus_t DMMotorStop(DMMotorInstance *motor)
+{
+    (void)motor;
+    ++dm_pitch_stops;
+    dm_pitch_ref = 0.0f;
+    return DMMOTOR_STATUS_OK;
+}
+DMMotorStatus_t DMMotorSetRef(DMMotorInstance *motor, float reference)
+{
+    (void)motor;
+    dm_pitch_ref = reference;
+    return DMMOTOR_STATUS_OK;
+}
+DMMotorStatus_t DMMotorControlInit(void)
+{
+    return DMMOTOR_STATUS_OK;
 }
 
 uint8_t DJIMotorGetSingleTurnAngle(const DJIMotorInstance *motor, float *angle_deg, uint32_t *source_time_ms)

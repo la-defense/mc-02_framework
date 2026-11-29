@@ -5,6 +5,7 @@
 #define MC02_GIMBAL_MODE_TEST_CONFIG_H
 
 #include "motor_def.h"
+#include "controller.h"
 
 typedef enum
 {
@@ -23,11 +24,22 @@ typedef struct
 
 typedef struct
 {
+    float torque_limit;
+    float gravity_gain;
+    float gravity_offset;
+    PID_Init_Config_s angle_pid;
+    PID_Init_Config_s speed_pid;
+    uint32_t feedback_max_age_ms;
+} Gimbal_Pitch_Control_s;
+
+typedef struct
+{
     Gimbal_Type_e gimbal_type;
     Gimbal_Measure_s gimbal_offset;
     Motor_Init_Config_s yaw_motor_config;
     Motor_Init_Config_s mini_yaw_motor_config;
     Motor_Init_Config_s pitch_motor_config;
+    Gimbal_Pitch_Control_s pitch_control;
 } Gimbal_Config_s;
 
 const Gimbal_Config_s *GimbalConfigFeed(void);

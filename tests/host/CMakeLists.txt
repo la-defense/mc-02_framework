@@ -2155,7 +2155,8 @@ endif()
 add_test(NAME production_command_task_v2_independent_topics COMMAND robot_cmd_v2_test)
 set_tests_properties(production_command_task_v2_independent_topics PROPERTIES TIMEOUT 10)
 # 直接编译生产云台任务；仅将 INS、消息中心和电机操作接到固定的主机替身。
-add_executable(gimbal_mode_test gimbal_mode_test.c ../../application/gimbal/gimbal.c)
+add_executable(gimbal_mode_test gimbal_mode_test.c ../../application/gimbal/gimbal.c
+  ../../application/gimbal/gimbal_pitch.c ../../modules/algorithm/controller.c)
 target_include_directories(gimbal_mode_test BEFORE PRIVATE gimbal_mode_fakes)
 target_include_directories(gimbal_mode_test PRIVATE . ../../application ../../application/gimbal
   ../../application/topics ../../modules/imu ../../modules/master_machine ../../modules/motor
@@ -2165,7 +2166,8 @@ target_compile_definitions(gimbal_mode_test PRIVATE MC02_PROFILE_BENCH_SAFE=1)
 target_compile_options(gimbal_mode_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(gimbal_mode_test PRIVATE m)
 add_test(NAME production_gimbal_mode_state_transitions COMMAND gimbal_mode_test)
-add_executable(gimbal_single_mode_test gimbal_mode_test.c ../../application/gimbal/gimbal.c)
+add_executable(gimbal_single_mode_test gimbal_mode_test.c ../../application/gimbal/gimbal.c
+  ../../application/gimbal/gimbal_pitch.c ../../modules/algorithm/controller.c)
 target_include_directories(gimbal_single_mode_test BEFORE PRIVATE gimbal_mode_fakes)
 target_include_directories(gimbal_single_mode_test PRIVATE . ../../application ../../application/gimbal
   ../../application/topics ../../modules/imu ../../modules/master_machine ../../modules/motor
@@ -2176,7 +2178,8 @@ target_compile_options(gimbal_single_mode_test PRIVATE -Wall -Wextra -Werror -fn
 target_link_libraries(gimbal_single_mode_test PRIVATE m)
 add_test(NAME production_gimbal_single_generation COMMAND gimbal_single_mode_test)
 # 三轴构型：登记小 yaw、按配置限位钳位 pitch；不连接电机。
-add_executable(gimbal_three_axis_test gimbal_three_axis_test.c ../../application/gimbal/gimbal.c)
+add_executable(gimbal_three_axis_test gimbal_three_axis_test.c ../../application/gimbal/gimbal.c
+  ../../application/gimbal/gimbal_pitch.c ../../modules/algorithm/controller.c)
 target_include_directories(gimbal_three_axis_test BEFORE PRIVATE gimbal_mode_fakes)
 target_include_directories(gimbal_three_axis_test PRIVATE . ../../application ../../application/gimbal
   ../../application/topics ../../modules/imu ../../modules/master_machine ../../modules/motor

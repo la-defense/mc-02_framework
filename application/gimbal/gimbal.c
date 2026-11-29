@@ -6,6 +6,8 @@
 #include "robot_def.h"
 #include "config.h"
 #include "dji_motor.h"
+#include "dmmotor.h"
+#include "gimbal_pitch.h"
 #include "ins_task.h"
 #include "message_center.h"
 #include "topics/robot_topics.h"
@@ -16,7 +18,9 @@
 
 #define GIMBAL_INS_MAX_AGE_MS 5u // 云台外环和应用反馈共用现有 IMU 期限，单位 ms。
 #define GIMBAL_PITCH_LIMIT_DEG 90.0f // pitch 限位只能落在该行程内，单位度。
-static DJIMotorInstance *yaw_motor, *mini_yaw_motor, *pitch_motor;
+static DJIMotorInstance *yaw_motor, *mini_yaw_motor;
+static DJIMotorInstance *pitch_motor; // 两轴构型沿用 DJI 角度环。
+static DMMotorInstance *dm_pitch_motor; // 三轴构型的达妙 pitch 只接受力矩。
 static const Gimbal_Config_s *gimbal_config;
 
 typedef enum
@@ -112,12 +116,21 @@ static void StopAxis(DJIMotorInstance *motor)
     DJIMotorSetRef(motor, 0.0f); // 普通参考也清零，重新使能时不会沿用旧目标。
 }
 
+/* 停止 pitch：先清应用层闭环，再让 DM 停止采用旧力矩。 */
+static void StopPitch(void)
+{
+    GimbalPitchStop();
+    if (dm_pitch_motor != NULL)
+        (void)DMMotorStop(dm_pitch_motor);
+}
+
 /* 停止并清零当前构型的全部电机。 */
 static void StopAllAxes(void)
 {
     StopAxis(yaw_motor);
     StopAxis(mini_yaw_motor);
     StopAxis(pitch_motor);
+    StopPitch();
 }
 
 /* 三轴构型按配置的 pitch 上下限钳位；两轴构型保持原样。 */
@@ -134,7 +147,25 @@ static float ClampPitchDeg(float pitch_deg)
     return pitch_deg;
 }
 
-/* GYRO 与 FREE 目前都按外部姿态跟踪：使能各轴并下发本次目标。 */
+/* 用同一帧 IMU 姿态驱动 pitch；姿态过期、未使能或目标非法时停止。 */
+static void DrivePitch(uint32_t now_ms)
+{
+    INS_Control_Snapshot_s ins;
+    if (dm_pitch_motor == NULL || !gimbal_config->pitch_control.torque_limit ||
+        !INSGetControlSnapshot(&ins) || ins.sequence == 0u || !ins.valid ||
+        (uint32_t)(now_ms - ins.timestamp_ms) > GIMBAL_INS_MAX_AGE_MS)
+    {
+        StopPitch();
+        return;
+    }
+    GimbalPitchSetTargetDeg(ClampPitchDeg(gimbal_cmd_recv.pitch)); // 目标先按配置限位钳位。
+    GimbalPitchSetEnabled(1u);
+    (void)DMMotorEnable(dm_pitch_motor); // 已使能时重复请求不重新发命令。
+    const float torque = GimbalPitchUpdate(ins.pitch_rad, ins.gyro_rad_s[X], ins.timestamp_ms, now_ms);
+    (void)DMMotorSetRef(dm_pitch_motor, torque); // 力矩为 0 时也显式下发，避免沿用旧参考。
+}
+
+/* GYRO 与 FREE 目前都按外部姿态跟踪：使能 yaw 并下发本次目标，pitch 走 DM 闭环。 */
 static void DriveTrackingAxes(void)
 {
     if (!isfinite(gimbal_cmd_recv.yaw) || !isfinite(gimbal_cmd_recv.pitch))
@@ -143,30 +174,40 @@ static void DriveTrackingAxes(void)
         return;
     }
     DJIMotorEnable(yaw_motor); // 使能之后才接受参考。
-    DJIMotorEnable(pitch_motor);
     if (mini_yaw_motor != NULL)
         DJIMotorEnable(mini_yaw_motor); // 小 yaw 与另外两轴一起使能。
     DJIMotorChangeFeed(yaw_motor, ANGLE_LOOP, OTHER_FEED); // 外环使用外部姿态。
     DJIMotorChangeFeed(yaw_motor, SPEED_LOOP, OTHER_FEED);
-    DJIMotorChangeFeed(pitch_motor, ANGLE_LOOP, OTHER_FEED);
-    DJIMotorChangeFeed(pitch_motor, SPEED_LOOP, OTHER_FEED);
+    if (pitch_motor != NULL) // 两轴构型仍用 DJI 角度环。
+    {
+        DJIMotorEnable(pitch_motor);
+        DJIMotorChangeFeed(pitch_motor, ANGLE_LOOP, OTHER_FEED);
+        DJIMotorChangeFeed(pitch_motor, SPEED_LOOP, OTHER_FEED);
+    }
     const float yaw_ref = gimbal_cmd_recv.yaw * DEGREE_2_RAD; // 命令按度传入，这里换成弧度。
     const float pitch_ref = ClampPitchDeg(gimbal_cmd_recv.pitch) * DEGREE_2_RAD; // 越界先钳位再换算。
     const float mini_ref = GimbalHasThreeAxes()
         ? gimbal_config->gimbal_offset.mini_yaw_offset * DEGREE_2_RAD : 0.0f; // 小 yaw 第一步只保持配置的偏置角。
 #if defined(ONE_BOARD)
     const uint8_t yaw_ok = DJIMotorSetRefForGeneration(yaw_motor, yaw_ref, gimbal_cmd_recv.safety_generation);
-    const uint8_t pitch_ok = DJIMotorSetRefForGeneration(pitch_motor, pitch_ref, gimbal_cmd_recv.safety_generation);
+    const uint8_t pitch_ok = pitch_motor == NULL ? 1u
+        : DJIMotorSetRefForGeneration(pitch_motor, pitch_ref, gimbal_cmd_recv.safety_generation);
     const uint8_t mini_ok = mini_yaw_motor == NULL ? 1u
         : DJIMotorSetRefForGeneration(mini_yaw_motor, mini_ref, gimbal_cmd_recv.safety_generation);
     if (!yaw_ok || !pitch_ok || !mini_ok)
+    {
         StopAllAxes(); // 任一轴未获许可时整组停止，避免只执行部分目标。
+        return;
+    }
 #else
     DJIMotorSetRef(yaw_motor, yaw_ref);
-    DJIMotorSetRef(pitch_motor, pitch_ref);
+    if (pitch_motor != NULL)
+        DJIMotorSetRef(pitch_motor, pitch_ref);
     if (mini_yaw_motor != NULL)
         DJIMotorSetRef(mini_yaw_motor, mini_ref);
 #endif
+    if (GimbalHasThreeAxes())
+        DrivePitch(PlatformTimeNowMs()); // 三轴构型的 pitch 由 DM 闭环出力。
 }
 
 uint8_t GimbalInitRollbackFailed(void)
@@ -200,20 +241,24 @@ uint8_t GimbalInit(void)
     yaw_config.controller_param_init_config.other_speed_feedback =
         (Motor_Signal_Source_s){ReadGimbalSignal, &yaw_speed_context,
                                 GIMBAL_INS_MAX_AGE_MS, MOTOR_UNIT_RAD_S, MOTOR_REFERENCE_EXTERNAL};
-    pitch_config.controller_param_init_config.other_angle_feedback =
-        (Motor_Signal_Source_s){ReadGimbalSignal, &pitch_position_context,
-                                GIMBAL_INS_MAX_AGE_MS, MOTOR_UNIT_RAD, MOTOR_REFERENCE_EXTERNAL};
-    pitch_config.controller_param_init_config.other_speed_feedback =
-        (Motor_Signal_Source_s){ReadGimbalSignal, &pitch_speed_context,
-                                GIMBAL_INS_MAX_AGE_MS, MOTOR_UNIT_RAD_S, MOTOR_REFERENCE_EXTERNAL};
     yaw_config.controller_setting_init_config.angle_feedback_source = OTHER_FEED;
     yaw_config.controller_setting_init_config.speed_feedback_source = OTHER_FEED;
-    pitch_config.controller_setting_init_config.angle_feedback_source = OTHER_FEED;
-    pitch_config.controller_setting_init_config.speed_feedback_source = OTHER_FEED;
+    if (!three_axes) // 两轴构型仍用 DJI 角度环。
+    {
+        pitch_config.controller_param_init_config.other_angle_feedback =
+            (Motor_Signal_Source_s){ReadGimbalSignal, &pitch_position_context,
+                                    GIMBAL_INS_MAX_AGE_MS, MOTOR_UNIT_RAD, MOTOR_REFERENCE_EXTERNAL};
+        pitch_config.controller_param_init_config.other_speed_feedback =
+            (Motor_Signal_Source_s){ReadGimbalSignal, &pitch_speed_context,
+                                    GIMBAL_INS_MAX_AGE_MS, MOTOR_UNIT_RAD_S, MOTOR_REFERENCE_EXTERNAL};
+        pitch_config.controller_setting_init_config.angle_feedback_source = OTHER_FEED;
+        pitch_config.controller_setting_init_config.speed_feedback_source = OTHER_FEED;
+    }
     // 小 yaw 沿用配置里的电机编码器反馈，不改成外部姿态；这里只登记电机，是否运行由周期命令决定。
     DJIMotorInstance *pending_yaw = NULL; // 逐台登记，失败时按相反顺序撤销。
     DJIMotorInstance *pending_mini = NULL;
     DJIMotorInstance *pending_pitch = NULL;
+    DMMotorInstance *pending_dm_pitch = NULL; // DM 只能停止，不能注销，失败时停用后上报。
     MessagePublisher_t *pending_pub = NULL; // 准备一次提交的发布句柄。
     MessageSubscriber_t *pending_sub = NULL; // 准备一次提交的订阅句柄。
     pending_yaw = DJIMotorInit(&yaw_config); // 先登记大 yaw。
@@ -222,22 +267,43 @@ uint8_t GimbalInit(void)
     {
         pending_mini = DJIMotorInit(&mini_config); // 三轴构型再登记小 yaw。
         if (pending_mini == NULL) goto rollback; // 失败时撤销已登记的大 yaw。
+        pending_dm_pitch = DMMotorInit(&pitch_config); // pitch 走 DM 直接力矩接口。
+        if (pending_dm_pitch == NULL) goto rollback; // 失败时撤销此前登记的电机。
+        if (!GimbalPitchInit(&(GimbalPitchConfig_s){
+                .min_deg = gimbal_config->gimbal_offset.pitch_min_angle,
+                .max_deg = gimbal_config->gimbal_offset.pitch_max_angle,
+                .torque_limit = gimbal_config->pitch_control.torque_limit,
+                .gravity_gain = gimbal_config->pitch_control.gravity_gain,
+                .gravity_offset = gimbal_config->pitch_control.gravity_offset,
+                .angle_pid = gimbal_config->pitch_control.angle_pid,
+                .speed_pid = gimbal_config->pitch_control.speed_pid,
+                .feedback_max_age_ms = gimbal_config->pitch_control.feedback_max_age_ms,
+            }))
+            goto rollback; // 闭环参数非法时不登记后续资源。
+        if (DMMotorControlInit() != DMMOTOR_STATUS_OK)
+            goto rollback; // DM 任务无法创建时不能保证停止行为。
     }
-    pending_pitch = DJIMotorInit(&pitch_config); // 最后登记 pitch。
-    if (pending_pitch == NULL) goto rollback; // 失败时撤销此前登记的电机。
+    else
+    {
+        pending_pitch = DJIMotorInit(&pitch_config); // 两轴 pitch 仍登记为 DJI 电机。
+        if (pending_pitch == NULL) goto rollback;
+    }
     if (MessageEndpointPairRegister(ROBOT_TOPIC_GIMBAL_FEEDBACK, ROBOT_TOPIC_GIMBAL_COMMAND,
                                     ROBOT_TOPIC_ENDPOINT_GIMBAL, &pending_pub, &pending_sub) != MESSAGE_OK)
         goto rollback; // 任一话题不足时两个端点均未新增。
     yaw_motor = pending_yaw; // 发布大 yaw 电机。
     mini_yaw_motor = pending_mini; // 发布小 yaw 电机；两轴构型保持为空。
-    pitch_motor = pending_pitch; // 发布 pitch 电机。
+    pitch_motor = pending_pitch; // 两轴构型的 DJI pitch。
+    dm_pitch_motor = pending_dm_pitch; // 三轴构型的达妙 pitch。
     gimbal_pub = pending_pub; // 发布反馈话题句柄。
     gimbal_sub = pending_sub; // 发布控制话题句柄。
     return 1u; // 启动计划可接受云台模块。
 
 rollback:
+    if (pending_dm_pitch != NULL && DMMotorStop(pending_dm_pitch) != DMMOTOR_STATUS_OK)
+        gimbal_rollback_failed = 1u; // DM 无法注销，至少要求停止成功。
     if (pending_pitch != NULL && !DJIMotorRollbackStartup(pending_pitch))
-        gimbal_rollback_failed = 1u; // pitch 无法撤销时必须通知整车。
+        gimbal_rollback_failed = 1u; // 两轴 pitch 无法撤销时同样上报。
     if (pending_mini != NULL && !DJIMotorRollbackStartup(pending_mini))
         gimbal_rollback_failed = 1u; // 小 yaw 无法撤销时同样上报。
     if (!DJIMotorRollbackStartup(pending_yaw))
@@ -248,8 +314,10 @@ rollback:
 uint8_t GimbalReleaseStartupDevices(void)
 {
     uint8_t released = 1u; // 即使一个撤销失败，也继续处理其他实例。
-    if (pitch_motor != NULL && !DJIMotorRollbackStartup(pitch_motor)) released = 0u; // 先撤销最后登记的 pitch。
-    pitch_motor = NULL; // 底层失败时也可能已释放软件实例，不保留旧指针。
+    if (dm_pitch_motor != NULL && DMMotorStop(dm_pitch_motor) != DMMOTOR_STATUS_OK) released = 0u; // DM 无注销接口，先停止。
+    dm_pitch_motor = NULL; // 底层失败时也可能已停止，不保留旧指针。
+    if (pitch_motor != NULL && !DJIMotorRollbackStartup(pitch_motor)) released = 0u; // 再撤销两轴 DJI pitch。
+    pitch_motor = NULL;
     if (mini_yaw_motor != NULL && !DJIMotorRollbackStartup(mini_yaw_motor)) released = 0u; // 再撤销小 yaw。
     mini_yaw_motor = NULL;
     if (yaw_motor != NULL && !DJIMotorRollbackStartup(yaw_motor)) released = 0u; // 最后撤销大 yaw。
@@ -325,9 +393,7 @@ void GimbalTask()
         break;
     }
 
-    // 在合适的地方添加pitch重力补偿前馈力矩
-    // 根据IMU姿态/pitch电机角度反馈计算出当前配重下的重力矩
-    // ...
+    // pitch 的重力前馈在 GimbalPitchUpdate 内按配置增益计算，不在这里补。
 
 }
 
@@ -339,5 +405,5 @@ void Gimbal_GetMotorSummary(Gimbal_Motor_Summary_t *summary)
     *summary = (Gimbal_Motor_Summary_t){0};
 
     DJIMotorGetSummary(yaw_motor, &summary->yaw);
-    DJIMotorGetSummary(pitch_motor, &summary->pitch); // 小 yaw 暂不进入显示摘要，板载显示仍暂停。
+    // pitch 是 DM 力矩轴，协议测量值不能直接填进 DJI 摘要；板载显示暂停，先保持为零。
 }

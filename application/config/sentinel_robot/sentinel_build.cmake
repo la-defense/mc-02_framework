@@ -1,6 +1,6 @@
 # 哨兵只维护这一套当前机械配置；实物确认状态不能由命令行覆盖。
 set(MC02_VEHICLE_DEFAULT_CHASSIS omni)
-set(MC02_VEHICLE_DRIVERS dji)
+set(MC02_VEHICLE_DRIVERS dji;dm)
 set(MC02_VEHICLE_MECHANICS_CONFIRMED FALSE)
 set(MC02_VEHICLE_COMMISSIONING_CHASSIS_CONFIRMED FALSE) # 几何、滚动方向与限值已实测；首次架空运动未完成，遥控恢复后再临时开启。
 set(MC02_VEHICLE_GIMBAL_IMPLEMENTED TRUE) # 业务已登记大 yaw、小 yaw、pitch 三台电机，并按配置限位钳位。

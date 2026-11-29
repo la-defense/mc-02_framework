@@ -6,6 +6,7 @@
 #include "test_check.h"
 #include "gimbal.h"
 #include "config.h"
+#include "dmmotor.h"
 #include "main.h"
 #include "message_center.h"
 #include "robot_def.h"
@@ -107,6 +108,14 @@ static Gimbal_Config_s gimbal_configuration = {
         .output_axis = {1.0f, MOTOR_AXIS_DIRECTION_NORMAL},
         .motor_type = GM6020,
     },
+    .pitch_control = {
+        .torque_limit = 2.0f,
+        .gravity_gain = 0.0f,
+        .gravity_offset = 0.0f,
+        .angle_pid = {.Kp = 10.0f, .DtMin_s = 0.0001f, .DtMax_s = 0.05f, .MaxOut = 10.0f},
+        .speed_pid = {.Kp = 2.0f, .DtMin_s = 0.0001f, .DtMax_s = 0.05f, .MaxOut = 2.0f},
+        .feedback_max_age_ms = 20u,
+    },
 };
 const Gimbal_Config_s *GimbalConfigFeed(void) { return &gimbal_configuration; }
 
@@ -177,8 +186,8 @@ uint8_t RobotTopicsInit(void)
 DJIMotorInstance *DJIMotorInit(const Motor_Init_Config_s *config)
 {
     ++motor_attempt; // 失败申请也要计数，才能证明没有多登记。
-    if (startup_scenario >= 1u && startup_scenario <= 2u && motor_attempt == startup_scenario + 1u)
-        return NULL; // 场景 1、2 分别让第二、第三台申请失败。
+    if (startup_scenario == 1u && motor_attempt == 2u)
+        return NULL; // 场景 1 让小 yaw 登记失败。
     TEST_CHECK(config != NULL);
     TEST_CHECK(motor_init_count < MOTOR_COUNT);
     TEST_CHECK(config->can_init_config.can_bus == PLATFORM_CAN_BUS_2);
@@ -235,6 +244,46 @@ void DJIMotorGetSummary(DJIMotorInstance *motor, DJIMotorSummary_t *summary)
 {
     (void)motor;
     (void)summary;
+}
+
+/* 达妙 pitch 在测试里记录力矩和停止次数，不连接 CAN。 */
+struct DMMotorInstance
+{
+    uint8_t reserved;
+};
+static struct DMMotorInstance dm_pitch_instance;
+static float dm_pitch_ref;
+static uint32_t dm_pitch_stops;
+static uint32_t dm_init_count;
+DMMotorInstance *DMMotorInit(const Motor_Init_Config_s *config)
+{
+    ++dm_init_count;
+    if (startup_scenario == 2u)
+        return NULL; // 场景 2 让达妙 pitch 登记失败。
+    TEST_CHECK(config != NULL);
+    return &dm_pitch_instance;
+}
+DMMotorStatus_t DMMotorEnable(DMMotorInstance *motor)
+{
+    (void)motor;
+    return DMMOTOR_STATUS_OK;
+}
+DMMotorStatus_t DMMotorStop(DMMotorInstance *motor)
+{
+    (void)motor;
+    ++dm_pitch_stops;
+    dm_pitch_ref = 0.0f;
+    return DMMOTOR_STATUS_OK;
+}
+DMMotorStatus_t DMMotorSetRef(DMMotorInstance *motor, float reference)
+{
+    (void)motor;
+    dm_pitch_ref = reference;
+    return DMMOTOR_STATUS_OK;
+}
+DMMotorStatus_t DMMotorControlInit(void)
+{
+    return DMMOTOR_STATUS_OK;
 }
 
 uint8_t DJIMotorGetSingleTurnAngle(const DJIMotorInstance *motor, float *angle_deg,
@@ -312,20 +361,18 @@ static void CheckTracking(float yaw_deg, float pitch_deg)
     ResetActions();
     GimbalTask();
 
-    for (uint8_t index = 0u; index < MOTOR_COUNT; ++index)
-        TEST_CHECK(FindAction(MOTOR_ACTION_ENABLE, index) != NULL); // 三台电机都使能。
+    for (uint8_t index = 0u; index + 1u < MOTOR_COUNT; ++index)
+        TEST_CHECK(FindAction(MOTOR_ACTION_ENABLE, index) != NULL); // yaw、小 yaw 使能；pitch 由 DM 独立使能。
     TEST_CHECK(FindAction(MOTOR_ACTION_STOP, MOTOR_YAW) == NULL);
+    (void)pitch_deg; // 目标钳位在闭环模块内部，测试只检查 DM 力矩没有越限。
 
-    const float clamped = fminf(fmaxf(pitch_deg, gimbal_configuration.gimbal_offset.pitch_min_angle),
-                                gimbal_configuration.gimbal_offset.pitch_max_angle); // 与配置同样的钳位规则。
     const MotorAction_s *yaw_ref = FindAction(MOTOR_ACTION_SET_REF, MOTOR_YAW);
     const MotorAction_s *mini_ref = FindAction(MOTOR_ACTION_SET_REF, MOTOR_MINI_YAW);
-    const MotorAction_s *pitch_ref = FindAction(MOTOR_ACTION_SET_REF, MOTOR_PITCH);
     TEST_CHECK(yaw_ref != NULL && fabsf(yaw_ref->reference - yaw_deg * DEGREE_2_RAD) < 1e-6f);
     TEST_CHECK(mini_ref != NULL &&
                fabsf(mini_ref->reference -
                      gimbal_configuration.gimbal_offset.mini_yaw_offset * DEGREE_2_RAD) < 1e-6f);
-    TEST_CHECK(pitch_ref != NULL && fabsf(pitch_ref->reference - clamped * DEGREE_2_RAD) < 1e-6f);
+    TEST_CHECK(isfinite(dm_pitch_ref) && fabsf(dm_pitch_ref) <= 2.0f); // pitch 力矩在配置上限内。
 }
 
 /* 检查停止分支对每台电机都给了停止标记和零参考。 */
@@ -333,12 +380,13 @@ static void CheckStopped(void)
 {
     ResetActions();
     GimbalTask();
-    for (uint8_t index = 0u; index < MOTOR_COUNT; ++index)
+    for (uint8_t index = 0u; index + 1u < MOTOR_COUNT; ++index)
     {
         TEST_CHECK(FindAction(MOTOR_ACTION_STOP, index) != NULL);
         const MotorAction_s *reference = FindAction(MOTOR_ACTION_SET_REF, index);
         TEST_CHECK(reference != NULL && reference->reference == 0.0f);
     }
+    TEST_CHECK(dm_pitch_stops > 0u && dm_pitch_ref == 0.0f); // pitch 也被 DM 停止并清零。
 }
 
 int main(int argc, char **argv)
@@ -366,15 +414,13 @@ int main(int argc, char **argv)
     }
 
     TEST_CHECK(GimbalInit() == 1u);
-    TEST_CHECK(topics_init_count == 1u && motor_init_count == MOTOR_COUNT);
+    TEST_CHECK(topics_init_count == 1u && motor_init_count == MOTOR_COUNT - 1u && dm_init_count == 1u);
     TEST_CHECK(motor_configs[MOTOR_YAW].controller_param_init_config.angle_PID.Kp == 3.25f);
     TEST_CHECK(motor_configs[MOTOR_MINI_YAW].controller_param_init_config.angle_PID.Kp == 5.5f);
-    TEST_CHECK(motor_configs[MOTOR_PITCH].controller_param_init_config.angle_PID.Kp == 6.25f);
-    for (uint8_t index = 0u; index < MOTOR_COUNT; ++index)
-        TEST_CHECK(motor_configs[index].output_role == MOTOR_OUTPUT_GIMBAL); // 三台都受云台许可约束。
+    for (uint8_t index = 0u; index + 1u < MOTOR_COUNT; ++index)
+        TEST_CHECK(motor_configs[index].output_role == MOTOR_OUTPUT_GIMBAL); // yaw、小 yaw 受云台许可约束。
     TEST_CHECK(motor_configs[MOTOR_YAW].controller_setting_init_config.angle_feedback_source == OTHER_FEED);
     TEST_CHECK(motor_configs[MOTOR_MINI_YAW].controller_setting_init_config.angle_feedback_source == MOTOR_FEED); // 小 yaw 保留自身编码器。
-    TEST_CHECK(motor_configs[MOTOR_PITCH].controller_setting_init_config.angle_feedback_source == OTHER_FEED);
 
     current_time_ms = 1234u;
     yaw_source_ms = current_time_ms - 4u;

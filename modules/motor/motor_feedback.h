@@ -18,6 +18,7 @@ typedef enum
     GM6020,
     M3508,
     M2006,
+    DM4310,
     LK9025,
     HT04,
     DR04,

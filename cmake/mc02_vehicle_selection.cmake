@@ -30,8 +30,8 @@ function(mc02_validate_vehicle_identity vehicle platform board rtos chassis)
     endif()
     foreach(driver IN LISTS ARGN)
         if(driver STREQUAL "dm")
-            # 旧 DM 驱动尚未接入可移植源码和任务派发，不能让车型配置误选。
-            message(FATAL_ERROR "Motor driver dm: platform integration unavailable; see MC02-0051 / MC02-0073")
+            # DM 已接入平台源码、独立控制任务与云台 pitch 闭环；仍只由车型声明启用。
+            continue()
         elseif(NOT driver MATCHES "^(dji|lk|ht)$")
             message(FATAL_ERROR "Motor driver ${driver}: implementation unavailable")
         endif()
@@ -95,7 +95,7 @@ endfunction()
 
 function(mc02_require_production_core profile mechanics gimbal limits)
     if("${profile}" STREQUAL "robot" AND (NOT mechanics OR NOT gimbal OR NOT limits))
-        message(FATAL_ERROR "sentinel core configuration is unconfirmed or unavailable: APP-10 mechanical data / MC02-0058 three-axis gimbal and limits; robot firmware is forbidden")
+        message(FATAL_ERROR "sentinel core configuration is unconfirmed or unavailable\nAPP-10 mechanical data / MC02-0058 three-axis gimbal and limits; robot firmware is forbidden")
     endif()
 endfunction()
 

@@ -208,14 +208,13 @@ class VehicleSelectionTest(unittest.TestCase):
         result = self.run_case('mc02_select_adc_resource(actual robot UNKNOWN 0 0 0)\n')
         self.assertNotEqual(result.returncode, 0)  # 不接受未声明或含糊的 VIN 选项。
 
-    def test_unadapted_dm_is_rejected_before_firmware_selection(self):
-        # DM 旧驱动尚未进入框架源码清单，不能被能力检查误认为可用。
+    def test_dm_is_accepted_after_platform_integration(self):
+        # DM 已接入平台源码、独立控制任务和云台 pitch 闭环，身份检查应允许车型声明。
         result = self.run_case('mc02_validate_vehicle_identity(sentinel stm32h723 mc02 freertos omni dm)\n')
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn('Motor driver dm', result.stderr)
-        for driver in ('dji', 'lk', 'ht'):
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for driver in ('dji', 'lk', 'ht', 'dm'):
             with self.subTest(driver=driver):
-                # 已经适配的三个驱动仍可通过身份能力检查。
+                # 已经适配的驱动都可通过身份能力检查。
                 accepted = self.run_case(f'mc02_validate_vehicle_identity(sentinel stm32h723 mc02 freertos omni {driver})\n')
                 self.assertEqual(accepted.returncode, 0, accepted.stderr)
 

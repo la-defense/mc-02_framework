@@ -10,6 +10,8 @@
 
 本轮先把 pitch 闭环做成独立模块 `gimbal_pitch.c`：角度环输出角速度参考，速度环输出协议力矩，带目标上下限、输出限幅、重力前馈参数和样本过期停止。主机测试覆盖目标钳位、输出方向、限幅和过期停止。它还没有接进 `gimbal.c` 和受限云台构建；下一步要在确认 DM 的 CAN ID、Master ID、MIT 模式和机械限位后接入。
 
+后续已经接进三轴路径：大 yaw、小 yaw 继续用 DJI 角度环，pitch 走 `gimbal_pitch.c` 的 DM 闭环，两轴构型保留原来的 DJI pitch 路径。车型配置把 pitch 改成 CAN2、`tx_id=0x01`、`rx_id=0x11`、`OPEN_LOOP`，构建驱动列表加入 `dm`，DM 源码进入可移植框架清单。台架上用达妙助手把 CAN ID 设为 `0x01`、Master ID 设为 `0x11`，模式选 MIT。受限云台命令入口还没接，所以现在还不能只靠手柄单独点动云台。
+
 ## 相关材料
 
 - [云台应用](../../application/gimbal/gimbal.c)

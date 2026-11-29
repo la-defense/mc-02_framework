@@ -88,6 +88,17 @@ typedef struct
     float pitch_max_angle, pitch_min_angle;
 } Gimbal_Measure_s;
 
+/** @brief pitch 轴的外部 IMU 闭环参数；力矩为 DM 协议量。 */
+typedef struct
+{
+    float torque_limit;            ///< 输出力矩绝对值上限。
+    float gravity_gain;            ///< 重力前馈增益，按 sin(pitch) 缩放。
+    float gravity_offset;          ///< 重力前馈常值偏置。
+    PID_Init_Config_s angle_pid;   ///< 角度环，输入 rad，输出 rad/s。
+    PID_Init_Config_s speed_pid;   ///< 角速度环，输入 rad/s，输出协议力矩。
+    uint32_t feedback_max_age_ms;  ///< IMU 样本允许的最大年龄，单位 ms。
+} Gimbal_Pitch_Control_s;
+
 typedef struct
 {
     Gimbal_Type_e gimbal_type;
@@ -95,6 +106,7 @@ typedef struct
     Motor_Init_Config_s yaw_motor_config;
     Motor_Init_Config_s mini_yaw_motor_config;
     Motor_Init_Config_s pitch_motor_config;
+    Gimbal_Pitch_Control_s pitch_control; ///< pitch 外部 IMU 闭环参数。
 } Gimbal_Config_s;
 
 typedef struct
