@@ -169,3 +169,5 @@
 完整 `python3 tools/workflow/verify.py --fast` 通过；`--host` 的 Debug 和 Release 各 901/901。此前在含继承工作区改动的目录构建出的 ELF（Build ID `82a200149c16c272cc93b552ffd06560d0a8f60b`）不能代表本提交。本轮在隔离的提交 `6c4ddb12` 工作树重新构建 `commission-gimbal-debug`，ELF commissioning/single 角色隔离检查通过；精确产物 Build ID 为 `1ec1d874f4e068fe7336b542bd7f1423c8213091`，SHA-256 为 `e28b937e20b234d9dd05b1e0050129eaa8a5a28580e8addbf7252bf6e1359ed0`。本机 `build-cmake` 脚本缺少共享模块 `tool_config.py`，本次直接运行仓库 CMake preset 完成构建。
 
 该提交产物未烧录。用户随后在板上原版本做静态开关往返，拨下时 DM 红灯仍常亮且 pitch 无保持力，拨上后仍无力矩。这不是新保护逻辑的现场验证；目前还不能确认 DM 收到使能帧或回传反馈。恢复现场调试前，应先取得实际 CAN 报文或用达妙助手核对命令、节点 ID 与反馈，再安排新版本验证。
+
+2026-11-30 用户要求烧录该版本。因已有多次后续烧录，按上车手册先重新备份当前 1 MiB Flash 与 256 KiB 参数区。OpenOCD 环境探测列出 CMSIS-DAP 和 J-Link；按用户指定的 DAPLink 选择 CMSIS-DAP，以 100 kHz 初始化目标时失败：`unable to find a matching CMSIS-DAP device`。备份目录仅留下 `build/pitch-session-20261130/before-flash-feedback-gate/backup-openocd.log`，未读取 Flash、未烧录、未复位，也未重试。按“失败就停”等待恢复探针连接后再继续。
