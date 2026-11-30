@@ -173,3 +173,5 @@
 2026-11-30 用户要求烧录该版本。因已有多次后续烧录，按上车手册先重新备份当前 1 MiB Flash 与 256 KiB 参数区。OpenOCD 环境探测列出 CMSIS-DAP 和 J-Link；按用户指定的 DAPLink 选择 CMSIS-DAP，以 100 kHz 初始化目标时失败：`unable to find a matching CMSIS-DAP device`。首次日志在 `build/pitch-session-20261130/before-flash-feedback-gate/backup-openocd.log`。用户明确要求重试一次，第二次在相同阶段报错，日志在 `build/pitch-session-20261130/before-flash-feedback-gate-retry1/backup-openocd.log`。两次备份目录都只有日志，没有 Flash 分块；未读取 Flash、未烧录、未复位。
 
 用户再次要求重试后，检查发现 Windows 中 Horco CMSIS-DAP v2 设备状态正常，并有 PID 19320 的 Windows OpenOCD 只读服务监听 4444；此前两次备份却使用 WSL OpenOCD。先尝试复用已有服务读取状态，工具报 `mc02.cpu0 is unknown before the snapshot` 并在读取前中止，记录在 `build/pitch-session-20261130/retry2/observations/20261130T134128.360945Z_6276/`。按手册停止，关闭该失效服务释放探针；未烧录、未复位。Windows 枚举正常不能证明 SWD 链路正常，具体连接故障尚未确定。恢复连接后应使用 Windows OpenOCD，避免混用宿主环境或并行占用探针。
+
+用户确认已重插后，检查无遗留 OpenOCD 进程，使用 Windows xPack OpenOCD 0.12.0、CMSIS-DAP、100 kHz 再次开始备份。识别到 VID:PID `faed:4870`、序列号 `507211307360` 后立即报 `CMSIS-DAP command CMD_INFO failed`，退出码 1；日志在 `build/pitch-session-20261130/windows-feedback-gate/backup.log`。尚未初始化主控或读取 Flash，未烧录、未复位，已停止。此结果说明改用 Windows 仍有探针初始化问题，不能仅用先前宿主环境差异解释失败；下一步由现场检查 USB 线、端口或替换探针后再连接。
