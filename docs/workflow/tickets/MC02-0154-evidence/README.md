@@ -175,3 +175,26 @@
 用户再次要求重试后，检查发现 Windows 中 Horco CMSIS-DAP v2 设备状态正常，并有 PID 19320 的 Windows OpenOCD 只读服务监听 4444；此前两次备份却使用 WSL OpenOCD。先尝试复用已有服务读取状态，工具报 `mc02.cpu0 is unknown before the snapshot` 并在读取前中止，记录在 `build/pitch-session-20261130/retry2/observations/20261130T134128.360945Z_6276/`。按手册停止，关闭该失效服务释放探针；未烧录、未复位。Windows 枚举正常不能证明 SWD 链路正常，具体连接故障尚未确定。恢复连接后应使用 Windows OpenOCD，避免混用宿主环境或并行占用探针。
 
 用户确认已重插后，检查无遗留 OpenOCD 进程，使用 Windows xPack OpenOCD 0.12.0、CMSIS-DAP、100 kHz 再次开始备份。识别到 VID:PID `faed:4870`、序列号 `507211307360` 后立即报 `CMSIS-DAP command CMD_INFO failed`，退出码 1；日志在 `build/pitch-session-20261130/windows-feedback-gate/backup.log`。尚未初始化主控或读取 Flash，未烧录、未复位，已停止。此结果说明改用 Windows 仍有探针初始化问题，不能仅用先前宿主环境差异解释失败；下一步由现场检查 USB 线、端口或替换探针后再连接。
+
+## 反馈确认版烧录与静态复测
+
+用户再次要求重试，Windows 单进程以 100 kHz 成功连接。按 64 KiB 分块重新备份整片 Flash 和独立参数区；两份参数数据逐字节一致。原始记录在 `build/pitch-session-20261130/windows-feedback-gate-retry1/`。
+
+| 项目 | 结果 |
+|---|---|
+| 源码提交 | `6c4ddb12`，使用隔离工作树构建的 ELF |
+| 烧前 Flash SHA-256 | `c8a79e95427663e7263abf483df354adde93052e0bcd65d004d76d6d835118e6` |
+| 烧前／烧后参数 SHA-256 | `413f4da1afa9483a6bf156cb7124f05276927eb843ce5d040c85725257120de4`；完整 262144 字节相同 |
+| ELF SHA-256 | `e28b937e20b234d9dd05b1e0050129eaa8a5a28580e8addbf7252bf6e1359ed0` |
+| 板上与 ELF Build ID | `1ec1d874f4e068fe7336b542bd7f1423c8213091` |
+| 烧录 | `Programming Finished`、`Verified OK`、`Resetting Target` |
+| 加载／擦除范围 | 加载止于 `0x0804426c`，额外擦除止于 `0x0805ffff`，未触及参数区 |
+| 启动与许可 | `init_stage=5`、`init_failed=0`；遥控在线，`enable_requested=0`、SAFE、`fault_flags=0`、`iwdg_reset_flag=0` |
+
+用户回复双开关已拨上，采样原始值为 `3/3`，当前没有使能请求。DM 基线为任务就绪、`running=0`、`protocol_enabled=0`、参考零；最近命令为 DISABLE／ACCEPTED，反馈首字节 `0x01`，反馈时刻仍为启动早期 479 ms。这里只能确认本机发送与软件状态，实际保持／卸力仍由用户现场观察。
+
+自定义字段采样准备期间，离线 GDB 无法解引用运行态 CAN 指针、字段名含点以及短枚举读取宽度不符，均被本机解析检查拦截；随后按逐级读取指针、无点字段名和字节宽度修正，成功读取基线，没有对主控写入或停核。
+
+用户静态往返后报告一直红灯、拨下没有使能。`static-cycle.jsonl` 共记录 506 个样本，其中 77 个样本 `enable_requested=1`，但安全状态始终为 SAFE，DM 命令序号始终为 1（启动退出），使能尝试次数始终为零，参考全程为零，反馈时间始终为 479 ms。补读 `safety-feedback.json` 显示 IMU、校准、任务健康均有效，但 `feedback_valid_functions=0`、云台反馈许可无效。最后样本双开关 `1/1`、使能请求零、故障字零。采样结束后关闭只读服务释放探针，汇总见 `static-summary.json`。
+
+本次没有走到 DM 使能发送，不能据此评价三次重试机制或电调响应。阻塞点已缩小到上游云台反馈许可：受限命令路径依赖云台反馈话题，安全管理却始终没有云台有效反馈。需继续核对话题发布、DJI 反馈和许可约束；不能仅凭本次样本判定其中某一项为根因。隔离提交产物未包含工作区里已有的受限姿态来源修改，后续整合须保留真实姿态年龄检查，不能直接跳过许可。
