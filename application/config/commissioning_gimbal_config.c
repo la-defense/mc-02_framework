@@ -7,7 +7,7 @@
 
 static const RobotCommissioningGimbalConfig_s gimbal_config = {
     .yaw_rate_dps = 60.0f,   // 总瞄准角最大速率。
-    .pitch_rate_dps = 30.0f, // pitch 物理角最大速率。
+    .pitch_rate_dps = 15.0f, // 低速上下与保持已验证，现场继续核对三倍人工速率。
     .stick_deadband = 30,    // 遥控原始量程的 30/660。
     .max_dt_ms = 100u,       // 超过该间隔不积分，等待新输入。
 };

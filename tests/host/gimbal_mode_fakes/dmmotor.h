@@ -23,6 +23,7 @@ typedef enum
 DMMotorInstance *DMMotorInit(const Motor_Init_Config_s *config);
 DMMotorStatus_t DMMotorEnable(DMMotorInstance *motor);
 DMMotorStatus_t DMMotorStop(DMMotorInstance *motor);
+DMMotorStatus_t DMMotorDisable(DMMotorInstance *motor);
 DMMotorStatus_t DMMotorSetRef(DMMotorInstance *motor, float ref);
 DMMotorStatus_t DMMotorControlInit(void);
 

@@ -14,6 +14,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define DM_ENABLE_RETRY_INTERVAL_MS 100u // 等待电调状态反馈后才重发使能命令。
+#define DM_ENABLE_MAX_ATTEMPTS 3u // 超过重试次数后锁定本次使能失败。
+
 typedef struct
 {
     float velocity;
@@ -37,6 +40,7 @@ struct DMMotorInstance
     DaemonInstance *daemon;
     uint32_t command_sequence;
     uint32_t command_tx_request_id;
+    uint32_t periodic_tx_request_id; // 停止时撤销尚未交给硬件的旧力矩。
     DMMotorCommandType_t command_type;
     DMMotorCommandResult_t command_result;
     DMMotorCalculationStatus_t calculation_status;
@@ -46,6 +50,9 @@ struct DMMotorInstance
     uint8_t reference_available;
     uint8_t command_processing;
     uint8_t enable_transition_pending;
+    uint8_t enable_failed;
+    uint8_t enable_attempts;
+    uint32_t enable_last_tx_ms;
 };
 
 static DMMotorInstance *dm_instances[DM_MOTOR_CNT];
@@ -83,6 +90,19 @@ static uint8_t DMMotorSupportedBus(FDCAN_HandleTypeDef *handle)
     return (uint8_t)(handle == &hfdcan1 || handle == &hfdcan2 || handle == &hfdcan3);
 }
 
+/* 反馈状态或发送失败后锁定本轮使能，等待明确的失能请求再重试。 */
+static void DMMotorFailEnableLocked(DMMotorInstance *motor)
+{
+    motor->enable_failed = 1u;
+    motor->enable_transition_pending = 0u;
+    motor->protocol_enabled = 0u;
+    motor->running = 0u;
+    motor->reference_available = 0u;
+    motor->pid_ref = 0.0f;
+    if (motor->command_type == DMMOTOR_COMMAND_ENABLE)
+        motor->command_result = DMMOTOR_COMMAND_REJECTED;
+}
+
 static void DMMotorDecode(CANInstance *can_instance)
 {
     if (can_instance == NULL || can_instance->id == NULL || can_instance->rx_len < 8u)
@@ -90,6 +110,31 @@ static void DMMotorDecode(CANInstance *can_instance)
 
     DMMotorInstance *motor = (DMMotorInstance *)can_instance->id;
     const uint8_t *data = can_instance->rx_buff;
+    const uint8_t motor_state = data[0] >> 4u; // DM 反馈高四位为实际运行状态，1 为已使能。
+    taskENTER_CRITICAL();
+    if (motor_state == 1u && motor->command_type == DMMOTOR_COMMAND_ENABLE &&
+        motor->enable_transition_pending != 0u)
+    {
+        motor->protocol_enabled = 1u; // 只凭电调的使能状态开放力矩控制。
+        motor->running = 1u;
+        motor->enable_transition_pending = 0u;
+        motor->enable_failed = 0u;
+        motor->enable_attempts = 0u;
+        motor->pid_ref = 0.0f;
+        motor->reference_available = 0u;
+    }
+    else if (motor_state != 1u)
+    {
+        const uint8_t was_enabled = motor->protocol_enabled;
+        motor->protocol_enabled = 0u; // 失能状态不能沿用本地使能标记。
+        motor->running = 0u;
+        motor->reference_available = 0u;
+        motor->pid_ref = 0.0f;
+        if ((was_enabled != 0u && motor->command_type != DMMOTOR_COMMAND_DISABLE) ||
+            (motor_state > 1u && motor->enable_transition_pending != 0u))
+            DMMotorFailEnableLocked(motor); // 电调撤销使能或报告故障后等人工重新失能。
+    }
+    taskEXIT_CRITICAL();
     const uint16_t position = (uint16_t)(((uint16_t)data[1] << 8u) | data[2]);
     const uint16_t velocity = (uint16_t)(((uint16_t)data[3] << 4u) | (data[4] >> 4u));
     const uint16_t torque = (uint16_t)(((uint16_t)(data[4] & 0x0fu) << 8u) | data[5]);
@@ -181,10 +226,10 @@ static uint8_t DMMotorProcessCommand(DMMotorInstance *motor)
         memset(&tx_result, 0, sizeof(tx_result));
         if (CANGetTxRequestState(tx_request_id, &tx_result) != 0u)
         {
-            accepted = (uint8_t)(tx_result.state == CAN_TX_RESULT_IN_FLIGHT ||
-                                 tx_result.state == CAN_TX_RESULT_COMPLETE);
+            accepted = (uint8_t)(tx_result.state == CAN_TX_RESULT_COMPLETE);
             if (tx_result.state == CAN_TX_RESULT_QUEUED ||
-                tx_result.state == CAN_TX_RESULT_ACTIVE)
+                tx_result.state == CAN_TX_RESULT_ACTIVE ||
+                tx_result.state == CAN_TX_RESULT_IN_FLIGHT)
             {
                 taskENTER_CRITICAL();
                 if (motor->command_sequence == sequence &&
@@ -205,6 +250,8 @@ static uint8_t DMMotorProcessCommand(DMMotorInstance *motor)
         // 任务在本地候选帧中准备命令；队列接收后即可复用实例缓冲。
         if (type == DMMOTOR_COMMAND_ENABLE)
             DMMotorWriteModeFrame(motor->can_instance, DM_CMD_MOTOR_MODE);
+        else if (type == DMMOTOR_COMMAND_DISABLE)
+            DMMotorWriteModeFrame(motor->can_instance, DM_CMD_RESET_MODE);
         else
             DMMotorWriteModeFrame(motor->can_instance, DM_CMD_ZERO_POSITION);
         const CAN_TxFrame_t frame = {
@@ -227,6 +274,8 @@ static uint8_t DMMotorProcessCommand(DMMotorInstance *motor)
             {
                 motor->command_result = DMMOTOR_COMMAND_REJECTED;
                 motor->enable_transition_pending = 0u;
+                if (type == DMMOTOR_COMMAND_ENABLE)
+                    DMMotorFailEnableLocked(motor);
             }
         }
         motor->command_processing = 0u;
@@ -241,21 +290,72 @@ static uint8_t DMMotorProcessCommand(DMMotorInstance *motor)
         motor->command_tx_request_id = 0u;
         if (type == DMMOTOR_COMMAND_ENABLE && accepted != 0u)
         {
-            motor->protocol_enabled = 1u;
-            motor->pid_ref = 0.0f;
-            motor->reference_available = 0u;
             if (motor->enable_transition_pending != 0u)
-                motor->running = 1u;
-            motor->enable_transition_pending = 0u;
+            {
+                motor->enable_attempts++;
+                motor->enable_last_tx_ms = HAL_GetTick();
+                motor->protocol_enabled = 0u;
+                motor->running = 0u; // CAN 发送完成仍须等待电调回报使能。
+                motor->pid_ref = 0.0f;
+                motor->reference_available = 0u;
+            }
+        }
+        else if (type == DMMOTOR_COMMAND_DISABLE && accepted != 0u)
+        {
+            motor->protocol_enabled = 0u; // 退出命令被 CAN 接受后不再发送周期力矩帧。
+            motor->running = 0u;
+            motor->reference_available = 0u;
+            motor->pid_ref = 0.0f;
         }
         else if (type == DMMOTOR_COMMAND_ENABLE)
         {
-            motor->enable_transition_pending = 0u;
+            DMMotorFailEnableLocked(motor); // CAN 未完成时不能继续尝试出力。
         }
     }
     motor->command_processing = 0u;
     taskEXIT_CRITICAL();
     return 1u;
+}
+
+/* 以 100 ms 间隔重发未获电调确认的命令，最多尝试三次。 */
+static void DMMotorProcessEnableRetry(DMMotorInstance *motor, uint32_t now_ms)
+{
+    taskENTER_CRITICAL();
+    if (motor->enable_transition_pending == 0u ||
+        motor->command_type != DMMOTOR_COMMAND_ENABLE ||
+        motor->command_result != DMMOTOR_COMMAND_ACCEPTED ||
+        motor->command_processing != 0u ||
+        (uint32_t)(now_ms - motor->enable_last_tx_ms) < DM_ENABLE_RETRY_INTERVAL_MS)
+    {
+        taskEXIT_CRITICAL();
+        return; // 请求仍在发送、尚未到重试时刻或已收到最终反馈。
+    }
+    if (motor->enable_attempts >= DM_ENABLE_MAX_ATTEMPTS)
+    {
+        DMMotorFailEnableLocked(motor); // 保持失能，直到外部明确请求退出再试。
+        taskEXIT_CRITICAL();
+        return;
+    }
+    if (++motor->command_sequence == 0u)
+        motor->command_sequence = 1u;
+    motor->command_tx_request_id = 0u;
+    motor->command_type = DMMOTOR_COMMAND_ENABLE;
+    motor->command_result = DMMOTOR_COMMAND_PENDING;
+    taskEXIT_CRITICAL();
+}
+
+/* 最终交给 HAL 前撤销已停止实例的旧非零力矩，不依赖任务提交顺序。 */
+static void DMMotorPrepareTorque(const void *source, uint32_t now_ms, uint8_t *payload, uint8_t length)
+{
+    (void)now_ms;
+    const CANInstance *endpoint = source;
+    const DMMotorInstance *motor = endpoint->id;
+    if (length != 8u || payload == NULL) return;
+    if (!motor->running || !motor->protocol_enabled || !motor->reference_available)
+    {
+        const uint8_t zero[8] = {0x7f, 0xff, 0x7f, 0xf0, 0, 0, 0x07, 0xff};
+        memcpy(payload, zero, sizeof(zero)); // 停止后的排队副本只能给零力矩。
+    }
 }
 
 static void DMMotorTask(void const *argument)
@@ -264,6 +364,7 @@ static void DMMotorTask(void const *argument)
     // 每轮先处理显式命令；未被协议使能前不发送周期力矩帧。
     for (;;)
     {
+        DMMotorProcessEnableRetry(motor, HAL_GetTick()); // 未收到使能状态时按固定间隔重发。
         if (DMMotorProcessCommand(motor) == 0u)
         {
             uint8_t protocol_enabled;
@@ -316,10 +417,11 @@ static void DMMotorTask(void const *argument)
                     .length = 8u,
                 };
                 uint32_t request_id = 0u;
-                (void)CANSubmitPeriodic(motor->can_handle, motor->can_instance, 0u,
+                (void)CANSubmitPeriodicPrepared(motor->can_handle, motor->can_instance, 0u,
                                         &frame, CAN_TX_PRIORITY_CONTROL, 10u, 2000u,
-                                        &request_id);
+                                        DMMotorPrepareTorque, &request_id);
                 taskENTER_CRITICAL();
+                motor->periodic_tx_request_id = request_id;
                 motor->calculation_status = result;
                 if (result == DMMOTOR_CALCULATION_INVALID_INPUT)
                 {
@@ -426,6 +528,13 @@ DMMotorStatus_t DMMotorSetRef(DMMotorInstance *motor, float ref)
         taskEXIT_CRITICAL();
         return DMMOTOR_STATUS_INVALID_VALUE;
     }
+    if (motor->running == 0u || motor->protocol_enabled == 0u)
+    {
+        motor->pid_ref = 0.0f;
+        motor->reference_available = 0u;
+        taskEXIT_CRITICAL();
+        return DMMOTOR_STATUS_NOT_READY; // 电调未确认使能前不保存力矩。
+    }
     motor->pid_ref = ref;
     motor->reference_available = 1u;
     taskEXIT_CRITICAL();
@@ -460,6 +569,16 @@ DMMotorStatus_t DMMotorEnable(DMMotorInstance *motor)
         taskEXIT_CRITICAL();
         return DMMOTOR_STATUS_OK;
     }
+    if (motor->enable_transition_pending != 0u)
+    {
+        taskEXIT_CRITICAL();
+        return DMMOTOR_STATUS_BUSY; // 等待电调反馈或有限重试完成。
+    }
+    if (motor->enable_failed != 0u)
+    {
+        taskEXIT_CRITICAL();
+        return DMMOTOR_STATUS_NOT_READY; // 必须先完成一次明确的失能命令。
+    }
     if (motor->command_processing != 0u || motor->command_result == DMMOTOR_COMMAND_PENDING)
     {
         taskEXIT_CRITICAL();
@@ -482,6 +601,8 @@ DMMotorStatus_t DMMotorEnable(DMMotorInstance *motor)
     motor->command_type = DMMOTOR_COMMAND_ENABLE;
     motor->command_result = DMMOTOR_COMMAND_PENDING;
     motor->enable_transition_pending = 1u;
+    motor->enable_attempts = 0u;
+    motor->enable_last_tx_ms = 0u;
     taskEXIT_CRITICAL();
     return DMMOTOR_STATUS_QUEUED;
 }
@@ -493,8 +614,10 @@ DMMotorStatus_t DMMotorStop(DMMotorInstance *motor)
     if (!DMMotorIsRegistered(motor))
         return DMMOTOR_STATUS_NOT_REGISTERED;
 
-    uint32_t cancel_request_id = 0u;
+    uint32_t cancel_request_id = 0u, periodic_request_id = 0u;
     taskENTER_CRITICAL();
+    periodic_request_id = motor->periodic_tx_request_id;
+    motor->periodic_tx_request_id = 0u;
     motor->pid_ref = 0.0f;
     motor->reference_available = 0u;
     motor->running = 0u;
@@ -511,7 +634,35 @@ DMMotorStatus_t DMMotorStop(DMMotorInstance *motor)
     taskEXIT_CRITICAL();
     if (cancel_request_id != 0u)
         (void)CANCancelTxRequest(cancel_request_id);
+    if (periodic_request_id != 0u)
+        (void)CANCancelTxRequest(periodic_request_id);
     return status;
+}
+
+DMMotorStatus_t DMMotorDisable(DMMotorInstance *motor)
+{
+    if (!DMMotorIsRegistered(motor)) return DMMOTOR_STATUS_NOT_REGISTERED;
+    taskENTER_CRITICAL();
+    const uint8_t disabling = motor->command_type == DMMOTOR_COMMAND_DISABLE &&
+        (motor->command_result == DMMOTOR_COMMAND_PENDING || motor->command_result == DMMOTOR_COMMAND_ACCEPTED);
+    const DMMotorStatus_t existing = motor->command_result == DMMOTOR_COMMAND_PENDING
+        ? DMMOTOR_STATUS_QUEUED : DMMOTOR_STATUS_OK;
+    taskEXIT_CRITICAL();
+    if (disabling) return existing; // 保留已排队的退出命令，重复停止不能把它取消。
+    (void)DMMotorStop(motor); // 先撤销参考和待发力矩，再请求电调卸力。
+    taskENTER_CRITICAL();
+    if (!motor->task_ready || dm_registry_quarantined)
+    { taskEXIT_CRITICAL(); return DMMOTOR_STATUS_NOT_READY; }
+    if (motor->command_processing)
+    { taskEXIT_CRITICAL(); return DMMOTOR_STATUS_BUSY; } // 正在提交旧模式命令时，下拍再发退出。
+    if (++motor->command_sequence == 0u) motor->command_sequence = 1u;
+    motor->command_tx_request_id = 0u;
+    motor->command_type = DMMOTOR_COMMAND_DISABLE;
+    motor->command_result = DMMOTOR_COMMAND_PENDING;
+    motor->enable_failed = 0u; // 明确退出后允许下一次人工使能尝试。
+    motor->enable_attempts = 0u;
+    taskEXIT_CRITICAL();
+    return DMMOTOR_STATUS_QUEUED;
 }
 
 DMMotorStatus_t DMMotorCaliEncoder(DMMotorInstance *motor)

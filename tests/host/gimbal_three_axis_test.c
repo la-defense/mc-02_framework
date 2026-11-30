@@ -297,6 +297,7 @@ DMMotorStatus_t DMMotorSetRef(DMMotorInstance *motor, float reference)
     dm_pitch_ref = reference;
     return DMMOTOR_STATUS_OK;
 }
+DMMotorStatus_t DMMotorDisable(DMMotorInstance *motor) { return DMMotorStop(motor); }
 DMMotorStatus_t DMMotorControlInit(void)
 {
     return DMMOTOR_STATUS_OK;

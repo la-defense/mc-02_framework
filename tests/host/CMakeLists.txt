@@ -1244,7 +1244,7 @@ if(UNIX)
   target_compile_definitions(dm_motor_test PRIVATE DM_TEST_THREADS=1)
   target_link_libraries(dm_motor_test PRIVATE Threads::Threads)
 endif()
-foreach(scenario IN ITEMS init config rollback frames reverse edges commands instances quarantine submit-stop resources)
+foreach(scenario IN ITEMS init config rollback frames reverse edges commands instances quarantine submit-stop resources disable mode-completion enable-feedback)
   add_test(NAME production_dm_motor_${scenario} COMMAND dm_motor_test ${scenario})
   set_tests_properties(production_dm_motor_${scenario} PROPERTIES TIMEOUT 10)
 endforeach()
@@ -1253,7 +1253,6 @@ if(UNIX)
   set_tests_properties(production_dm_motor_threads PROPERTIES TIMEOUT 10)
 endif()
 
-# PID 本身只依赖标准 C；Linux 用真实线程检查不同实例同时计算。
 # 复用 DM 的 HAL/RTOS 替身，实际链接受限云台的 CAN 平台发送入口。
 add_executable(dm_gimbal_dispatch_test dm_motor_test.c ${MC02_HOST_DM_SOURCES}
   ../../bsp/can/bsp_can.c ../../bsp/board/platform_dispatch_stm32.c ${MC02_HOST_DAEMON_SOURCES})
@@ -1267,6 +1266,7 @@ target_link_options(dm_gimbal_dispatch_test PRIVATE -Wl,--gc-sections)
 add_test(NAME production_dm_gimbal_shared_bus COMMAND dm_gimbal_dispatch_test shared-bus)
 set_tests_properties(production_dm_gimbal_shared_bus PROPERTIES TIMEOUT 10)
 
+# PID 本身只依赖标准 C；Linux 用真实线程检查不同实例同时计算。
 add_executable(pid_test pid_test.c ../../modules/algorithm/controller.c ../../modules/motor/motor_pid.c)
 target_include_directories(pid_test PRIVATE ../../modules/algorithm ../../modules/motor)
 if(UNIX)

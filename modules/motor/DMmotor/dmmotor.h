@@ -42,9 +42,10 @@ typedef enum
     DMMOTOR_COMMAND_NONE = 0,
     DMMOTOR_COMMAND_ENABLE,
     DMMOTOR_COMMAND_ZERO_POSITION,
+    DMMOTOR_COMMAND_DISABLE,
 } DMMotorCommandType_t;
 
-/** @brief 最近命令结果；ACCEPTED 仅表示 CAN 接口接受报文，不是电机执行确认。 */
+/** @brief 最近命令结果；ACCEPTED 表示 CAN 发送完成，仍需电调反馈确认实际模式。 */
 typedef enum
 {
     DMMOTOR_COMMAND_RESULT_NONE = 0,
@@ -74,8 +75,8 @@ typedef enum
 typedef struct
 {
     uint8_t task_ready; /**< 1 表示全部 DM 任务已创建并可处理命令。 */
-    uint8_t running; /**< 1 表示本地正在采用参考；停止后仍可能周期发送零力矩。 */
-    uint8_t protocol_enabled; /**< 1 表示 DM 使能命令已被 CAN 接受。 */
+    uint8_t running; /**< 1 表示本地正在采用参考；只有电调反馈确认使能后才置位。 */
+    uint8_t protocol_enabled; /**< 1 表示最近的 DM 反馈确认处于使能模式。 */
     uint8_t reference_available; /**< 1 表示存在有限的新参考值。 */
     uint32_t command_sequence; /**< 最近命令序号；从1递增，回绕时跳过0。 */
     DMMotorCommandType_t command_type; /**< 最近命令类型。 */
@@ -107,10 +108,9 @@ DMMotorInstance *DMMotorInit(const Motor_Init_Config_s *config);
 /**
  * @brief 保存有限力矩参考。
  * @param[in] motor 已注册实例；实例由模块长期保存。
- * @param[in] ref 有限的协议数值，单位尚未按具体型号／固件标定；超出−18～18时发送前限幅，有限输入仍返回 OK。
- * @return DMMOTOR_STATUS_OK；空参数、实例未注册或 ref 为 NaN／Inf 时返回对应状态。
- * @note 非有限 ref 会清除旧参考并保存零，避免后续继续使用过期目标。使能命令被 CAN 接受时
- *       会清除所有此前参考；调用方应查询命令状态后再提供新参考。
+ * @param[in] ref 有限的协议数值，单位尚未按具体型号／固件标定；超出−18～18时发送前限幅。
+ * @return 成功返回 OK；电调未确认使能时返回 NOT_READY；非有限输入返回 INVALID_VALUE。
+ * @note 非有限输入会清除旧参考。只有收到电调使能反馈后才能保存力矩目标；重新使能时先清除旧目标。
  */
 DMMotorStatus_t DMMotorSetRef(DMMotorInstance *motor, float ref);
 
@@ -125,9 +125,9 @@ DMMotorStatus_t DMMotorOuterLoop(DMMotorInstance *motor, Closeloop_Type_e type);
 /**
  * @brief 请求使能 DM 电机。
  * @param[in] motor 已注册且 DM 控制任务已就绪的实例。
- * @return 新命令返回 DMMOTOR_STATUS_QUEUED；已有命令时返回 BUSY；未就绪或非法实例返回错误。
- * @note 命令由 DM 任务尝试发送一次。返回 QUEUED 不表示 CAN 已接受或电机已执行。
- *       已处于本地运行状态时返回 OK，不重复发送使能命令。
+ * @return 新命令返回 QUEUED；等待电调反馈时返回 BUSY；失败锁定或未就绪时返回 NOT_READY。
+ * @note CAN 完成后仍等待 DM 反馈确认实际使能，最多每100 ms重发，累计三次。确认前 SetRef 返回
+ *       NOT_READY；三次仍未确认时须先请求失能，才能再次使能。已运行时返回 OK。
  */
 DMMotorStatus_t DMMotorEnable(DMMotorInstance *motor);
 
@@ -156,6 +156,13 @@ DMMotorStatus_t DMMotorCaliEncoder(DMMotorInstance *motor);
  *       创建失败会回收本次已创建任务；无法确认回收时模块隔离，须重启系统恢复。
  */
 DMMotorStatus_t DMMotorControlInit(void);
+
+/** @brief 清除本地参考，撤销待发力矩并请求电调退出使能。
+ * @param[in] motor 已登记且任务已创建的实例。
+ * @return QUEUED 表示退出命令已排队，OK 表示本次退出已被 CAN 接受；BUSY 时下拍重试。
+ * @note 即使主控刚复位、协议状态为零，也会发一次退出命令；CAN 接受不代替现场卸力确认。
+ */
+DMMotorStatus_t DMMotorDisable(DMMotorInstance *motor);
 
 /**
  * @brief 复制实例最近状态。

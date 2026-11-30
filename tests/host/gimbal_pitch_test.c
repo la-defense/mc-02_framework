@@ -64,6 +64,33 @@ int main(void)
     CHECK(GimbalPitchUpdate(0.0f, 0.0f, 900u, 1000u) == 0.0f);
     CHECK(GimbalPitchUpdate(0.0f, 0.0f, 1000u, 1000u) == 0.0f);
 
+    /* 模拟静止负载：有界积分应逐渐补足起动力矩，不能首拍跳到上限。 */
+    config.max_deg = 25.0f;
+    config.torque_limit = 1.8f;
+    config.gravity_offset = 1.0f;
+    config.angle_pid = PidConfig(10.0f, 0.35f);
+    config.speed_pid = PidConfig(1.0f, 1.8f);
+    config.speed_pid.Ki = 3.0f;
+    config.speed_pid.IntegralLimit = 0.6f;
+    config.speed_pid.Improve = PID_Integral_Limit | PID_Trapezoid_Intergral;
+    CHECK(GimbalPitchInit(&config) == 1u);
+    GimbalPitchSetTargetDeg(10.0f);
+    GimbalPitchSetEnabled(1u);
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 3000u, 3000u) == 0.0f);
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 3002u, 3002u) < 1.5f);
+    float loaded_torque = 0.0f;
+    for (unsigned step = 2u; step <= 1000u; ++step)
+    {
+        const unsigned now = 3000u + 2u * step;
+        loaded_torque = GimbalPitchUpdate(0.0f, 0.0f, now, now);
+        CHECK(loaded_torque <= 1.8f);
+    }
+    CHECK(loaded_torque > 1.5f); // 超过此前约 1.16 的静止输出，同时保持总限幅。
+    GimbalPitchStop();
+    GimbalPitchSetEnabled(1u);
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 5001u, 5001u) == 0.0f); // 短暂停止也必须重建首帧。
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 5003u, 5003u) < 1.5f); // 旧积分不得重放。
+
     /* 非法配置拒绝初始化。 */
     config.max_deg = config.min_deg;
     CHECK(GimbalPitchInit(&config) == 0u);

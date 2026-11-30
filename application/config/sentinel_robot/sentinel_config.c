@@ -10,6 +10,31 @@
 
 #define SENTINEL_WHEEL_GEAR_RATIO SENTINEL_WHEEL_REDUCTION_RATIO // 减速比只在底盘配置模块里维护。
 
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+// 仅受限调试试用：零位附近实测保持输出约 0.75，先减慢闭环和目标变化。
+#define SENTINEL_PITCH_MIN_DEG (-25.0f)
+#define SENTINEL_PITCH_TORQUE_LIMIT 1.8f
+#define SENTINEL_PITCH_GRAVITY_OFFSET 1.0f
+#define SENTINEL_PITCH_ANGLE_KP 10.0f
+#define SENTINEL_PITCH_ANGLE_KD 0.0f
+#define SENTINEL_PITCH_SPEED_LIMIT_RAD_S 0.35f
+#define SENTINEL_PITCH_SPEED_KP 1.0f
+#define SENTINEL_PITCH_SPEED_KI 3.0f
+#define SENTINEL_PITCH_SPEED_INTEGRAL_LIMIT 0.6f
+#define SENTINEL_PITCH_SPEED_IMPROVE (PID_Derivative_On_Measurement | PID_Integral_Limit | PID_Trapezoid_Intergral)
+#else
+#define SENTINEL_PITCH_MIN_DEG (-25.0f)
+#define SENTINEL_PITCH_TORQUE_LIMIT 2.0f
+#define SENTINEL_PITCH_GRAVITY_OFFSET 0.0f
+#define SENTINEL_PITCH_ANGLE_KP 10.0f
+#define SENTINEL_PITCH_ANGLE_KD 0.3f
+#define SENTINEL_PITCH_SPEED_LIMIT_RAD_S 10.0f
+#define SENTINEL_PITCH_SPEED_KP 2.0f
+#define SENTINEL_PITCH_SPEED_KI 0.0f
+#define SENTINEL_PITCH_SPEED_INTEGRAL_LIMIT 0.0f
+#define SENTINEL_PITCH_SPEED_IMPROVE PID_Derivative_On_Measurement
+#endif
+
 static const RefereeUIFieldConfig_t sentinel_referee_ui_fields[] = {
     {{'u', '0', '0'}, "stage:", 80u, 150u, 20u, 2u, UI_Color_Cyan,
      REFEREE_UI_SOURCE_GAME_STAGE_REMAIN},
@@ -266,7 +291,7 @@ const Robot_Config_s *SentinelConfigInit(void)
             .gimbal_offset = {
                 .mini_yaw_offset = -36.0f,
                 .yaw_offset = 118,
-                .pitch_min_angle = -25.0f, // 物理下限：低头 25 度。
+                .pitch_min_angle = SENTINEL_PITCH_MIN_DEG, // 现场要求恢复已确认的低头 25 度，以观察长行程跟踪。
                 .pitch_max_angle = 10.0f, // 物理上限：抬头 10 度。
             },
 
@@ -368,27 +393,28 @@ const Robot_Config_s *SentinelConfigInit(void)
                 .motor_type = DM4310,
             },
             .pitch_control = {
-                .torque_limit = 2.0f, // 恢复已提交的初始上限；方向复核后再按现场表现调节。
+                .torque_limit = SENTINEL_PITCH_TORQUE_LIMIT, // 调试输出上限低于此前的 2.0。
                 .gravity_gain = 0.0f, // 前馈增益待台架标定。
-                .gravity_offset = 0.0f,
+                .gravity_offset = SENTINEL_PITCH_GRAVITY_OFFSET, // 调试配平偏置只依据零位附近的保持读数。
                 .angle_pid = {
                     .DtMin_s = MOTOR_PID_DT_MIN_S,
                     .DtMax_s = MOTOR_PID_DT_MAX_S,
-                    .Kp = 10.0f,
+                    .Kp = SENTINEL_PITCH_ANGLE_KP,
                     .Ki = 0.0f,
-                    .Kd = 0.3f,
+                    .Kd = SENTINEL_PITCH_ANGLE_KD,
                     .Improve = PID_Derivative_On_Measurement | PID_OutputFilter,
-                    .MaxOut = 10.0f, // 角速度参考上限，单位 rad/s。
+                    .MaxOut = SENTINEL_PITCH_SPEED_LIMIT_RAD_S, // 角速度参考上限，单位 rad/s。
                     .Output_LPF_RC = 0.01f,
                 },
                 .speed_pid = {
                     .DtMin_s = MOTOR_PID_DT_MIN_S,
                     .DtMax_s = MOTOR_PID_DT_MAX_S,
-                    .Kp = 2.0f,
-                    .Ki = 0.0f,
+                    .Kp = SENTINEL_PITCH_SPEED_KP,
+                    .Ki = SENTINEL_PITCH_SPEED_KI,
                     .Kd = 0.0f,
-                    .Improve = PID_Derivative_On_Measurement,
-                    .MaxOut = 2.0f, // 与 torque_limit 一致，防止速度环单独抬高上限。
+                    .Improve = SENTINEL_PITCH_SPEED_IMPROVE,
+                    .IntegralLimit = SENTINEL_PITCH_SPEED_INTEGRAL_LIMIT, // 积分补足静摩擦和配平误差，禁止无限累积。
+                    .MaxOut = SENTINEL_PITCH_TORQUE_LIMIT, // 与总输出上限一致。
                 },
                 .feedback_max_age_ms = 20u,
             },

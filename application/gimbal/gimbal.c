@@ -123,7 +123,7 @@ static void StopPitch(void)
 {
     GimbalPitchStop();
     if (dm_pitch_motor != NULL)
-        (void)DMMotorStop(dm_pitch_motor);
+        (void)DMMotorDisable(dm_pitch_motor); // 人工失能及启动停止明确请求电调退出使能。
 }
 
 /* 双 yaw 追中状态；停止时一并复位。 */

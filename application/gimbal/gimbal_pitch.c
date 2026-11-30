@@ -12,10 +12,10 @@ static GimbalPitchConfig_s pitch_config;
 static PIDInstance pitch_angle_pid;
 static PIDInstance pitch_speed_pid;
 static float pitch_target_rad;
-static uint32_t pitch_last_sample_ms;
-static uint8_t pitch_has_sample;
 static uint8_t pitch_enabled;
 static uint8_t pitch_prepared;
+static uint8_t pitch_has_sample;
+static uint32_t pitch_last_calc_ms;
 
 static uint8_t ConfigValid(const GimbalPitchConfig_s *config)
 {
@@ -31,6 +31,7 @@ uint8_t GimbalPitchInit(const GimbalPitchConfig_s *config)
     pitch_prepared = 0u;
     pitch_enabled = 0u;
     pitch_has_sample = 0u;
+    pitch_last_calc_ms = 0u;
     pitch_target_rad = 0.0f;
     if (!ConfigValid(config))
         return 0u;
@@ -61,6 +62,7 @@ void GimbalPitchSetEnabled(uint8_t enabled)
         return; // 应用每拍报告使能；只有状态变化时才清除 PID 和首帧标记。
     pitch_enabled = enabled != 0u ? 1u : 0u;
     pitch_has_sample = 0u;
+    pitch_last_calc_ms = 0u;
     (void)PIDReset(&pitch_angle_pid);
     (void)PIDReset(&pitch_speed_pid);
 }
@@ -77,17 +79,17 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
     }
     if (!pitch_has_sample)
     {
-        pitch_last_sample_ms = sample_ms;
+        pitch_last_calc_ms = now_ms;
         pitch_has_sample = 1u;
-        return 0.0f; // 第一帧只建立计时基准。
+        return 0.0f; // 第一帧只建立计算基准，下一拍开始闭环。
     }
-    const uint32_t elapsed_ms = sample_ms - pitch_last_sample_ms;
+    const uint32_t elapsed_ms = now_ms - pitch_last_calc_ms;
     if (elapsed_ms == 0u || elapsed_ms > 50u)
     {
-        pitch_last_sample_ms = sample_ms;
+        pitch_last_calc_ms = now_ms;
         return 0.0f; // 间隔异常时丢弃本帧并重新计时。
     }
-    pitch_last_sample_ms = sample_ms;
+    pitch_last_calc_ms = now_ms;
     const float dt_s = (float)elapsed_ms * 0.001f;
 
     float rate_ref = 0.0f;
@@ -111,6 +113,7 @@ void GimbalPitchStop(void)
 {
     pitch_enabled = 0u;
     pitch_has_sample = 0u;
+    pitch_last_calc_ms = 0u;
     if (!pitch_prepared)
         return;
     (void)PIDReset(&pitch_angle_pid);

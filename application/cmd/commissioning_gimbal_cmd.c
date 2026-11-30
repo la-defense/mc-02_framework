@@ -4,6 +4,7 @@
 #include "commissioning_gimbal_cmd.h"
 
 #include "commissioning_gimbal_config.h"
+#include "config.h"
 #include "gimbal_pitch.h"
 #include "general_def.h"
 #include "ins_task.h"
@@ -23,6 +24,7 @@ static MessagePublisher_t *gimbal_cmd_pub;
 static MessageSubscriber_t *gimbal_feedback_sub;
 static RemoteSafetyGestures_s gestures;
 static const RobotManualInputConfig_s *manual_input;
+static const Gimbal_Config_s *gimbal_parameters;
 static Gimbal_Ctrl_Cmd_s last_command;
 static uint32_t last_generation;
 static uint8_t last_command_valid;
@@ -38,10 +40,26 @@ static void ClearCommand(void)
                                   manual_input != NULL ? manual_input->max_dt_ms : 50u);
 }
 
+/* 把积分状态本身限制在允许范围，反向推杆时即可改变目标。 */
+static float ClampPitchTarget(float target_deg)
+{
+    if (target_deg < gimbal_parameters->gimbal_offset.pitch_min_angle)
+        return gimbal_parameters->gimbal_offset.pitch_min_angle;
+    if (target_deg > gimbal_parameters->gimbal_offset.pitch_max_angle)
+        return gimbal_parameters->gimbal_offset.pitch_max_angle;
+    return target_deg;
+}
+
 uint8_t CommissioningGimbalCmdInit(const RobotManualInputConfig_s *input)
 {
     if (input == NULL || gimbal_cmd_pub != NULL || !RobotCommissioningGimbalConfigValid())
         return 0u;
+    const Gimbal_Config_s *parameters = GimbalConfigFeed(); // 与云台业务读取同一份车型限位。
+    if (parameters == NULL || !isfinite(parameters->gimbal_offset.pitch_min_angle) ||
+        !isfinite(parameters->gimbal_offset.pitch_max_angle) ||
+        parameters->gimbal_offset.pitch_min_angle >= parameters->gimbal_offset.pitch_max_angle ||
+        (parameters->pitch_sign != 1 && parameters->pitch_sign != -1))
+        return 0u; // 缺少合法限位或方向时不创建调试命令入口。
     MessagePublisher_t *publisher = MessagePublisherRegister(ROBOT_TOPIC_GIMBAL_COMMAND,
                                                               ROBOT_TOPIC_ENDPOINT_COMMAND);
     MessageSubscriber_t *feedback = MessageSubscriberRegister(ROBOT_TOPIC_GIMBAL_FEEDBACK,
@@ -49,6 +67,7 @@ uint8_t CommissioningGimbalCmdInit(const RobotManualInputConfig_s *input)
     if (publisher == NULL || feedback == NULL)
         return 0u;
     manual_input = input;
+    gimbal_parameters = parameters;
     gimbal_cmd_pub = publisher;
     gimbal_feedback_sub = feedback;
     RemoteSafetyGesturesInit(&gestures);
@@ -110,7 +129,7 @@ void CommissioningGimbalCmdTask(void)
     if (!have_target || safety.control_generation != last_generation)
     {
         yaw_target_deg = ins.yaw_total_rad * RAD_2_DEGREE;
-        pitch_target_deg = -ins.pitch_rad * RAD_2_DEGREE; // 暂按 pitch_sign=-1 转到物理系。
+        pitch_target_deg = ClampPitchTarget(gimbal_parameters->pitch_sign * ins.pitch_rad * RAD_2_DEGREE);
         last_ms = now_ms;
         have_target = 1u;
         last_generation = safety.control_generation;
@@ -130,6 +149,7 @@ void CommissioningGimbalCmdTask(void)
     const float dt_s = (float)dt_ms * 0.001f;
     yaw_target_deg += ((float)yaw_dead / 660.0f) * config->yaw_rate_dps * dt_s;
     pitch_target_deg += ((float)pitch_dead / 660.0f) * config->pitch_rate_dps * dt_s;
+    pitch_target_deg = ClampPitchTarget(pitch_target_deg); // 到边界后不继续累积看不见的角度。
 
     Gimbal_Ctrl_Cmd_s command = {
         .yaw = yaw_target_deg,

@@ -47,6 +47,11 @@ static uint32_t tick_ms;
 static uint8_t fail_filter_once;
 static uint8_t fail_tx_once;
 static uint8_t busy_tx;
+static uint8_t pending_dm_feedback;
+static uint8_t dm_feedback_state;
+static FDCAN_HandleTypeDef *dm_feedback_handle;
+static uint32_t dm_feedback_id;
+static uint8_t hold_tx_completion;
 static unsigned tx_calls;
 static unsigned tx_accepts;
 static DMMotorInstance *stop_during_tx;
@@ -155,10 +160,20 @@ uint32_t HAL_FDCAN_GetProtocolStatus(FDCAN_HandleTypeDef *handle, FDCAN_Protocol
 uint32_t HAL_FDCAN_GetErrorCounters(FDCAN_HandleTypeDef *handle, FDCAN_ErrorCountersTypeDef *counters)
 { (void)handle; memset(counters, 0, sizeof(*counters)); return HAL_OK; }
 uint32_t HAL_FDCAN_GetRxFifoFillLevel(FDCAN_HandleTypeDef *handle, uint32_t fifo)
-{ (void)handle; (void)fifo; return 0u; }
+{ (void)fifo; return handle == dm_feedback_handle && pending_dm_feedback ? 1u : 0u; }
 uint32_t HAL_FDCAN_GetRxMessage(FDCAN_HandleTypeDef *handle, uint32_t fifo,
                                 FDCAN_RxHeaderTypeDef *header, uint8_t *data)
-{ (void)handle; (void)fifo; (void)header; (void)data; return HAL_ERROR; }
+{
+    (void)fifo;
+    if (handle != dm_feedback_handle || !pending_dm_feedback) return HAL_ERROR;
+    *header = (FDCAN_RxHeaderTypeDef){.Identifier=dm_feedback_id, .IdType=FDCAN_STANDARD_ID,
+        .RxFrameType=FDCAN_DATA_FRAME, .DataLength=8u << 16u}; // 接收头按真实 HAL 的 DLC 位域编码。
+    const uint8_t feedback[8] = {(uint8_t)((dm_feedback_state << 4u) | 0x01u),
+        0x7f,0xff,0x7f,0xf7,0xff,25,25};
+    memcpy(data,feedback,sizeof(feedback));
+    pending_dm_feedback=0u;
+    return HAL_OK;
+}
 
 void dm_test_critical_enter(void)
 {
@@ -248,10 +263,26 @@ static void run_task(unsigned index, unsigned iterations)
 #else
         CANProcessTx();
 #endif
+        if (!hold_tx_completion)
+        {
+            HAL_FDCAN_TxBufferCompleteCallback(&hfdcan1, 0xffffu);
+            HAL_FDCAN_TxBufferCompleteCallback(&hfdcan2, 0xffffu);
+            HAL_FDCAN_TxBufferCompleteCallback(&hfdcan3, 0xffffu);
+        }
     }
 }
 static uint16_t torque_field(const uint8_t frame[8])
 { return (uint16_t)(((uint16_t)(frame[6] & 0x0fu) << 8u) | frame[7]); }
+// 指定总线与 Master ID 注入反馈，随后仍由生产 CAN 接收队列和解码回调处理。
+static void inject_dm_feedback(FDCAN_HandleTypeDef *handle, uint32_t feedback_id, uint8_t motor_state)
+{
+    dm_feedback_state = motor_state;
+    dm_feedback_handle = handle;
+    dm_feedback_id = feedback_id;
+    pending_dm_feedback = 1u;
+    HAL_FDCAN_RxFifo0Callback(handle, FDCAN_IT_RX_FIFO0_NEW_MESSAGE);
+    CANProcessRx();
+}
 static void expect_mode_frame(unsigned index, DMMotor_Mode_e command)
 {
     static const uint8_t prefix[7] = {0xffu, 0xffu, 0xffu, 0xffu, 0xffu, 0xffu, 0xffu};
@@ -335,7 +366,7 @@ static void test_frames(void)
     DMMotorInstance *motor = DMMotorInit(&config);
     DMMotorState_t state = {0};
     TEST_CHECK(motor != NULL && DMMotorControlInit() == DMMOTOR_STATUS_OK);
-    TEST_CHECK(DMMotorSetRef(motor, DM_T_MAX * 0.5f) == DMMOTOR_STATUS_OK);
+    TEST_CHECK(DMMotorSetRef(motor, DM_T_MAX * 0.5f) == DMMOTOR_STATUS_NOT_READY);
     run_task(0u, 1u); TEST_CHECK(tx_calls == 0u);
     TEST_CHECK(DMMotorCaliEncoder(motor) == DMMOTOR_STATUS_QUEUED);
     TEST_CHECK(DMMotorGetState(motor, &state) == DMMOTOR_STATUS_OK);
@@ -351,6 +382,8 @@ static void test_frames(void)
     TEST_CHECK(DMMotorCaliEncoder(motor) == DMMOTOR_STATUS_BUSY);
     run_task(0u, 1u); TEST_CHECK(tx_accepts == 2u); expect_mode_frame(1u, DM_CMD_MOTOR_MODE);
     run_task(0u, 1u);
+    TEST_CHECK(DMMotorGetState(motor, &state) == DMMOTOR_STATUS_OK);
+    inject_dm_feedback(&hfdcan1, 0x223u, 1u);
     TEST_CHECK(DMMotorGetState(motor, &state) == DMMOTOR_STATUS_OK);
     TEST_CHECK(state.running != 0u && state.command_result == DMMOTOR_COMMAND_ACCEPTED);
     TEST_CHECK(state.reference_available == 0u);
@@ -378,6 +411,7 @@ static void test_reverse(void)
     DMMotorInstance *motor = DMMotorInit(&config);
     TEST_CHECK(motor != NULL && DMMotorControlInit() == DMMOTOR_STATUS_OK);
     TEST_CHECK(DMMotorEnable(motor) == DMMOTOR_STATUS_QUEUED); run_task(0u, 2u);
+    inject_dm_feedback(&hfdcan1, 0x224u, 1u);
     TEST_CHECK(DMMotorSetRef(motor, DM_T_MAX * 0.5f) == DMMOTOR_STATUS_OK); run_task(0u, 1u);
     TEST_CHECK(torque_field(sent_frame[1]) == 0x3ffu);
     TEST_CHECK(DMMotorSetRef(motor, FLT_MAX) == DMMOTOR_STATUS_OK); run_task(0u, 1u);
@@ -399,6 +433,7 @@ static void test_normal_edges(void)
     TEST_CHECK(motor != NULL && DMMotorControlInit() == DMMOTOR_STATUS_OK);
     TEST_CHECK(DMMotorEnable(motor) == DMMOTOR_STATUS_QUEUED);
     run_task(0u, 2u);
+    inject_dm_feedback(&hfdcan1, 0x228u, 1u);
     const float references[] = {DM_T_MAX * 0.5f, DM_T_MIN * 0.5f, DM_T_MIN, DM_T_MAX, 0.0f};
     const uint16_t expected[] = {0xbffu, 0x3ffu, 0x000u, 0xfffu, 0x7ffu};
     for (unsigned i = 0u; i < sizeof(references) / sizeof(references[0]); ++i)
@@ -419,6 +454,8 @@ static void test_commands(void)
     fail_tx_once = 1u;
     TEST_CHECK(DMMotorEnable(motor) == DMMOTOR_STATUS_QUEUED); run_task(0u, 3u);
     DMMotorState_t state = {0};
+    TEST_CHECK(DMMotorGetState(motor, &state) == DMMOTOR_STATUS_OK);
+    inject_dm_feedback(&hfdcan1, 0x225u, 1u);
     TEST_CHECK(DMMotorGetState(motor, &state) == DMMOTOR_STATUS_OK);
     TEST_CHECK(state.running != 0u && state.command_result == DMMOTOR_COMMAND_ACCEPTED);
     TEST_CHECK(tx_calls == 2u && tx_accepts == 1u); expect_mode_frame(0u, DM_CMD_MOTOR_MODE);
@@ -445,6 +482,8 @@ static void test_instance_routing(void)
     TEST_CHECK(sent_id[0] == 0x142u && sent_id[1] == 0x141u);
     run_task(0u, 1u);
     run_task(1u, 1u);
+    inject_dm_feedback(&hfdcan1, 0x241u, 1u);
+    inject_dm_feedback(&hfdcan3, 0x242u, 1u);
     TEST_CHECK(DMMotorSetRef(first, DM_T_MAX * 0.5f) == DMMOTOR_STATUS_OK);
     TEST_CHECK(DMMotorSetRef(second, DM_T_MIN * 0.5f) == DMMOTOR_STATUS_OK);
     run_task(0u, 1u);
@@ -521,6 +560,7 @@ static void test_threads(void)
     TEST_CHECK(motor != NULL && DMMotorControlInit() == DMMOTOR_STATUS_OK);
     TEST_CHECK(DMMotorEnable(motor) == DMMOTOR_STATUS_QUEUED);
     run_task(0u, 1u);
+    inject_dm_feedback(&hfdcan1, 0x22au, 1u);
     TEST_CHECK(DMMotorSetRef(motor, 1.0f) == DMMOTOR_STATUS_OK);
     ConcurrentInput input = {.motor = motor};
     pthread_t task_thread, writer_thread;
@@ -557,6 +597,98 @@ static void test_resources(void)
     TEST_CHECK(register_motor(&hfdcan1, 0x130u, 0x230u) != NULL);
 }
 
+static void test_disable(void)
+{
+    DMMotorInstance *motor = register_motor(&hfdcan2, 0x01u, 0x11u);
+    TEST_CHECK(motor != NULL && DMMotorControlInit() == DMMOTOR_STATUS_OK);
+    TEST_CHECK(DMMotorDisable(motor) == DMMOTOR_STATUS_QUEUED); // 主控刚启动也要明确退出电调旧使能。
+    run_task(0u, 2u);
+    expect_mode_frame(0u, DM_CMD_RESET_MODE);
+    TEST_CHECK(DMMotorDisable(motor) == DMMOTOR_STATUS_OK);
+    run_task(0u, 3u);
+    TEST_CHECK(tx_accepts == 1u); // 重复失能不泛洪，也不发送周期控制帧。
+    TEST_CHECK(DMMotorEnable(motor) == DMMOTOR_STATUS_QUEUED);
+    run_task(0u, 2u);
+    expect_mode_frame(1u, DM_CMD_MOTOR_MODE);
+    TEST_CHECK(DMMotorSetRef(motor, 1.0f) == DMMOTOR_STATUS_NOT_READY);
+    inject_dm_feedback(&hfdcan2, 0x11u, 1u);
+    TEST_CHECK(DMMotorSetRef(motor, 1.0f) == DMMOTOR_STATUS_OK);
+    busy_tx = 1u;
+    run_task(0u, 1u); // 非零力矩尚在软件队列时失能。
+    TEST_CHECK(DMMotorDisable(motor) == DMMOTOR_STATUS_QUEUED);
+    TEST_CHECK(DMMotorDisable(motor) == DMMOTOR_STATUS_QUEUED);
+    busy_tx = 0u;
+    run_task(0u, 4u);
+    expect_mode_frame(2u, DM_CMD_RESET_MODE);
+    TEST_CHECK(tx_accepts == 3u); // 退出后不能补发旧力矩。
+    DMMotorState_t state = {0};
+    TEST_CHECK(DMMotorGetState(motor, &state) == DMMOTOR_STATUS_OK);
+    TEST_CHECK(!state.running && !state.protocol_enabled && !state.reference_available);
+    TEST_CHECK(DMMotorEnable(motor) == DMMOTOR_STATUS_QUEUED);
+    run_task(0u, 2u);
+    expect_mode_frame(3u, DM_CMD_MOTOR_MODE); // 再次使能必须重新发协议命令。
+    inject_dm_feedback(&hfdcan2, 0x11u, 0u); // 电调明确回报未使能，不能继续沿用主控的协议使能标志。
+    TEST_CHECK(DMMotorGetState(motor, &state) == DMMOTOR_STATUS_OK);
+    TEST_CHECK(!state.running && !state.protocol_enabled);
+    TEST_CHECK(DMMotorEnable(motor) == DMMOTOR_STATUS_BUSY);
+    TEST_CHECK(DMMotorDisable(motor) == DMMOTOR_STATUS_QUEUED);
+    run_task(0u, 2u);
+    TEST_CHECK(DMMotorEnable(motor) == DMMOTOR_STATUS_QUEUED);
+}
+
+static void test_mode_completion(void)
+{
+    DMMotorInstance *motor = register_motor(&hfdcan2, 0x01u, 0x11u);
+    TEST_CHECK(motor != NULL && DMMotorControlInit() == DMMOTOR_STATUS_OK);
+    hold_tx_completion = 1u;
+    TEST_CHECK(DMMotorEnable(motor) == DMMOTOR_STATUS_QUEUED);
+    run_task(0u, 3u); // 只接受进硬件，不模拟总线发送完成。
+    DMMotorState_t state = {0};
+    TEST_CHECK(DMMotorGetState(motor, &state) == DMMOTOR_STATUS_OK);
+    TEST_CHECK(state.command_result == DMMOTOR_COMMAND_PENDING && !state.running);
+    HAL_FDCAN_TxBufferCompleteCallback(&hfdcan2, 0xffffu);
+    run_task(0u, 1u);
+    TEST_CHECK(DMMotorGetState(motor, &state) == DMMOTOR_STATUS_OK);
+    TEST_CHECK(state.command_result == DMMOTOR_COMMAND_ACCEPTED && !state.running);
+    inject_dm_feedback(&hfdcan2, 0x11u, 1u);
+    TEST_CHECK(DMMotorGetState(motor, &state) == DMMOTOR_STATUS_OK && state.running);
+}
+
+static void test_enable_waits_for_feedback(void)
+{
+    DMMotorInstance *motor = register_motor(&hfdcan2, 0x01u, 0x11u);
+    TEST_CHECK(motor != NULL && DMMotorControlInit() == DMMOTOR_STATUS_OK);
+    TEST_CHECK(DMMotorEnable(motor) == DMMOTOR_STATUS_QUEUED);
+    run_task(0u, 2u); // CAN 已发送使能帧，但电调反馈尚未确认实际模式。
+    DMMotorState_t state = {0};
+    TEST_CHECK(DMMotorGetState(motor, &state) == DMMOTOR_STATUS_OK);
+    TEST_CHECK(state.command_result == DMMOTOR_COMMAND_ACCEPTED);
+    TEST_CHECK(!state.running && !state.protocol_enabled);
+    TEST_CHECK(DMMotorEnable(motor) == DMMOTOR_STATUS_BUSY);
+    TEST_CHECK(DMMotorSetRef(motor, 1.0f) == DMMOTOR_STATUS_NOT_READY);
+    inject_dm_feedback(&hfdcan2, 0x11u, 0u); // 电调明确回报失能时，驱动继续等待而不发送力矩。
+    run_task(0u, 48u);
+    TEST_CHECK(tx_accepts == 1u);
+    run_task(0u, 52u);
+    expect_mode_frame(1u, DM_CMD_MOTOR_MODE);
+    inject_dm_feedback(&hfdcan2, 0x11u, 0u);
+    run_task(0u, 105u);
+    expect_mode_frame(2u, DM_CMD_MOTOR_MODE);
+    DMMotorGetState(motor, &state);
+    TEST_CHECK(!state.running && !state.protocol_enabled);
+    run_task(0u, 105u); // 第三次超时后锁定，不能每拍重发或保存力矩。
+    DMMotorGetState(motor, &state);
+    TEST_CHECK(state.command_result == DMMOTOR_COMMAND_REJECTED);
+    TEST_CHECK(!state.running && !state.protocol_enabled);
+    TEST_CHECK(DMMotorEnable(motor) == DMMOTOR_STATUS_NOT_READY);
+    TEST_CHECK(DMMotorSetRef(motor, 1.0f) == DMMOTOR_STATUS_NOT_READY);
+    TEST_CHECK(tx_accepts == 3u);
+    TEST_CHECK(DMMotorDisable(motor) == DMMOTOR_STATUS_QUEUED);
+    run_task(0u, 2u);
+    expect_mode_frame(3u, DM_CMD_RESET_MODE);
+    TEST_CHECK(DMMotorEnable(motor) == DMMOTOR_STATUS_QUEUED);
+}
+
 #if defined(DM_TEST_GIMBAL_DISPATCH)
 /* 只给第一帧预算，检查新增的第二次发送不会越过原任务期限。 */
 static uint8_t AllowFirstFrame(void *context)
@@ -572,6 +704,7 @@ static void test_shared_bus_dispatch(void)
     TEST_CHECK(motor != NULL && DMMotorControlInit() == DMMOTOR_STATUS_OK);
     TEST_CHECK(DMMotorEnable(motor) == DMMOTOR_STATUS_QUEUED);
     run_task(0u, 3u); // 先完成 DM 协议使能，再复现两路周期帧竞争。
+    inject_dm_feedback(&hfdcan2, 0x11u, 1u);
     TEST_CHECK(DMMotorSetRef(motor, 1.0f) == DMMOTOR_STATUS_OK);
     const unsigned baseline = tx_accepts;
     static const uint8_t yaw_source = 0u;
@@ -618,6 +751,9 @@ int main(int argc, char **argv)
     else if (strcmp(argv[1], "quarantine") == 0) test_quarantine();
     else if (strcmp(argv[1], "submit-stop") == 0) test_stop_during_submit();
     else if (strcmp(argv[1], "resources") == 0) test_resources();
+    else if (strcmp(argv[1], "disable") == 0) test_disable();
+    else if (strcmp(argv[1], "mode-completion") == 0) test_mode_completion();
+    else if (strcmp(argv[1], "enable-feedback") == 0) test_enable_waits_for_feedback();
 #if defined(DM_TEST_GIMBAL_DISPATCH)
     else if (strcmp(argv[1], "shared-bus") == 0) test_shared_bus_dispatch();
 #endif
