@@ -166,4 +166,6 @@
 
 驱动修改继续收紧使能确认：FDCAN 发送完成只记录为命令已被本机 CAN 控制器发送，不再置位 `running` 或 `protocol_enabled`；只有 DM 反馈首字节高四位为 1 才允许设置参考和发送非零力矩。未收到反馈时每 100 ms 重发使能命令，最多发送三次，之后锁定等待明确失能请求。主机回归覆盖未使能反馈、三次重试、失败锁定、重新失能及有效使能反馈；15 个 `production_dm_motor_*` 用例通过。该轮改动尚未烧录，不能据此声称现场行为已改变；CAN 实际帧仍需被动分析或用达妙调试助手确认。
 
-完整 `python3 tools/workflow/verify.py --fast` 通过；`--host` 的 Debug 和 Release 各 901/901。`commission-gimbal-debug` 构建通过，ELF commissioning/single 角色隔离检查通过；产物 Build ID 为 `82a200149c16c272cc93b552ffd06560d0a8f60b`，SHA-256 为 `31fee89b7fe6b8838e88e0b08a236585a98d956d8412acee8eab238937ae5ae5`。本机 `build-cmake` 脚本缺少共享模块 `tool_config.py`，本次直接运行仓库 CMake preset 完成构建。此 ELF 未烧录；用户最新静态试验运行的是板上原版本，不能用来验收本次使能反馈保护。
+完整 `python3 tools/workflow/verify.py --fast` 通过；`--host` 的 Debug 和 Release 各 901/901。此前在含继承工作区改动的目录构建出的 ELF（Build ID `82a200149c16c272cc93b552ffd06560d0a8f60b`）不能代表本提交。本轮在隔离的提交 `6c4ddb12` 工作树重新构建 `commission-gimbal-debug`，ELF commissioning/single 角色隔离检查通过；精确产物 Build ID 为 `1ec1d874f4e068fe7336b542bd7f1423c8213091`，SHA-256 为 `e28b937e20b234d9dd05b1e0050129eaa8a5a28580e8addbf7252bf6e1359ed0`。本机 `build-cmake` 脚本缺少共享模块 `tool_config.py`，本次直接运行仓库 CMake preset 完成构建。
+
+该提交产物未烧录。用户随后在板上原版本做静态开关往返，拨下时 DM 红灯仍常亮且 pitch 无保持力，拨上后仍无力矩。这不是新保护逻辑的现场验证；目前还不能确认 DM 收到使能帧或回传反馈。恢复现场调试前，应先取得实际 CAN 报文或用达妙助手核对命令、节点 ID 与反馈，再安排新版本验证。
