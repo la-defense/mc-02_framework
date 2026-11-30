@@ -170,4 +170,6 @@
 
 该提交产物未烧录。用户随后在板上原版本做静态开关往返，拨下时 DM 红灯仍常亮且 pitch 无保持力，拨上后仍无力矩。这不是新保护逻辑的现场验证；目前还不能确认 DM 收到使能帧或回传反馈。恢复现场调试前，应先取得实际 CAN 报文或用达妙助手核对命令、节点 ID 与反馈，再安排新版本验证。
 
-2026-11-30 用户要求烧录该版本。因已有多次后续烧录，按上车手册先重新备份当前 1 MiB Flash 与 256 KiB 参数区。OpenOCD 环境探测列出 CMSIS-DAP 和 J-Link；按用户指定的 DAPLink 选择 CMSIS-DAP，以 100 kHz 初始化目标时失败：`unable to find a matching CMSIS-DAP device`。首次日志在 `build/pitch-session-20261130/before-flash-feedback-gate/backup-openocd.log`。用户明确要求重试一次，第二次在相同阶段报错，日志在 `build/pitch-session-20261130/before-flash-feedback-gate-retry1/backup-openocd.log`。两次备份目录都只有日志，没有 Flash 分块；未读取 Flash、未烧录、未复位。现按“失败就停”停止后续探针操作，等待恢复物理连接后再继续。
+2026-11-30 用户要求烧录该版本。因已有多次后续烧录，按上车手册先重新备份当前 1 MiB Flash 与 256 KiB 参数区。OpenOCD 环境探测列出 CMSIS-DAP 和 J-Link；按用户指定的 DAPLink 选择 CMSIS-DAP，以 100 kHz 初始化目标时失败：`unable to find a matching CMSIS-DAP device`。首次日志在 `build/pitch-session-20261130/before-flash-feedback-gate/backup-openocd.log`。用户明确要求重试一次，第二次在相同阶段报错，日志在 `build/pitch-session-20261130/before-flash-feedback-gate-retry1/backup-openocd.log`。两次备份目录都只有日志，没有 Flash 分块；未读取 Flash、未烧录、未复位。
+
+用户再次要求重试后，检查发现 Windows 中 Horco CMSIS-DAP v2 设备状态正常，并有 PID 19320 的 Windows OpenOCD 只读服务监听 4444；此前两次备份却使用 WSL OpenOCD。先尝试复用已有服务读取状态，工具报 `mc02.cpu0 is unknown before the snapshot` 并在读取前中止，记录在 `build/pitch-session-20261130/retry2/observations/20261130T134128.360945Z_6276/`。按手册停止，关闭该失效服务释放探针；未烧录、未复位。Windows 枚举正常不能证明 SWD 链路正常，具体连接故障尚未确定。恢复连接后应使用 Windows OpenOCD，避免混用宿主环境或并行占用探针。
