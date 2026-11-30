@@ -170,4 +170,4 @@
 
 该提交产物未烧录。用户随后在板上原版本做静态开关往返，拨下时 DM 红灯仍常亮且 pitch 无保持力，拨上后仍无力矩。这不是新保护逻辑的现场验证；目前还不能确认 DM 收到使能帧或回传反馈。恢复现场调试前，应先取得实际 CAN 报文或用达妙助手核对命令、节点 ID 与反馈，再安排新版本验证。
 
-2026-11-30 用户要求烧录该版本。因已有多次后续烧录，按上车手册先重新备份当前 1 MiB Flash 与 256 KiB 参数区。OpenOCD 环境探测列出 CMSIS-DAP 和 J-Link；按用户指定的 DAPLink 选择 CMSIS-DAP，以 100 kHz 初始化目标时失败：`unable to find a matching CMSIS-DAP device`。备份目录仅留下 `build/pitch-session-20261130/before-flash-feedback-gate/backup-openocd.log`，未读取 Flash、未烧录、未复位，也未重试。按“失败就停”等待恢复探针连接后再继续。
+2026-11-30 用户要求烧录该版本。因已有多次后续烧录，按上车手册先重新备份当前 1 MiB Flash 与 256 KiB 参数区。OpenOCD 环境探测列出 CMSIS-DAP 和 J-Link；按用户指定的 DAPLink 选择 CMSIS-DAP，以 100 kHz 初始化目标时失败：`unable to find a matching CMSIS-DAP device`。首次日志在 `build/pitch-session-20261130/before-flash-feedback-gate/backup-openocd.log`。用户明确要求重试一次，第二次在相同阶段报错，日志在 `build/pitch-session-20261130/before-flash-feedback-gate-retry1/backup-openocd.log`。两次备份目录都只有日志，没有 Flash 分块；未读取 Flash、未烧录、未复位。现按“失败就停”停止后续探针操作，等待恢复物理连接后再继续。
