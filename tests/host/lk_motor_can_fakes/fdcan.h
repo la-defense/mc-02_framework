@@ -64,6 +64,9 @@ typedef uint32_t HAL_StatusTypeDef;
 typedef struct
 {
     uint32_t CCCR;
+    uint32_t TXBTO; /* 硬件发送完成位，可能先于完成中断被处理。 */
+    uint32_t TXBCF; /* 硬件确认取消位。 */
+    uint32_t TXBRP; /* 硬件仍持有的发送请求。 */
     uint32_t IE;
     uint32_t ILE;
     uint32_t ILS;

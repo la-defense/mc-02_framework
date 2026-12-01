@@ -3293,3 +3293,5 @@ foreach(target IN ITEMS uart_stream_test uart_tx_callers_test)
   target_include_directories(${target} PRIVATE ../../bsp/os)
   mc02_apply_format_diagnostics(${target}) # 后追加的适配源码也执行格式检查。
 endforeach()
+
+add_test(NAME production_can_tx_completed_slot_reuse COMMAND lk_motor_bsp_can_test tx-completed-slot-reuse)

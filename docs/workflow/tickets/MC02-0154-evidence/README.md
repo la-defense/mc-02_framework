@@ -208,3 +208,15 @@
 定向回归 `production_can_busoff_inflight_quarantine`、`production_can_busoff_unknown_slot`、`production_can_tx_slot_collision` 共 3/3 通过；前两个场景额外验证原因可区分、服务撤销前记录、另一总线不受影响、重复隔离不覆盖和无效参数。诊断固件构建及 commissioning/single 角色检查通过，Build ID `bc3fd6276dea2b2fa1c907afa841ad01eacc614f`，ELF SHA-256 `5511f2ceed03d4b0ec4e030b5df8c790d61b805cc2720ca05ea4c1ef3257fec9`，RAM 使用 120000/131072 B。此阶段仍需上板取得首次原因，不能记为云台已恢复。
 
 完整 `verify.py --host` 的 Debug／Release 各 901/901；`--fast` 通过（工具测试 196 项、跳过 4 项）。原始日志为独立工作树内的 `build/diagnostic-host.log` 与 `build/diagnostic-fast.log`。文档经中文表达检查，保留“已确认隔离、首次触发尚未确定”的结论边界。
+
+诊断代码提交 `e391b970` 后，通过 Windows DAPLink、100 kHz 重新分块备份再烧录。烧前整片 Flash SHA-256 为 `af8ad35f9ce61a6d14b17a28b77a83f48a3f37763e09de6691d1af19986c546a`，参数区与初始备份相同。烧录日志包含 `Programming Finished`、`Verified OK`、`Resetting Target`，加载止于 `0x0804433c`，额外擦除止于 `0x0805ffff`。烧后完整 262144 字节参数区与烧前逐字节相同，SHA-256 为 `413f4da1afa9483a6bf156cb7124f05276927eb843ce5d040c85725257120de4`。原始备份、散列、烧录及回读日志在 `build/pitch-session-20261201-can-isolation/`。
+
+随后启动只读服务时，探针初始化报 `CMSIS-DAP command CMD_INFO failed`，服务没有建立，读取端口因此拒绝连接；尚未取得首次隔离记录，也未进行静态使能试验。按手册停止自动重试，等待用户仅重插探针 USB，保持主控供电以保留本次 RAM 记录。不能将已烧录的诊断记录功能写成 CAN 已修复。
+
+用户重插后成功只读，板上身份与诊断 ELF 匹配。CAN1 首次原因 2（发送槽关联失败），时刻 523 ms，HAL 状态 BUSY，服务位图 3、恢复位图 1、未完成槽位位图 14468、接收帧 513；CAN2 同为原因 2，时刻 16113 ms，服务位图 2、恢复位图 3、未完成槽位位图 16、接收帧 16104。两条总线的 BusOff 次数均为零。记录在 `first-reasons.json`；这确认了实际隔离分支，但不能单独证明发送槽关联失败的底层时序。
+
+新生产接口回归模拟硬件已置 TXBTO、完成回调尚未收尾且下一帧复用该槽。原实现于 `!CANBusIsQuarantined(&hfdcan1)` 断言失败。修正于提交前读取 TXBRP、TXBTO、TXBCF，仅对软件跟踪且硬件确认已完成／取消的槽，复用原回调处理旧结果。仍在发送或硬件未确认的槽不释放，旧冲突隔离及未知槽保护保持。修正后该回归通过；同时覆盖硬件取消后不重发一次性命令。现场两条总线是否由此恢复仍待新版复测。
+
+修正固件构建成功，Build ID `5827fcc70874574296c0a096c5a71e35ae176c1d`，SHA-256 `9f94eb8420811afbb480b2d39e6bfc02d8c1d037170622e560fa724b0d2cd74c`；原始主机及固件日志分别在独立工作树的 `build/slot-reuse-host*.log`、`build/slot-reuse-firmware.log`。准备烧录前再次以 100 kHz 备份当前诊断版，原始目录为 `build/pitch-session-20261201-can-isolation/before-slot-fix/`。
+
+新增完成及取消延迟场景后的最终 host Debug／Release 各 902/902，`--fast` 通过。源码修正尚需烧录后的持续接收及人工使能／卸力验收，不以主机测试代替现场通过。

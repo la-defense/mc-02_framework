@@ -292,6 +292,8 @@ uint32_t HAL_FDCAN_AddMessageToTxFifoQ(FDCAN_HandleTypeDef *handle,
         memcpy(tx_data_history[bus][history_index], data, 8u);
     }
     tx_latest_buffer[bus] = 1u << tx_next_buffer_index[bus];
+    handle->Instance->TXBTO &= ~tx_latest_buffer[bus]; // 新请求清除该槽上一帧的完成标记。
+    handle->Instance->TXBCF &= ~tx_latest_buffer[bus]; // 取消标记同样属于上一帧。
     tx_next_buffer_index[bus] = (uint8_t)((tx_next_buffer_index[bus] + 1u) % 16u);
     tx_header_id[bus] = header->Identifier;
     memcpy(tx_frame[bus], data, sizeof(tx_frame[bus]));
@@ -3075,9 +3077,37 @@ static void test_tx_slot_collision_quarantine(void)
     TEST_CHECK(CANGetTxRequestState(first, &result) && result.state == CAN_TX_RESULT_CANCELLED && result.pending_frames == 1u);
 }
 
+static void test_tx_completed_slot_reuse(void)
+{
+    TEST_CHECK(CANStartBus(&hfdcan1)); // 使用真实发送队列，仅替代硬件寄存器。
+    const uint8_t payload = 0x34u;
+    const CAN_TxFrame_t frame = scheduler_frame(0x321u, CAN_TX_ID_STANDARD, &payload, 1u);
+    uint32_t first = 0u, second = 0u;
+    TEST_CHECK(CANSubmitOneShot(&hfdcan1, &payload, &frame, CAN_TX_PRIORITY_NORMAL, 500u, &first) == CAN_TX_SUBMIT_ACCEPTED);
+    CANProcessTxBus(&hfdcan1); // 第一帧已经交给硬件，完成回调尚未到达。
+    hfdcan1.Instance->TXBTO = 1u; // 硬件已完成第一帧。
+    tx_next_buffer_index[0] = 0u; // 硬件允许下一帧复用同一个槽位。
+    TEST_CHECK(CANSubmitOneShot(&hfdcan1, &payload, &frame, CAN_TX_PRIORITY_NORMAL, 500u, &second) == CAN_TX_SUBMIT_ACCEPTED);
+    CANProcessTxBus(&hfdcan1);
+    TEST_CHECK(!CANBusIsQuarantined(&hfdcan1)); // 旧帧已获硬件确认，不能误判为归属冲突。
+    CAN_TxResult_t result = {0};
+    TEST_CHECK(CANGetTxRequestState(first, &result) && result.state == CAN_TX_RESULT_COMPLETE);
+    TEST_CHECK(CANGetTxRequestState(second, &result) && result.pending_frames == 1u);
+    hfdcan1.Instance->TXBCF = 1u; // 第二帧已经由硬件取消，中断仍未处理。
+    tx_next_buffer_index[0] = 0u;
+    uint32_t third = 0u;
+    TEST_CHECK(CANSubmitOneShot(&hfdcan1, &payload, &frame, CAN_TX_PRIORITY_NORMAL, 500u, &third) == CAN_TX_SUBMIT_ACCEPTED);
+    CANProcessTxBus(&hfdcan1); // 取消确认也能释放旧槽，但不能把旧帧当作发送成功。
+    TEST_CHECK(!CANBusIsQuarantined(&hfdcan1));
+    TEST_CHECK(CANGetTxRequestState(second, &result) && result.state == CAN_TX_RESULT_FAILED);
+    TEST_CHECK(CANGetTxRequestState(third, &result) && result.pending_frames == 1u);
+    TEST_CHECK(tx_accept_count[0] == 3u); // 已取消的一次性命令不得重发。
+}
+
 int main(int argc, char **argv)
 {
     TEST_CHECK(argc == 2);
+    if (strcmp(argv[1], "tx-completed-slot-reuse") == 0) { CANInitWorkspace(); test_tx_completed_slot_reuse(); return 0; }
     if (strcmp(argv[1], "interrupt-before-init") == 0)
     {
         HAL_FDCAN_TxFifoEmptyCallback(&hfdcan1); // 工作区尚未准备时模拟发送中断。

@@ -968,6 +968,17 @@ static void CANProcessTxSelected(uint8_t selected_bus, CAN_TxCheckStartFn_t chec
         }
 
         // 一次服务只查询并启动一帧，避免总线繁忙时阻塞电机周期。
+        uint32_t tracked = 0u; // 只核对软件仍在等待的硬件槽。
+        for (uint8_t slot = 0u; slot < CAN_TX_MAX_HW_BUFFERS; ++slot)
+            if (scheduler->hw_result[slot] != CAN_TX_INVALID_RESULT_INDEX)
+                tracked |= UINT32_C(1) << slot;
+        const uint32_t pending = bus->handle->Instance->TXBRP; // 硬件仍持有的请求不能提前结算。
+        const uint32_t completed = tracked & ~pending & bus->handle->Instance->TXBTO; // 完成位可能先于中断收尾。
+        const uint32_t aborted = tracked & ~pending & ~completed & bus->handle->Instance->TXBCF;
+        if (completed != 0u)
+            HAL_FDCAN_TxBufferCompleteCallback(bus->handle, completed); // 复用原完成处理，释放旧槽归属。
+        if (aborted != 0u)
+            HAL_FDCAN_TxBufferAbortCallback(bus->handle, aborted); // 只有硬件确认取消才释放旧请求。
         if (HAL_FDCAN_GetTxFifoFreeLevel(bus->handle) == 0u)
         {
             CANTxFailBeforeAcceptance(bus, queue_index, HAL_OK);
