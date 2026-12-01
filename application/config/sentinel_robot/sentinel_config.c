@@ -306,7 +306,7 @@ const Robot_Config_s *SentinelConfigInit(void)
                         .DtMax_s = MOTOR_PID_DT_MAX_S,
                         .Kp = 10.0,
                         .Ki = 0.0,
-                        .Kd = 0.7,
+                        .Kd = 0.0f, // 串级速度环提供阻尼，避免编码器角度微分在强速度增益下放大噪声。
                         .DeadBand = 0.1f * DEGREE_2_RAD,
                         .Improve = PID_Trapezoid_Intergral | PID_Integral_Limit | PID_Derivative_On_Measurement,
                         .IntegralLimit = 100.0f * DEGREE_2_RAD,
