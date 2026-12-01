@@ -304,6 +304,9 @@ __attribute__((noreturn)) void StartMOTORTASK(void const *argument)
             continue; // 保留本轮进度，任务监控将发现没有完成报告。
         }
 #else
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+        RobotCommissioningGimbalCycle(); // 受限云台在1ms通信拍点更新，避免耗尽5ms姿态期限。
+#endif
         MotorControlTask();
 #endif
         PlatformProbeDone(&r25_task_motor, motor_probe);

@@ -358,8 +358,22 @@ static void RunWork(TaskMonitor_Id_e id)
     ++work; // 只在第二次取得拍点且被监控许可时执行。
 }
 
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+static unsigned gimbal_cycles;
+void RobotCommissioningGimbalCycle(void)
+{
+    TEST_CHECK(expected_monitor == TASK_MONITOR_MOTOR && work == 0u); // 云台周期必须位于电机计算之前。
+    ++gimbal_cycles; // 每个领取成功的通信拍点只能调用一次。
+}
+void RobotStopCommissioningGimbalCommand(void) { TEST_CHECK(0); }
+#endif
 void INS_Task(void) { RunWork(TASK_MONITOR_INS); }
-void MotorControlTask(void) { RunWork(TASK_MONITOR_MOTOR); }
+void MotorControlTask(void) {
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+    TEST_CHECK(gimbal_cycles == 1u); // 原实现未调度云台周期，会在此失败。
+#endif
+    RunWork(TASK_MONITOR_MOTOR);
+}
 void RobotTask(void) { RunWork(TASK_MONITOR_ROBOT); }
 void DaemonTask(void) { RunWork(TASK_MONITOR_DAEMON); }
 #if MC02_TASK_CHASSIS

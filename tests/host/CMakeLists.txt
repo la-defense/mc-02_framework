@@ -171,7 +171,7 @@ foreach(scenario core transitive aux disabled missing cycle timing)
   set_tests_properties(production_robot_monitor_plan_${scenario} PROPERTIES TIMEOUT 10)
 endforeach()
 # 用实际常驻入口检查放行、监控拒绝和计时故障；分别编译裸板与受限人工命令。
-foreach(target IN ITEMS robot_task_cycle_test commissioning_command_cycle_test)
+foreach(target IN ITEMS robot_task_cycle_test commissioning_command_cycle_test commissioning_gimbal_cycle_test)
   add_executable(${target} robot_task_cycle_test.c ../../application/robot_task.c
     ../../application/robot_monitor_plan.c)
   target_include_directories(${target} PRIVATE task_creation_fakes . ../../application
@@ -3295,3 +3295,7 @@ foreach(target IN ITEMS uart_stream_test uart_tx_callers_test)
 endforeach()
 
 add_test(NAME production_can_tx_completed_slot_reuse COMMAND lk_motor_bsp_can_test tx-completed-slot-reuse)
+
+target_compile_definitions(commissioning_gimbal_cycle_test PRIVATE MC02_PROFILE_COMMISSIONING=1 MC02_PROFILE_COMMISSIONING_GIMBAL=1)
+target_include_directories(commissioning_gimbal_cycle_test PRIVATE ../../application/cmd ../../application/config)
+add_test(NAME production_commissioning_gimbal_motor_cycle COMMAND commissioning_gimbal_cycle_test comm)

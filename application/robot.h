@@ -30,6 +30,11 @@ uint8_t RobotRecheckCanAfterDiagnostics(void);
  */
 void RobotTask();
 
+/** @brief 在受限云台的通信拍点执行反馈、人工命令和闭环计算。
+ * @note 仅由commissioning/gimbal电机任务调用；其他配置继续使用原任务入口。
+ */
+void RobotCommissioningGimbalCycle(void);
+
 /** @brief 受限底盘命令任务失败时，立即失能并撤销已发布的人工目标。
  * @note 仅由受限底盘配置的整车任务在报告时序故障前调用。
  */
