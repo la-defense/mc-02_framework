@@ -94,6 +94,22 @@ typedef struct {
     AttitudeFilterState_t state;
 } AttitudeFilter_t;
 
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+/** @brief 受限云台调试用的只读滤波器内部快照，不参与姿态更新或许可判断。 */
+typedef struct {
+    uint8_t available; /**< 非0表示当前后端提供下列EKF内部量。 */
+    uint8_t converged; /**< EKF是否已进入使用方向拒绝阈值的收敛阶段。 */
+    uint16_t state_count; /**< 本轮返回的协方差状态数。 */
+    float quaternion[4]; /**< 后端内部四元数，w/x/y/z。 */
+    float gyro_norm; /**< EKF当前角速度模长，rad/s。 */
+    float acceleration_norm; /**< EKF当前加速度模长，m/s²。 */
+    float innovation_score; /**< 加速度方向差距统计量。 */
+    float innovation_threshold; /**< 当前方向差距拒绝阈值。 */
+    float state_variance[6]; /**< 当前候选状态协方差对角线。 */
+    float corrected_variance[6]; /**< 最近成功校正时保存的协方差对角线。 */
+} AttitudeFilterDebugSnapshot_t;
+#endif
+
 /**
  * @brief 查询后端所需的工作区，不分配内存。
  * @param[in] backend 后端类型。
@@ -136,5 +152,11 @@ KFStatus_t AttitudeFilterUpdate(AttitudeFilter_t *filter,const AttitudeFilterInp
  * @return KF_OK或具体参数／状态错误。
  */
 KFStatus_t AttitudeFilterGetState(const AttitudeFilter_t *filter,AttitudeFilterState_t *state);
+
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+/** @brief 复制受限云台诊断字段；不推进滤波、不修改状态或有效标记。 */
+KFStatus_t AttitudeFilterGetDebugSnapshot(const AttitudeFilter_t *filter,
+    AttitudeFilterDebugSnapshot_t *snapshot);
+#endif
 
 #endif

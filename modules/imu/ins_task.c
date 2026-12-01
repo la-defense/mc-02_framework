@@ -66,6 +66,227 @@ volatile uint32_t bmi088_sample_sequence_diag = 0u;
 volatile uint32_t bmi088_sample_timestamp_ms_diag = 0u;
 volatile uint32_t imu_sample_valid_diag = 0u;
 
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+#define INS_ATTITUDE_TRACE_MAGIC 0x49545243u
+#define INS_ATTITUDE_TRACE_PRE_SAMPLES 47u
+#define INS_ATTITUDE_TRACE_POST_SAMPLES 48u
+#define INS_ATTITUDE_TRACE_SAMPLE_COUNT (INS_ATTITUDE_TRACE_PRE_SAMPLES + 1u + INS_ATTITUDE_TRACE_POST_SAMPLES)
+#define INS_ATTITUDE_TRACE_SLOT_COUNT 2u
+
+typedef struct
+{
+    uint32_t task_start_us;
+    uint32_t acquisition_start_us;
+    uint32_t acquisition_end_us;
+    uint32_t acc_read_start_us;
+    uint32_t acc_read_end_us;
+    uint32_t gyro_read_start_us;
+    uint32_t gyro_read_end_us;
+    uint32_t filter_start_us;
+    uint32_t filter_end_us;
+    uint32_t sample_sequence;
+    uint32_t sample_timestamp_ms;
+    float raw_acc[3];
+    float raw_gyro[3];
+    float corrected_acc[3];
+    float corrected_gyro[3];
+    float quaternion[4];
+    float gyro_norm;
+    float acceleration_norm;
+    float innovation_score;
+    float innovation_threshold;
+    float state_variance[6];
+    float corrected_variance[6];
+    uint32_t acquisition_ok;
+    uint32_t sample_valid;
+    uint32_t filter_status;
+    uint32_t filter_cause;
+    uint32_t filter_mode;
+    uint32_t filter_valid;
+    uint32_t prediction_age_ms;
+    uint32_t imu_valid;
+    uint32_t safety_state;
+    uint32_t safety_faults;
+    uint32_t safety_generation;
+    uint32_t enable_requested;
+} INSAttitudeTraceSample_t;
+
+typedef struct
+{
+    volatile uint32_t state; /**< 0等待、1正在捕获、2已冻结。 */
+    uint32_t record_count;
+    uint32_t write_index;
+    uint32_t first_index;
+    uint32_t trigger_sequence;
+    uint32_t trigger_reason;
+    uint32_t post_remaining;
+    INSAttitudeTraceSample_t sample[INS_ATTITUDE_TRACE_SAMPLE_COUNT];
+} INSAttitudeTraceSlot_t;
+
+typedef struct
+{
+    uint32_t magic;
+    uint32_t format_version;
+    uint32_t active_slot;
+    uint32_t capture_count;
+    uint32_t max_prediction_ms;
+    float prediction_variance_ratio;
+    uint32_t sample_count;
+    uint32_t trigger_policy; /**< 0为旧版校正拒绝触发，2为失效或运行许可变化触发。 */
+    INSAttitudeTraceSlot_t slot[INS_ATTITUDE_TRACE_SLOT_COUNT];
+} INSAttitudeTraceStore_t;
+
+_Static_assert(sizeof(INSAttitudeTraceSample_t) == 220u, "IMU trace sample layout changed");
+_Static_assert(sizeof(INSAttitudeTraceStore_t) <= 44u * 1024u, "IMU trace exceeds its DTCM budget");
+
+INSAttitudeTraceStore_t imu_attitude_trace_diag __attribute__((section(".imu_trace"), aligned(32)));
+static uint8_t trace_previous_invalid;
+static uint8_t trace_previous_enable;
+static uint32_t trace_previous_safety_generation;
+
+static void INSAttitudeTraceInit(void)
+{
+    imu_attitude_trace_diag.magic = INS_ATTITUDE_TRACE_MAGIC;
+    imu_attitude_trace_diag.format_version = 1u;
+    imu_attitude_trace_diag.active_slot = 0u;
+    imu_attitude_trace_diag.capture_count = 0u;
+    imu_attitude_trace_diag.max_prediction_ms = attitude_filter_config.max_prediction_ms;
+    imu_attitude_trace_diag.prediction_variance_ratio = attitude_filter_config.qekf.variance_ratio;
+    imu_attitude_trace_diag.sample_count = INS_ATTITUDE_TRACE_SAMPLE_COUNT;
+    imu_attitude_trace_diag.trigger_policy = 2u;
+    trace_previous_invalid = 0u;
+    trace_previous_enable = 0u;
+    trace_previous_safety_generation = 0u;
+    for (uint32_t i = 0u; i < INS_ATTITUDE_TRACE_SLOT_COUNT; ++i)
+    {
+        INSAttitudeTraceSlot_t *slot = &imu_attitude_trace_diag.slot[i];
+        slot->state = 0u;
+        slot->record_count = 0u;
+        slot->write_index = 0u;
+        slot->first_index = 0u;
+        slot->trigger_sequence = 0u;
+        slot->trigger_reason = 0u;
+        slot->post_remaining = 0u;
+    }
+    PlatformMemoryBarrier();
+}
+
+static void INSAttitudeTraceAppend(uint32_t task_start_us, uint32_t acquisition_start_us,
+    uint32_t acquisition_end_us, uint32_t filter_start_us, uint32_t filter_end_us,
+    uint8_t acquisition_ok, uint8_t sample_valid, KFStatus_t filter_status,
+    const AttitudeFilterState_t *filter_state)
+{
+    if (imu_attitude_trace_diag.magic != INS_ATTITUDE_TRACE_MAGIC ||
+        imu_attitude_trace_diag.active_slot >= INS_ATTITUDE_TRACE_SLOT_COUNT)
+        return;
+
+    const uint32_t active = imu_attitude_trace_diag.active_slot;
+    INSAttitudeTraceSlot_t *slot = &imu_attitude_trace_diag.slot[active];
+    const uint32_t index = slot->write_index;
+    const uint32_t history_before = slot->record_count;
+    INSAttitudeTraceSample_t *sample = &slot->sample[index];
+    sample->task_start_us = task_start_us;
+    sample->acquisition_start_us = acquisition_start_us;
+    sample->acquisition_end_us = acquisition_end_us;
+    sample->acc_read_start_us = bmi088_data.acc_read_start_us;
+    sample->acc_read_end_us = bmi088_data.acc_read_end_us;
+    sample->gyro_read_start_us = bmi088_data.gyro_read_start_us;
+    sample->gyro_read_end_us = bmi088_data.gyro_read_end_us;
+    sample->filter_start_us = filter_start_us;
+    sample->filter_end_us = filter_end_us;
+    sample->sample_sequence = bmi088_data.sequence;
+    sample->sample_timestamp_ms = bmi088_data.timestamp_ms;
+    memcpy(sample->raw_acc, bmi088_data.acc, sizeof(sample->raw_acc));
+    memcpy(sample->raw_gyro, bmi088_data.gyro, sizeof(sample->raw_gyro));
+    memcpy(sample->corrected_acc, INS.Accel, sizeof(sample->corrected_acc));
+    memcpy(sample->corrected_gyro, INS.Gyro, sizeof(sample->corrected_gyro));
+    sample->filter_status = (uint32_t)(int32_t)filter_status;
+    sample->filter_cause = (uint32_t)(int32_t)filter_state->filter.cause;
+    sample->filter_mode = (uint32_t)filter_state->filter.mode;
+    sample->filter_valid = filter_state->filter.valid;
+    sample->prediction_age_ms = filter_state->filter.prediction_age_ms;
+    sample->acquisition_ok = acquisition_ok;
+    sample->sample_valid = sample_valid;
+    sample->imu_valid = imu_sample_valid_diag;
+    RobotSafetySnapshot_t safety = {0};
+    const uint8_t safety_available = RobotSafetyGetSnapshot(&safety);
+    if (safety_available != 0u)
+    {
+        sample->safety_state = (uint32_t)safety.state;
+        sample->safety_faults = safety.fault_flags;
+        sample->safety_generation = safety.control_generation;
+        sample->enable_requested = safety.enable_requested;
+    }
+    AttitudeFilterDebugSnapshot_t filter_debug = {0};
+    if (AttitudeFilterGetDebugSnapshot(&attitude_filter, &filter_debug) == KF_OK)
+    {
+        memcpy(sample->quaternion, filter_debug.quaternion, sizeof(sample->quaternion));
+        sample->gyro_norm = filter_debug.gyro_norm;
+        sample->acceleration_norm = filter_debug.acceleration_norm;
+        sample->innovation_score = filter_debug.innovation_score;
+        sample->innovation_threshold = filter_debug.innovation_threshold;
+        memcpy(sample->state_variance, filter_debug.state_variance, sizeof(sample->state_variance));
+        memcpy(sample->corrected_variance, filter_debug.corrected_variance, sizeof(sample->corrected_variance));
+    }
+
+    const uint32_t invalid_reason = !acquisition_ok ? 1u : !sample_valid ? 2u :
+        filter_status == KF_PREDICTION_LIMIT ? 3u :
+        !filter_state->filter.valid ? 5u : 0u;
+    // 仅在新失效的首轮触发；仍有效的校正拒绝继续留在触发前47行中。
+    uint32_t trigger_reason = invalid_reason != 0u && !trace_previous_invalid ? invalid_reason : 0u;
+    // 人工使能一直保持时，许可代次变化也要留证据，以覆盖IMU以外的撤销原因。
+    if (trigger_reason == 0u && safety_available && safety.enable_requested && trace_previous_enable &&
+        safety.control_generation != trace_previous_safety_generation)
+        trigger_reason = 6u;
+    trace_previous_invalid = invalid_reason != 0u; // 持续失效不能在下一槽重复占满记录。
+    trace_previous_enable = safety_available && safety.enable_requested; // 初次人工使能不作为故障触发。
+    trace_previous_safety_generation = safety.control_generation; // 只用于观察，不改动安全许可。
+    PlatformMemoryBarrier();
+
+    if (slot->state == 1u)
+    {
+        slot->write_index = (index + 1u) % INS_ATTITUDE_TRACE_SAMPLE_COUNT;
+        slot->record_count++;
+        if (slot->post_remaining > 0u)
+            slot->post_remaining--;
+        if (slot->post_remaining == 0u)
+        {
+            PlatformMemoryBarrier();
+            slot->state = 2u;
+            imu_attitude_trace_diag.capture_count++;
+            imu_attitude_trace_diag.active_slot = active + 1u;
+            if (active + 1u < INS_ATTITUDE_TRACE_SLOT_COUNT)
+            {
+                INSAttitudeTraceSlot_t *next = &imu_attitude_trace_diag.slot[active + 1u];
+                next->state = 0u;
+                next->record_count = 0u;
+                next->write_index = 0u;
+                next->first_index = 0u;
+                next->trigger_sequence = 0u;
+                next->trigger_reason = 0u;
+                next->post_remaining = 0u;
+            }
+        }
+        return;
+    }
+
+    slot->write_index = (index + 1u) % INS_ATTITUDE_TRACE_SAMPLE_COUNT;
+    if (slot->record_count < INS_ATTITUDE_TRACE_PRE_SAMPLES)
+        slot->record_count++;
+    if (trigger_reason != 0u && history_before >= INS_ATTITUDE_TRACE_PRE_SAMPLES)
+    {
+        slot->first_index = (index + INS_ATTITUDE_TRACE_SAMPLE_COUNT - INS_ATTITUDE_TRACE_PRE_SAMPLES) %
+                            INS_ATTITUDE_TRACE_SAMPLE_COUNT;
+        slot->record_count = INS_ATTITUDE_TRACE_PRE_SAMPLES + 1u;
+        slot->trigger_sequence = bmi088_data.sequence;
+        slot->trigger_reason = trigger_reason;
+        slot->post_remaining = INS_ATTITUDE_TRACE_POST_SAMPLES;
+        PlatformMemoryBarrier();
+        slot->state = 1u;
+    }
+}
+#endif
+
 const float xb[3] = {1, 0, 0};
 const float yb[3] = {0, 1, 0};
 const float zb[3] = {0, 0, 1};
@@ -193,6 +414,9 @@ attitude_t *INS_Init(void)
     INSInvalidateControlSnapshot();
     if (ins_init_result != 0u)
         return (ins_init_result == 3u) ? NULL : (attitude_t *)&INS.Gyro;
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+    INSAttitudeTraceInit();
+#endif
     INS.init = 1u;
 #if MC02_FEATURE_HEATER
     // 初始化传感器或读取参数前先关闭加热输出。
@@ -340,8 +564,21 @@ void INS_Task(void)
     // ins update
     if ((count % 1) == 0)
     {
+        AttitudeFilterState_t filter_state = {0};
+        KFStatus_t filter_status = KF_NO_MEASUREMENT;
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+        const uint32_t task_start_us = (uint32_t)PlatformTimeNowUs();
+        uint32_t acquisition_start_us = 0u, acquisition_end_us = 0u;
+        uint32_t filter_start_us = 0u, filter_end_us = 0u;
+#endif
         probe_seg = PlatformProbeStart();
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+        acquisition_start_us = (uint32_t)PlatformTimeNowUs();
+#endif
         uint8_t acq_ok = InsSensorAcquire(bmi088_ins, &bmi088_data);
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+        acquisition_end_us = (uint32_t)PlatformTimeNowUs();
+#endif
         PlatformProbeDone(&ins_prof_read, probe_seg);
 
         uint8_t sample_valid = (acq_ok != 0u) &&
@@ -380,6 +617,9 @@ void INS_Task(void)
             uint8_t force_off = (state == ROBOT_ESTOP || state == ROBOT_FAULT) ? 1u : 0u;
             if (INSHeaterAvailable()) IMUHeaterUpdate(NULL, force_off); // 降级后不再周期调用温控。
 #endif
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+            (void)AttitudeFilterGetState(&attitude_filter, &filter_state);
+#endif
             goto ins_sample_processed;
         }
         bmi088_sample_sequence_diag = bmi088_data.sequence;
@@ -409,8 +649,13 @@ void INS_Task(void)
         };
         memcpy(filter_input.gyroscope_rad_s,INS.Gyro,sizeof(filter_input.gyroscope_rad_s));
         memcpy(filter_input.accelerometer_m_s2,INS.Accel,sizeof(filter_input.accelerometer_m_s2));
-        AttitudeFilterState_t filter_state;
-        KFStatus_t filter_status=AttitudeFilterUpdate(&attitude_filter,&filter_input,&filter_state);
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+        filter_start_us = (uint32_t)PlatformTimeNowUs();
+#endif
+        filter_status=AttitudeFilterUpdate(&attitude_filter,&filter_input,&filter_state);
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+        filter_end_us = (uint32_t)PlatformTimeNowUs();
+#endif
         filter_elapsed_s=0.0f;
         imu_filter_mode_diag=filter_state.filter.mode;
         imu_filter_age_ms_diag=filter_state.filter.prediction_age_ms;
@@ -477,7 +722,12 @@ void INS_Task(void)
         }
         else
             INSInvalidateControlSnapshot();
-        ins_sample_processed:;
+        ins_sample_processed:
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+        INSAttitudeTraceAppend(task_start_us, acquisition_start_us, acquisition_end_us,
+            filter_start_us, filter_end_us, acq_ok, sample_valid, filter_status, &filter_state);
+#endif
+        ;
     }
 
 #if MC02_FEATURE_HEATER

@@ -774,12 +774,13 @@ def _task_stacks_from_elf(elf: str) -> tuple[dict[str, int], str]:
 
 
 def resolve_observation_identity(
-    gdb: str, readelf: str, elf: str, timeout: float
+    gdb: str, readelf: str, elf: str, timeout: float, tool_elf: str | None = None
 ) -> dict:
     """核对 ELF 内的 Build ID、身份模板和主 RAM 链接范围。"""
+    symbol_elf = tool_elf or elf
     try:
         result = subprocess.run(
-            [readelf, "-n", elf], capture_output=True, text=True,
+            [readelf, "-n", symbol_elf], capture_output=True, text=True,
             timeout=timeout, check=False,
         )
     except subprocess.TimeoutExpired as error:
@@ -800,7 +801,7 @@ def resolve_observation_identity(
         "ram_end": "(unsigned int)&__mc02_main_ram_end__",
         "template_address": "(unsigned int)&bsp_observation_identity_template",
     }
-    output = _run_gdb(gdb, elf, timeout, IDENTITY_SNAPSHOT_FIELDS, value_expressions)
+    output = _run_gdb(gdb, symbol_elf, timeout, IDENTITY_SNAPSHOT_FIELDS, value_expressions)
     values = parse_symbol_values(output, set(value_expressions))
     addresses = parse_addresses(output, IDENTITY_SNAPSHOT_FIELDS)
     ram_bounds = (values["ram_start"], values["ram_end"])

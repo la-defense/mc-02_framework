@@ -214,6 +214,20 @@ SECTIONS
   } >DTCMRAM
   ASSERT(SIZEOF(.log_workspace) <= 0x4000, "logger workspace exceeds 16 KiB DTCM budget")
 
+  /* 受限云台仅在短时失效捕获中使用的只读诊断环；DTCM无D-cache读旧值问题。 */
+  .imu_trace (NOLOAD) :
+  {
+    . = ALIGN(32);
+    __imu_trace_start__ = .;
+    KEEP(*(.imu_trace))
+    KEEP(*(.imu_trace.*))
+    . = ALIGN(32);
+    __imu_trace_end__ = .;
+  } >DTCMRAM
+  ASSERT(SIZEOF(.imu_trace) <= 0x10000, "IMU trace exceeds 64 KiB DTCM budget")
+  ASSERT(SIZEOF(.log_workspace) + SIZEOF(.imu_trace) <= 0x1C000,
+         "logger and IMU trace exceed 112 KiB DTCM budget")
+
   /* CAN 软件队列和接收索引位于 RAM_D2，由 BSP 在首次使用时清零。 */
   .can_workspace (NOLOAD) :
   {

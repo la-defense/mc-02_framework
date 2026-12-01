@@ -21,6 +21,12 @@ typedef struct
     uint32_t sequence;     /**< 每次成功采样加1，超过最大值后从1继续；0表示尚无数据。 */
     uint32_t timestamp_ms; /**< 完整数据准备好时的平台毫秒计数，32 位自然回绕。 */
     uint8_t valid;         /**< 非0表示已标记可用；使用时仍需检查序号和时间。 */
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+    uint32_t acc_read_start_us;  /**< 受限云台诊断：加速度寄存器突发读取起始微秒计数低32位。 */
+    uint32_t acc_read_end_us;    /**< 受限云台诊断：加速度寄存器突发读取结束微秒计数低32位。 */
+    uint32_t gyro_read_start_us; /**< 受限云台诊断：陀螺仪寄存器突发读取起始微秒计数低32位。 */
+    uint32_t gyro_read_end_us;   /**< 受限云台诊断：陀螺仪寄存器突发读取结束微秒计数低32位。 */
+#endif
 } BMI088_Data_t;
 
 /**

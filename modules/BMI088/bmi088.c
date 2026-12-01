@@ -347,14 +347,26 @@ BMI088_AcquireStatus_e BMI088Acquire(BMI088Instance *bmi088, BMI088_Data_t *data
 
     if (bmi088->work_mode == BMI088_BLOCK_PERIODIC_MODE)
     {
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+        staged.acc_read_start_us = (uint32_t)PlatformTimeNowUs();
+#endif
         spi_status = BMI088AccelRead(bmi088, BMI088_ACCEL_XOUT_L, raw, 6u);
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+        staged.acc_read_end_us = (uint32_t)PlatformTimeNowUs();
+#endif
         if (spi_status != PLATFORM_SPI_OK)
             goto spi_failure;
         // 每两个寄存器字节组成一个有符号轴数据，再乘对应换算系数。
         for (uint8_t i = 0; i < 3u; ++i)
             staged.acc[i] = bmi088->acc_coef * (float)(int16_t)(((uint16_t)raw[2u * i + 1u] << 8u) | raw[2u * i]);
 
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+        staged.gyro_read_start_us = (uint32_t)PlatformTimeNowUs();
+#endif
         spi_status = BMI088GyroRead(bmi088, BMI088_GYRO_X_L, raw, 6u);
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+        staged.gyro_read_end_us = (uint32_t)PlatformTimeNowUs();
+#endif
         if (spi_status != PLATFORM_SPI_OK)
             goto spi_failure;
         // 陀螺仪同样按 x、y、z 顺序读取和换算。

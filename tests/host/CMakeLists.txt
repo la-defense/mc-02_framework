@@ -1486,7 +1486,8 @@ add_executable(attitude_filter_test attitude_filter_test.c
 target_include_directories(attitude_filter_test PRIVATE
   ../../modules/algorithm
   ../../Middlewares/Third_Party/Fusion)
-target_compile_definitions(attitude_filter_test PRIVATE MC02_ATTITUDE_FILTER_ENABLE_BOTH_BACKENDS=1)
+target_compile_definitions(attitude_filter_test PRIVATE
+  MC02_ATTITUDE_FILTER_ENABLE_BOTH_BACKENDS=1 MC02_PROFILE_COMMISSIONING_GIMBAL=1)
 target_link_libraries(attitude_filter_test PRIVATE mc02_kf m)
 target_compile_options(attitude_filter_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 add_test(NAME production_attitude_backends_quality_prediction_and_isolation COMMAND attitude_filter_test)

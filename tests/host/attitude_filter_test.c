@@ -205,6 +205,30 @@ static void test_instance_isolation_and_bad_input(AttitudeBackend_t backend)
     TEST_CHECK(states[1].filter.valid == 1u);
 }
 
+static void test_debug_snapshot_is_read_only(void)
+{
+    AttitudeFilter_t filter = {0};
+    AttitudeFilterConfig_t config = make_config(ATTITUDE_BACKEND_QUATERNION_EKF);
+    AttitudeFilterState_t state = {0}, before = {0}, after = {0};
+    AttitudeFilterDebugSnapshot_t debug = {0};
+    max_align_t workspace[(ATTITUDE_FILTER_STORAGE_BYTES + sizeof(max_align_t) - 1u) / sizeof(max_align_t)];
+    float initial[4] = {1.0f, 0.0f, 0.0f, 0.0f};
+
+    TEST_CHECK(AttitudeFilterInit(&filter, &config, initial, workspace, sizeof(workspace)) == KF_OK);
+    AttitudeFilterInput_t input = make_input(100u, 1u);
+    TEST_CHECK(AttitudeFilterUpdate(&filter, &input, &state) == KF_OK);
+    TEST_CHECK(state.filter.valid == 1u);
+    before = state;
+    TEST_CHECK(AttitudeFilterGetDebugSnapshot(&filter, &debug) == KF_OK);
+    TEST_CHECK(debug.available == 1u && debug.state_count == 6u);
+    TEST_CHECK(isfinite(debug.innovation_score) && isfinite(debug.innovation_threshold));
+    for (uint16_t i = 0u; i < debug.state_count; ++i)
+        TEST_CHECK(isfinite(debug.state_variance[i]) && isfinite(debug.corrected_variance[i]));
+    TEST_CHECK(AttitudeFilterGetState(&filter, &after) == KF_OK);
+    TEST_CHECK(memcmp(&before, &after, sizeof(before)) == 0);
+    TEST_CHECK(AttitudeFilterGetDebugSnapshot(&filter, NULL) == KF_ERROR_ARGUMENT);
+}
+
 int main(void)
 {
     test_backend(ATTITUDE_BACKEND_QUATERNION_EKF);
@@ -213,5 +237,6 @@ int main(void)
     test_instance_isolation_and_bad_input(ATTITUDE_BACKEND_QUATERNION_EKF);
     test_instance_isolation_and_bad_input(ATTITUDE_BACKEND_FUSION);
     test_failure_isolation_and_explicit_backend_reinitialisation();
+    test_debug_snapshot_is_read_only();
     return 0;
 }

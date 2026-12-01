@@ -59,6 +59,52 @@ static DMMotorInstance *dm_instances[DM_MOTOR_CNT];
 static osThreadId dm_task_handles[DM_MOTOR_CNT];
 static uint8_t dm_instance_count;
 static uint8_t dm_control_started;
+
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+#define DM_MODE_TRACE_CAPACITY 128u
+typedef struct
+{
+    uint32_t time_ms;
+    uint32_t event;
+    uint32_t tx_id;
+    uint32_t rx_id;
+    uint32_t command_sequence;
+    uint32_t command_type;
+    uint32_t command_result;
+    uint32_t running;
+    uint32_t protocol_enabled;
+    uint32_t enable_transition_pending;
+} DMModeTraceEvent_t;
+
+_Static_assert(sizeof(DMModeTraceEvent_t) == 40u, "DM trace event layout changed");
+volatile uint32_t dm_mode_trace_head __attribute__((section(".imu_trace"), aligned(4)));
+volatile uint32_t dm_mode_trace_count __attribute__((section(".imu_trace"), aligned(4)));
+DMModeTraceEvent_t dm_mode_trace_diag[DM_MODE_TRACE_CAPACITY]
+    __attribute__((section(".imu_trace"), aligned(32)));
+
+/* 调用方须持有 DM 实例临界区；只记录状态变化，不参与命令仲裁。 */
+static void DMMotorModeTraceRecordLocked(const DMMotorInstance *motor, uint32_t event)
+{
+    const uint32_t head = dm_mode_trace_head;
+    const uint32_t index = head % DM_MODE_TRACE_CAPACITY;
+    dm_mode_trace_diag[index] = (DMModeTraceEvent_t){
+        .time_ms = HAL_GetTick(),
+        .event = event,
+        .tx_id = motor->tx_id,
+        .rx_id = motor->rx_id,
+        .command_sequence = motor->command_sequence,
+        .command_type = (uint32_t)motor->command_type,
+        .command_result = (uint32_t)motor->command_result,
+        .running = motor->running,
+        .protocol_enabled = motor->protocol_enabled,
+        .enable_transition_pending = motor->enable_transition_pending,
+    };
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    dm_mode_trace_head = head + 1u;
+    if (dm_mode_trace_count < DM_MODE_TRACE_CAPACITY)
+        dm_mode_trace_count++;
+}
+#endif
 static uint8_t dm_registry_quarantined;
 
 static void DMMotorTask(void const *argument);
@@ -101,6 +147,9 @@ static void DMMotorFailEnableLocked(DMMotorInstance *motor)
     motor->pid_ref = 0.0f;
     if (motor->command_type == DMMOTOR_COMMAND_ENABLE)
         motor->command_result = DMMOTOR_COMMAND_REJECTED;
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+    DMMotorModeTraceRecordLocked(motor, 6u); // 使能等待或发送失败。
+#endif
 }
 
 static void DMMotorDecode(CANInstance *can_instance)
@@ -122,6 +171,9 @@ static void DMMotorDecode(CANInstance *can_instance)
         motor->enable_attempts = 0u;
         motor->pid_ref = 0.0f;
         motor->reference_available = 0u;
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+        DMMotorModeTraceRecordLocked(motor, 4u); // 收到电调使能反馈。
+#endif
     }
     else if (motor_state != 1u)
     {
@@ -133,6 +185,10 @@ static void DMMotorDecode(CANInstance *can_instance)
         if ((was_enabled != 0u && motor->command_type != DMMOTOR_COMMAND_DISABLE) ||
             (motor_state > 1u && motor->enable_transition_pending != 0u))
             DMMotorFailEnableLocked(motor); // 电调撤销使能或报告故障后等人工重新失能。
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+        if (was_enabled != 0u)
+            DMMotorModeTraceRecordLocked(motor, 5u); // 收到电调失能或故障反馈。
+#endif
     }
     taskEXIT_CRITICAL();
     const uint16_t position = (uint16_t)(((uint16_t)data[1] << 8u) | data[2]);
@@ -298,6 +354,9 @@ static uint8_t DMMotorProcessCommand(DMMotorInstance *motor)
                 motor->running = 0u; // CAN 发送完成仍须等待电调回报使能。
                 motor->pid_ref = 0.0f;
                 motor->reference_available = 0u;
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+                DMMotorModeTraceRecordLocked(motor, 7u); // CAN接受使能帧，仍等待电调反馈。
+#endif
             }
         }
         else if (type == DMMOTOR_COMMAND_DISABLE && accepted != 0u)
@@ -306,6 +365,9 @@ static uint8_t DMMotorProcessCommand(DMMotorInstance *motor)
             motor->running = 0u;
             motor->reference_available = 0u;
             motor->pid_ref = 0.0f;
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+            DMMotorModeTraceRecordLocked(motor, 8u); // CAN接受失能帧。
+#endif
         }
         else if (type == DMMOTOR_COMMAND_ENABLE)
         {
@@ -591,6 +653,9 @@ DMMotorStatus_t DMMotorEnable(DMMotorInstance *motor)
         motor->reference_available = 0u;
         motor->running = 1u;
         motor->calculation_status = DMMOTOR_CALCULATION_NO_REFERENCE;
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+        DMMotorModeTraceRecordLocked(motor, 2u); // 恢复本地控制，不需重复发协议使能帧。
+#endif
         taskEXIT_CRITICAL();
         return DMMOTOR_STATUS_OK;
     }
@@ -603,6 +668,9 @@ DMMotorStatus_t DMMotorEnable(DMMotorInstance *motor)
     motor->enable_transition_pending = 1u;
     motor->enable_attempts = 0u;
     motor->enable_last_tx_ms = 0u;
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+    DMMotorModeTraceRecordLocked(motor, 1u); // 新使能模式命令已排队。
+#endif
     taskEXIT_CRITICAL();
     return DMMOTOR_STATUS_QUEUED;
 }
@@ -616,6 +684,9 @@ DMMotorStatus_t DMMotorStop(DMMotorInstance *motor)
 
     uint32_t cancel_request_id = 0u, periodic_request_id = 0u;
     taskENTER_CRITICAL();
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+    const uint8_t was_running = motor->running;
+#endif
     periodic_request_id = motor->periodic_tx_request_id;
     motor->periodic_tx_request_id = 0u;
     motor->pid_ref = 0.0f;
@@ -631,6 +702,10 @@ DMMotorStatus_t DMMotorStop(DMMotorInstance *motor)
         motor->command_result = DMMOTOR_COMMAND_CANCELLED;
         status = DMMOTOR_STATUS_CANCELLED;
     }
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+    if (was_running != 0u)
+        DMMotorModeTraceRecordLocked(motor, 9u); // 本地闭环停止，协议保持状态另记。
+#endif
     taskEXIT_CRITICAL();
     if (cancel_request_id != 0u)
         (void)CANCancelTxRequest(cancel_request_id);
@@ -661,6 +736,9 @@ DMMotorStatus_t DMMotorDisable(DMMotorInstance *motor)
     motor->command_result = DMMOTOR_COMMAND_PENDING;
     motor->enable_failed = 0u; // 明确退出后允许下一次人工使能尝试。
     motor->enable_attempts = 0u;
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+    DMMotorModeTraceRecordLocked(motor, 3u); // 新失能模式命令已排队。
+#endif
     taskEXIT_CRITICAL();
     return DMMOTOR_STATUS_QUEUED;
 }
@@ -705,6 +783,12 @@ DMMotorStatus_t DMMotorControlInit(void)
         return DMMOTOR_STATUS_RESOURCE_ERROR;
     if (dm_instance_count == 0u)
         return DMMOTOR_STATUS_NOT_REGISTERED;
+
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+    dm_mode_trace_head = 0u;
+    dm_mode_trace_count = 0u;
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+#endif
 
     // 调度器尚未启动，因此全部实例任务可逐个创建后统一就绪。
     uint8_t created = 0u;

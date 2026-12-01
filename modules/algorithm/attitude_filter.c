@@ -461,3 +461,39 @@ KFStatus_t AttitudeFilterGetState(const AttitudeFilter_t *filter,AttitudeFilterS
     *state=filter->state;
     return KF_OK;
 }
+
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+KFStatus_t AttitudeFilterGetDebugSnapshot(const AttitudeFilter_t *filter,
+    AttitudeFilterDebugSnapshot_t *snapshot)
+{
+    if(filter==NULL || snapshot==NULL) return KF_ERROR_ARGUMENT;
+    if(filter->initialized!=ATTITUDE_FILTER_MAGIC) return KF_ERROR_STATE;
+    if(ranges_overlap((uintptr_t)snapshot,sizeof(*snapshot),(uintptr_t)filter,sizeof(*filter)) ||
+       ranges_overlap((uintptr_t)snapshot,sizeof(*snapshot),(uintptr_t)filter->workspace,filter->workspace_bytes))
+        return KF_ERROR_WORKSPACE;
+
+    AttitudeFilterDebugSnapshot_t result={0};
+    if(filter->backend==ATTITUDE_BACKEND_QUATERNION_EKF) {
+        const QEKF_INS_t *qekf=(const QEKF_INS_t *)filter->workspace;
+        const KalmanFilter_t *kf=&qekf->IMU_QuaternionEKF;
+        if(kf->xhatSize>6u || kf->P_data==NULL || kf->corrected_variance==NULL)
+            return KF_ERROR_STATE;
+        result.available=1u;
+        result.converged=qekf->ConvergeFlag;
+        result.state_count=kf->xhatSize;
+        memcpy(result.quaternion,qekf->q,sizeof(result.quaternion));
+        result.gyro_norm=qekf->gyro_norm;
+        result.acceleration_norm=qekf->accl_norm;
+        result.innovation_score=qekf->ChiSquare_Data[0];
+        result.innovation_threshold=qekf->ChiSquareTestThreshold;
+        for(uint16_t i=0u;i<result.state_count;++i) {
+            result.state_variance[i]=kf->P_data[(size_t)i*result.state_count+i];
+            result.corrected_variance[i]=kf->corrected_variance[i];
+        }
+    } else {
+        memcpy(result.quaternion,filter->state.quaternion,sizeof(result.quaternion));
+    }
+    *snapshot=result;
+    return KF_OK;
+}
+#endif
