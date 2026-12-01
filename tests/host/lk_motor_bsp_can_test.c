@@ -3041,6 +3041,17 @@ static void test_busoff_inflight_quarantine(uint8_t unknown_slot)
     TEST_CHECK(result.state == (unknown_slot != 0u ? CAN_TX_RESULT_FAILED : CAN_TX_RESULT_CANCELLED));
     if (unknown_slot == 0u)
         TEST_CHECK(result.pending_frames == 1u); // 状态取消不等于硬件确认帧已撤销。
+    CAN_QuarantineRecord_t first = {0}, repeated = {0}, other = {0}; // 分别检查首次记录、重复读取和另一条总线。
+    TEST_CHECK(CANGetFirstQuarantine(&hfdcan1, &first));
+    TEST_CHECK(first.reason == (unknown_slot ? 2u : 8u)); // 两种实际隔离入口必须能区分。
+    TEST_CHECK(first.service_mask == 3u); // 记录应发生在撤销服务位之前。
+    TEST_CHECK(CANGetFirstQuarantine(&hfdcan2, &other) && other.reason == 0u);
+    now_us += 100000u; // 后一次隔离发生在不同时间。
+    CANQuarantineBus(&hfdcan1); // 外部再次隔离不能覆盖最早原因。
+    TEST_CHECK(CANGetFirstQuarantine(&hfdcan1, &repeated));
+    TEST_CHECK(memcmp(&first, &repeated, sizeof(first)) == 0);
+    TEST_CHECK(!CANGetFirstQuarantine(NULL, &other));
+    TEST_CHECK(!CANGetFirstQuarantine(&hfdcan1, NULL));
     TEST_CHECK(!CANStartBus(&hfdcan1)); // 重复启动不能绕过隔离。
 }
 

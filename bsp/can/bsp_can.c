@@ -20,6 +20,9 @@ static uint8_t idx;
 static volatile uint8_t can_service_started; // 任务与中断读取每条总线的启动状态。
 static volatile uint8_t can_recovering; // 失败总线重新启动期间禁止提交、发送和接收派发。
 static uint8_t can_filter_quarantined; // 模式恢复失败后锁定该总线，直到系统重启。
+static volatile CAN_QuarantineRecord_t can_quarantine_first[DEVICE_CAN_CNT]; // 普通RAM内的首次失败记录，避开RAM_D2读取限制。
+static void CANQuarantineWithReason(FDCAN_HandleTypeDef *handle, uint32_t reason);
+
 static CANFaultObserver_t can_fault_observer; // 启动阶段安装的唯一故障观察者。
 static void *can_fault_context; // 故障观察者的长期上下文。
 
@@ -1067,7 +1070,7 @@ static void CANProcessTxSelected(uint8_t selected_bus, CAN_TxCheckStartFn_t chec
 
         taskEXIT_CRITICAL();
         if (bus->tx_ownership_uncertain != 0u)
-            CANQuarantineBus(bus->handle); // 硬件帧归属不明时立即隔离，不等待下一次健康检查。
+            CANQuarantineWithReason(bus->handle, 2u); // 硬件帧归属不明时立即隔离，不等待下一次健康检查。
         DWT_ProbeDone(&can_prof_tx, probe_start);
     }
 }
@@ -1601,12 +1604,28 @@ uint8_t CANUnregisterInstance(CANInstance *ins)
     return filter_closed; // 即使关闭失败，软件实例也已释放。
 }
 
-void CANQuarantineBus(FDCAN_HandleTypeDef *handle)
+static void CANQuarantineWithReason(FDCAN_HandleTypeDef *handle, uint32_t reason)
 {
     const uint8_t bus_index = CANBusIndexFromHandle(handle); // 只隔离指定控制器。
     if (bus_index >= DEVICE_CAN_CNT) return; // 未知句柄不能影响其他总线。
     const uint32_t saved = __get_PRIMASK(); // 保留调用前的中断状态。
     __disable_irq(); // 先撤销服务状态及待派发的旧反馈。
+    volatile CAN_QuarantineRecord_t *first = &can_quarantine_first[bus_index]; // 每条总线独立记录。
+    if (first->reason == 0u)
+    {
+        first->tick_ms = HAL_GetTick(); // 保留清理前的故障时刻。
+        first->hal_state = (uint32_t)handle->State; // 保存停止前的HAL状态。
+        first->service_mask = can_service_started; // 保留当时各总线是否已启动。
+        first->recovering_mask = can_recovering; // 保留此前的恢复状态。
+        first->ownership_uncertain = can_bus[bus_index].tx_ownership_uncertain; // 记录硬件帧是否仍有归属疑问。
+        for (uint8_t slot = 0u; slot < CAN_TX_MAX_HW_BUFFERS; ++slot)
+            if (can_bus[bus_index].tx_scheduler.hw_result[slot] != CAN_TX_INVALID_RESULT_INDEX)
+                first->pending_slot_mask |= UINT32_C(1) << slot; // 逐槽保留未完成帧。
+        first->busoff_count = can_bus[bus_index].bus.busoff; // 保留此前检测到的BusOff次数。
+        first->rx_frames = can_bus[bus_index].bus.rx_frames; // 保留接收进度。
+        first->reason = reason; // 最后发布，后续隔离不覆盖首次证据。
+    }
+
     if ((can_filter_quarantined & (uint8_t)(1u << bus_index)) == 0u)
         CANNotifyFaultLocked(handle); // 首次隔离在放开中断前通知整车。
     can_filter_quarantined |= (uint8_t)(1u << bus_index); // 禁止后续注册隐式重启。
@@ -1635,7 +1654,7 @@ uint8_t CANReapplyFilters(FDCAN_HandleTypeDef *handle)
     for (uint8_t i = 0u; i < idx; ++i)
         if (can_instance[i]->can_handle == handle && !CANAddFilter(can_instance[i]))
         {
-            CANQuarantineBus(handle); // 任何重装失败都阻止本总线继续运行。
+            CANQuarantineWithReason(handle, 3u); // 任何重装失败都阻止本总线继续运行。
             return 0u; // 调用方必须上报失败。
         }
     return 1u;
@@ -1675,7 +1694,7 @@ uint8_t CANRunLoopbackSelfTest(void)
         if (CANForceMode(h, CAN_SELFTEST_MODE, 1u) == 0u)
         {
             can_selftest_state_err++;
-            if (!CANForceMode(h, FDCAN_MODE_NORMAL, 0u)) CANQuarantineBus(h); // 无法恢复模式时保持隔离。
+            if (!CANForceMode(h, FDCAN_MODE_NORMAL, 0u)) CANQuarantineWithReason(h, 4u); // 无法恢复模式时保持隔离。
             else if (!CANReapplyFilters(h)) can_selftest_state_err++; // 恢复过滤器失败也需报告。
             continue;
         }
@@ -1693,7 +1712,7 @@ uint8_t CANRunLoopbackSelfTest(void)
         if (selftest_instance == NULL)
         {
             can_selftest_tx_fail++;
-            if (!CANForceMode(h, FDCAN_MODE_NORMAL, 0u)) CANQuarantineBus(h); // 模式失败不得继续使用。
+            if (!CANForceMode(h, FDCAN_MODE_NORMAL, 0u)) CANQuarantineWithReason(h, 4u); // 模式失败不得继续使用。
             else if (!CANReapplyFilters(h)) can_selftest_state_err++; // 单总线过滤器失败单独记录。
             continue;
         }
@@ -1803,7 +1822,7 @@ uint8_t CANRunLoopbackSelfTest(void)
             can_selftest_pass_mask |= (uint8_t)(1u << bus);
 
         /* 4. 恢复 NORMAL 模式并重装滤镜 */
-        if (tx_uncertain) CANQuarantineBus(h); // 先禁止本总线服务，避免重启后重用未确认的硬件发送状态。
+        if (tx_uncertain) CANQuarantineWithReason(h, 5u); // 先禁止本总线服务，避免重启后重用未确认的硬件发送状态。
         if (!CANUnregisterInstance(selftest_instance))
         {
             ++can_selftest_state_err; // 记录自测过滤器未能确认关闭。
@@ -1815,7 +1834,7 @@ uint8_t CANRunLoopbackSelfTest(void)
         {
             can_selftest_state_err++;
             can_selftest_pass_mask &= (uint8_t)~(1u << bus); // 恢复失败不能算自测成功。
-            CANQuarantineBus(h); // 停止使用恢复失败的总线。
+            CANQuarantineWithReason(h, 6u); // 停止使用恢复失败的总线。
             BSP_LOG_EVENT_1(EV_BSP_CAN_BSP_CAN_C_02, BSP_LOG_FIELD_U32((unsigned)(bus + 1)));
         }
         else if (!CANReapplyFilters(h))
@@ -2088,7 +2107,7 @@ void CANHealthMonitor(void)
 
         if (HAL_FDCAN_GetProtocolStatus(bus->handle, &ps) != HAL_OK)
         {
-            CANQuarantineBus(bus->handle); // 无法确认控制器状态时，通知观察者并停止该总线。
+            CANQuarantineWithReason(bus->handle, 7u); // 无法确认控制器状态时，通知观察者并停止该总线。
             continue; // 不使用未初始化的状态，也不尝试直接放行。
         }
         if (HAL_FDCAN_GetErrorCounters(bus->handle, &ec) == HAL_OK)
@@ -2120,18 +2139,18 @@ void CANHealthMonitor(void)
             taskEXIT_CRITICAL(); // 保留其他总线的队列；已交给硬件的帧仍需单独处置。
             if (hardware_pending != 0u)
             {
-                CANQuarantineBus(bus->handle); // 尚不能确认硬件帧已取消，不能重新启动总线。
+                CANQuarantineWithReason(bus->handle, 8u); // 尚不能确认硬件帧已取消，不能重新启动总线。
                 continue;
             }
             if (!CANDiscardStoppedRx(bus->handle))
             {
-                CANQuarantineBus(bus->handle); // 无法确认旧硬件接收帧已清除时保持隔离。
+                CANQuarantineWithReason(bus->handle, 9u); // 无法确认旧硬件接收帧已清除时保持隔离。
                 continue;
             }
             /* 对齐 HAL 的 State(它可能与真实硬件不一致), 否则 Start 会直接返回错误 */
             if (bus->handle->State == HAL_FDCAN_STATE_BUSY && HAL_FDCAN_Stop(bus->handle) != HAL_OK)
             {
-                CANQuarantineBus(bus->handle); // 停止失败后不能重新放行。
+                CANQuarantineWithReason(bus->handle, 10u); // 停止失败后不能重新放行。
                 continue;
             }
             bus->handle->State = HAL_FDCAN_STATE_READY;
@@ -2139,7 +2158,7 @@ void CANHealthMonitor(void)
                 HAL_FDCAN_ActivateNotification(bus->handle, FDCAN_RX_ACTIVE_ITS | FDCAN_TX_ACTIVE_ITS,
                                                FDCAN_TX_BUFFER_IT_MASK) != HAL_OK)
             {
-                CANQuarantineBus(bus->handle); // 重启或中断恢复失败时保持隔离。
+                CANQuarantineWithReason(bus->handle, 11u); // 重启或中断恢复失败时保持隔离。
                 continue;
             }
             taskENTER_CRITICAL(); // 与提交和发送的复核使用同一保护。
@@ -2375,3 +2394,19 @@ void HAL_CAN_RxFifo1MsgPendingCallback(CAN_HandleTypeDef *hcan)
 
 
 #endif
+
+void CANQuarantineBus(FDCAN_HandleTypeDef *handle)
+{
+    CANQuarantineWithReason(handle, 1u); // 外部主动停止保持原行为。
+}
+
+uint8_t CANGetFirstQuarantine(FDCAN_HandleTypeDef *handle, CAN_QuarantineRecord_t *output)
+{
+    const uint8_t index = CANBusIndexFromHandle(handle); // 只接受已知总线。
+    if (index >= DEVICE_CAN_CNT || output == NULL) return 0u;
+    const uint32_t saved = __get_PRIMASK(); // 保留调用前的屏蔽状态。
+    __disable_irq(); // 防止首次记录在复制期间写入。
+    *output = can_quarantine_first[index]; // 读取不清除记录或故障。
+    __set_PRIMASK(saved); // 恢复调用前的中断状态。
+    return 1u;
+}

@@ -434,6 +434,25 @@ uint8_t CANReapplyFilters(FDCAN_HandleTypeDef *h);
  * @note 在任务上下文执行，诊断结束前不得与接收派发并发；隔离持续到系统重启。
  */
 void CANQuarantineBus(FDCAN_HandleTypeDef *h);
+/** @brief 每条CAN首次隔离前的记录；reason最后写入，0表示尚无记录。 */
+typedef struct {
+    uint32_t reason; /**< 1外部请求，2发送槽异常，3过滤器，4模式恢复，5注销发送，6注销恢复，7协议查询，8恢复仍有未完成帧，9接收清理，10停止失败，11启动失败。 */
+    uint32_t tick_ms; /**< 首次失败的本机时刻，单位ms。 */
+    uint32_t hal_state; /**< 停止控制器之前的HAL状态。 */
+    uint32_t service_mask; /**< 当时已经启动的总线位图。 */
+    uint32_t recovering_mask; /**< 当时等待恢复的总线位图。 */
+    uint32_t ownership_uncertain; /**< 硬件帧归属是否不明。 */
+    uint32_t pending_slot_mask; /**< 尚未完成的硬件发送槽位。 */
+    uint32_t busoff_count; /**< 此前检测到的BusOff次数。 */
+    uint32_t rx_frames; /**< 此前收到的帧数。 */
+} CAN_QuarantineRecord_t;
+/** @brief 复制首次隔离记录，不恢复总线也不清除记录。
+ * @param[in] h 已知CAN句柄。
+ * @param[out] output 非空记录接收地址。
+ * @return 1表示已复制（reason可为0），0表示参数无效。
+ */
+uint8_t CANGetFirstQuarantine(FDCAN_HandleTypeDef *h, CAN_QuarantineRecord_t *output);
+
 
 /** @brief 移出软件接收注册并尝试关闭硬件过滤器。
 * @param[in] ins 待释放实例；NULL 或不在表中时不处理。

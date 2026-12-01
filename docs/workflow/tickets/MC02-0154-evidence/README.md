@@ -198,3 +198,13 @@
 用户静态往返后报告一直红灯、拨下没有使能。`static-cycle.jsonl` 共记录 506 个样本，其中 77 个样本 `enable_requested=1`，但安全状态始终为 SAFE，DM 命令序号始终为 1（启动退出），使能尝试次数始终为零，参考全程为零，反馈时间始终为 479 ms。补读 `safety-feedback.json` 显示 IMU、校准、任务健康均有效，但 `feedback_valid_functions=0`、云台反馈许可无效。最后样本双开关 `1/1`、使能请求零、故障字零。采样结束后关闭只读服务释放探针，汇总见 `static-summary.json`。
 
 本次没有走到 DM 使能发送，不能据此评价三次重试机制或电调响应。阻塞点已缩小到上游云台反馈许可：受限命令路径依赖云台反馈话题，安全管理却始终没有云台有效反馈。需继续核对话题发布、DJI 反馈和许可约束；不能仅凭本次样本判定其中某一项为根因。隔离提交产物未包含工作区里已有的受限姿态来源修改，后续整合须保留真实姿态年龄检查，不能直接跳过许可。
+
+## 首次 CAN 隔离诊断（2026-12-01）
+
+只读连接恢复后，两次采样中大 yaw 帧数均为 861、最后时刻 20543 ms；小 yaw 帧数均为 16、最后时刻 19698 ms，而主控时刻已到 263764～265318 ms。两路速度及电流有效标记均为零；云台反馈话题序号停在 176，有效区间首序号为零。补读得到 `can_service_started=0`、`can_recovering=3`、`can_filter_quarantined=3`，两控制器 HAL 状态为 READY。原始证据在 `build/pitch-session-20261130/plan-retry/feedback-chain.json` 和 `can-service.json`。
+
+这将阻塞点继续缩小到两条 CAN 已被隔离，尚不能确定首次触发入口。独立工作树 `build/can-isolation-fix/` 基于已提交源码，保留现场工作区的未提交改动但不编入诊断产物。为 11 个内部隔离入口增加原因编号，并在停止与撤销队列之前保存首次本机时刻、HAL 状态、服务及恢复位图、硬件帧归属、未完成发送槽、BusOff 及接收帧数；重复隔离不覆盖首次记录。`CANGetFirstQuarantine()` 仅复制记录，没有恢复或清除接口。隔离及安全许可行为保持原样。
+
+定向回归 `production_can_busoff_inflight_quarantine`、`production_can_busoff_unknown_slot`、`production_can_tx_slot_collision` 共 3/3 通过；前两个场景额外验证原因可区分、服务撤销前记录、另一总线不受影响、重复隔离不覆盖和无效参数。诊断固件构建及 commissioning/single 角色检查通过，Build ID `bc3fd6276dea2b2fa1c907afa841ad01eacc614f`，ELF SHA-256 `5511f2ceed03d4b0ec4e030b5df8c790d61b805cc2720ca05ea4c1ef3257fec9`，RAM 使用 120000/131072 B。此阶段仍需上板取得首次原因，不能记为云台已恢复。
+
+完整 `verify.py --host` 的 Debug／Release 各 901/901；`--fast` 通过（工具测试 196 项、跳过 4 项）。原始日志为独立工作树内的 `build/diagnostic-host.log` 与 `build/diagnostic-fast.log`。文档经中文表达检查，保留“已确认隔离、首次触发尚未确定”的结论边界。
