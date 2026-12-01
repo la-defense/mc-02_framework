@@ -10,6 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include <stdio.h>
 
 static AttitudeFilterConfig_t make_config(AttitudeBackend_t backend)
 {
@@ -229,6 +230,85 @@ static void test_debug_snapshot_is_read_only(void)
     TEST_CHECK(AttitudeFilterGetDebugSnapshot(&filter, NULL) == KF_ERROR_ARGUMENT);
 }
 
+static void test_high_frequency_acceleration_keeps_attitude_valid(void)
+{
+    // 静止及±1°转动叠加动态线加速度，持续30秒检查输出是否被错误撤销。
+    for (unsigned rotating=0u;rotating<2u;++rotating)
+    for (unsigned frequency = 5u; frequency <= 20u; frequency += 15u) {
+        AttitudeFilter_t filter = {0};
+        AttitudeFilterConfig_t config = make_config(ATTITUDE_BACKEND_QUATERNION_EKF);
+        AttitudeFilterState_t state = {0};
+        max_align_t workspace[(ATTITUDE_FILTER_STORAGE_BYTES + sizeof(max_align_t)-1u)/sizeof(max_align_t)];
+        float initial[4] = {1,0,0,0};
+        TEST_CHECK(AttitudeFilterInit(&filter,&config,initial,workspace,sizeof(workspace)) == KF_OK);
+        AttitudeFilterInput_t input = make_input(100u,1u);
+        TEST_CHECK(AttitudeFilterUpdate(&filter,&input,&state) == KF_OK);
+        unsigned rejected = 0u, max_age=0u; float peak=0.0f;
+        for (unsigned i=1u;i<=30000u;++i) {
+            input=make_input(100u+i,1u+i);
+            const float theta=rotating*0.01745329252f*sinf(6.28318530718f*frequency*i*0.001f);
+            input.gyroscope_rad_s[0]=rotating*0.01745329252f*6.28318530718f*frequency*cosf(6.28318530718f*frequency*(i-0.5f)*0.001f);
+            input.accelerometer_m_s2[1]=9.81f*sinf(theta);
+            input.accelerometer_m_s2[2]=9.81f*cosf(theta);
+            input.accelerometer_m_s2[0]=2.4525f*cosf(6.28318530718f*frequency*i*0.001f);
+            KFStatus_t status=AttitudeFilterUpdate(&filter,&input,&state);
+            TEST_CHECK((status==KF_OK || status==KF_PREDICTED) && state.filter.valid);
+            rejected += state.filter.cause==KF_CORRECTION_REJECTED;
+            if(state.filter.prediction_age_ms>max_age) max_age=state.filter.prediction_age_ms;
+            peak=fmaxf(peak,fmaxf(fabsf(state.pitch_deg-theta*57.295779513f),fabsf(state.roll_deg)));
+        }
+        printf("dynamic rotating=%u %uHz peak_deg=%g rejected=%u\n",rotating,frequency,(double)peak,rejected);
+        TEST_CHECK(isfinite(peak));
+        if(frequency==5u) TEST_CHECK(max_age>20u); // 年龄如实增长，不伪造成功校正。
+        TEST_CHECK(rejected>0u); // 必须实际经过方向拒绝路径，而非仅测试静止校正。
+        // 撤掉新鲜加速度后，仍须按原期限失效；方向拒绝不能给缺样续期。
+        for(unsigned i=1u;i<=21u;++i) {
+            input=make_input(30100u+i,30001u+i); input.accelerometer_valid=0u;
+            (void)AttitudeFilterUpdate(&filter,&input,&state);
+        }
+        TEST_CHECK(!state.filter.valid && state.filter.cause==KF_PREDICTION_LIMIT);
+        input=make_input(30122u,30023u); input.gyroscope_rad_s[0]=NAN;
+        TEST_CHECK(AttitudeFilterUpdate(&filter,&input,&state)==KF_ERROR_NUMERIC && !state.filter.valid);
+        // 扩大预测方差的故障注入：即使数据新鲜，也不能绕过方差上限。
+        TEST_CHECK(AttitudeFilterInit(&filter,&config,initial,workspace,sizeof(workspace))==KF_OK);
+        input=make_input(100u,1u);
+        TEST_CHECK(AttitudeFilterUpdate(&filter,&input,&state)==KF_OK);
+        QEKF_INS_t *qekf=(QEKF_INS_t *)filter.workspace;
+        for(unsigned j=0u;j<6u;++j) qekf->IMU_QuaternionEKF.corrected_variance[j]=0.0f;
+        input=make_input(101u,2u); input.accelerometer_m_s2[0]=2.4525f;
+        TEST_CHECK(AttitudeFilterUpdate(&filter,&input,&state)==KF_PREDICTION_LIMIT && !state.filter.valid);
+        TEST_CHECK(state.filter.prediction_age_ms==1u);
+    }
+}
+
+static void test_variance_budget_is_invariant_to_rotation(void)
+{
+    for(unsigned mode=0u;mode<3u;++mode) {
+        KalmanFilter_t filter={0};
+        KFConfig_t config={.state_count=4u,.measurement_capacity=1u,
+            .max_prediction_ms=20u,.max_measurement_age_ms=20u,
+            .max_prediction_variance_ratio=2.0f,.max_dt_s=0.02f};
+        max_align_t workspace[(KF_WORKSPACE_BYTES(4,0,1)+sizeof(max_align_t)-1u)/sizeof(max_align_t)];
+        float x[4]={1,0,0,0}, covariance[16]={1,0,0,0, 0,100,0,0, 0,0,1,0, 0,0,0,100};
+        TEST_CHECK(KFInit(&filter,&config,workspace,sizeof(workspace),x,covariance)==KF_OK);
+        filter.prediction_variance_group_size=mode==0u?0u:4u;
+        for(unsigned j=0u;j<4u;++j) filter.F_data[j*4u+j]=1.0f;
+        filter.R_data[0]=1.0f;
+        float z=0.0f;
+        KFStep_t step={.dt_s=0.001f,.now_ms=100u,.measurement_ms=100u,
+            .measurement_sequence=1u,.measurements=&z,.measurement_count=1u};
+        TEST_CHECK(KFUpdate(&filter,&step)==KF_OK);
+        memset(filter.F_data,0,16u*sizeof(float));
+        float scale=mode==2u?2.0f:1.0f;
+        filter.F_data[1]=scale; filter.F_data[4]=-scale;
+        filter.F_data[10]=scale; filter.F_data[15]=scale;
+        step.now_ms++;step.measurement_count=0u;
+        KFStatus_t status=KFUpdate(&filter,&step);
+        // 旧逐项比较误停；联合方差允许纯旋转，但仍拒绝真正四倍增长。
+        TEST_CHECK(status==(mode==1u?KF_PREDICTED:KF_PREDICTION_LIMIT));
+    }
+}
+
 int main(void)
 {
     test_backend(ATTITUDE_BACKEND_QUATERNION_EKF);
@@ -238,5 +318,7 @@ int main(void)
     test_instance_isolation_and_bad_input(ATTITUDE_BACKEND_FUSION);
     test_failure_isolation_and_explicit_backend_reinitialisation();
     test_debug_snapshot_is_read_only();
+    test_high_frequency_acceleration_keeps_attitude_valid();
+    test_variance_budget_is_invariant_to_rotation();
     return 0;
 }

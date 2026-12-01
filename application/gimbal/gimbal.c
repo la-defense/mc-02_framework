@@ -159,7 +159,14 @@ static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, 
     INS_Control_Snapshot_s ins;
     float mini_deg = 0.0f;
     uint32_t mini_ms = 0u;
-    if (!INSGetControlSnapshot(&ins) || ins.sequence == 0u || !ins.valid ||
+    Motor_Feedback_Snapshot_s big_feedback;
+    if (DJIMotorGetFeedbackSnapshot(yaw_motor, now_ms, &big_feedback) != MOTOR_FEEDBACK_OK ||
+        !big_feedback.position.valid || big_feedback.position.unit != MOTOR_UNIT_RAD ||
+        big_feedback.position.reference != MOTOR_REFERENCE_OUTPUT_AXIS ||
+        !isfinite(big_feedback.position.value) ||
+        (uint32_t)(now_ms - big_feedback.position.source_time_ms) > DJI_FEEDBACK_MAX_AGE_MS ||
+        (gimbal_config->big_yaw_sign != 1 && gimbal_config->big_yaw_sign != -1) ||
+        !INSGetControlSnapshot(&ins) || ins.sequence == 0u || !ins.valid ||
         !DJIMotorGetSingleTurnAngle(mini_yaw_motor, &mini_deg, &mini_ms) ||
         (uint32_t)(now_ms - ins.timestamp_ms) > GIMBAL_INS_MAX_AGE_MS ||
         (uint32_t)(now_ms - mini_ms) > DJI_FEEDBACK_MAX_AGE_MS ||
@@ -183,7 +190,9 @@ static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, 
         dt_s, gimbal_config->big_follow_max_dps, gimbal_config->big_follow_start_deg,
         gimbal_config->big_follow_stop_deg);
     const float small_cmd = GimbalFollowSmallTarget(command_deg, big_meas, -90.0f, 90.0f);
-    *big_ref_rad = big_yaw_target_deg * DEGREE_2_RAD;
+    // 世界系跟随误差换到编码器坐标，参考与MOTOR_FEED使用同一机械零点。
+    *big_ref_rad = big_feedback.position.value + gimbal_config->big_yaw_sign *
+        (big_yaw_target_deg - big_meas) * DEGREE_2_RAD;
     *mini_ref_rad = (gimbal_config->mini_yaw_center_deg +
                      gimbal_config->mini_yaw_sign * small_cmd) * DEGREE_2_RAD;
     return 1u;

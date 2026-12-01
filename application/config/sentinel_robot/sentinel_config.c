@@ -11,16 +11,16 @@
 #define SENTINEL_WHEEL_GEAR_RATIO SENTINEL_WHEEL_REDUCTION_RATIO // 减速比只在底盘配置模块里维护。
 
 #if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
-// 仅受限调试试用：零位附近实测保持输出约 0.75，先减慢闭环和目标变化。
+// 用户要求增强四连杆pitch的保持与跟踪；静态配平仍以现场反馈力矩校准。
 #define SENTINEL_PITCH_MIN_DEG (-25.0f)
-#define SENTINEL_PITCH_TORQUE_LIMIT 1.8f
+#define SENTINEL_PITCH_TORQUE_LIMIT 3.6f
 #define SENTINEL_PITCH_GRAVITY_OFFSET 1.0f
 #define SENTINEL_PITCH_ANGLE_KP 10.0f
 #define SENTINEL_PITCH_ANGLE_KD 0.0f
-#define SENTINEL_PITCH_SPEED_LIMIT_RAD_S 0.35f
-#define SENTINEL_PITCH_SPEED_KP 1.0f
-#define SENTINEL_PITCH_SPEED_KI 3.0f
-#define SENTINEL_PITCH_SPEED_INTEGRAL_LIMIT 0.6f
+#define SENTINEL_PITCH_SPEED_LIMIT_RAD_S 1.0f
+#define SENTINEL_PITCH_SPEED_KP 3.0f
+#define SENTINEL_PITCH_SPEED_KI 6.0f
+#define SENTINEL_PITCH_SPEED_INTEGRAL_LIMIT 1.2f
 #define SENTINEL_PITCH_SPEED_IMPROVE (PID_Derivative_On_Measurement | PID_Integral_Limit | PID_Trapezoid_Intergral)
 #else
 #define SENTINEL_PITCH_MIN_DEG (-25.0f)
@@ -315,7 +315,7 @@ const Robot_Config_s *SentinelConfigInit(void)
                     .speed_PID = {
                         .DtMin_s = MOTOR_PID_DT_MIN_S,
                         .DtMax_s = MOTOR_PID_DT_MAX_S,
-                        .Kp = 100.0,
+                        .Kp = 100.0f * RAD_2_DEGREE, // 原deg/s增益换到rad/s，与实际反馈单位一致。
                         .Ki = 0.0,
                         .Kd = 0.0,
                         .Improve = PID_Trapezoid_Intergral | PID_Integral_Limit | PID_Derivative_On_Measurement,
@@ -393,7 +393,7 @@ const Robot_Config_s *SentinelConfigInit(void)
                 .motor_type = DM4310,
             },
             .pitch_control = {
-                .torque_limit = SENTINEL_PITCH_TORQUE_LIMIT, // 调试输出上限低于此前的 2.0。
+                .torque_limit = SENTINEL_PITCH_TORQUE_LIMIT, // 受限调试按用户要求提高至3.6，运动时仍受闭环和总输出限制。
                 .gravity_gain = 0.0f, // 前馈增益待台架标定。
                 .gravity_offset = SENTINEL_PITCH_GRAVITY_OFFSET, // 调试配平偏置只依据零位附近的保持读数。
                 .angle_pid = {

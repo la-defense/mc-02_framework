@@ -81,6 +81,9 @@ KFStatus_t IMU_QuaternionEKF_InstanceInit(QEKF_INS_t *instance,const float *init
        (q<b+sizeof(*c) && b<q+sizeof(*instance))) return KF_ERROR_WORKSPACE;
     KFStatus_t status=KFInit(&prepared.IMU_QuaternionEKF,&config,workspace,bytes,state,k_initial_P);
     if(status!=KF_OK) return status;
+    // 动态加速度不等于传感器断更；仅方向拒绝时允许由新鲜陀螺和预测方差决定可用性。
+    prepared.IMU_QuaternionEKF.fresh_rejection_prediction=1u;
+    prepared.IMU_QuaternionEKF.prediction_variance_group_size=4u; // 四元数共同表示一个姿态；转动可重新分配各分量方差。
     prepared.Q1=c->process_noise1; prepared.Q2=c->process_noise2; prepared.R=c->measure_noise;
     prepared.lambda=c->lambda; prepared.accLPFcoef=c->lpf;
     prepared.ChiSquareTestThreshold=1e-8f; prepared.Initialized=1u;

@@ -254,6 +254,7 @@ KFStatus_t KFUpdate(KalmanFilter_t *f,const KFStep_t *step)
     if(step->measurement_count>f->config.measurement_capacity ||
        (step->measurement_count!=0u && step->measurements==NULL)) return invalid(f,KF_ERROR_ARGUMENT,0);
     size_t n=f->xhatSize;
+    if(f->prediction_variance_group_size>n) return invalid(f,KF_ERROR_STATE,1);
     KalmanFilter_t candidate=*f;
     memcpy(f->trial_x,f->xhat_data,n*sizeof(float)); memcpy(f->trial_P,f->P_data,n*n*sizeof(float));
     candidate.xhat_data=f->trial_x; candidate.P_data=f->trial_P; bind_matrices(&candidate);
@@ -305,11 +306,23 @@ KFStatus_t KFUpdate(KalmanFilter_t *f,const KFStep_t *step)
         f->result.prediction_age_ms=age>UINT32_MAX?UINT32_MAX:(uint32_t)age;
     }
     else f->result.prediction_age_ms=UINT32_MAX;
-    int usable=corrected || (f->result.has_measurement && f->result.prediction_age_ms<=f->config.max_prediction_ms);
+    // 只有本轮新鲜、有限且通过时序检查的量测才能到达方向拒绝分支。
+    // 保留真实校正年龄；缺样、过期和重复样本仍受原预测期限限制。
+    const int dynamic_prediction=f->fresh_rejection_prediction && cause==KF_CORRECTION_REJECTED;
+    int usable=corrected || (f->result.has_measurement &&
+        (dynamic_prediction || f->result.prediction_age_ms<=f->config.max_prediction_ms));
     // 比值以上次成功校正为固定基准，不能被每轮预测逐步抬高。
-    if(!corrected && usable)
-        for(size_t i=0;i<n;++i)
+    if(!corrected && usable) {
+        const size_t group=f->prediction_variance_group_size;
+        double current_sum=0.0, corrected_sum=0.0;
+        for(size_t i=0;i<group;++i) { // 同单位的一组状态用总方差，正交旋转不会改变该总和。
+            current_sum+=next_P[i*n+i];
+            corrected_sum+=f->corrected_variance[i];
+        }
+        if(group>0u && current_sum>corrected_sum*f->config.max_prediction_variance_ratio) usable=0;
+        for(size_t i=group;i<n;++i) // 剩余状态（QEKF的陀螺零偏）仍逐项检查。
             if((double)next_P[i*n+i]>(double)f->corrected_variance[i]*f->config.max_prediction_variance_ratio) usable=0;
+    }
     if(!usable) return invalid(f,KF_PREDICTION_LIMIT,0);
     memcpy(f->FilteredValue,next_x,n*sizeof(float)); memcpy(f->published_P,next_P,n*n*sizeof(float));
     f->result.valid=1u; f->result.mode=corrected?KF_CORRECTED:KF_PREDICTION;

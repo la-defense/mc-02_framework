@@ -54,7 +54,11 @@ static const AttitudeFilterConfig_t attitude_filter_config={
     .max_prediction_ms=20u,
     .max_measurement_age_ms=20u,
     .max_dt_s=FLT_MAX,
+    #if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+    .qekf={10.0f,0.001f,1000000.0f,1.0f,0.0f,3.0f}, // 极快扰动实测先到2倍方差；本调试配置提高到3倍。
+#else
     .qekf={10.0f,0.001f,1000000.0f,1.0f,0.0f,2.0f},
+#endif
     .fusion={1000.0f,0.5f,2000.0f,10.0f,5.0f,7.0f,12.5f},
 };
 volatile uint32_t imu_filter_mode_diag=0u;
@@ -72,6 +76,9 @@ volatile uint32_t imu_sample_valid_diag = 0u;
 #define INS_ATTITUDE_TRACE_POST_SAMPLES 48u
 #define INS_ATTITUDE_TRACE_SAMPLE_COUNT (INS_ATTITUDE_TRACE_PRE_SAMPLES + 1u + INS_ATTITUDE_TRACE_POST_SAMPLES)
 #define INS_ATTITUDE_TRACE_SLOT_COUNT 2u
+volatile uint32_t imu_invalid_samples_diag;
+volatile uint32_t imu_extended_prediction_samples_diag;
+volatile uint32_t imu_rejected_correction_samples_diag;
 
 typedef struct
 {
@@ -146,6 +153,9 @@ static uint32_t trace_previous_safety_generation;
 
 static void INSAttitudeTraceInit(void)
 {
+    imu_invalid_samples_diag = 0u;
+    imu_extended_prediction_samples_diag = 0u;
+    imu_rejected_correction_samples_diag = 0u;
     imu_attitude_trace_diag.magic = INS_ATTITUDE_TRACE_MAGIC;
     imu_attitude_trace_diag.format_version = 1u;
     imu_attitude_trace_diag.active_slot = 0u;
@@ -176,6 +186,11 @@ static void INSAttitudeTraceAppend(uint32_t task_start_us, uint32_t acquisition_
     uint8_t acquisition_ok, uint8_t sample_valid, KFStatus_t filter_status,
     const AttitudeFilterState_t *filter_state)
 {
+    // 即使环形槽已经冻结，也持续计数，避免漏过后续扰动的失效。
+    if (!imu_sample_valid_diag) imu_invalid_samples_diag++;
+    if (filter_state->filter.cause == KF_CORRECTION_REJECTED) imu_rejected_correction_samples_diag++;
+    if (filter_state->filter.valid && filter_state->filter.prediction_age_ms > attitude_filter_config.max_prediction_ms)
+        imu_extended_prediction_samples_diag++;
     if (imu_attitude_trace_diag.magic != INS_ATTITUDE_TRACE_MAGIC ||
         imu_attitude_trace_diag.active_slot >= INS_ATTITUDE_TRACE_SLOT_COUNT)
         return;

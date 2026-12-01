@@ -61,6 +61,8 @@ typedef struct kf_t {
     KFResult_t result;
     uint32_t initialized,last_step_ms,last_seen_ms,last_seen_sequence;
     uint8_t has_time,has_seen,fatal;
+    uint8_t fresh_rejection_prediction; /**< 初始化后由姿态扩展启用：新鲜量测仅因方向被拒绝时，按方差限制继续预测；默认0。 */
+    uint8_t prediction_variance_group_size; /**< 扩展在初始化后设置：开头若干同单位状态按方差总和比较，默认0为逐项；QEKF取4以避免旋转改变分量造成误停。 */
     uint16_t xhatSize,uSize,zSize;
     void *workspace;
     size_t workspace_bytes;

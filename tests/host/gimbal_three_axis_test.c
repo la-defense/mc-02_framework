@@ -303,6 +303,16 @@ DMMotorStatus_t DMMotorControlInit(void)
     return DMMOTOR_STATUS_OK;
 }
 
+Motor_Feedback_Status_e DJIMotorGetFeedbackSnapshot(const DJIMotorInstance *motor, uint32_t now_ms,
+    Motor_Feedback_Snapshot_s *snapshot)
+{
+    TEST_CHECK(motor == &motors[MOTOR_YAW]);
+    *snapshot=(Motor_Feedback_Snapshot_s){.sample_sequence=1u,
+        .position={.value=1.25f,.unit=MOTOR_UNIT_RAD,.reference=MOTOR_REFERENCE_OUTPUT_AXIS,
+            .source_time_ms=now_ms,.sequence=1u,.valid=1u}};
+    return MOTOR_FEEDBACK_OK;
+}
+
 uint8_t DJIMotorGetSingleTurnAngle(const DJIMotorInstance *motor, float *angle_deg,
                                    uint32_t *source_time_ms)
 {
@@ -388,7 +398,9 @@ static void CheckTracking(float yaw_deg, float pitch_deg)
 
     const MotorAction_s *yaw_ref = FindAction(MOTOR_ACTION_SET_REF, MOTOR_YAW);
     const MotorAction_s *mini_ref = FindAction(MOTOR_ACTION_SET_REF, MOTOR_MINI_YAW);
-    TEST_CHECK(yaw_ref != NULL && isfinite(yaw_ref->reference)); // 大 yaw 目标由追中步进给出。
+    TEST_CHECK(yaw_ref != NULL && isfinite(yaw_ref->reference));
+    static unsigned tracking_calls;
+    if(tracking_calls++==0u) TEST_CHECK(fabsf(yaw_ref->reference-1.25f)<1e-5f); // 初次保持必须使用编码器坐标。 // 大 yaw 目标由追中步进给出。
     TEST_CHECK(mini_ref != NULL && isfinite(mini_ref->reference));
     const float center_rad = gimbal_configuration.mini_yaw_center_deg * DEGREE_2_RAD;
     TEST_CHECK(fabsf(mini_ref->reference - center_rad) <= 90.0f * DEGREE_2_RAD + 1e-3f); // 小 yaw 不越 ±90°。
