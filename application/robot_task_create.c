@@ -100,7 +100,12 @@ uint8_t OSTaskInit(void)
 
     // 裸板也要消费视觉等通信输入；只在机器人配置中运行电机控制。
 #if MC02_FEATURE_COMM_DISPATCH
-    CreateTask("motortask", StartMOTORTASK, 512u, PLATFORM_TASK_NORMAL, &motorTaskHandle); // 通信与电机任务。
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+    // 整车在此任务内增加联合来源、反馈与两组控制；512字已实测栈溢出。
+    CreateTask("motortask", StartMOTORTASK, 1024u, PLATFORM_TASK_NORMAL, &motorTaskHandle);
+#else
+    CreateTask("motortask", StartMOTORTASK, 512u, PLATFORM_TASK_NORMAL, &motorTaskHandle); // 其他配置保留既有栈容量。
+#endif
 #endif
 
     uint8_t uart_tx_created = PlatformUartStartTxTask(); // 尝试创建串口发送任务。

@@ -35,7 +35,7 @@ void GimbalPitchSetEnabled(uint8_t enabled);
  * @param[in] rate_rad_s IMU pitch 角速度，单位 rad/s。
  * @param[in] sample_ms IMU 样本时刻，单位 ms。
  * @param[in] now_ms 当前时刻，单位 ms。
- * @return 本帧协议力矩；未使能、数据失效或样本过期时返回 0。
+ * @return 本帧协议力矩；同毫秒且反馈有效时保持上次成功输出。未使能、数据失效、过期或长间隔返回0。
  */
 float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, uint32_t now_ms);
 

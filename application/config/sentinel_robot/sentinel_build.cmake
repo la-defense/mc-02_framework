@@ -2,11 +2,11 @@
 set(MC02_VEHICLE_DEFAULT_CHASSIS omni)
 set(MC02_VEHICLE_DRIVERS dji;dm)
 set(MC02_VEHICLE_MECHANICS_CONFIRMED FALSE)
-set(MC02_VEHICLE_COMMISSIONING_CHASSIS_CONFIRMED FALSE) # 几何、滚动方向与限值已实测；首次架空运动未完成，遥控恢复后再临时开启。
+set(MC02_VEHICLE_COMMISSIONING_CHASSIS_CONFIRMED TRUE) # MC02-0152/0153已完成架空逐轮、前后／横移／自转及阶跃，沿用实测轮组。
 set(MC02_VEHICLE_GIMBAL_IMPLEMENTED TRUE) # 业务已登记大 yaw、小 yaw、pitch 三台电机，并按配置限位钳位。
-set(MC02_VEHICLE_GIMBAL_LIMITS_CONFIRMED TRUE) # 实物零位、pitch 上下限与小 yaw 偏置尚未实测。
-set(MC02_VEHICLE_MANUAL_INPUT_CONFIRMED FALSE) # 映射已填，摇杆与键盘符号仍待上板逐轴核对。
-# 已确认的结构是大yaw、小yaw、pitch；自旋协调、扫描和目标跟踪仍未实现。
+set(MC02_VEHICLE_GIMBAL_LIMITS_CONFIRMED TRUE) # 云台中位与pitch−35/+25度已现场检查，右端小yaw问题另留MC02-0159。
+set(MC02_VEHICLE_MANUAL_INPUT_CONFIRMED TRUE) # 沿用已测遥控平移；整车首版只接受遥控，左摇杆专用于云台。
+# 已确认大yaw、小yaw、pitch，受限版增加底盘跟随；正式自主扫描、目标跟踪和自旋补偿仍待验收。
 set(MC02_VEHICLE_GIMBAL_AXES 3)
 set(MC02_VEHICLE_CONFIG_VERSION 1)
 set(MC02_VEHICLE_VIN_DIAGNOSTICS TRUE) # 本车型保留板载 VIN 电压诊断。

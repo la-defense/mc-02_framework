@@ -83,7 +83,10 @@ void MotorIdentTask(void);    // 周期刷新只读记录。
 #pragma message "check if you have configured the parameters in robot_def.h, IF NOT, please refer to the comments AND DO IT, otherwise the robot will have FATAL ERRORS!!!"
 #endif // !ROBOT_DEF_PARAM_WARNING
 
-#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+#include "commissioning_vehicle_cmd.h"
+#include "chassis/chassis_motion_diag.h"
+#elif defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
 #include "commissioning_chassis_cmd.h"
 #include "chassis/chassis_motion_diag.h"
 #elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
@@ -141,7 +144,9 @@ static uint8_t RobotStartConfiguredModule(void *context, unsigned module)
         return 1u;
 #endif
     case ROBOT_MODULE_COMMAND:
-#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+        return CommissioningVehicleCmdInit(&config->manual_input); // 两功能使用同一人工来源与手势。
+#elif defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
         return CommissioningChassisCmdInit(&config->manual_input); // 只登记人工底盘命令。
 #elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
         return CommissioningGimbalCmdInit(&config->manual_input); // 只登记人工云台命令。
@@ -323,7 +328,24 @@ uint8_t RobotInit(void)
         goto init_failed; // 登记失败时不再进入设备启动，避免留下半登记状态。
     }
 #endif
-#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+    const PlatformPeriodicConfig_t *command_timing = RobotGetTaskPeriod(ROBOT_PERIODIC_COMM);
+    const RobotModulePlan_t *vehicle_modules = RobotBuildGetPlan();
+    const RobotControlPolicy_t vehicle_policy = {
+        .enabled_functions = ROBOT_CONTROL_CHASSIS | ROBOT_CONTROL_GIMBAL,
+        .configured = 1u, .formal_autonomous = 0u, .commissioning = 1u};
+    RobotCanMotorPlan_t vehicle_feedback = {0};
+    if (!RobotCommissioningChassisInputFitsPeriod(&robot_config->manual_input, command_timing->period_us) ||
+        !RobotCanMotorPlanBuild(robot_config, vehicle_modules, &vehicle_feedback) ||
+        !RobotControlFeedbackStart(&vehicle_feedback) ||
+        !RobotSafetyConfigureControl(&vehicle_policy) ||
+        !RobotCanRecoveryStart(robot_config, vehicle_modules))
+    {
+        InitDiagnosticReportFailure(INIT_STAGE_APPLICATION, INIT_MODULE_ROBOT,
+            INIT_FAILURE_DEPENDENCY, 0u);
+        goto init_failed; // 两组设备的身份、反馈和联合策略必须一起准备好。
+    }
+#elif defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
     const PlatformPeriodicConfig_t *command_timing = RobotGetTaskPeriod(ROBOT_PERIODIC_DIAGNOSTIC); // 整车任务也是受限底盘的命令发布者。
     if (!RobotCommissioningChassisInputFitsPeriod(&robot_config->manual_input, command_timing->period_us))
     {
@@ -356,8 +378,7 @@ uint8_t RobotInit(void)
                                     INIT_FAILURE_DEPENDENCY, 0u); // 禁止未完整绑定的人工许可进入设备启动。
         goto init_failed;
     }
-#endif
-#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+#elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
     const RobotModulePlan_t *gimbal_modules = RobotBuildGetPlan();
     const RobotControlPolicy_t gimbal_policy = {
         .enabled_functions = ROBOT_CONTROL_GIMBAL, // 只允许云台取得许可。
@@ -686,7 +707,9 @@ void RobotTask()
     if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL))
         GimbalUpdateFeedback(); // 本轮命令读取刚采集的反馈，避免消耗整个 5 ms 周期。
 #endif
-#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+    /* 整车命令与云台由2ms通信任务统一执行，诊断任务不重复发布。 */
+#elif defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
     if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND))
         CommissioningChassisCmdTask(); // 由同一个整车任务处理人工来源。
 #elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
@@ -703,7 +726,7 @@ void RobotTask()
     if (RobotBuildModuleStarted(ROBOT_MODULE_SHOOTER))
         ShootTask();
 #endif
-#if MC02_FEATURE_CHASSIS && !MC02_TASK_CHASSIS
+#if MC02_FEATURE_CHASSIS && !MC02_TASK_CHASSIS && !defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
     if (RobotBuildModuleStarted(ROBOT_MODULE_CHASSIS))
         ChassisTask();
 #endif
@@ -727,7 +750,16 @@ void RobotTask()
 
 }
 
-#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+void RobotCommissioningVehicleCycle(void)
+{
+    if (InitDiagnosticIsFailed()) return;
+    if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL)) GimbalUpdateFeedback(); // 同拍采集方向。
+    if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND)) CommissioningVehicleCmdTask(); // 唯一人工来源和联合发布。
+    if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL)) GimbalTask(); // 电机计算前采用当前云台目标。
+    if (RobotBuildModuleStarted(ROBOT_MODULE_CHASSIS)) ChassisTask(); // 同拍交付轮组参考，避免跨任务耗尽方向期限。
+}
+#elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
 void RobotCommissioningGimbalCycle(void)
 {
     if (InitDiagnosticIsFailed()) return; // 初始化失败时由整车诊断周期保持失能。

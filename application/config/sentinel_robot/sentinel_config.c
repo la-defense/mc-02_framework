@@ -12,18 +12,21 @@
 
 #if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
 // 用户要求增强四连杆pitch的保持与跟踪；静态配平仍以现场反馈力矩校准。
-#define SENTINEL_PITCH_MIN_DEG (-25.0f)
+#define SENTINEL_PITCH_MIN_DEG (-35.0f)
+#define SENTINEL_PITCH_MAX_DEG 25.0f
 #define SENTINEL_PITCH_TORQUE_LIMIT 3.6f
-#define SENTINEL_PITCH_GRAVITY_OFFSET 1.0f
+#define SENTINEL_PITCH_GRAVITY_OFFSET 1.8f
 #define SENTINEL_PITCH_ANGLE_KP 10.0f
 #define SENTINEL_PITCH_ANGLE_KD 0.0f
-#define SENTINEL_PITCH_SPEED_LIMIT_RAD_S 1.0f
+#define SENTINEL_PITCH_SPEED_LIMIT_RAD_S 1.5f
 #define SENTINEL_PITCH_SPEED_KP 3.0f
-#define SENTINEL_PITCH_SPEED_KI 6.0f
+#define SENTINEL_PITCH_SPEED_KI 1.5f
 #define SENTINEL_PITCH_SPEED_INTEGRAL_LIMIT 1.2f
-#define SENTINEL_PITCH_SPEED_IMPROVE (PID_Derivative_On_Measurement | PID_Integral_Limit | PID_Trapezoid_Intergral)
+#define SENTINEL_PITCH_SPEED_IMPROVE (PID_Derivative_On_Measurement | PID_Integral_Limit | PID_Trapezoid_Intergral | PID_OutputFilter)
+#define SENTINEL_PITCH_OUTPUT_FILTER_S 0.005f
 #else
 #define SENTINEL_PITCH_MIN_DEG (-25.0f)
+#define SENTINEL_PITCH_MAX_DEG 10.0f
 #define SENTINEL_PITCH_TORQUE_LIMIT 2.0f
 #define SENTINEL_PITCH_GRAVITY_OFFSET 0.0f
 #define SENTINEL_PITCH_ANGLE_KP 10.0f
@@ -33,6 +36,7 @@
 #define SENTINEL_PITCH_SPEED_KI 0.0f
 #define SENTINEL_PITCH_SPEED_INTEGRAL_LIMIT 0.0f
 #define SENTINEL_PITCH_SPEED_IMPROVE PID_Derivative_On_Measurement
+#define SENTINEL_PITCH_OUTPUT_FILTER_S 0.0f
 #endif
 
 static const RefereeUIFieldConfig_t sentinel_referee_ui_fields[] = {
@@ -290,9 +294,9 @@ const Robot_Config_s *SentinelConfigInit(void)
             .gimbal_type = MINI_GIMBAL,
             .gimbal_offset = {
                 .mini_yaw_offset = -36.0f,
-                .yaw_offset = 118,
-                .pitch_min_angle = SENTINEL_PITCH_MIN_DEG, // 现场要求恢复已确认的低头 25 度，以观察长行程跟踪。
-                .pitch_max_angle = 10.0f, // 物理上限：抬头 10 度。
+                .yaw_offset = 88.24f, // 2026-12-02失能对正车头，编码器5次读取均值。
+                .pitch_min_angle = SENTINEL_PITCH_MIN_DEG, // 受限调试允许低头35度，其他profile保留原下限。
+                .pitch_max_angle = SENTINEL_PITCH_MAX_DEG, // 受限调试允许抬头25度，其他profile保留原上限。
             },
 
             .yaw_motor_config = {
@@ -395,7 +399,7 @@ const Robot_Config_s *SentinelConfigInit(void)
             .pitch_control = {
                 .torque_limit = SENTINEL_PITCH_TORQUE_LIMIT, // 受限调试按用户要求提高至3.6，运动时仍受闭环和总输出限制。
                 .gravity_gain = 0.0f, // 前馈增益待台架标定。
-                .gravity_offset = SENTINEL_PITCH_GRAVITY_OFFSET, // 调试配平偏置只依据零位附近的保持读数。
+                .gravity_offset = SENTINEL_PITCH_GRAVITY_OFFSET, // 零位附近实测保持约1.8，减小保持力对快速积分的依赖。
                 .angle_pid = {
                     .DtMin_s = MOTOR_PID_DT_MIN_S,
                     .DtMax_s = MOTOR_PID_DT_MAX_S,
@@ -413,6 +417,7 @@ const Robot_Config_s *SentinelConfigInit(void)
                     .Ki = SENTINEL_PITCH_SPEED_KI,
                     .Kd = 0.0f,
                     .Improve = SENTINEL_PITCH_SPEED_IMPROVE,
+                    .Output_LPF_RC = SENTINEL_PITCH_OUTPUT_FILTER_S, // 5ms平滑快速力矩变化，实际下放效果仍需联测。
                     .IntegralLimit = SENTINEL_PITCH_SPEED_INTEGRAL_LIMIT, // 积分补足静摩擦和配平误差，禁止无限累积。
                     .MaxOut = SENTINEL_PITCH_TORQUE_LIMIT, // 与总输出上限一致。
                 },
@@ -422,9 +427,11 @@ const Robot_Config_s *SentinelConfigInit(void)
             .pitch_sign = -1, // 实测：抬头对应 IMU pitch 减小。
             .directions_confirmed = 1u,
             .mini_yaw_center_deg = 284.21f, // 实测小 yaw 机械中位原始角。
+            .mini_yaw_min_deg = -80.0f, // 距约−90度机械端点留10度余量。
+            .mini_yaw_max_deg = 80.0f, // 距约+90度机械端点留10度余量。
             .mini_yaw_sign = 1, // 实测：左转编码器增大。
             .big_yaw_sign = 1, // 实测：左转编码器增大。
-            .big_follow_max_dps = 30.0f,
+            .big_follow_max_dps = 120.0f, // 匹配人工yaw命令，避免持续转动时小yaw逐渐顶到限位。
             .big_follow_start_deg = 15.0f,
             .big_follow_stop_deg = 10.0f,
         },

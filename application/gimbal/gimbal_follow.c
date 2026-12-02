@@ -37,10 +37,18 @@ float GimbalFollowBigStep(GimbalFollowState_t *state, float current_deg, float c
         return current_deg;
     }
 
-    float step = max_rate_dps * dt_s;
-    if (step > magnitude)
-        step = magnitude;
-    return current_deg + (error > 0.0f ? step : -step);
+    // 距停止门限越近，追中速度越小；0.25秒的收敛时间避免起停时突然全速。
+    const float remaining = magnitude - stop_deadband_deg;
+    float rate_dps = remaining / 0.25f; // 每秒消除四倍剩余角差。
+    if (rate_dps > max_rate_dps)
+        rate_dps = max_rate_dps; // 大角差时仍允许达到人工命令对应的最大速度。
+    float step = rate_dps * dt_s;
+    if (step > remaining)
+        step = remaining; // 一拍最多到停止门限，避免跨过边界再反向追赶。
+    const float target_deg = current_deg + (error > 0.0f ? step : -step); // 保留原转动方向。
+    if (target_deg == current_deg)
+        state->active = 0u; // 剩余步长已小到无法表达时结束追中，恢复启动与停止门限之间的回差。
+    return target_deg;
 }
 
 float GimbalFollowSmallTarget(float command_deg, float big_deg,
@@ -55,4 +63,18 @@ float GimbalFollowSmallTarget(float command_deg, float big_deg,
     if (relative > max_rel_deg)
         relative = max_rel_deg;
     return relative;
+}
+
+float GimbalManualRateStep(float current_dps, float requested_dps, float max_accel_dps2, float dt_s)
+{
+    if (!isfinite(current_dps) || !isfinite(requested_dps) || !isfinite(max_accel_dps2) ||
+        max_accel_dps2 <= 0.0f || !isfinite(dt_s) || dt_s <= 0.0f)
+        return 0.0f; // 时间或配置不合法时不继续积分目标角。
+    const float step = max_accel_dps2 * dt_s; // 这一拍允许的速度变化。
+    const float difference = requested_dps - current_dps; // 正负号给出加速或减速方向。
+    if (difference > step)
+        return current_dps + step; // 大幅加速分散到后续多拍。
+    if (difference < -step)
+        return current_dps - step; // 回中和反向也按相同变化率减速。
+    return requested_dps; // 已接近要求时直接到达，避免来回越过目标速度。
 }

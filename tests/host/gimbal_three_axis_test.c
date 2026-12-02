@@ -120,6 +120,8 @@ static Gimbal_Config_s gimbal_configuration = {
     .pitch_sign = 1,
     .directions_confirmed = 1u,
     .mini_yaw_center_deg = 284.21f,
+    .mini_yaw_min_deg = -80.0f,
+    .mini_yaw_max_deg = 80.0f,
     .mini_yaw_sign = 1,
     .big_yaw_sign = 1,
     .big_follow_max_dps = 30.0f,
@@ -306,9 +308,11 @@ DMMotorStatus_t DMMotorControlInit(void)
 Motor_Feedback_Status_e DJIMotorGetFeedbackSnapshot(const DJIMotorInstance *motor, uint32_t now_ms,
     Motor_Feedback_Snapshot_s *snapshot)
 {
-    TEST_CHECK(motor == &motors[MOTOR_YAW]);
+    TEST_CHECK(motor == &motors[MOTOR_YAW] || motor == &motors[MOTOR_MINI_YAW]);
     *snapshot=(Motor_Feedback_Snapshot_s){.sample_sequence=1u,
-        .position={.value=1.25f,.unit=MOTOR_UNIT_RAD,.reference=MOTOR_REFERENCE_OUTPUT_AXIS,
+        .position={.value=motor == &motors[MOTOR_YAW] ? 1.25f :
+            (gimbal_configuration.mini_yaw_center_deg + remainderf(motor->measure.angle_single_round -
+                gimbal_configuration.mini_yaw_center_deg, 360.0f) + 360.0f) * DEGREE_2_RAD,.unit=MOTOR_UNIT_RAD,.reference=MOTOR_REFERENCE_OUTPUT_AXIS,
             .source_time_ms=now_ms,.sequence=1u,.valid=1u}};
     return MOTOR_FEEDBACK_OK;
 }
@@ -402,8 +406,9 @@ static void CheckTracking(float yaw_deg, float pitch_deg)
     static unsigned tracking_calls;
     if(tracking_calls++==0u) TEST_CHECK(fabsf(yaw_ref->reference-1.25f)<1e-5f); // 初次保持必须使用编码器坐标。 // 大 yaw 目标由追中步进给出。
     TEST_CHECK(mini_ref != NULL && isfinite(mini_ref->reference));
-    const float center_rad = gimbal_configuration.mini_yaw_center_deg * DEGREE_2_RAD;
-    TEST_CHECK(fabsf(mini_ref->reference - center_rad) <= 90.0f * DEGREE_2_RAD + 1e-3f); // 小 yaw 不越 ±90°。
+    // 模拟编码器已跨过一圈；参考必须与多圈反馈保持相同圈数。
+    const float center_rad = (gimbal_configuration.mini_yaw_center_deg + 360.0f) * DEGREE_2_RAD;
+    TEST_CHECK(fabsf(mini_ref->reference - center_rad) <= 80.0f * DEGREE_2_RAD + 1e-3f); // 小yaw参考保留机械端点余量。
     TEST_CHECK(isfinite(dm_pitch_ref) && fabsf(dm_pitch_ref) <= 2.0f); // pitch 力矩在配置上限内。
 }
 
@@ -470,6 +475,17 @@ int main(int argc, char **argv)
     TEST_CHECK(dm_pitch_ref < 0.0f); // 高于目标时给负力矩，不能因 IMU 安装反向再反转一次。
     ins_snapshot.pitch_rad = -0.5f;
     ins_snapshot.gyro_rad_s[X] = 1.25f;
+
+    /* 单圈359.9→0.1时多圈位置连续，应用参考也只能小幅变化。 */
+    const float saved_mini_deg = motors[MOTOR_MINI_YAW].measure.angle_single_round;
+    const float world_yaw_deg = ins_snapshot.yaw_total_rad * RAD_2_DEGREE;
+    motors[MOTOR_MINI_YAW].measure.angle_single_round = 359.9f;
+    CheckTracking(world_yaw_deg, 0.0f);
+    const float before_wrap_ref = FindAction(MOTOR_ACTION_SET_REF, MOTOR_MINI_YAW)->reference;
+    motors[MOTOR_MINI_YAW].measure.angle_single_round = 0.1f;
+    CheckTracking(world_yaw_deg, 0.0f);
+    TEST_CHECK(fabsf(FindAction(MOTOR_ACTION_SET_REF, MOTOR_MINI_YAW)->reference - before_wrap_ref) < 0.01f);
+    motors[MOTOR_MINI_YAW].measure.angle_single_round = saved_mini_deg;
 
     incoming_command = (Gimbal_Ctrl_Cmd_s){
         .yaw = 0.0f, .pitch = NAN, .gimbal_mode = GIMBAL_GYRO_MODE};

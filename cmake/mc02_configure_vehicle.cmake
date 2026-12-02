@@ -23,19 +23,8 @@ mc02_require_production_core("${MC02_PROFILE}" "${MC02_VEHICLE_MECHANICS_CONFIRM
     "${MC02_VEHICLE_GIMBAL_IMPLEMENTED}" "${MC02_VEHICLE_GIMBAL_LIMITS_CONFIRMED}") # 生产固件要求几何、三轴业务和实物限位都确认。
 mc02_require_manual_input("${MC02_PROFILE}" "${MC02_BOARD_ROLE}" "${MC02_VEHICLE_MANUAL_INPUT_CONFIRMED}") # 命令侧必须有已确认的人工作用参数。
 if(MC02_COMMISSIONING_CHASSIS)
-    # 一次报告所有未确认项，避免确认一组后重新配置才看到下一组。
-    set(commissioning_unconfirmed "")
-    if(NOT MC02_VEHICLE_COMMISSIONING_CHASSIS_CONFIRMED STREQUAL "TRUE")
-        string(APPEND commissioning_unconfirmed
-            "\n  MC02_VEHICLE_COMMISSIONING_CHASSIS_CONFIRMED: wheel geometry, motor IDs/directions, reduction, output limits and independent power")
-    endif()
-    if(NOT MC02_VEHICLE_MANUAL_INPUT_CONFIRMED STREQUAL "TRUE")
-        string(APPEND commissioning_unconfirmed
-            "\n  MC02_VEHICLE_MANUAL_INPUT_CONFIRMED: manual mapping, input age, command timing and speed slew limits")
-    endif()
-    if(NOT commissioning_unconfirmed STREQUAL "")
-        message(FATAL_ERROR "Commissioning chassis requires confirmation in application/config/sentinel_robot/sentinel_build.cmake (APP-10 / MC02-0144):${commissioning_unconfirmed}")
-    endif()
+    mc02_require_commissioning_motion("${MC02_VEHICLE_COMMISSIONING_CHASSIS_CONFIRMED}"
+        "${MC02_VEHICLE_MANUAL_INPUT_CONFIRMED}")
     if(NOT "dji" IN_LIST MC02_MOTOR_DRIVERS)
         message(FATAL_ERROR "Commissioning chassis requires the validated DJI wheel driver")
     endif()
@@ -76,7 +65,12 @@ endforeach()
 
 set(MC02_ENABLED_MODULES ${MC02_VEHICLE_BASE_MODULES})
 set(MC02_REQUIRED_MODULES)
-if(MC02_COMMISSIONING_CHASSIS)
+if(MC02_COMMISSIONING_VEHICLE)
+    list(APPEND MC02_ENABLED_MODULES COMMAND CHASSIS GIMBAL REMOTE REFEREE)
+    set(MC02_REQUIRED_MODULES SAFETY IMU COMMUNICATION COMMAND CHASSIS GIMBAL REMOTE REFEREE)
+    list(REMOVE_ITEM MC02_DEP_COMMAND VISION)
+    list(REMOVE_ITEM MC02_DEP_GIMBAL VISION)
+elseif(MC02_COMMISSIONING_CHASSIS)
     # 保留底盘原有的 IMU 与裁判依赖；命令入口只使用本地人工输入。
     list(APPEND MC02_ENABLED_MODULES COMMAND CHASSIS REMOTE REFEREE)
     set(MC02_REQUIRED_MODULES SAFETY IMU COMMUNICATION COMMAND CHASSIS REMOTE REFEREE)
@@ -151,6 +145,9 @@ set(MC02_SELECTED_DRIVER_HT 0)
 set(MC02_SELECTED_DRIVER_DM 0)
 if(MC02_PROFILE STREQUAL "robot" OR MC02_COMMISSIONING_CHASSIS OR MC02_COMMISSIONING_GIMBAL OR MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS)
     foreach(driver IN LISTS MC02_MOTOR_DRIVERS)
+        if(MC02_COMMISSIONING_CHASSIS AND NOT MC02_COMMISSIONING_GIMBAL AND NOT driver STREQUAL "dji")
+            continue() # 单独底盘只登记已测DJI轮组，不让未启用的DM改变其任务分拍。
+        endif()
         string(TOUPPER "${driver}" upper_driver)
         set(MC02_SELECTED_DRIVER_${upper_driver} 1) # 电机识别诊断只需要 DJI 驱动的接收与解码。
     endforeach()
@@ -172,7 +169,9 @@ else()
     set(MC02_CHASSIS_IS_OMNI 0)
 endif()
 set(MC02_BUILD_ROLE "${MC02_BOARD_ROLE}")
-if(MC02_COMMISSIONING_CHASSIS)
+if(MC02_COMMISSIONING_VEHICLE)
+    set(MC02_BUILD_ROLE commission_car)
+elseif(MC02_COMMISSIONING_CHASSIS)
     set(MC02_BUILD_ROLE commission_base) # 固定 16 字节身份字段内区分受限底盘与观察。
 elseif(MC02_PROFILE STREQUAL "commissioning")
     set(MC02_BUILD_ROLE commissioning) # 身份记录区分受限调试和裸板。

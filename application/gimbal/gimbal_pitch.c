@@ -16,6 +16,10 @@ static uint8_t pitch_enabled;
 static uint8_t pitch_prepared;
 static uint8_t pitch_has_sample;
 static uint32_t pitch_last_calc_ms;
+static float pitch_last_torque; // 同一毫秒重复调用时保持最近一次成功计算的力矩。
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+volatile uint32_t gimbal_pitch_same_ms_hold_diag; // 记录避免零力矩脉冲的次数，失能后保留便于只读核对。
+#endif
 
 static uint8_t ConfigValid(const GimbalPitchConfig_s *config)
 {
@@ -33,6 +37,10 @@ uint8_t GimbalPitchInit(const GimbalPitchConfig_s *config)
     pitch_has_sample = 0u;
     pitch_last_calc_ms = 0u;
     pitch_target_rad = 0.0f;
+    pitch_last_torque = 0.0f;
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+    gimbal_pitch_same_ms_hold_diag = 0u;
+#endif
     if (!ConfigValid(config))
         return 0u;
     pitch_config = *config;
@@ -63,6 +71,7 @@ void GimbalPitchSetEnabled(uint8_t enabled)
     pitch_enabled = enabled != 0u ? 1u : 0u;
     pitch_has_sample = 0u;
     pitch_last_calc_ms = 0u;
+    pitch_last_torque = 0.0f;
     (void)PIDReset(&pitch_angle_pid);
     (void)PIDReset(&pitch_speed_pid);
 }
@@ -84,12 +93,22 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
         return 0.0f; // 第一帧只建立计算基准，下一拍开始闭环。
     }
     const uint32_t elapsed_ms = now_ms - pitch_last_calc_ms;
-    if (elapsed_ms == 0u || elapsed_ms > 50u)
+    if (elapsed_ms == 0u)
     {
-        pitch_last_calc_ms = now_ms;
-        return 0.0f; // 间隔异常时丢弃本帧并重新计时。
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+        if (pitch_last_torque != 0.0f && gimbal_pitch_same_ms_hold_diag < UINT32_MAX)
+            ++gimbal_pitch_same_ms_hold_diag; // 区分真正保持非零力矩与启动首帧。
+#endif
+        return pitch_last_torque; // 反馈已在前面检查；没有新的时间步时不制造零力矩脉冲。
     }
     pitch_last_calc_ms = now_ms;
+    pitch_last_torque = 0.0f; // 本次后续计算若失败，同毫秒重入也不能重放更早的力矩。
+    if (elapsed_ms > 50u)
+    {
+        (void)PIDReset(&pitch_angle_pid);
+        (void)PIDReset(&pitch_speed_pid);
+        return 0.0f; // 长间隔属于异常，清除历史后从新反馈重新建立闭环。
+    }
     const float dt_s = (float)elapsed_ms * 0.001f;
 
     float rate_ref = 0.0f;
@@ -106,6 +125,7 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
         torque = pitch_config.torque_limit;
     if (torque < -pitch_config.torque_limit)
         torque = -pitch_config.torque_limit;
+    pitch_last_torque = torque; // 只保存有限且已限制到允许范围的成功输出。
     return torque;
 }
 
@@ -114,6 +134,7 @@ void GimbalPitchStop(void)
     pitch_enabled = 0u;
     pitch_has_sample = 0u;
     pitch_last_calc_ms = 0u;
+    pitch_last_torque = 0.0f;
     if (!pitch_prepared)
         return;
     (void)PIDReset(&pitch_angle_pid);

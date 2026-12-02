@@ -4,6 +4,7 @@
 #include "gimbal_pitch.h"
 
 #include <math.h>
+#include <float.h>
 #include <stdio.h>
 
 #define CHECK(condition)                                                                 \
@@ -52,6 +53,8 @@ int main(void)
     /* 目标为正角度，测量为 0，输出应为正；限幅不超过 3。 */
     const float torque = GimbalPitchUpdate(0.0f, 0.0f, 1001u, 1001u);
     CHECK(torque > 0.0f && torque <= 3.0f);
+    // 1ms任务可能在同一毫秒读到两次；已有力矩应保持，不能产生一次零输出。
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 1001u, 1001u) == torque);
 
     GimbalPitchSetEnabled(1u); // 应用每拍重复报告使能，不能让闭环每次都回到首帧。
     CHECK(GimbalPitchUpdate(0.0f, 0.0f, 1002u, 1002u) > 0.0f);
@@ -90,6 +93,53 @@ int main(void)
     GimbalPitchSetEnabled(1u);
     CHECK(GimbalPitchUpdate(0.0f, 0.0f, 5001u, 5001u) == 0.0f); // 短暂停止也必须重建首帧。
     CHECK(GimbalPitchUpdate(0.0f, 0.0f, 5003u, 5003u) < 1.5f); // 旧积分不得重放。
+
+    /* 本轮扩展行程：边界外目标只到−35/+25度，反向命令立即离开边界。 */
+    config.min_deg = -35.0f;
+    config.max_deg = 25.0f;
+    config.gravity_offset = 0.0f;
+    config.torque_limit = 3.6f;
+    config.angle_pid = PidConfig(10.0f, 1.0f);
+    config.speed_pid = PidConfig(3.0f, 3.6f);
+    CHECK(GimbalPitchInit(&config) == 1u);
+    GimbalPitchSetEnabled(1u);
+    GimbalPitchSetTargetDeg(-100.0f);
+    CHECK(GimbalPitchUpdate(-35.0f * 0.01745329252f, 0.0f, 6000u, 6000u) == 0.0f);
+    CHECK(fabsf(GimbalPitchUpdate(-35.0f * 0.01745329252f, 0.0f, 6002u, 6002u)) < 1e-5f);
+    GimbalPitchSetTargetDeg(100.0f);
+    CHECK(GimbalPitchUpdate(-35.0f * 0.01745329252f, 0.0f, 6004u, 6004u) > 0.0f);
+    CHECK(fabsf(GimbalPitchUpdate(25.0f * 0.01745329252f, 0.0f, 6006u, 6006u)) < 1e-5f);
+    GimbalPitchSetTargetDeg(-100.0f);
+    CHECK(GimbalPitchUpdate(25.0f * 0.01745329252f, 0.0f, 6008u, 6008u) < 0.0f);
+
+    /* 配平前馈承担静态负载，速度误差正负分别增加或减小支撑力。 */
+    config.gravity_offset = 1.8f;
+    config.speed_pid.Ki = 1.5f;
+    config.speed_pid.IntegralLimit = 1.2f;
+    config.speed_pid.Improve = PID_Integral_Limit | PID_Trapezoid_Intergral | PID_OutputFilter;
+    config.speed_pid.Output_LPF_RC = 0.005f;
+    CHECK(GimbalPitchInit(&config) == 1u);
+    GimbalPitchSetEnabled(1u);
+    GimbalPitchSetTargetDeg(0.0f);
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 7000u, 7000u) == 0.0f);
+    CHECK(fabsf(GimbalPitchUpdate(0.0f, 0.0f, 7002u, 7002u) - 1.8f) < 1e-5f);
+    CHECK(GimbalPitchUpdate(0.0f, -0.2f, 7004u, 7004u) > 1.8f);
+    const float lowering_torque = GimbalPitchUpdate(0.0f, 0.2f, 7006u, 7006u);
+    CHECK(lowering_torque < 1.8f && lowering_torque > 0.0f);
+    CHECK(GimbalPitchUpdate(0.0f, 0.2f, 7006u, 7006u) == lowering_torque);
+    CHECK(GimbalPitchUpdate(0.0f, 0.2f, 6900u, 7006u) == 0.0f); // 即使同一毫秒，过期反馈也必须立即停止。
+    GimbalPitchStop();
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 7008u, 7008u) == 0.0f); // 配平也必须服从失能立即归零。
+
+    GimbalPitchSetEnabled(1u);
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 7010u, 7010u) == 0.0f);
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 7010u, 7010u) == 0.0f); // 首帧不能重放上次失能前的力矩。
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 7012u, 7012u) > 0.0f);
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 7100u, 7100u) == 0.0f);
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 7100u, 7100u) == 0.0f); // 长间隔之后也不能保持旧力矩。
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 7102u, 7102u) > 0.0f);
+    CHECK(GimbalPitchUpdate(FLT_MAX, 0.0f, 7104u, 7104u) == 0.0f);
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 7104u, 7104u) == 0.0f); // 数值失败后同毫秒重入仍为零。
 
     /* 非法配置拒绝初始化。 */
     config.max_deg = config.min_deg;

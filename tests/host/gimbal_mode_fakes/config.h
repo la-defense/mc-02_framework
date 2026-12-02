@@ -44,6 +44,8 @@ typedef struct
     int8_t pitch_sign;
     uint8_t directions_confirmed;
     float mini_yaw_center_deg;
+    float mini_yaw_min_deg; ///< 相对机械中位的小yaw软件下限，单位度。
+    float mini_yaw_max_deg; ///< 相对机械中位的小yaw软件上限，单位度。
     int8_t mini_yaw_sign;
     int8_t big_yaw_sign;
     float big_follow_max_dps;

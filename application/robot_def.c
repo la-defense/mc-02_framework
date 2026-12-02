@@ -220,6 +220,9 @@ static uint8_t GimbalConfigIsValid(const Gimbal_Config_s *gimbal)
         (gimbal->big_yaw_sign != 1 && gimbal->big_yaw_sign != -1) ||
         (gimbal->pitch_sign != 1 && gimbal->pitch_sign != -1) ||
         !isfinite(gimbal->mini_yaw_center_deg) ||
+        !isfinite(gimbal->mini_yaw_min_deg) || !isfinite(gimbal->mini_yaw_max_deg) ||
+        gimbal->mini_yaw_min_deg >= gimbal->mini_yaw_max_deg ||
+        gimbal->mini_yaw_min_deg < -90.0f || gimbal->mini_yaw_max_deg > 90.0f ||
         !isfinite(gimbal->big_follow_max_dps) || gimbal->big_follow_max_dps <= 0.0f ||
         !isfinite(gimbal->big_follow_start_deg) || gimbal->big_follow_start_deg < 0.0f ||
         !isfinite(gimbal->big_follow_stop_deg) || gimbal->big_follow_stop_deg < 0.0f ||

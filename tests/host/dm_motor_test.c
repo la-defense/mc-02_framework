@@ -538,7 +538,9 @@ static void *run_reference_writer(void *argument)
     for (unsigned i = 0u; i < 2000u; ++i)
     {
         DMMotorState_t state = {0};
-        TEST_CHECK(DMMotorSetRef(input->motor, (float)((int)(i % 73u) - 36)) == DMMOTOR_STATUS_OK);
+        const DMMotorStatus_t reference_status = DMMotorSetRef(input->motor, (float)((int)(i % 73u) - 36));
+        // Stop/Enable尚未被电调确认时拒绝非零参考属于正确行为，不能要求异步切换期间每次都成功。
+        TEST_CHECK(reference_status == DMMOTOR_STATUS_OK || reference_status == DMMOTOR_STATUS_NOT_READY);
         TEST_CHECK(DMMotorGetState(input->motor, &state) == DMMOTOR_STATUS_OK);
         if ((i % 17u) == 0u)
         {

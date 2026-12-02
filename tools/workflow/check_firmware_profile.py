@@ -12,13 +12,14 @@ COMMISSIONING_CHASSIS_COMMANDS = {
     "CommissioningChassisCmdTask",  # 发布受限人工目标。
     "RobotStopCommissioningCommand",  # 任务故障时撤销人工话题和许可。
 }
+COMMISSIONING_VEHICLE_COMMANDS = {"CommissioningVehicleCmdInit", "CommissioningVehicleCmdTask", "RobotStopCommissioningVehicleCommand"}
 ACTUATORS = {
     "ChassisInit", "GimbalInit", "ShootInit", "RobotCMDInit",
     "ChassisTask", "GimbalTask", "ShootTask", "RobotCMDTask",
     "DJIMotorInit", "DJIMotorControl", "LKMotorInit", "LKMotorControl",
     "HTMotorInit", "HTMotorControlInit", "DMMotorInit", "DMMotorControlInit",
     "XMMotorInit", "XMMotorControlInit", "ServoInit", "ServoSetAngle",
-} | COMMISSIONING_CHASSIS_COMMANDS
+} | COMMISSIONING_CHASSIS_COMMANDS | COMMISSIONING_VEHICLE_COMMANDS
 COMMISSIONING_CHASSIS_ACTUATORS = {
     "ChassisInit", "ChassisTask", "DJIMotorInit", "DJIMotorControl",
 } | COMMISSIONING_CHASSIS_COMMANDS
@@ -27,6 +28,9 @@ COMMISSIONING_GIMBAL_ACTUATORS = {
     "DMMotorInit", "DMMotorControlInit", "DMMotorEnable", "DMMotorStop", "DMMotorSetRef",
     "CommissioningGimbalCmdTask",
 }
+COMMISSIONING_VEHICLE_ACTUATORS = (COMMISSIONING_GIMBAL_ACTUATORS - {"CommissioningGimbalCmdTask"}) | {
+    "ChassisInit", "ChassisTask", "CommissioningVehicleCmdInit", "CommissioningVehicleCmdTask",
+    "RobotStopCommissioningVehicleCommand"}
 CONSUMERS = {"CANProcessRx", "USARTProcessRx", "USBTransportProcessRx", "USBTransportProcess", "MotorControlTask"}
 ROLE_INITIALIZERS = {
     "single": {"ChassisInit", "GimbalInit", "ShootInit", "RobotCMDInit"},
@@ -95,6 +99,8 @@ OPTIONAL_PORTABLE_FRAMEWORK_SOURCES = {
     "application/config/sentinel_robot/sentinel_chassis_config.c",  # 实测底盘几何、限值与人工映射。
     "modules/standard_cmd/std_cmd.c",  # 人工 SI 意图及来源期限。
     "modules/standard_cmd/std_cmd_remote.c",  # 遥控与键盘输入映射。
+    "application/cmd/commissioning_vehicle_cmd.c",
+    "application/cmd/commissioning_vehicle_plan.c",
     "application/cmd/robot_manual_motion.c",  # 人工目标到旧应用单位的转换。
     "modules/algorithm/QuaternionEKF.c",  # 四元数姿态估计。
     "modules/algorithm/controller.c",  # 通用 PID 计算。
@@ -194,7 +200,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
     parser.add_argument("--profile", choices=("bench_safe", "commissioning", "robot"), required=True)
-    parser.add_argument("--commissioning-target", choices=("observe", "chassis", "gimbal"), default="observe")
+    parser.add_argument("--commissioning-target", choices=("observe", "chassis", "gimbal", "both"), default="observe")
     parser.add_argument("--role", choices=("single", "chassis", "gimbal"), default="single")
     parser.add_argument("--vision-transport", choices=("usb", "uart"), default="usb")
     parser.add_argument("--ui-disabled", action="store_true", help="确认裁判UI源码未进入本配置")
@@ -205,6 +211,7 @@ def main():
     parser.add_argument("--usb-diagnostics", action="store_true")
     parser.add_argument("--motor-ident", action="store_true", help="确认只读电机识别固件不含控制入口")
     args = parser.parse_args()
+    vehicle_commissioning = args.profile == "commissioning" and args.commissioning_target == "both"
     chassis_commissioning = args.profile == "commissioning" and args.commissioning_target == "chassis"
     gimbal_commissioning = args.profile == "commissioning" and args.commissioning_target == "gimbal"
     if args.commissioning_target != "observe" and args.profile != "commissioning":
@@ -222,7 +229,8 @@ def main():
     if args.motor_ident and (args.profile != "bench_safe" or args.role != "single" or "_ident_" not in args.elf.name or
                              args.rc_diagnostics or args.referee_diagnostics or args.usb_diagnostics):
         parser.error("motor identification requires the separate named bench_safe/single artifact")
-    expected_suffix = ("_commissioning_chassis.elf" if chassis_commissioning else
+    expected_suffix = ("_commissioning_vehicle.elf" if vehicle_commissioning else
+                       "_commissioning_chassis.elf" if chassis_commissioning else
                        "_commissioning_gimbal.elf" if gimbal_commissioning else
                        "_commissioning_observe_rcdiag.elf" if args.rc_diagnostics
                        else "_commissioning_observe.elf") if args.profile == "commissioning" else "_" + args.profile + ".elf"
@@ -236,7 +244,13 @@ def main():
     missing = CONSUMERS - functions
     if (args.profile == "robot" or chassis_commissioning) and "MotorTaskRunScheduled" in functions:
         missing.discard("MotorControlTask")  # 分开拍点的正式电机任务仍独占通信派发。
-    if chassis_commissioning:
+    if vehicle_commissioning:
+        missing -= {"USBTransportProcess", "USBTransportProcessRx"}
+        missing |= (COMMISSIONING_VEHICLE_ACTUATORS | {"RobotCommissioningVehicleCycle",
+                    "RobotCanRuntimeInstall", "ChassisMotionDiagnosticInit"}) - functions
+        if "StartCHASSISTASK" in functions:
+            raise SystemExit("vehicle commissioning must keep both controls in the same 1ms pipeline")
+    elif chassis_commissioning:
         missing -= {"USBTransportProcess", "USBTransportProcessRx"}  # 不启动或派发上位机链路。
         missing |= (COMMISSIONING_CHASSIS_ACTUATORS |
                     {"MotorTaskRunScheduled", "StartCHASSISTASK", "RobotCanRuntimeInstall",
@@ -267,7 +281,11 @@ def main():
         missing |= {"motor_ident_record"} - symbols
     elif "motor_ident_record" in symbols:
         raise SystemExit("normal profile contains the motor identification record")
-    if chassis_commissioning:
+    if vehicle_commissioning:
+        forbidden = ((ACTUATORS - COMMISSIONING_VEHICLE_ACTUATORS) |
+                     {"VisionInit", "VisionSend", "RemoteBenchTask", "ShootInit", "ShootTask",
+                      "RobotCMDInit", "RobotCMDTask", "CommissioningGimbalCmdTask"}) & functions
+    elif chassis_commissioning:
         forbidden = ((ACTUATORS - COMMISSIONING_CHASSIS_ACTUATORS) |
                      {"VisionInit", "VisionSend", "MX_USB_DEVICE_Init", "USBTransportProcess",
                       "USBTransportProcessRx", "RemoteBenchTask"}) & functions  # 仅链接人工底盘控制。
@@ -301,6 +319,7 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
     if (f"profile={profile}" not in lines or f"role={role}" not in lines
             or f"vision={vision_transport}" not in lines):
         raise SystemExit("selected-source report does not match the requested profile and role")
+    vehicle_commissioning = profile == "commissioning" and commissioning_target == "both"
     chassis_commissioning = profile == "commissioning" and commissioning_target == "chassis"
     gimbal_commissioning = profile == "commissioning" and commissioning_target == "gimbal"
     if profile == "commissioning":
@@ -308,11 +327,14 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
         config = (build_dir / "generated" / "mc02_build_config.h").read_text(encoding="utf-8")
         if f"commissioning_target={commissioning_target}" not in lines:
             raise SystemExit("commissioning target does not match the selected-source report")
-        identity = "commission_base" if chassis_commissioning else "commissioning"
+        identity = "commission_car" if vehicle_commissioning else "commission_base" if chassis_commissioning else "commissioning"
         if f'#define MC02_BUILD_ROLE_NAME "{identity}"' not in config:
             raise SystemExit("commissioning build identity is missing")
         motion = ("COMMAND", "CHASSIS", "MOTOR_CONTROL")
-        if gimbal_commissioning:
+        if vehicle_commissioning:
+            disabled = ("SHOOTER", "HEATER", "VISION", "SUPERCAP", "UI")
+            enabled = ("COMMAND", "CHASSIS", "GIMBAL", "MOTOR_CONTROL", "REMOTE", "IMU", "COMM_DISPATCH")
+        elif gimbal_commissioning:
             disabled = ("CHASSIS", "SHOOTER", "HEATER", "VISION", "SUPERCAP", "UI")
             enabled = ("COMMAND", "GIMBAL", "MOTOR_CONTROL", "REMOTE", "IMU", "COMM_DISPATCH")
         else:
@@ -368,7 +390,19 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
         "application/config/commissioning_chassis_config.c",  # 只在受限底盘构建中检查人工参数。
         "application/chassis/chassis_motion_diag.c",  # 只在受限底盘中接入读出命令。
     }
-    if chassis_commissioning:
+    if vehicle_commissioning:
+        required_vehicle_sources = {
+            "application/cmd/commissioning_vehicle_cmd.c", "application/cmd/commissioning_vehicle_plan.c",
+            "application/config/commissioning_chassis_config.c", "application/config/commissioning_gimbal_config.c",
+            "application/chassis/chassis.c", "application/chassis/chassis_motion.c",
+            "application/gimbal/gimbal.c", "application/gimbal/gimbal_pitch.c", "application/gimbal/gimbal_follow.c",
+            "modules/motor/DJImotor/dji_motor.c", "modules/motor/DMmotor/dmmotor.c"}
+        missing |= required_vehicle_sources - compiled
+        unexpected |= {"application/cmd/commissioning_chassis_cmd.c", "application/cmd/commissioning_gimbal_cmd.c",
+                       "application/cmd/robot_cmd.c", "application/shoot/shoot.c",
+                       "modules/master_machine/master_process.c", "modules/master_machine/vision_control.c",
+                       "modules/remote/remote_bench.c"} & compiled
+    elif chassis_commissioning:
         required_chassis_sources = commissioning_sources | {
             "application/chassis/chassis.c",  # 四轮登记和底盘周期计算。
             "modules/motor/DJImotor/dji_motor.c",  # 受限轮组使用的 CAN 电机驱动。
@@ -396,6 +430,8 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
                        "application/cmd/robot_cmd.c"}) & compiled
     else:
         unexpected |= (role_sources[role] | commissioning_sources) & compiled
+    if not vehicle_commissioning:
+        unexpected |= {"application/cmd/commissioning_vehicle_cmd.c", "application/cmd/commissioning_vehicle_plan.c"} & compiled
     selected_vision_macro = "VISION_USE_VCP" if vision_transport == "usb" else "VISION_USE_UART"
     rejected_vision_macro = "VISION_USE_UART" if vision_transport == "usb" else "VISION_USE_VCP"
     if not any(selected_vision_macro in command for command in compiler_commands):
@@ -646,6 +682,8 @@ def check_portable_dependencies(deps: str, source_root: Path, build_dir: Path, s
                         source_root / "application/gimbal/gimbal.h",
                         source_root / "application/gimbal/gimbal_pitch.h",  # 达妙 pitch 闭环接口。
                         source_root / "application/gimbal/gimbal_follow.h",  # 双 yaw 追中纯计算接口。
+                        source_root / "application/cmd/commissioning_vehicle_cmd.h",  # 整车成对命令公开入口。
+                        source_root / "application/cmd/commissioning_vehicle_plan.h",  # 整车目标纯计算。
                         source_root / "application/cmd/commissioning_gimbal_cmd.h",  # 云台调试命令入口。
                         source_root / "application/config/commissioning_gimbal_config.h",  # 云台调试输入参数。
                         source_root / "modules/motor/DMmotor/dmmotor.h",  # 达妙力矩驱动公开接口。

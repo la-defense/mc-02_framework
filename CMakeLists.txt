@@ -70,6 +70,14 @@ if(MC02_PROFILE STREQUAL "commissioning" AND MC02_COMMISSIONING_TARGET STREQUAL 
     set(MC02_COMMISSIONING_GIMBAL TRUE)
     add_compile_definitions(MC02_PROFILE_COMMISSIONING_GIMBAL=1 ONE_BOARD)
 endif()
+set(MC02_COMMISSIONING_VEHICLE FALSE)
+if(MC02_PROFILE STREQUAL "commissioning" AND MC02_COMMISSIONING_TARGET STREQUAL "both")
+    set(MC02_COMMISSIONING_VEHICLE TRUE)
+    set(MC02_COMMISSIONING_CHASSIS TRUE)
+    set(MC02_COMMISSIONING_GIMBAL TRUE)
+    add_compile_definitions(MC02_PROFILE_COMMISSIONING_VEHICLE=1
+        MC02_PROFILE_COMMISSIONING_CHASSIS=1 MC02_PROFILE_COMMISSIONING_GIMBAL=1 ONE_BOARD)
+endif()
 if(NOT MC02_BOARD_ROLE MATCHES "^(single|chassis|gimbal)$")
     message(FATAL_ERROR "MC02_BOARD_ROLE 必须是 single、chassis 或 gimbal")
 endif()
@@ -223,7 +231,9 @@ if(MC02_BENCH_TIM5_DIAGNOSTICS OR MC02_FEATURE_CHASSIS)
 endif()
 # 源码清单读取已经解析并校验过的配置，确保协议和板级角色只编译所选实现。
 include(cmake/mc02_firmware_sources.cmake)
-if(MC02_COMMISSIONING_CHASSIS)
+if(MC02_COMMISSIONING_VEHICLE)
+    set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_commissioning_vehicle")
+elseif(MC02_COMMISSIONING_CHASSIS)
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_commissioning_chassis") # 受限运动与只读观察分别命名。
 elseif(MC02_COMMISSIONING_GIMBAL)
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_commissioning_gimbal")
@@ -426,6 +436,8 @@ set(MC02_OPTIONAL_PORTABLE_SOURCES
     application/gimbal/gimbal_pitch.c # pitch 外部 IMU 闭环。
     application/gimbal/gimbal_follow.c # 双 yaw 精瞄与追中计算。
     application/config/commissioning_gimbal_config.c # 受限云台人工输入校验。
+    application/cmd/commissioning_vehicle_cmd.c # 整车统一人工来源和成对发布。
+    application/cmd/commissioning_vehicle_plan.c # 整车方向跟随与目标纯计算。
     application/cmd/commissioning_gimbal_cmd.c # 受限云台人工命令入口。
     application/shoot/shoot.c # 发射命令和拨弹时序。
     application/chassis/chassis.c # 底盘命令、反馈和电机控制。
@@ -499,7 +511,7 @@ target_include_directories(mc02_vendor_system PRIVATE ${MC02_INCLUDE_DIRS} "${CM
 add_library(mc02_portable_framework OBJECT ${MC02_PORTABLE_FRAMEWORK_SOURCES})
 # 基础五项对应 INS、通信／电机、整车、设备维护和 UART 发送。
 set(mc02_monitor_capacity 5)
-if((MC02_PROFILE STREQUAL "robot" OR MC02_COMMISSIONING_CHASSIS) AND MC02_FEATURE_CHASSIS)
+if((MC02_PROFILE STREQUAL "robot" OR MC02_COMMISSIONING_CHASSIS) AND MC02_FEATURE_CHASSIS AND NOT MC02_COMMISSIONING_VEHICLE)
     math(EXPR mc02_monitor_capacity "${mc02_monitor_capacity} + 1") # 独立底盘。
 endif()
 if(MC02_PROFILE STREQUAL "robot" AND MC02_FEATURE_GIMBAL)

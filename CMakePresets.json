@@ -253,6 +253,16 @@
         "MC02_VISION_TRANSPORT": "usb",
         "MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS": "ON"
       }
+    },
+    {
+      "name": "commission-vehicle-debug",
+      "inherits": "commission-gimbal-debug",
+      "displayName": "单MC-02底盘与云台整车人工联测",
+      "binaryDir": "${sourceDir}/build/wsl/commission-vehicle-debug",
+      "cacheVariables": {
+        "MC02_COMMISSIONING_TARGET": "both",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -276,6 +286,10 @@
     {"name": "robot-chassis-debug", "configurePreset": "robot-chassis-debug", "jobs": 4},
     {"name": "robot-chassis-rel", "configurePreset": "robot-chassis-rel", "jobs": 4},
     {"name": "robot-gimbal-debug", "configurePreset": "robot-gimbal-debug", "jobs": 4},
-    {"name": "robot-gimbal-rel", "configurePreset": "robot-gimbal-rel", "jobs": 4}
+    {"name": "robot-gimbal-rel", "configurePreset": "robot-gimbal-rel", "jobs": 4},
+    {
+      "name": "commission-vehicle-debug",
+      "configurePreset": "commission-vehicle-debug"
+    }
   ]
 }

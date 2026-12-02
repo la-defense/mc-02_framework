@@ -33,6 +33,8 @@ void RobotTask();
 /** @brief 在受限云台的通信拍点执行反馈、人工命令和闭环计算。
  * @note 仅由commissioning/gimbal电机任务调用；其他配置继续使用原任务入口。
  */
+/** @brief 整车1ms通信拍点先更新方向、成对发布目标，再执行云台控制。 */
+void RobotCommissioningVehicleCycle(void);
 void RobotCommissioningGimbalCycle(void);
 
 /** @brief 受限底盘命令任务失败时，立即失能并撤销已发布的人工目标。

@@ -106,7 +106,11 @@ static uint8_t GimbalLimitsUsable(const Gimbal_Measure_s *offset)
     if (!isfinite(min_deg) || !isfinite(max_deg) || !(min_deg < max_deg) ||
         min_deg < -GIMBAL_PITCH_LIMIT_DEG || max_deg > GIMBAL_PITCH_LIMIT_DEG)
         return 0u; // 倒置、超出行程或非有限值都不能当边界。
-    return (uint8_t)isfinite(offset->mini_yaw_offset); // 小 yaw 保持角同样要能参与弧度换算。
+    // 小yaw软件范围必须位于可表达的相对转角内。
+    return (uint8_t)(isfinite(offset->mini_yaw_offset) &&
+        isfinite(gimbal_config->mini_yaw_min_deg) && isfinite(gimbal_config->mini_yaw_max_deg) &&
+        gimbal_config->mini_yaw_min_deg < gimbal_config->mini_yaw_max_deg &&
+        gimbal_config->mini_yaw_min_deg >= -90.0f && gimbal_config->mini_yaw_max_deg <= 90.0f);
 }
 
 /* 停止一台已登记的电机并清零参考；未登记时什么也不做。 */
@@ -160,6 +164,7 @@ static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, 
     float mini_deg = 0.0f;
     uint32_t mini_ms = 0u;
     Motor_Feedback_Snapshot_s big_feedback;
+    Motor_Feedback_Snapshot_s mini_feedback;
     if (DJIMotorGetFeedbackSnapshot(yaw_motor, now_ms, &big_feedback) != MOTOR_FEEDBACK_OK ||
         !big_feedback.position.valid || big_feedback.position.unit != MOTOR_UNIT_RAD ||
         big_feedback.position.reference != MOTOR_REFERENCE_OUTPUT_AXIS ||
@@ -167,6 +172,11 @@ static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, 
         (uint32_t)(now_ms - big_feedback.position.source_time_ms) > DJI_FEEDBACK_MAX_AGE_MS ||
         (gimbal_config->big_yaw_sign != 1 && gimbal_config->big_yaw_sign != -1) ||
         !INSGetControlSnapshot(&ins) || ins.sequence == 0u || !ins.valid ||
+        DJIMotorGetFeedbackSnapshot(mini_yaw_motor, now_ms, &mini_feedback) != MOTOR_FEEDBACK_OK ||
+        !mini_feedback.position.valid || mini_feedback.position.unit != MOTOR_UNIT_RAD ||
+        mini_feedback.position.reference != MOTOR_REFERENCE_OUTPUT_AXIS ||
+        !isfinite(mini_feedback.position.value) ||
+        (uint32_t)(now_ms - mini_feedback.position.source_time_ms) > DJI_FEEDBACK_MAX_AGE_MS ||
         !DJIMotorGetSingleTurnAngle(mini_yaw_motor, &mini_deg, &mini_ms) ||
         (uint32_t)(now_ms - ins.timestamp_ms) > GIMBAL_INS_MAX_AGE_MS ||
         (uint32_t)(now_ms - mini_ms) > DJI_FEEDBACK_MAX_AGE_MS ||
@@ -189,12 +199,14 @@ static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, 
     big_yaw_target_deg = GimbalFollowBigStep(&gimbal_follow_state, big_yaw_target_deg, command_deg,
         dt_s, gimbal_config->big_follow_max_dps, gimbal_config->big_follow_start_deg,
         gimbal_config->big_follow_stop_deg);
-    const float small_cmd = GimbalFollowSmallTarget(command_deg, big_meas, -90.0f, 90.0f);
+    const float small_cmd = GimbalFollowSmallTarget(command_deg, big_meas,
+        gimbal_config->mini_yaw_min_deg, gimbal_config->mini_yaw_max_deg);
     // 世界系跟随误差换到编码器坐标，参考与MOTOR_FEED使用同一机械零点。
     *big_ref_rad = big_feedback.position.value + gimbal_config->big_yaw_sign *
         (big_yaw_target_deg - big_meas) * DEGREE_2_RAD;
-    *mini_ref_rad = (gimbal_config->mini_yaw_center_deg +
-                     gimbal_config->mini_yaw_sign * small_cmd) * DEGREE_2_RAD;
+    // 单圈相对角只用于计算误差，最终参考加到连续编码器位置，跨360度时不跳圈。
+    *mini_ref_rad = mini_feedback.position.value + gimbal_config->mini_yaw_sign *
+        (small_cmd - small_rel) * DEGREE_2_RAD;
     return 1u;
 }
 

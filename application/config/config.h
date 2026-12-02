@@ -111,6 +111,8 @@ typedef struct
     int8_t pitch_sign;            ///< 物理抬头对应 IMU pitch 增大为 +1，否则 -1。
     uint8_t directions_confirmed; ///< 现场实测方向后才置 1；为 0 时闭环不使能。
     float mini_yaw_center_deg;    ///< 小 yaw 机械中位的编码器原始角，单位度。
+    float mini_yaw_min_deg; ///< 相对机械中位的小yaw软件下限，单位度。
+    float mini_yaw_max_deg; ///< 相对机械中位的小yaw软件上限，单位度。
     int8_t mini_yaw_sign;         ///< 左转对应编码器角增大为 +1，否则 -1。
     int8_t big_yaw_sign;          ///< 左转对应大 yaw 编码器角增大为 +1，否则 -1。
     float big_follow_max_dps;     ///< 大 yaw 追中最大角速度，单位度/秒。

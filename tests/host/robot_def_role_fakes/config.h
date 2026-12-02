@@ -45,6 +45,8 @@ typedef struct {
     int8_t yaw_sign, pitch_sign, mini_yaw_sign, big_yaw_sign;
     uint8_t directions_confirmed;
     float mini_yaw_center_deg;
+    float mini_yaw_min_deg; ///< 相对机械中位的小yaw软件下限，单位度。
+    float mini_yaw_max_deg; ///< 相对机械中位的小yaw软件上限，单位度。
     float big_follow_max_dps, big_follow_start_deg, big_follow_stop_deg;
 } Gimbal_Config_s;
 

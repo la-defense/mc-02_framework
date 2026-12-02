@@ -12,7 +12,7 @@ typedef struct
     uint8_t active; ///< 1 表示已进入追中，直到误差小于停止门限。
 } GimbalFollowState_t;
 
-/** @brief 按回差和最大角速度逼近总瞄准角。
+/** @brief 按回差逼近总瞄准角，接近停止门限时以0.25秒收敛时间减速。
  * @param[in,out] state 追中状态。
  * @param[in] current_deg 当前大 yaw 角，单位度。
  * @param[in] command_deg 期望总瞄准角，单位度。
@@ -34,5 +34,14 @@ float GimbalFollowBigStep(GimbalFollowState_t *state, float current_deg, float c
  */
 float GimbalFollowSmallTarget(float command_deg, float big_deg,
     float min_rel_deg, float max_rel_deg);
+
+/** @brief 限制人工目标角速度每秒的变化量，柔化起步、回中和换向。
+ * @param[in] current_dps 上轮目标角速度，单位度/秒。
+ * @param[in] requested_dps 本轮摇杆要求的角速度，单位度/秒。
+ * @param[in] max_accel_dps2 最大变化率，单位度/秒平方，须大于0。
+ * @param[in] dt_s 本轮间隔，单位秒，须大于0。
+ * @return 有效输入下返回新的角速度；无效时返回0。
+ */
+float GimbalManualRateStep(float current_dps, float requested_dps, float max_accel_dps2, float dt_s);
 
 #endif /* GIMBAL_FOLLOW_H */

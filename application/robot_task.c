@@ -33,7 +33,9 @@
 #if MC02_TASK_MOTOR_SPLIT
 #include "robot_safety.h"
 #endif
-#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+#include "commissioning_vehicle_cmd.h"
+#elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
 #include "commissioning_gimbal_cmd.h"
 #endif
 
@@ -121,7 +123,7 @@ static RobotTaskCycle_t OpenTaskCycle(RobotPeriodicTask_t task, TaskMonitor_Id_e
 static uint8_t UsesHardCycleDeadline(TaskMonitor_Id_e monitor)
 {
     return monitor == TASK_MONITOR_CHASSIS || monitor == TASK_MONITOR_GIMBAL || monitor == TASK_MONITOR_SHOOTER
-#if MC02_TASK_MOTOR_SPLIT
+#if MC02_TASK_MOTOR_SPLIT || defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
         || monitor == TASK_MONITOR_MOTOR // 漏过派发拍点后不计算也不发送该轮目标。
 #endif
 #if defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
@@ -181,7 +183,7 @@ static TaskMonitor_FaultReason_e CheckTaskCycleTiming(const RobotTaskCycle_t *cy
     return TASK_MONITOR_FAULT_NONE;
 }
 
-#if MC02_TASK_MOTOR_SPLIT || MC02_TASK_CONTROL || defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
+#if MC02_TASK_MOTOR_SPLIT || MC02_TASK_CONTROL || defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
 // 获取监控许可之后，按原拍点复查时间，避免抢占后才执行已经到期的业务。
 static uint8_t TaskCycleCanStart(RobotTaskCycle_t *cycle)
 {
@@ -279,6 +281,10 @@ __attribute__((noreturn)) void StartMOTORTASK(void const *argument)
     if (cycle.ready && MotorTaskScheduleInit(&schedule, RobotGetMotorTaskPeriods(), dispatch->period_us,
         dispatch->period_us / cycle.clock.period_ticks, cycle.clock.next_tick) != PLATFORM_PERIODIC_READY)
         StopTaskClock(&cycle, TASK_MONITOR_FAULT_PERIOD_CLOCK); // 拍点建立失败时禁止再处理电机或队列。
+#elif defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+    RobotTaskCycle_t cycle;
+    OpenConfiguredTaskCycle(&cycle, RobotGetTaskPeriod(ROBOT_PERIODIC_COMM), TASK_MONITOR_MOTOR, 1u,
+                            PLATFORM_PERIODIC_SOURCE_RTOS, RobotStopCommissioningVehicleCommand);
 #else
     RobotTaskCycle_t cycle = OpenTaskCycle(ROBOT_PERIODIC_COMM, TASK_MONITOR_MOTOR);
 #endif
@@ -304,7 +310,10 @@ __attribute__((noreturn)) void StartMOTORTASK(void const *argument)
             continue; // 保留本轮进度，任务监控将发现没有完成报告。
         }
 #else
-#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+        if (!TaskCycleCanStart(&cycle)) continue; // 过期拍点不能继续交付整车目标。
+        RobotCommissioningVehicleCycle(); // 整车两份命令和当前方向由同一拍点协调。
+#elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
         RobotCommissioningGimbalCycle(); // 受限云台在1ms通信拍点更新，避免耗尽5ms姿态期限。
 #endif
         MotorControlTask();
@@ -425,7 +434,11 @@ __attribute__((noreturn)) void StartROBOTTASK(void const *argument)
         PlatformTaskDelayMs(1u); // 自测本身也要等待统一放行。
     RunTim5Probe(); // 执行一次有限的硬件时序检查，随后恢复普通裸板诊断。
 #endif
-#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+    RobotTaskCycle_t cycle;
+    OpenConfiguredTaskCycle(&cycle, RobotGetTaskPeriod(ROBOT_PERIODIC_DIAGNOSTIC), TASK_MONITOR_ROBOT, 1u,
+                            PLATFORM_PERIODIC_SOURCE_RTOS, RobotStopCommissioningVehicleCommand);
+#elif defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
     RobotTaskCycle_t cycle;
     OpenConfiguredTaskCycle(&cycle, RobotGetTaskPeriod(ROBOT_PERIODIC_DIAGNOSTIC), TASK_MONITOR_ROBOT, 1u,
                             PLATFORM_PERIODIC_SOURCE_RTOS, RobotStopCommissioningCommand); // 在报告时序故障前失能并撤销人工命令。

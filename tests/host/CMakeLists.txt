@@ -171,7 +171,7 @@ foreach(scenario core transitive aux disabled missing cycle timing)
   set_tests_properties(production_robot_monitor_plan_${scenario} PROPERTIES TIMEOUT 10)
 endforeach()
 # 用实际常驻入口检查放行、监控拒绝和计时故障；分别编译裸板与受限人工命令。
-foreach(target IN ITEMS robot_task_cycle_test commissioning_command_cycle_test commissioning_gimbal_cycle_test)
+foreach(target IN ITEMS robot_task_cycle_test commissioning_command_cycle_test commissioning_gimbal_cycle_test commissioning_vehicle_cycle_test)
   add_executable(${target} robot_task_cycle_test.c ../../application/robot_task.c
     ../../application/robot_monitor_plan.c)
   target_include_directories(${target} PRIVATE task_creation_fakes . ../../application
@@ -2098,6 +2098,27 @@ if(UNIX)
   target_link_libraries(commissioning_chassis_cmd_test PRIVATE m) # 主机数值换算需要系统数学库。
 endif()
 add_test(NAME production_commissioning_manual_chassis COMMAND commissioning_chassis_cmd_test)
+add_executable(commissioning_vehicle_cmd_test commissioning_vehicle_cmd_test.c
+    ../../application/cmd/commissioning_vehicle_cmd.c ../../application/cmd/commissioning_vehicle_plan.c
+    ../../application/config/commissioning_gimbal_config.c ../../application/gimbal/gimbal_follow.c
+    ../../modules/standard_cmd/std_cmd.c ../../modules/standard_cmd/std_cmd_remote.c)
+get_target_property(vehicle_command_includes commissioning_chassis_cmd_test INCLUDE_DIRECTORIES)
+target_include_directories(commissioning_vehicle_cmd_test PRIVATE ${vehicle_command_includes} ../../application/gimbal)
+target_compile_definitions(commissioning_vehicle_cmd_test PRIVATE ONE_BOARD=1 MC02_CONFIG_GENERATED=1
+    MC02_PROFILE_COMMISSIONING_VEHICLE=1 MC02_PROFILE_COMMISSIONING_GIMBAL=1 MC02_PROFILE_COMMISSIONING_CHASSIS=1)
+target_compile_options(commissioning_vehicle_cmd_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+target_link_libraries(commissioning_vehicle_cmd_test PRIVATE m)
+add_test(NAME production_commissioning_vehicle_paired_publication COMMAND commissioning_vehicle_cmd_test)
+# 整车必须用实际话题目录登记两组命令，避免替身隐藏单机构条件编译遗漏。
+add_executable(commissioning_vehicle_topics_test commissioning_vehicle_topics_test.c
+    ../../application/topics/robot_topics.c ../../modules/message_center/message_center.c)
+target_include_directories(commissioning_vehicle_topics_test PRIVATE ${vehicle_command_includes})
+target_compile_definitions(commissioning_vehicle_topics_test PRIVATE ONE_BOARD=1 MC02_CONFIG_GENERATED=1
+    MC02_PROFILE_COMMISSIONING_VEHICLE=1 MC02_PROFILE_COMMISSIONING_GIMBAL=1 MC02_PROFILE_COMMISSIONING_CHASSIS=1)
+target_compile_options(commissioning_vehicle_topics_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME production_commissioning_vehicle_real_topics COMMAND commissioning_vehicle_topics_test)
+
+
 add_test(NAME production_commissioning_chassis_rate_wrap COMMAND commissioning_chassis_cmd_test wrap) # 速度步长不受毫秒回绕影响。
 # 实测底盘配置：核对几何、限值与人工映射的取值，并要求未确认方向时拒绝准备几何。
 add_executable(sentinel_chassis_config_test sentinel_chassis_config_test.c
@@ -2214,6 +2235,13 @@ target_include_directories(gimbal_follow_test PRIVATE . ../../application/gimbal
 target_compile_options(gimbal_follow_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(gimbal_follow_test PRIVATE m)
 add_test(NAME production_gimbal_follow COMMAND gimbal_follow_test)
+add_executable(commissioning_vehicle_plan_test commissioning_vehicle_plan_test.c
+    ../../application/cmd/commissioning_vehicle_plan.c ../../application/gimbal/gimbal_follow.c)
+target_include_directories(commissioning_vehicle_plan_test PRIVATE ../../application/cmd ../../application/config ../../application/gimbal)
+target_compile_options(commissioning_vehicle_plan_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+target_link_libraries(commissioning_vehicle_plan_test PRIVATE m)
+add_test(NAME production_commissioning_vehicle_plan COMMAND commissioning_vehicle_plan_test)
+
 add_test(NAME production_gimbal_three_axis COMMAND gimbal_three_axis_test)
 foreach(scenario IN ITEMS 1 2 3 4)
   add_test(NAME production_gimbal_three_axis_startup_${scenario} COMMAND gimbal_three_axis_test ${scenario}) # 注入登记失败和非法限位。
@@ -3300,3 +3328,11 @@ add_test(NAME production_can_tx_completed_slot_reuse COMMAND lk_motor_bsp_can_te
 target_compile_definitions(commissioning_gimbal_cycle_test PRIVATE MC02_PROFILE_COMMISSIONING=1 MC02_PROFILE_COMMISSIONING_GIMBAL=1)
 target_include_directories(commissioning_gimbal_cycle_test PRIVATE ../../application/cmd ../../application/config)
 add_test(NAME production_commissioning_gimbal_motor_cycle COMMAND commissioning_gimbal_cycle_test comm)
+
+# 整车控制与电机计算共用2ms任务；过期入口和完成超期都必须先撤销整车目标。
+target_compile_definitions(commissioning_vehicle_cycle_test PRIVATE MC02_PROFILE_COMMISSIONING=1
+    MC02_PROFILE_COMMISSIONING_GIMBAL=1 MC02_PROFILE_COMMISSIONING_VEHICLE=1)
+add_test(NAME production_commissioning_vehicle_motor_cycle COMMAND commissioning_vehicle_cycle_test comm)
+foreach(scenario IN ITEMS finish-error budget-error skip-release pre-work-deadline pre-work-budget pre-work-clock)
+    add_test(NAME production_commissioning_vehicle_motor_${scenario} COMMAND commissioning_vehicle_cycle_test comm ${scenario})
+endforeach()

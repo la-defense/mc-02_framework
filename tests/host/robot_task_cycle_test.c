@@ -8,6 +8,9 @@
 #include "robot.h"
 #include "task_monitor.h"
 #include "test_check.h"
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+#include "robot_monitor_plan.h"
+#endif
 #if MC02_TASK_CONTROL
 #include "robot_monitor_plan.h"
 #include "config/vehicle_selection.h"
@@ -27,11 +30,11 @@ static unsigned prework_checks; // 只统计取得监控许可后、开始业务
 static uint8_t hard_deadline; // 区分硬期限控制和普通常驻任务的完成策略。
 static uint8_t finish_error; // 注入实际工作以后才发生的计数错误。
 static TaskMonitor_FaultReason_e prework_fault; // 在监控许可和实际业务之间注入的故障。
-#if MC02_TASK_CONTROL || defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
+#if MC02_TASK_CONTROL || defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
 static unsigned stops, timing_faults;
 static TaskMonitor_FaultReason_e expected_fault = TASK_MONITOR_FAULT_PERIOD_CLOCK;
 #endif
-#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || MC02_TASK_CONTROL
+#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || MC02_TASK_CONTROL || defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
 static uint8_t skipped_release; // 注入等待成功但漏过了上一拍的结果。
 static uint8_t deadline_error; // 注入工作完成时已经越过下一计划拍。
 static uint8_t budget_error; // 注入执行时间已超过本轮预算。
@@ -140,7 +143,14 @@ void RobotSafetyRequestDisable(void)
 }
 #endif
 
-#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+void RobotStopCommissioningVehicleCommand(void)
+{
+    TEST_CHECK((expected_monitor == TASK_MONITOR_MOTOR || expected_monitor == TASK_MONITOR_ROBOT) &&
+        work == (prework_fault == TASK_MONITOR_FAULT_NONE) && timing_faults == 0u);
+    ++stops; // 联合流水线的过期或超预算必须先撤销整车命令。
+}
+#elif defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
 void RobotSafetyRequestDisable(void)
 {
     TEST_CHECK(0); // 受限命令任务的故障入口还须撤销已发布的话题。
@@ -175,7 +185,7 @@ void PlatformTaskDelayMs(uint32_t milliseconds)
     // 发生错误后，仅可让出处理器。完成检查失败时不会报告已完成的工作。
     TEST_CHECK(milliseconds == expected_period_ms);
     TEST_CHECK(waits == (finish_error ? 2u : 3u) && completes == (finish_error ? 0u : 1u));
-#if MC02_TASK_CONTROL || defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
+#if MC02_TASK_CONTROL || defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
     TEST_CHECK(stops == hard_deadline && timing_faults == hard_deadline); // 硬期限任务先清理和报告故障，再进入停等。
 #endif
     if (++fault_delays == 2u) longjmp(task_exit, 1); // 验证错误连续保持两轮后退出常驻循环。
@@ -231,7 +241,7 @@ PlatformPeriodicResult_t PlatformTaskPeriodicFinish(const PlatformPeriodicClock_
 #else
     TEST_CHECK(finishes == 1u);
 #endif
-#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || MC02_TASK_CONTROL
+#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || MC02_TASK_CONTROL || defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
     if (budget_error)
     {
         const uint32_t work = clock->budget_ticks + 1u; // 模拟多执行一个计数刻度。
@@ -255,7 +265,7 @@ PlatformPeriodicResult_t PlatformTaskPeriodicWait(PlatformPeriodicClock_t *clock
 {
     TEST_CHECK(clock != NULL && release != NULL && initializations == 1u && waits < 3u);
     ++waits;
-#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || MC02_TASK_CONTROL
+#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || MC02_TASK_CONTROL || defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
     if (waits == 3u && skipped_release)
     {
         *release = (PlatformPeriodicRelease_t){.skipped = 1u}; // 最近拍已就绪，但上一拍未执行。
@@ -264,7 +274,7 @@ PlatformPeriodicResult_t PlatformTaskPeriodicWait(PlatformPeriodicClock_t *clock
 #endif
     if (waits == 3u) return PLATFORM_PERIODIC_CLOCK; // 模拟唤醒失败；之后不得再调用此接口。
     *release = (PlatformPeriodicRelease_t){0};
-#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || MC02_TASK_CONTROL
+#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || MC02_TASK_CONTROL || defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
     if (waits == 2u && (deadline_error || prework_fault == TASK_MONITOR_FAULT_PERIOD_DEADLINE))
         release->observed_tick = 1u; // 迟醒后仍可领取，但剩余时间比执行预算短。
 #endif
@@ -319,8 +329,8 @@ TaskMonitor_Result_e TaskMonitorReportTimingFailure(TaskMonitor_Id_e id, TaskMon
     TEST_CHECK(id == expected_monitor && reason == expected_fault && timing_faults == 0u);
     TEST_CHECK(stops == 1u && tim5_owner == NULL); // 核心关断入口之前已撤销输出并释放比较通道。
     ++timing_faults;
-#elif defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
-    TEST_CHECK(id == TASK_MONITOR_ROBOT && reason == expected_fault && timing_faults == 0u);
+#elif defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+    TEST_CHECK(id == expected_monitor && reason == expected_fault && timing_faults == 0u);
     TEST_CHECK(stops == 1u && begins == 2u && work == (prework_fault == TASK_MONITOR_FAULT_NONE)); // 撤销后不再启动业务。
     ++timing_faults;
 #else
@@ -360,6 +370,14 @@ static void RunWork(TaskMonitor_Id_e id)
 
 #if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
 static unsigned gimbal_cycles;
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+static unsigned vehicle_cycles;
+void RobotCommissioningVehicleCycle(void)
+{
+    TEST_CHECK(expected_monitor == TASK_MONITOR_MOTOR && work == 0u && prework_fault == TASK_MONITOR_FAULT_NONE);
+    ++vehicle_cycles;
+}
+#endif
 void RobotCommissioningGimbalCycle(void)
 {
     TEST_CHECK(expected_monitor == TASK_MONITOR_MOTOR && work == 0u); // 云台周期必须位于电机计算之前。
@@ -369,7 +387,9 @@ void RobotStopCommissioningGimbalCommand(void) { TEST_CHECK(0); }
 #endif
 void INS_Task(void) { RunWork(TASK_MONITOR_INS); }
 void MotorControlTask(void) {
-#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+    TEST_CHECK(vehicle_cycles == 1u && gimbal_cycles == 0u);
+#elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
     TEST_CHECK(gimbal_cycles == 1u); // 原实现未调度云台周期，会在此失败。
 #endif
     RunWork(TASK_MONITOR_MOTOR);
@@ -408,6 +428,9 @@ void PlatformProbeDone(volatile PlatformProbe_t *probe, uint32_t start)
 
 int main(int argc, char **argv)
 {
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+    TEST_CHECK(RobotGetTaskPeriod(ROBOT_PERIODIC_COMM)->period_us == 2000u); // 整车单拍已测约1.64ms，保留硬期限并给足实际执行时间。
+#endif
     static const struct {
         const char *name; // CTest 场景名。
         PlatformTaskEntry_t entry; // 固件实际使用的周期入口。
@@ -430,13 +453,17 @@ int main(int argc, char **argv)
         {"motor", StartMOTORTASK, TASK_MONITOR_MOTOR, 1u}, // 计时错误时先撤销整车许可。
 #endif
 #else
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+        {"comm", StartMOTORTASK, TASK_MONITOR_MOTOR, 2u}, // 使用整车实际2ms周期与预算。
+#else
         {"comm", StartMOTORTASK, TASK_MONITOR_MOTOR, 1u}, // 禁热版本只派发通信。
+#endif
 #endif
         {"ins", StartINSTASK, TASK_MONITOR_INS, 1u}, // 姿态采样与解算。
         {"daemon", StartDAEMONTASK, TASK_MONITOR_DAEMON, 10u}, // 维护及监控。
         {"robot", StartROBOTTASK, TASK_MONITOR_ROBOT, 5u}, // 整车诊断。
     };
-#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || MC02_TASK_CONTROL
+#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || MC02_TASK_CONTROL || defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
     skipped_release = (uint8_t)(argc == 3 && strcmp(argv[2], "skip-release") == 0);
     deadline_error = (uint8_t)(argc == 3 && strcmp(argv[2], "deadline-error") == 0);
     budget_error = (uint8_t)(argc == 3 && strcmp(argv[2], "budget-error") == 0);
@@ -468,7 +495,9 @@ int main(int argc, char **argv)
 #if MC02_TASK_MOTOR_SPLIT
         if (before_send_deadline) expected_period_ms = 2u; // 留出独立于执行预算的绝对截止点场景。
 #endif
-#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+        hard_deadline = expected_monitor == TASK_MONITOR_MOTOR || expected_monitor == TASK_MONITOR_ROBOT;
+#elif defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
         hard_deadline = expected_monitor == TASK_MONITOR_ROBOT; // 受限配置中的整车任务发布人工命令。
 #elif MC02_TASK_CONTROL
         hard_deadline = expected_monitor != TASK_MONITOR_INS && expected_monitor != TASK_MONITOR_DAEMON &&

@@ -6,6 +6,7 @@
 #include "commissioning_gimbal_config.h"
 #include "config.h"
 #include "gimbal_pitch.h"
+#include "gimbal_follow.h"
 #include "general_def.h"
 #include "ins_task.h"
 #include "message_center.h"
@@ -28,10 +29,12 @@ static const Gimbal_Config_s *gimbal_parameters;
 static Gimbal_Ctrl_Cmd_s last_command;
 static uint32_t last_generation;
 static uint8_t last_command_valid;
+static float pitch_rate_dps; // 当前pitch目标速度，停止或许可变化后重新从0建立。
 
 static void ClearCommand(void)
 {
     last_command_valid = 0u;
+    pitch_rate_dps = 0.0f;
     if (gimbal_cmd_pub == NULL)
         return;
     Gimbal_Ctrl_Cmd_s stop = {.gimbal_mode = GIMBAL_ZERO_FORCE};
@@ -133,12 +136,18 @@ void CommissioningGimbalCmdTask(void)
         last_ms = now_ms;
         have_target = 1u;
         last_generation = safety.control_generation;
+        pitch_rate_dps = 0.0f;
     }
     uint32_t dt_ms = (uint32_t)(now_ms - last_ms);
     last_ms = now_ms;
     const RobotCommissioningGimbalConfig_s *config = RobotCommissioningGimbalConfig();
-    if (dt_ms == 0u || dt_ms > config->max_dt_ms)
-        return; // 间隔异常时保持上一轮目标，不积分。
+    if (dt_ms == 0u)
+        return; // 同一毫秒内不重复积分。
+    if (dt_ms > config->max_dt_ms)
+    {
+        pitch_rate_dps = 0.0f;
+        return; // 长间隔后重新从0建立速度，不继承停顿前的移动趋势。
+    }
 
     const int16_t yaw_stick = remote.input.rc.rocker_l_;  // 左摇杆水平。
     const int16_t pitch_stick = remote.input.rc.rocker_l1; // 左摇杆竖直。
@@ -147,9 +156,13 @@ void CommissioningGimbalCmdTask(void)
     const int16_t pitch_dead = pitch_stick > -config->stick_deadband && pitch_stick < config->stick_deadband
         ? 0 : pitch_stick;
     const float dt_s = (float)dt_ms * 0.001f;
+    pitch_rate_dps = GimbalManualRateStep(pitch_rate_dps, (float)pitch_dead / 660.0f * config->pitch_rate_dps,
+        config->pitch_accel_dps2, dt_s); // 上下起停与换向使用相同的加速度上限。
     yaw_target_deg += ((float)yaw_dead / 660.0f) * config->yaw_rate_dps * dt_s;
-    pitch_target_deg += ((float)pitch_dead / 660.0f) * config->pitch_rate_dps * dt_s;
-    pitch_target_deg = ClampPitchTarget(pitch_target_deg); // 到边界后不继续累积看不见的角度。
+    const float next_pitch_deg = pitch_target_deg + pitch_rate_dps * dt_s;
+    pitch_target_deg = ClampPitchTarget(next_pitch_deg);
+    if (pitch_target_deg != next_pitch_deg)
+        pitch_rate_dps = 0.0f; // 到界后不保留朝外的移动速度，反向推杆能立即离开边界。
 
     Gimbal_Ctrl_Cmd_s command = {
         .yaw = yaw_target_deg,

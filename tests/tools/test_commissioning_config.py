@@ -37,17 +37,15 @@ class CommissioningConfigTest(unittest.TestCase):
             self.assertNotIn("application/shoot/shoot.c", sources)
             self.assertNotIn("modules/motor/DJImotor/dji_motor.c", sources)
             # 逐个检查运动请求和无效参数，不能沿用上一次成功的配置绕过拒绝。
-            missing_chassis_confirmations = (
-                "Commissioning chassis requires confirmation",
-                "MC02_VEHICLE_COMMISSIONING_CHASSIS_CONFIRMED:",
-                "MC02_VEHICLE_MANUAL_INPUT_CONFIRMED:",
-            )
+            # 当前实车底盘已确认；负向确认检查在独立CMake规则中注入FALSE。
+            chassis = subprocess.run(base + ["-DMC02_COMMISSIONING_TARGET=chassis", "-DMC02_BENCH_RC_DIAGNOSTICS=OFF"],
+                                     cwd=ROOT, capture_output=True, text=True, timeout=90)
+            self.assertEqual(chassis.returncode, 0, chassis.stdout + chassis.stderr)
+            selected = (build / "generated/mc02_build_config.h").read_text(encoding="utf-8")
+            self.assertIn("#define MC02_FEATURE_CHASSIS 1", selected)
+            for feature in ("GIMBAL", "SHOOTER", "VISION"):
+                self.assertIn(f"#define MC02_FEATURE_{feature} 0", selected)
             for options, reasons in (
-                (["-DMC02_COMMISSIONING_TARGET=chassis", "-DMC02_BENCH_RC_DIAGNOSTICS=OFF"],
-                 missing_chassis_confirmations),
-                (["-DMC02_COMMISSIONING_TARGET=chassis", "-DMC02_BENCH_RC_DIAGNOSTICS=OFF",
-                  "-DMC02_VEHICLE_COMMISSIONING_CHASSIS_CONFIRMED=TRUE",
-                  "-DMC02_VEHICLE_MANUAL_INPUT_CONFIRMED=TRUE"], missing_chassis_confirmations),
                 (["-DMC02_COMMISSIONING_TARGET=invalid"], ("Commissioning target is invalid",)),
                 (["-DMC02_COMMISSIONING_TARGET=observe", "-DMC02_ENABLE_HEATER=ON"], ("IMU",)),
                 (["-DMC02_COMMISSIONING_TARGET=observe", "-DMC02_ENABLE_HEATER=OFF",
@@ -60,6 +58,26 @@ class CommissioningConfigTest(unittest.TestCase):
                     # 命令行尝试覆盖两项确认时，仍应完整报告车型源码里缺少的两项。
                     for reason in reasons:
                         self.assertIn(reason, result.stdout + result.stderr)
+
+
+    def test_unconfirmed_source_still_rejects_command_line_override(self):
+        # 在隔离脚本中模拟未确认的车型源码；实际项目确认数据不改写。
+        with tempfile.TemporaryDirectory(prefix="mc02-confirmation-rule-") as temp:
+            script = Path(temp) / "check.cmake"
+            script.write_text(f'''cmake_minimum_required(VERSION 3.22)
+include("{(ROOT / "cmake/mc02_vehicle_selection.cmake").as_posix()}")
+set(MC02_VEHICLE_COMMISSIONING_CHASSIS_CONFIRMED FALSE)
+set(MC02_VEHICLE_MANUAL_INPUT_CONFIRMED FALSE)
+mc02_require_commissioning_motion("${{MC02_VEHICLE_COMMISSIONING_CHASSIS_CONFIRMED}}"
+    "${{MC02_VEHICLE_MANUAL_INPUT_CONFIRMED}}")
+''', encoding="utf-8")
+            result = subprocess.run(["cmake", "-DMC02_VEHICLE_COMMISSIONING_CHASSIS_CONFIRMED=TRUE",
+                "-DMC02_VEHICLE_MANUAL_INPUT_CONFIRMED=TRUE", "-P", str(script)],
+                capture_output=True, text=True, timeout=20)
+            self.assertNotEqual(result.returncode, 0)
+            for text in ("Commissioning chassis requires confirmation", "MC02_VEHICLE_COMMISSIONING_CHASSIS_CONFIRMED:",
+                         "MC02_VEHICLE_MANUAL_INPUT_CONFIRMED:"):
+                self.assertIn(text, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":
