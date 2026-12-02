@@ -34,6 +34,13 @@ typedef struct {
 uint8_t RobotCanMotorPlanBuild(const Robot_Config_s *config, const RobotModulePlan_t *modules,
                                RobotCanMotorPlan_t *output);
 
+/** @brief 构建仅一台拨弹测试电机的反馈计划，不登记摩擦轮。
+ * @param[in] config 已确认总线、型号和减速比的车型配置。
+ * @param[out] output 成功后完整交付；失败保留。
+ * @return 完整有效1，空指针或设备身份无效0。
+ */
+uint8_t RobotCanMotorPlanBuildLoaderTest(const Robot_Config_s *config, RobotCanMotorPlan_t *output);
+
 /** @brief 将已登记电机按车型身份映射到恢复计算输入。
  * @param[in] plan 启动时建立的电机计划。
  * @param[in] feedback 实际登记电机的反馈及身份。

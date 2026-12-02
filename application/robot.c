@@ -8,12 +8,15 @@
 #include "master_process.h"
 #endif
 #include "robot.h"
+#if defined(MC02_PROFILE_COMMISSIONING_LOADER)
+#include "commissioning_loader.h"
+#endif
 #include "robot_startup.h"
 #include "robot_param_guard.h"
 #include "robot_power.h"
 #include "robot_can_guard.h"
 #include "robot_can_runtime.h"
-#if defined(MC02_CONFIG_GENERATED) && (defined(MC02_PROFILE_ROBOT) || defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || defined(MC02_PROFILE_COMMISSIONING_GIMBAL)) && defined(ONE_BOARD) && MC02_FEATURE_COMMAND && MC02_FEATURE_REMOTE && MC02_SELECTED_DRIVER_DJI
+#if defined(MC02_CONFIG_GENERATED) && (defined(MC02_PROFILE_ROBOT) || defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || defined(MC02_PROFILE_COMMISSIONING_GIMBAL) || defined(MC02_PROFILE_COMMISSIONING_LOADER)) && defined(ONE_BOARD) && MC02_FEATURE_COMMAND && MC02_FEATURE_REMOTE && MC02_SELECTED_DRIVER_DJI
 #include "robot_can_recovery_coordinator.h"
 #include "robot_can_motor_recovery.h"
 #include "robot_control_feedback_runtime.h"
@@ -144,7 +147,9 @@ static uint8_t RobotStartConfiguredModule(void *context, unsigned module)
         return 1u;
 #endif
     case ROBOT_MODULE_COMMAND:
-#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+#if defined(MC02_PROFILE_COMMISSIONING_LOADER)
+        return 1u; // 遥控已由REMOTE初始化，拨弹测试由同一2ms电机任务执行。
+#elif defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
         return CommissioningVehicleCmdInit(&config->manual_input); // 两功能使用同一人工来源与手势。
 #elif defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
         return CommissioningChassisCmdInit(&config->manual_input); // 只登记人工底盘命令。
@@ -188,7 +193,9 @@ static uint8_t RobotStartConfiguredModule(void *context, unsigned module)
         return 0u;
 #endif
     case ROBOT_MODULE_SHOOTER:
-#if MC02_FEATURE_SHOOTER
+#if defined(MC02_PROFILE_COMMISSIONING_LOADER)
+        return PlatformFeatureCanReady(config->shoot_param.loader_motor_config.can_init_config.can_bus) && CommissioningLoaderInit(config);
+#elif MC02_FEATURE_SHOOTER
         if (!PlatformFeatureCanReady(config->shoot_param.friction_motor_config.can_init_config.can_bus) ||
             !PlatformFeatureCanReady(config->shoot_param.loader_motor_config.can_init_config.can_bus))
             return 0u; // 任一电机总线不可用时不部分注册发射机构。
@@ -277,7 +284,9 @@ uint8_t RobotRecheckCanAfterDiagnostics(void)
     }
 #endif
     uint8_t released = 1u; // 所有辅助清理都要尝试，不能被短路条件跳过。
-#if MC02_FEATURE_SHOOTER
+#if defined(MC02_PROFILE_COMMISSIONING_LOADER)
+    if (!RobotBuildModuleStarted(ROBOT_MODULE_SHOOTER) && !CommissioningLoaderReleaseStartup()) released=0u;
+#elif MC02_FEATURE_SHOOTER
     if (!RobotBuildModuleStarted(ROBOT_MODULE_SHOOTER) && !ShootReleaseStartupDevices()) released = 0u; // 清除已降级发射机构的电机登记。
 #endif
 #if MC02_FEATURE_GIMBAL
@@ -328,7 +337,17 @@ uint8_t RobotInit(void)
         goto init_failed; // 登记失败时不再进入设备启动，避免留下半登记状态。
     }
 #endif
-#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+#if defined(MC02_PROFILE_COMMISSIONING_LOADER)
+    const RobotControlPolicy_t loader_policy={.enabled_functions=ROBOT_CONTROL_SHOOTER,
+        .configured=1u,.formal_autonomous=0u,.commissioning=2u};
+    RobotCanMotorPlan_t loader_feedback={0};
+    if (!RobotCanMotorPlanBuildLoaderTest(robot_config,&loader_feedback) ||
+        !RobotControlFeedbackStart(&loader_feedback) || !RobotSafetyConfigureControl(&loader_policy))
+    {
+        InitDiagnosticReportFailure(INIT_STAGE_APPLICATION,INIT_MODULE_ROBOT,INIT_FAILURE_DEPENDENCY,0u);
+        goto init_failed;
+    }
+#elif defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
     const PlatformPeriodicConfig_t *command_timing = RobotGetTaskPeriod(ROBOT_PERIODIC_COMM);
     const RobotModulePlan_t *vehicle_modules = RobotBuildGetPlan();
     const RobotControlPolicy_t vehicle_policy = {
@@ -707,7 +726,9 @@ void RobotTask()
     if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL))
         GimbalUpdateFeedback(); // 本轮命令读取刚采集的反馈，避免消耗整个 5 ms 周期。
 #endif
-#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+#if defined(MC02_PROFILE_COMMISSIONING_LOADER)
+    /* 仅拨弹方向测试，由电机任务执行；没有普通发射入口。 */
+#elif defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
     /* 整车命令与云台由2ms通信任务统一执行，诊断任务不重复发布。 */
 #elif defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
     if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND))
@@ -722,7 +743,7 @@ void RobotTask()
     if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL))
         GimbalTask();
 #endif
-#if MC02_FEATURE_SHOOTER && !MC02_TASK_SHOOTER
+#if MC02_FEATURE_SHOOTER && !MC02_TASK_SHOOTER && !defined(MC02_PROFILE_COMMISSIONING_LOADER)
     if (RobotBuildModuleStarted(ROBOT_MODULE_SHOOTER))
         ShootTask();
 #endif
@@ -750,6 +771,12 @@ void RobotTask()
 
 }
 
+#if defined(MC02_PROFILE_COMMISSIONING_LOADER)
+void RobotCommissioningLoaderCycle(void)
+{
+    if (!InitDiagnosticIsFailed() && RobotBuildModuleStarted(ROBOT_MODULE_SHOOTER)) CommissioningLoaderTask();
+}
+#endif
 #if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
 void RobotCommissioningVehicleCycle(void)
 {

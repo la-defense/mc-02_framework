@@ -48,6 +48,8 @@ static Shoot_Config_s shoot_config = {
     },
     .friction_motor_id = {1u, 2u},
     .friction_motor_reverse_flag = {MOTOR_DIRECTION_NORMAL, MOTOR_DIRECTION_REVERSE},
+    .friction_directions_confirmed = 1u, // 本夹具的两轮方向已确认。
+    .loader_direction_confirmed = 1u, // 本主机夹具模拟方向已确认的普通发射机构。
     .loader_slot_num = 10u,
     .loader_gearbox_ratio = 36.0f,
     .loader_disk_ratio = 1.0f,
@@ -216,6 +218,14 @@ int main(int argc, char **argv)
         CHECK(ShootReleaseStartupDevices() == (uint8_t)!fake_rollback_failure);
         CHECK(fake_rollback_count == (fake_rollback_failure ? 0u : 3u)); // 两个摩擦轮加一个拨弹盘。
         CHECK(ShootReleaseStartupDevices() == 1u); // 不再次释放旧实例。
+        return 0;
+    }
+    if (argc==2 && !strcmp(argv[1],"unconfirmed-direction"))
+    {
+        shoot_config.loader_direction_confirmed=0u;
+        CHECK(!ShootInit() && shoot_fake_motor_init_count==0u);
+        shoot_config.loader_direction_confirmed=1u;shoot_config.friction_directions_confirmed=0u;
+        CHECK(!ShootInit() && shoot_fake_motor_init_count==0u);
         return 0;
     }
     if (argc == 2) // 独立进程执行启动失败场景，避免复用已经注册的资源。

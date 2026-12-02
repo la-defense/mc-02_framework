@@ -43,3 +43,8 @@ void RobotCommissioningGimbalCycle(void);
 void RobotStopCommissioningCommand(void);
 
 #endif
+
+#if defined(MC02_PROFILE_COMMISSIONING_LOADER)
+/** @brief 空仓拨弹测试的通信拍点入口，未成功初始化时不驱动。 */
+void RobotCommissioningLoaderCycle(void);
+#endif

@@ -32,6 +32,7 @@ static uint8_t queued[2];
 static uint32_t last_source,last_age;
 static uint16_t big_angle=88u;
 static Chassis_Ctrl_Cmd_s last_chassis;
+static Gimbal_Ctrl_Cmd_s last_aim;
 static int cp_storage,gp_storage,ps_storage;
 #define CP ((MessagePublisher_t*)&cp_storage)
 #define GP ((MessagePublisher_t*)&gp_storage)
@@ -80,7 +81,7 @@ MessageStatus_t MessagePublishAtBounded(MessagePublisher_t *p,const void *data,u
 {REQUIRE(irq==1u && source==received && published==tick && clock==MESSAGE_CLOCK_LOCAL);
  ++pubs;last_source=source;last_age=max_age;unsigned i=p==CP?0u:1u;
  if(i==1u && fail_second)return MESSAGE_ERR_TYPE;
- queued[i]=1u;if(i==0u)last_chassis=*(const Chassis_Ctrl_Cmd_s*)data;return MESSAGE_OK;}
+ queued[i]=1u;if(i==0u)last_chassis=*(const Chassis_Ctrl_Cmd_s*)data;else last_aim=*(const Gimbal_Ctrl_Cmd_s*)data;return MESSAGE_OK;}
 static void Cycle(uint32_t now,uint32_t pose_time)
 {
  tick=now;radio.radio_source_time_ms=now-20u;radio.radio_sequence++;
@@ -125,5 +126,11 @@ int main(void)
  Cycle(1038u,1038u);REQUIRE(pubs==0u && !queued[0] && !queued[1]); // 规划超期不续用旧目标。
  Cycle(1039u,1039u);REQUIRE(pubs==2u);RobotStopCommissioningVehicleCommand();
  REQUIRE(enables_stopped==1u && !queued[0] && !queued[1] && invalidations[0]==invalidations[1]);
+ // 实际命令入口的左右反转与更快跟随；不改变安装符号。
+ big_angle=118u;radio.input.rc.rocker_l_=660;Cycle(1040u,1040u);float yaw_start=last_aim.yaw;
+ for(unsigned n=1u;n<=100u;++n) Cycle(1040u+n*10u,1040u+n*10u);
+ REQUIRE(last_aim.yaw<yaw_start && last_chassis.wz>89.9f && last_chassis.wz<=90.01f);
+ radio.input.rc.rocker_l_=-660;Cycle(2042u,2042u);float reversed=last_aim.yaw;
+ REQUIRE(reversed<yaw_start && reversed>yaw_start-120.01f);
  puts("vehicle paired publication checks passed");return 0;
 }

@@ -515,7 +515,7 @@ DJIMotorInstance *DJIMotorInitWithFilter(const Motor_Init_Config_s *config,
                                          const DJI_Motor_Filter_Config_s *filter_config)
 {
     if (config == NULL || idx >= DJI_MOTOR_CNT ||
-        (unsigned)config->output_role > (unsigned)MOTOR_OUTPUT_LOADER ||
+        (unsigned)config->output_role > (unsigned)MOTOR_OUTPUT_LOADER_TEST ||
         config->can_init_config.identifier_type != CAN_TX_ID_STANDARD || !FilterConfigValid(filter_config) ||
         !DjiConfigValid(config))
         return NULL;
@@ -878,7 +878,7 @@ void DJIMotorGetFeedbackRoles(uint32_t now_ms, DJI_Feedback_Roles_s *output)
         const DJIMotorInstance *motor = dji_motor_instance[index]; // 逐台检查启动时登记的电机。
         if (motor == NULL) continue; // 空槽不属于任何机构。
         const unsigned role = (unsigned)motor->output_role; // 先转换再校验，避免非法位移。
-        if (role == MOTOR_OUTPUT_UNASSIGNED || role > MOTOR_OUTPUT_LOADER)
+        if (role == MOTOR_OUTPUT_UNASSIGNED || role > MOTOR_OUTPUT_LOADER_TEST)
         {
             ++result.unassigned_count; // 未分配的电机必须由调用方检查。
             continue; // 不把未知用途算作任何机构的有效反馈。
@@ -1056,11 +1056,17 @@ static void DJIMotorPrepareSingleOutput(const void *source, uint32_t now_ms,
              ((required & DJI_QUEUED_CURRENT) && !motor->current_filter_valid) ||
              ((required & DJI_QUEUED_POSITION) && !(motor->encoder_baseline_valid && motor->output_position_trusted))))
             continue; // 内部反馈间断或所需测量量失效，旧目标也必须清零。
+        if (motor->output_role == MOTOR_OUTPUT_LOADER_TEST &&
+            (!policy_active || !permits.loader_test_only || (required & DJI_QUEUED_REFERENCE)==0u))
+            continue; // 测试用途不能使用旧整车许可，也不能执行无代际的普通参考。
         if (policy_active == 0u && permits.functions != 0u)
         {
             memcpy(payload + 2u * slot, requested + 2u * slot, 2u); // 旧整车许可仍允许有效电机输出。
             continue; // 旧路径无需检查机构分类。
         }
+        if ((motor->output_role == MOTOR_OUTPUT_LOADER_TEST && !permits.loader_test_only) ||
+            ((motor->output_role == MOTOR_OUTPUT_LOADER || motor->output_role == MOTOR_OUTPUT_FRICTION) && permits.loader_test_only))
+            continue; // 测试许可只属于明确登记的拨弹测试电机。
         if (motor->output_role == MOTOR_OUTPUT_LOADER &&
             (permits.fire_allowed == 0u || (required & DJI_QUEUED_REFERENCE) == 0u))
             continue; // 拨弹还需要击发许可，且参考必须属于本次目标的安全代际。
@@ -1070,6 +1076,7 @@ static void DJIMotorPrepareSingleOutput(const void *source, uint32_t now_ms,
         case MOTOR_OUTPUT_CHASSIS: function = ROBOT_CONTROL_CHASSIS; break; // 底盘轮组。
         case MOTOR_OUTPUT_GIMBAL: function = ROBOT_CONTROL_GIMBAL; break; // 云台轴。
         case MOTOR_OUTPUT_FRICTION:
+        case MOTOR_OUTPUT_LOADER_TEST:
         case MOTOR_OUTPUT_LOADER: function = ROBOT_CONTROL_SHOOTER; break; // 发射机构；按次击发由发射模块处理。
         default: break; // 未知或未声明的机构不得输出。
         }
@@ -1126,13 +1133,14 @@ static uint8_t DJIMotorSetGenerationRef(DJIMotorInstance *motor, float ref, uint
 {
     if (motor == NULL || !isfinite(ref)) return 0u; // 没有实例或参考不是有限数时不能提交。
     if (motor->output_role != MOTOR_OUTPUT_CHASSIS && motor->output_role != MOTOR_OUTPUT_GIMBAL &&
-        motor->output_role != MOTOR_OUTPUT_LOADER) return 0u; // 未声明用途的电机不能借用此接口。
+        motor->output_role != MOTOR_OUTPUT_LOADER && motor->output_role != MOTOR_OUTPUT_LOADER_TEST) return 0u; // 未声明用途的电机不能借用此接口。
 #if defined(ONE_BOARD)
     uint32_t required_function = 0u; // 按电机用途选择所需的功能许可。
     switch (motor->output_role)
     {
     case MOTOR_OUTPUT_CHASSIS: required_function = ROBOT_CONTROL_CHASSIS; break; // 轮组需要底盘许可。
     case MOTOR_OUTPUT_GIMBAL: required_function = ROBOT_CONTROL_GIMBAL; break; // 云台轴需要云台许可。
+    case MOTOR_OUTPUT_LOADER_TEST:
     case MOTOR_OUTPUT_LOADER: required_function = ROBOT_CONTROL_SHOOTER; break; // 拨弹需要发射机构许可。
     default: return 0u; // 其他电机不接受此接口。
     }
@@ -1144,6 +1152,7 @@ static uint8_t DJIMotorSetGenerationRef(DJIMotorInstance *motor, float ref, uint
         (source_sequence == 0u || chassis_source_check != NULL) &&
         RobotSafetyGetOutputPermitsForGeneration(now_ms, generation, &permits, &policy_active) &&
         (permits.functions & required_function) &&
+        (motor->output_role != MOTOR_OUTPUT_LOADER_TEST || (policy_active && permits.loader_test_only)) &&
         (motor->output_role != MOTOR_OUTPUT_LOADER || !policy_active || permits.fire_allowed)); // 拨弹还需要击发许可。
     if (allowed)
     {
@@ -1348,7 +1357,7 @@ void DJIMotorControl()
         if (current_internal_active) required |= DJI_QUEUED_CURRENT; // 内部电流环同样检查结果。
         if (motor_setting->outer_loop_type == ANGLE_LOOP && (motor_setting->close_loop_type & ANGLE_LOOP) != 0u &&
             motor_setting->angle_feedback_source == MOTOR_FEED) required |= DJI_QUEUED_POSITION; // 位置环使用编码器时需要多圈参考。
-        if (motor->output_role == MOTOR_OUTPUT_LOADER && reference_generation_valid &&
+        if ((motor->output_role == MOTOR_OUTPUT_LOADER || motor->output_role == MOTOR_OUTPUT_LOADER_TEST) && reference_generation_valid &&
             reference_generation == cycle_safety.control_generation)
             required |= DJI_QUEUED_REFERENCE; // 保留已有的参考代际检查条件。
         uint32_t remaining_ms = UINT32_MAX; // 没有读取任何限时信号时保留此值。

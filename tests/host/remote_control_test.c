@@ -280,6 +280,18 @@ int main(int argc, char **argv)
     const RC_ctrl_t *rc = RemoteControlInit(PLATFORM_UART_5);
     CHECK(rc != NULL && dma_buffer != NULL);
     CHECK(!RemoteControlIsOnline());
+#if defined(MC02_PROFILE_COMMISSIONING_LOADER)
+    if (argc>1 && !strcmp(argv[1],"loader-stop-channel"))
+    {
+        uint8_t frame[18];uint16_t ch[5]={1024,1024,1024,1024,1684};
+        now=10u;encode(frame,ch,RC_SW_DOWN,RC_SW_DOWN);receive(frame,18);
+        CHECK(!EstopIsLatched()); // 正拨轮不能在专用版触发旧的拨轮急停。
+        ch[4]=364;now=20u;encode(frame,ch,RC_SW_DOWN,RC_SW_DOWN);receive(frame,18);CHECK(!EstopIsLatched());
+        now=30u;encode(frame,ch,RC_SW_DOWN,RC_SW_UP);receive(frame,18);
+        CHECK(EstopIsLatched()); // 不运行命令任务，接收端也能立即禁止输出。
+        return 0;
+    }
+#endif
     if (argc > 1 && !strcmp(argv[1], "estop-single-frame")) {
         uint8_t frame[18];
         uint16_t channels[5] = {1024u, 1024u, 1024u, 1024u, 1024u}; // 双杆和拨轮起初都在中位。

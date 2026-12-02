@@ -47,6 +47,7 @@ typedef struct {
     float mini_yaw_center_deg;
     float mini_yaw_min_deg; ///< 相对机械中位的小yaw软件下限，单位度。
     float mini_yaw_max_deg; ///< 相对机械中位的小yaw软件上限，单位度。
+    uint8_t mini_yaw_smc_enabled; // 小yaw可选滑模控制。
     float big_follow_max_dps, big_follow_start_deg, big_follow_stop_deg;
 } Gimbal_Config_s;
 
@@ -55,6 +56,8 @@ typedef struct {
     Motor_Init_Config_s friction_motor_config, loader_motor_config;
     uint8_t friction_motor_id[4];
     int friction_motor_reverse_flag[4];
+    uint8_t friction_directions_confirmed; // 摩擦轮旋转方向需另行空仓确认。
+    uint8_t loader_direction_confirmed;
     uint8_t loader_slot_num;
     float loader_gearbox_ratio, loader_disk_ratio;
     float friction_default_speed_rad_s, loader_reverse_speed_rad_s;

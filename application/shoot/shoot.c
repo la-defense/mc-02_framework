@@ -47,7 +47,7 @@ uint8_t ShootInit(void)
         return 0u;
 
     shoot_config = ShootConfigFeed();
-    if (shoot_config == NULL)
+    if (shoot_config == NULL || shoot_config->loader_direction_confirmed != 1u || shoot_config->friction_directions_confirmed != 1u)
         return 0u;
 
     friction_count = ShootFrictionWheelCount(shoot_config->shoot_type);

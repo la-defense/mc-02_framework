@@ -2191,7 +2191,7 @@ add_test(NAME production_command_task_v2_independent_topics COMMAND robot_cmd_v2
 set_tests_properties(production_command_task_v2_independent_topics PROPERTIES TIMEOUT 10)
 # 直接编译生产云台任务；仅将 INS、消息中心和电机操作接到固定的主机替身。
 add_executable(gimbal_mode_test gimbal_mode_test.c ../../application/gimbal/gimbal.c
-  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_follow.c ../../modules/algorithm/controller.c)
+  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_follow.c ../../application/gimbal/gimbal_smc.c ../../modules/algorithm/controller.c)
 target_include_directories(gimbal_mode_test BEFORE PRIVATE gimbal_mode_fakes)
 target_include_directories(gimbal_mode_test PRIVATE . ../../application ../../application/gimbal
   ../../application/topics ../../modules/imu ../../modules/master_machine ../../modules/motor
@@ -2202,7 +2202,7 @@ target_compile_options(gimbal_mode_test PRIVATE -Wall -Wextra -Werror -fno-fast-
 target_link_libraries(gimbal_mode_test PRIVATE m)
 add_test(NAME production_gimbal_mode_state_transitions COMMAND gimbal_mode_test)
 add_executable(gimbal_single_mode_test gimbal_mode_test.c ../../application/gimbal/gimbal.c
-  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_follow.c ../../modules/algorithm/controller.c)
+  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_follow.c ../../application/gimbal/gimbal_smc.c ../../modules/algorithm/controller.c)
 target_include_directories(gimbal_single_mode_test BEFORE PRIVATE gimbal_mode_fakes)
 target_include_directories(gimbal_single_mode_test PRIVATE . ../../application ../../application/gimbal
   ../../application/topics ../../modules/imu ../../modules/master_machine ../../modules/motor
@@ -2214,7 +2214,7 @@ target_link_libraries(gimbal_single_mode_test PRIVATE m)
 add_test(NAME production_gimbal_single_generation COMMAND gimbal_single_mode_test)
 # 三轴构型：登记小 yaw、按配置限位钳位 pitch；不连接电机。
 add_executable(gimbal_three_axis_test gimbal_three_axis_test.c ../../application/gimbal/gimbal.c
-  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_follow.c ../../modules/algorithm/controller.c)
+  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_follow.c ../../application/gimbal/gimbal_smc.c ../../modules/algorithm/controller.c)
 target_include_directories(gimbal_three_axis_test BEFORE PRIVATE gimbal_mode_fakes)
 target_include_directories(gimbal_three_axis_test PRIVATE . ../../application ../../application/gimbal
   ../../application/topics ../../modules/imu ../../modules/master_machine ../../modules/motor
@@ -2225,7 +2225,7 @@ target_compile_options(gimbal_three_axis_test PRIVATE -Wall -Wextra -Werror -fno
 target_link_libraries(gimbal_three_axis_test PRIVATE m)
 # pitch 外部 IMU 闭环：目标钳位、输出方向、限幅与失效停止。
 add_executable(gimbal_pitch_test gimbal_pitch_test.c
-  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_follow.c ../../modules/algorithm/controller.c)
+  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_follow.c ../../application/gimbal/gimbal_smc.c ../../modules/algorithm/controller.c)
 target_include_directories(gimbal_pitch_test PRIVATE . ../../application/gimbal ../../modules/algorithm)
 target_compile_options(gimbal_pitch_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(gimbal_pitch_test PRIVATE m)
@@ -3336,3 +3336,36 @@ add_test(NAME production_commissioning_vehicle_motor_cycle COMMAND commissioning
 foreach(scenario IN ITEMS finish-error budget-error skip-release pre-work-deadline pre-work-budget pre-work-clock)
     add_test(NAME production_commissioning_vehicle_motor_${scenario} COMMAND commissioning_vehicle_cycle_test comm ${scenario})
 endforeach()
+
+add_test(NAME production_gimbal_three_axis_smc_selection COMMAND gimbal_three_axis_test smc)
+
+add_executable(gimbal_smc_test gimbal_smc_test.c ../../application/gimbal/gimbal_smc.c)
+target_include_directories(gimbal_smc_test PRIVATE . ../../application/gimbal)
+target_compile_options(gimbal_smc_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+target_link_libraries(gimbal_smc_test PRIVATE m)
+add_test(NAME production_gimbal_smc_continuity COMMAND gimbal_smc_test)
+
+add_test(NAME production_dji_loader_test_role COMMAND motor_single_safety_test single-loader-test-role)
+add_test(NAME production_dji_loader_test_denied COMMAND motor_single_safety_test single-loader-test-denied)
+get_target_property(loader_remote_sources remote_control_test SOURCES)
+get_target_property(loader_remote_includes remote_control_test INCLUDE_DIRECTORIES)
+get_target_property(loader_remote_definitions remote_control_test COMPILE_DEFINITIONS)
+add_executable(loader_remote_test ${loader_remote_sources})
+target_include_directories(loader_remote_test PRIVATE ${loader_remote_includes})
+target_compile_definitions(loader_remote_test PRIVATE ${loader_remote_definitions} MC02_PROFILE_COMMISSIONING_LOADER=1)
+target_link_libraries(loader_remote_test PRIVATE m)
+add_test(NAME production_loader_remote_stop_channel COMMAND loader_remote_test loader-stop-channel)
+
+add_executable(commissioning_loader_test commissioning_loader_test.c ../../application/cmd/commissioning_loader.c)
+target_include_directories(commissioning_loader_test PRIVATE ${vehicle_command_includes})
+target_compile_definitions(commissioning_loader_test PRIVATE ONE_BOARD=1 MC02_CONFIG_GENERATED=1 MC02_PROFILE_COMMISSIONING_LOADER=1)
+target_compile_options(commissioning_loader_test PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(commissioning_loader_test PRIVATE m)
+add_test(NAME production_commissioning_loader_manual_safety COMMAND commissioning_loader_test)
+
+# 后追加目标也必须执行与生产入口相同的格式诊断。
+foreach(target IN ITEMS gimbal_smc_test loader_remote_test commissioning_loader_test)
+    mc02_apply_format_diagnostics(${target})
+endforeach()
+
+add_test(NAME production_shooter_direction_unconfirmed COMMAND shoot_freshness_test unconfirmed-direction)

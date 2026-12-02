@@ -36,8 +36,8 @@ typedef struct
     uint32_t present_roles; // 存在至少一台已注册电机的机构位，位号取 MotorOutputRole_t。
     uint32_t valid_roles; // 该机构所有已注册 DJI 电机的速度和电流反馈均有效时置位。
     uint32_t observed_at_ms; // 读取时的本机毫秒，用于避免长期沿用本次结果。
-    uint32_t oldest_source_ms[MOTOR_OUTPUT_LOADER + 1u]; // 各有效机构中最早的 DJI 采样时刻，按机构枚举索引。
-    uint8_t motor_count[MOTOR_OUTPUT_LOADER + 1u]; // 各机构已注册的 DJI 数量，供调用方与车型预期比较。
+    uint32_t oldest_source_ms[MOTOR_OUTPUT_LOADER_TEST + 1u]; // 各有效机构中最早的 DJI 采样时刻，按机构枚举索引。
+    uint8_t motor_count[MOTOR_OUTPUT_LOADER_TEST + 1u]; // 各机构已注册的 DJI 数量，供调用方与车型预期比较。
     uint8_t unassigned_count; // 未声明机构的已注册电机数量，不归入任何有效机构。
 } DJI_Feedback_Roles_s;
 

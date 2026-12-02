@@ -6,7 +6,7 @@
 
 #include "message_center.h"
 #include "../robot_def.h"
-#if !defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
+#if !defined(MC02_PROFILE_COMMISSIONING_CHASSIS) && !defined(MC02_PROFILE_COMMISSIONING_LOADER)
 #include "vision_protocol_v2.h"
 #include "vision_imu_sample.h"
 #endif
@@ -41,7 +41,7 @@ static const MessageTopicDescriptor_t robot_topics[] = {
                    ROBOT_TOPIC_ENDPOINT_COMMAND),
 #endif
 // 整车沿用底盘配置宏，但同时需要云台命令和反馈。
-#if !defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+#if (!defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || defined(MC02_PROFILE_COMMISSIONING_VEHICLE)) && !defined(MC02_PROFILE_COMMISSIONING_LOADER)
     SNAPSHOT_TOPIC(ROBOT_TOPIC_GIMBAL_COMMAND, Gimbal_Ctrl_Cmd_s, 50u,
                    MESSAGE_CLOCK_LOCAL, ROBOT_TOPIC_ENDPOINT_COMMAND,
                    ROBOT_TOPIC_ENDPOINT_GIMBAL),
@@ -49,7 +49,7 @@ static const MessageTopicDescriptor_t robot_topics[] = {
                    MESSAGE_CLOCK_LOCAL, ROBOT_TOPIC_ENDPOINT_GIMBAL,
                    ROBOT_TOPIC_ENDPOINT_COMMAND),
 #endif
-#if !defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
+#if !defined(MC02_PROFILE_COMMISSIONING_CHASSIS) && !defined(MC02_PROFILE_COMMISSIONING_LOADER)
     SNAPSHOT_TOPIC(ROBOT_TOPIC_SHOOT_COMMAND, Shoot_Ctrl_Cmd_s, 50u,
                    MESSAGE_CLOCK_LOCAL, ROBOT_TOPIC_ENDPOINT_COMMAND,
                    ROBOT_TOPIC_ENDPOINT_SHOOT),

@@ -449,6 +449,38 @@ static int single_motion_reference_generation(void)
     return EXIT_SUCCESS;
 }
 
+static int single_loader_test_role(uint8_t ordinary)
+{
+    now_us=1000u;RobotSafetyInit();RobotSafetySetRcOnline(1u);RobotSafetySetImuValid(1u);
+    RobotSafetySetCalibValid(1u);RobotSafetySetTaskHealthy(1u);
+    const RobotControlPolicy_t policy={ordinary?ROBOT_CONTROL_ALL:ROBOT_CONTROL_SHOOTER,1u,0u,ordinary?0u:2u};
+    TEST_CHECK(RobotSafetyConfigureControl(&policy));RobotSafetyRequestEnable();RobotSafetyUpdate();
+    now_us=2000u;
+    RobotSafetyControlInputs_t input={.mode=ROBOT_CONTROL_MANUAL,.manual={2u,100u,1u},
+        .feedback_valid_functions=ROBOT_CONTROL_ALL,.manual_fire_requested=1u};
+    for(unsigned i=0u;i<3u;++i)input.feedback[i]=(RobotControlLease_t){2u,100u,1u};
+    TEST_CHECK(RobotSafetyPublishControlInputs(&input));RobotSafetyUpdate();
+    RobotSafetySnapshot_t safety;TEST_CHECK(RobotSafetyGetSnapshot(&safety));
+    const MotorOutputRole_t roles[3]={MOTOR_OUTPUT_FRICTION,MOTOR_OUTPUT_LOADER,MOTOR_OUTPUT_LOADER_TEST};
+    DJIMotorInstance *test_motor=NULL;
+    for(unsigned i=0u;i<3u;++i)
+    {
+        Motor_Init_Config_s config=motor_config((uint8_t)i+1u);config.output_role=roles[i];
+        DJIMotorInstance *m=DJIMotorInit(&config);TEST_CHECK(m!=NULL);
+        if(i==2u)test_motor=m;
+        receive(m,2000u,2u,0,0);DJIMotorEnable(m);
+        if(i==0u)DJIMotorSetRef(m,10.0f);
+        else TEST_CHECK(DJIMotorSetRefForGeneration(m,10.0f,safety.control_generation)==(i==2u?!ordinary:ordinary));
+    }
+    control_at(3000u);control_at(4000u);
+    if(!ordinary) {TEST_CHECK(!sent[0] && !sent[1] && !sent[2] && !sent[3]);TEST_CHECK(sent[4] || sent[5]);}
+    else TEST_CHECK(!sent[4] && !sent[5]); // 正常击发许可不能授权测试用途。
+    if(!ordinary) {DJIMotorSetRef(test_motor,20.0f);control_at(5000u);TEST_CHECK(!sent[4] && !sent[5]);}
+    now_us=5000u;RobotSafetyRequestDisable();control_at(6000u);
+    TEST_CHECK(!sent[4] && !sent[5]);
+    return 0;
+}
+
 static int single_loader_fire_permit(void)
 {
     now_us = 1000u; RobotSafetyInit(); // 从初始安全状态建立测试条件。
@@ -1916,6 +1948,8 @@ int main(int argc, char **argv)
         return single_chassis_feedback_dispatch_age();
     if (strcmp(argv[1], "single-chassis-gap-revokes-group") == 0)
         return single_chassis_gap_revokes_group();
+    if (strcmp(argv[1], "single-loader-test-role") == 0) return single_loader_test_role(0u);
+    if (strcmp(argv[1], "single-loader-test-denied") == 0) return single_loader_test_role(1u);
     if (strcmp(argv[1], "single-loader-fire-permit") == 0)
         return single_loader_fire_permit();
     if (strcmp(argv[1], "single-queued-feedback-expiry") == 0)

@@ -26,12 +26,13 @@ RobotControlResult_t RobotControlEvaluate(const RobotControlPolicy_t *policy,
     if (policy == NULL || facts == NULL || output == NULL)
         return ROBOT_CONTROL_BAD_ARGUMENT;
     // 配置必须完整且只包含已实现功能；纯观察配置允许功能位为0。
-    if (policy->configured != 1u || policy->formal_autonomous > 1u || policy->commissioning > 1u ||
+    if (policy->configured != 1u || policy->formal_autonomous > 1u || policy->commissioning > 2u ||
         (policy->enabled_functions & ~ROBOT_CONTROL_ALL) != 0u)
         return ROBOT_CONTROL_BAD_CONFIG;
     // 调试固件不能同时声明自主资格或发射功能，避免配置歧义取得额外许可。
-    if (policy->commissioning && (policy->formal_autonomous ||
-        (policy->enabled_functions & ROBOT_CONTROL_SHOOTER) != 0u))
+    if ((policy->commissioning && policy->formal_autonomous) ||
+        (policy->commissioning == 1u && (policy->enabled_functions & ROBOT_CONTROL_SHOOTER) != 0u) ||
+        (policy->commissioning == 2u && policy->enabled_functions != ROBOT_CONTROL_SHOOTER))
         return ROBOT_CONTROL_BAD_CONFIG;
     // 在枚举选择和位操作前验证事实，四种来源期限各自检查。
     if ((unsigned)facts->mode > ROBOT_CONTROL_AUTONOMOUS ||
@@ -91,6 +92,7 @@ RobotControlResult_t RobotControlEvaluate(const RobotControlPolicy_t *policy,
             (ROBOT_CONTROL_GIMBAL | ROBOT_CONTROL_SHOOTER) && facts->manual_fire_requested)
             candidate.fire_source = ROBOT_CONTROL_SOURCE_MANUAL;
     }
+    candidate.loader_test_only = policy->commissioning == 2u; // 测试用途与真实击发分开。
     candidate.fire_allowed = candidate.fire_source != ROBOT_CONTROL_SOURCE_NONE; // 无来源时不得执行击发。
     *output = candidate; // 完整交付本轮功能与来源，消除旧输出残留。
     return ROBOT_CONTROL_OK;

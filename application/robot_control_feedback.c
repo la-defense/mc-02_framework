@@ -11,7 +11,7 @@ static unsigned FunctionIndex(MotorOutputRole_t role)
 {
     if (role == MOTOR_OUTPUT_CHASSIS) return 0u;
     if (role == MOTOR_OUTPUT_GIMBAL) return 1u;
-    if (role == MOTOR_OUTPUT_FRICTION || role == MOTOR_OUTPUT_LOADER) return 2u;
+    if (role == MOTOR_OUTPUT_FRICTION || role == MOTOR_OUTPUT_LOADER || role == MOTOR_OUTPUT_LOADER_TEST) return 2u;
     return 3u;
 }
 

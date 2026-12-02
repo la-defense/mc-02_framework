@@ -431,6 +431,9 @@ const Robot_Config_s *SentinelConfigInit(void)
             .mini_yaw_max_deg = 80.0f, // 距约+90度机械端点留10度余量。
             .mini_yaw_sign = 1, // 实测：左转编码器增大。
             .big_yaw_sign = 1, // 实测：左转编码器增大。
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+            .mini_yaw_smc_enabled = 1u, // MC02-0162用户要求更换小yaw控制，保留单独云台PID作比较。
+#endif
             .big_follow_max_dps = 120.0f, // 匹配人工yaw命令，避免持续转动时小yaw逐渐顶到限位。
             .big_follow_start_deg = 15.0f,
             .big_follow_stop_deg = 10.0f,
@@ -452,11 +455,11 @@ const Robot_Config_s *SentinelConfigInit(void)
                     .speed_PID = {
                         .DtMin_s = MOTOR_PID_DT_MIN_S,
                         .DtMax_s = MOTOR_PID_DT_MAX_S,
-                        .Kp = 15.0f * RAD_2_DEGREE * 19.0f,
-                        .Ki = 1.0f * RAD_2_DEGREE * 19.0f,
+                        .Kp = 15.0f * RAD_2_DEGREE,
+                        .Ki = 1.0f * RAD_2_DEGREE,
                         .Kd = 0.0,
                         .Improve = PID_Integral_Limit,
-                        .IntegralLimit = 10000.0f * DEGREE_2_RAD / 19.0f,
+                        .IntegralLimit = 2000.0f, // 电流原始积分输出上限，后续空仓调速再确认。
                         .MaxOut = 15000,
                     },
                     .current_PID = {
@@ -477,13 +480,13 @@ const Robot_Config_s *SentinelConfigInit(void)
                     .close_loop_type = SPEED_LOOP | CURRENT_LOOP,
                     .motor_reverse_flag = MOTOR_DIRECTION_NORMAL,
                 },
-                .output_axis = {19.0f, MOTOR_AXIS_DIRECTION_NORMAL},
+                .output_axis = {1.0f, MOTOR_AXIS_DIRECTION_NORMAL},
                 .motor_type = M3508
             },
 
             .loader_motor_config = {
                 .can_init_config = {
-                    .can_bus = PLATFORM_CAN_BUS_1,
+                    .can_bus = PLATFORM_CAN_BUS_2,
                     .tx_id = 7,
                 },
                 .controller_param_init_config = {
@@ -494,16 +497,16 @@ const Robot_Config_s *SentinelConfigInit(void)
                         .Kp = 5.0f,
                         .Ki = 1.0f,
                         .Kd = 0.0,
-                        .MaxOut = 200.0f * DEGREE_2_RAD / 36.0f,
+                        .MaxOut = 200.0f * DEGREE_2_RAD / 19.0f,
                     },
                     .speed_PID = {
                         .DtMin_s = MOTOR_PID_DT_MIN_S,
                         .DtMax_s = MOTOR_PID_DT_MAX_S,
-                        .Kp = 5.0f * RAD_2_DEGREE * 36.0f,
-                        .Ki = 1.0f * RAD_2_DEGREE * 36.0f,
+                        .Kp = 5.0f * RAD_2_DEGREE * 19.0f,
+                        .Ki = 1.0f * RAD_2_DEGREE * 19.0f,
                         .Kd = 0.0,
                         .Improve = PID_Integral_Limit,
-                        .IntegralLimit = 8000.0f * DEGREE_2_RAD / 36.0f,
+                        .IntegralLimit = 8000.0f * DEGREE_2_RAD / 19.0f,
                         .MaxOut = 10000,
                     },
                     .current_PID = {
@@ -524,14 +527,16 @@ const Robot_Config_s *SentinelConfigInit(void)
                     .close_loop_type = CURRENT_LOOP | SPEED_LOOP,
                     .motor_reverse_flag = MOTOR_DIRECTION_NORMAL,
                 },
-                .output_axis = {36.0f, MOTOR_AXIS_DIRECTION_NORMAL},
-                .motor_type = M2006
+                .output_axis = {19.0f, MOTOR_AXIS_DIRECTION_REVERSE}, // 2026-12-02空仓实测：第二段B侧为协议负转，用户确认为送料方向。
+                .motor_type = M3508
             },
-            .loader_slot_num = 7,           // 拨弹盘槽位数(每转一圈发射弹丸数), 待实测确认
-            .loader_gearbox_ratio = 36.0f,  // M2006 自带减速箱(转子->输出轴), 用户确认 36
+            .friction_directions_confirmed = 0u, // 直驱1:1已确认，旋转方向待另行测试。
+            .loader_direction_confirmed = 1u, // 2026-12-02已确认负转送料；摩擦轮方向仍未确认，普通发射继续禁止。
+            .loader_slot_num = 8,           // 拨弹盘槽位数(每转一圈发射弹丸数), 待实测确认
+            .loader_gearbox_ratio = 19.0f,  // M3508减速箱，用户确认1:19
             .loader_disk_ratio = 1.0f,      // 输出轴 -> 拨弹盘减速比(哨兵=1)
-            .friction_default_speed_rad_s = 30000.0f * DEGREE_2_RAD / 19.0f,
-            .loader_reverse_speed_rad_s = 500.0f * DEGREE_2_RAD / 36.0f,
+            .friction_default_speed_rad_s = 30000.0f * DEGREE_2_RAD, // 直接转子rad/s；候选约5000rpm，本轮不启动。
+            .loader_reverse_speed_rad_s = 500.0f * DEGREE_2_RAD / 19.0f,
         }
     };
         sentinel_config = template; // 先复制静态初值，再用实测模块覆盖几何、限值和映射。

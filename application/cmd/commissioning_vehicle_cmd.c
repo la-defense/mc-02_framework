@@ -58,9 +58,9 @@ uint8_t CommissioningVehicleCmdInit(const RobotManualInputConfig_s *input)
         .big_center_deg = configuration->gimbal_offset.yaw_offset,
         .big_sign = configuration->big_yaw_sign,
         .linear_accel_m_s2 = input->commissioning_linear_accel_m_s2,
-        .angular_accel_rad_s2 = input->commissioning_angular_accel_rad_s2,
-        .follow_kp = 2.0f, // 每秒追赶两倍相对角差。
-        .follow_max_dps = 60.0f, // 保留已测底盘上限内的跟随转速。
+        .angular_accel_rad_s2 = 3.0f, // 跟随起停提高至3rad/s²；最终轮速仍受90W与转速上限约束。
+        .follow_kp = 5.0f, // 加快小偏角时的底盘跟随。
+        .follow_max_dps = 90.0f, // 使用现有底盘90度每秒上限。
         .follow_deadband_deg = 3.0f, // 大于整数角反馈的跳动，正前方附近不来回追。
         .yaw_slow_deg = 40.0f, // 偏角变大时逐渐减小继续向外瞄准的速度。
         .yaw_stop_deg = 70.0f, // 底盘未跟上时暂停继续向外积累世界目标。
@@ -175,7 +175,7 @@ void CommissioningVehicleCmdTask(void)
     VehicleManualOutput_s target;
     const VehicleManualInput_s input = {
         .vx_m_s = intent.axis[STD_CMD_VX], .vy_m_s = intent.axis[STD_CMD_VY],
-        .yaw_stick = remote.input.rc.rocker_l_, .pitch_stick = remote.input.rc.rocker_l1,
+        .yaw_stick = -remote.input.rc.rocker_l_, .pitch_stick = remote.input.rc.rocker_l1,
         .yaw_deg = gimbal->yaw_sign * ins.yaw_total_rad * VEHICLE_RAD_TO_DEG,
         .pitch_deg = gimbal->pitch_sign * ins.pitch_rad * VEHICLE_RAD_TO_DEG,
         .big_raw_deg = (float)feedback.yaw_motor_single_round_angle,

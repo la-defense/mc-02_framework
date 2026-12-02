@@ -35,6 +35,8 @@ typedef struct {
     Motor_Init_Config_s friction_motor_config, loader_motor_config;
     uint8_t friction_motor_id[4];
     Motor_Reverse_Flag_e friction_motor_reverse_flag[4];
+    uint8_t friction_directions_confirmed; // 摩擦轮旋转方向需另行空仓确认。
+    uint8_t loader_direction_confirmed; // 送料方向已空仓确认。
     uint8_t loader_slot_num;
     float loader_gearbox_ratio, loader_disk_ratio;
     float friction_default_speed_rad_s, loader_reverse_speed_rad_s;

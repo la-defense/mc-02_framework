@@ -24,7 +24,9 @@ uint8_t RobotCollectCanDemands(const Robot_Config_s *config, RobotCanFilterDeman
     demands[count++] = (RobotCanFilterDemand_t){ROBOT_MODULE_GIMBAL, config->gimbal_param.pitch_motor_config.can_init_config.can_bus, 1u, 0u}; // pitch 电机。
 #endif
 #if MC02_FEATURE_SHOOTER
+#if !defined(MC02_PROFILE_COMMISSIONING_LOADER)
     demands[count++] = (RobotCanFilterDemand_t){ROBOT_MODULE_SHOOTER, config->shoot_param.friction_motor_config.can_init_config.can_bus, ShootFrictionWheelCount(config->shoot_param.shoot_type), 0u}; // 每个摩擦轮占一个端点。
+#endif
     demands[count++] = (RobotCanFilterDemand_t){ROBOT_MODULE_SHOOTER, config->shoot_param.loader_motor_config.can_init_config.can_bus, 1u, 0u}; // 拨弹电机。
 #endif
     return count; // 返回实际需求项数。

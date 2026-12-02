@@ -86,6 +86,16 @@ uint8_t RobotCanMotorPlanBuild(const Robot_Config_s *config, const RobotModulePl
     return 1u;
 }
 
+uint8_t RobotCanMotorPlanBuildLoaderTest(const Robot_Config_s *config, RobotCanMotorPlan_t *out)
+{
+    if (config == NULL || out == NULL) return 0u;
+    RobotCanMotorPlan_t candidate={0};
+    if (!AddMotor(&candidate,&config->shoot_param.loader_motor_config,MOTOR_OUTPUT_LOADER_TEST,
+            config->shoot_param.loader_motor_config.can_init_config.tx_id)) return 0u;
+    *out=candidate;
+    return 1u; // 只有拨弹电机，摩擦轮不属于空仓方向验证。
+}
+
 uint8_t RobotCanMotorRecoveryMapWithMask(const RobotCanMotorPlan_t *plan, const DJI_RecoveryFeedback_s *feedback,
                                          uint32_t now_ms, CanRecoveryInput_t *input, uint32_t *registered_mask)
 {
@@ -98,7 +108,7 @@ uint8_t RobotCanMotorRecoveryMapWithMask(const RobotCanMotorPlan_t *plan, const 
     for (uint8_t i = 0u; i < plan->count; ++i)
     {
         const RobotCanMotorRequirement_t *expected = &plan->motors[i]; // 当前车型要求。
-        if (expected->role < MOTOR_OUTPUT_CHASSIS || expected->role > MOTOR_OUTPUT_LOADER)
+        if (expected->role < MOTOR_OUTPUT_CHASSIS || expected->role > MOTOR_OUTPUT_LOADER_TEST)
             return 0u; // 非法用途不能作为位图下标。
         core_roles |= UINT32_C(1) << (unsigned)expected->role; // 后续检查该机构是否还有未声明的电机。
         uint8_t matches = 0u; // 设备身份必须恰好匹配一次。
@@ -121,7 +131,7 @@ uint8_t RobotCanMotorRecoveryMapWithMask(const RobotCanMotorPlan_t *plan, const 
     for (uint8_t j = 0u; j < feedback->count; ++j)
     {
         const unsigned role = (unsigned)feedback->motors[j].role; // 读取每个实际登记设备的用途。
-        if (role < (unsigned)MOTOR_OUTPUT_CHASSIS || role > (unsigned)MOTOR_OUTPUT_LOADER)
+        if (role < (unsigned)MOTOR_OUTPUT_CHASSIS || role > (unsigned)MOTOR_OUTPUT_LOADER_TEST)
             return 0u; // 未声明用途时不能证明它不属于核心机构。
         if ((core_roles & (UINT32_C(1) << role)) != 0u &&
             (used & (UINT32_C(1) << j)) == 0u) return 0u; // 同一核心机构存在未声明电机时不能声称核对完整。

@@ -3,6 +3,7 @@
 * @note 三轴构型要求配置的 pitch 上下限可用；两轴构型的限位迁移留到后续切片。
 */
 #include "gimbal.h"
+#include "gimbal_smc.h"
 #include "robot_def.h"
 #include "config.h"
 #include "dji_motor.h"
@@ -135,12 +136,21 @@ static GimbalFollowState_t gimbal_follow_state;
 static float big_yaw_target_deg;
 static uint8_t big_yaw_target_valid;
 static uint32_t big_yaw_last_ms;
+static GimbalSmcState_t mini_smc_state;
+// 只用于已选择滑模的小yaw；输出为GM6020原始驱动值，drive_gain不是实测惯量。
+static const GimbalSmcConfig_t mini_smc_config = {
+    .lambda=10.0f, .reach_gain=10.0f, .switch_accel=4.0f, .boundary_rate=0.25f,
+    .drive_gain=100.0f, .angle_deadband_rad=0.25f*DEGREE_2_RAD,
+    .target_rate_max=3.0f, .target_accel_max=30.0f, .rate_filter_s=0.008f,
+    .output_slew_raw_s=100000.0f, .output_max=6000.0f, .max_dt_ms=20u};
+
 
 /* 停止并清零当前构型的全部电机。 */
 static void StopAllAxes(void)
 {
     StopAxis(yaw_motor);
     StopAxis(mini_yaw_motor);
+    GimbalSmcReset(&mini_smc_state);
     StopAxis(pitch_motor);
     StopPitch();
     gimbal_follow_state.active = 0u;
@@ -207,6 +217,16 @@ static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, 
     // 单圈相对角只用于计算误差，最终参考加到连续编码器位置，跨360度时不跳圈。
     *mini_ref_rad = mini_feedback.position.value + gimbal_config->mini_yaw_sign *
         (small_cmd - small_rel) * DEGREE_2_RAD;
+    if (gimbal_config->mini_yaw_smc_enabled)
+    {
+        if (!mini_feedback.speed.valid || mini_feedback.speed.unit != MOTOR_UNIT_RAD_S ||
+            mini_feedback.speed.reference != MOTOR_REFERENCE_OUTPUT_AXIS ||
+            (uint32_t)(now_ms-mini_feedback.speed.source_time_ms) > DJI_FEEDBACK_MAX_AGE_MS)
+            return 0u; // 滑模的角度和速度必须同一输出轴且均新鲜。
+        if (!GimbalSmcUpdate(&mini_smc_state,&mini_smc_config,*mini_ref_rad,
+                mini_feedback.position.value,mini_feedback.speed.value,now_ms,mini_ref_rad))
+            return 0u; // 非法反馈或间隔会使上层立即停止整组轴。
+    }
     return 1u;
 }
 
@@ -328,7 +348,7 @@ uint8_t GimbalInit(void)
     if (!RobotTopicsInit())
         return 0u;
     gimbal_config = GimbalConfigFeed();
-    if (gimbal_config == NULL)
+    if (gimbal_config == NULL || gimbal_config->mini_yaw_smc_enabled > 1u)
         return 0u;
     const uint8_t three_axes = (uint8_t)(gimbal_config->gimbal_type == MINI_GIMBAL); // 大 yaw、小 yaw、pitch。
     if (gimbal_config->gimbal_type != SINGLE_GIMBAL && !three_axes)
@@ -341,6 +361,12 @@ uint8_t GimbalInit(void)
     Motor_Init_Config_s pitch_config = gimbal_config->pitch_motor_config;
     yaw_config.output_role = MOTOR_OUTPUT_GIMBAL; // 大 yaw 使用云台功能许可。
     mini_config.output_role = MOTOR_OUTPUT_GIMBAL; // 小 yaw 同样使用云台许可。
+    if (gimbal_config->mini_yaw_smc_enabled)
+    {
+        mini_config.controller_setting_init_config.outer_loop_type = OPEN_LOOP;
+        mini_config.controller_setting_init_config.close_loop_type = OPEN_LOOP;
+        // 应用层已按角度／速度计算滑模输出，驱动不得再套一遍PID。
+    }
     pitch_config.output_role = MOTOR_OUTPUT_GIMBAL; // pitch 同样使用云台许可。
     yaw_config.controller_param_init_config.other_angle_feedback =
         (Motor_Signal_Source_s){ReadGimbalSignal, &yaw_position_context,

@@ -8,6 +8,7 @@ typedef enum {
     MOTOR_OUTPUT_CHASSIS, /**< 底盘轮组。 */
     MOTOR_OUTPUT_GIMBAL, /**< 云台轴。 */
     MOTOR_OUTPUT_FRICTION, /**< 发射机构摩擦轮。 */
-    MOTOR_OUTPUT_LOADER /**< 拨弹机构；击发级许可仍待接入。 */
+    MOTOR_OUTPUT_LOADER, /**< 正常拨弹机构，需要击发许可。 */
+    MOTOR_OUTPUT_LOADER_TEST /**< 空仓方向测试，仅专用策略可输出，不能代替击发。 */
 } MotorOutputRole_t;
 #endif

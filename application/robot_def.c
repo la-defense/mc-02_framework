@@ -216,6 +216,7 @@ static uint8_t GimbalConfigIsValid(const Gimbal_Config_s *gimbal)
         !IsSupportedDJIMotor(&gimbal->mini_yaw_motor_config, 1u) ||
         !DmPitchConfigValid(gimbal) ||
         gimbal->directions_confirmed == 0u ||
+        gimbal->mini_yaw_smc_enabled > 1u ||
         (gimbal->mini_yaw_sign != 1 && gimbal->mini_yaw_sign != -1) ||
         (gimbal->big_yaw_sign != 1 && gimbal->big_yaw_sign != -1) ||
         (gimbal->pitch_sign != 1 && gimbal->pitch_sign != -1) ||

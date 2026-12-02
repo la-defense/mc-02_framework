@@ -11,7 +11,7 @@
 
 #define ROBOT_DIAGNOSTIC_PERIOD_MS 5u // 整车诊断的名义周期，单位 ms。
 #define ROBOT_INS_PERIOD_MS 1u // 姿态任务的名义周期，单位 ms。
-#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+#if defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || defined(MC02_PROFILE_COMMISSIONING_VEHICLE) || defined(MC02_PROFILE_COMMISSIONING_LOADER)
 #define ROBOT_COMM_PERIOD_MS 2u // 受限底盘及整车使用2ms；整车实测单拍约1.64ms，1ms会触发执行超期。
 #else
 #define ROBOT_COMM_PERIOD_MS 1u // 通信派发的名义周期，单位 ms。

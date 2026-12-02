@@ -114,8 +114,28 @@ static int CommissioningAndErrors(void)
     return 0;
 }
 
+static int LoaderTestPolicy(void)
+{
+    RobotControlPolicy_t p={ROBOT_CONTROL_SHOOTER,1u,0u,2u};
+    RobotControlFacts_t f=Facts();RobotControlPermits_t out;
+    CHECK(RobotControlEvaluate(&p,&f,1000u,&out)==ROBOT_CONTROL_OK);
+    CHECK(out.functions==ROBOT_CONTROL_SHOOTER && out.loader_test_only && !out.fire_allowed);
+    f.manual_fire_requested=1u;f.vision_fire_requested=1u;
+    CHECK(RobotControlEvaluate(&p,&f,1000u,&out)==ROBOT_CONTROL_OK && !out.fire_allowed);
+    f.manual_enabled=0u;
+    CHECK(RobotControlEvaluate(&p,&f,1000u,&out)==ROBOT_CONTROL_OK && out.functions==0u);
+    f=Facts();f.mode=ROBOT_CONTROL_ASSIST;
+    CHECK(RobotControlEvaluate(&p,&f,1000u,&out)==ROBOT_CONTROL_OK && out.functions==0u);
+    p.enabled_functions|=ROBOT_CONTROL_GIMBAL;
+    CHECK(RobotControlEvaluate(&p,&f,1000u,&out)==ROBOT_CONTROL_BAD_CONFIG);
+    p.enabled_functions=ROBOT_CONTROL_SHOOTER;p.commissioning=1u;
+    CHECK(RobotControlEvaluate(&p,&f,1000u,&out)==ROBOT_CONTROL_BAD_CONFIG);
+    return 0;
+}
+
 int main(void)
 {
+    CHECK(LoaderTestPolicy() == 0);
     CHECK(Modes() == 0);
     CHECK(InhibitAndFeedback() == 0);
     CHECK(CommissioningAndErrors() == 0);

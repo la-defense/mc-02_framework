@@ -313,6 +313,8 @@ Motor_Feedback_Status_e DJIMotorGetFeedbackSnapshot(const DJIMotorInstance *moto
         .position={.value=motor == &motors[MOTOR_YAW] ? 1.25f :
             (gimbal_configuration.mini_yaw_center_deg + remainderf(motor->measure.angle_single_round -
                 gimbal_configuration.mini_yaw_center_deg, 360.0f) + 360.0f) * DEGREE_2_RAD,.unit=MOTOR_UNIT_RAD,.reference=MOTOR_REFERENCE_OUTPUT_AXIS,
+            .source_time_ms=now_ms,.sequence=1u,.valid=1u},
+        .speed={.value=0.0f,.unit=MOTOR_UNIT_RAD_S,.reference=MOTOR_REFERENCE_OUTPUT_AXIS,
             .source_time_ms=now_ms,.sequence=1u,.valid=1u}};
     return MOTOR_FEEDBACK_OK;
 }
@@ -428,6 +430,21 @@ static void CheckStopped(void)
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && strcmp(argv[1], "smc") == 0)
+    {
+        gimbal_configuration.mini_yaw_smc_enabled = 1u;
+        TEST_CHECK(GimbalInit() == 1u);
+        TEST_CHECK(motor_configs[MOTOR_MINI_YAW].controller_setting_init_config.outer_loop_type == OPEN_LOOP);
+        TEST_CHECK(motor_configs[MOTOR_MINI_YAW].controller_setting_init_config.close_loop_type == OPEN_LOOP);
+        current_time_ms=1234u; yaw_source_ms=current_time_ms;
+        incoming_command=(Gimbal_Ctrl_Cmd_s){.yaw=380.0f,.pitch=0,.gimbal_mode=GIMBAL_GYRO_MODE};
+        GimbalTask();
+        TEST_CHECK(FindAction(MOTOR_ACTION_SET_REF,MOTOR_MINI_YAW)->reference==0.0f);
+        action_count=0u;current_time_ms+=2u;yaw_source_ms=current_time_ms;ins_snapshot.timestamp_ms=current_time_ms;
+        GimbalTask();
+        TEST_CHECK(fabsf(FindAction(MOTOR_ACTION_SET_REF,MOTOR_MINI_YAW)->reference)<=200.01f);
+        return 0;
+    }
     if (argc == 2)
     {
         startup_scenario = (unsigned)(argv[1][0] - '0'); // 独立进程选择失败场景。

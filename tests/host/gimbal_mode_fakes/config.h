@@ -48,6 +48,7 @@ typedef struct
     float mini_yaw_max_deg; ///< 相对机械中位的小yaw软件上限，单位度。
     int8_t mini_yaw_sign;
     int8_t big_yaw_sign;
+    uint8_t mini_yaw_smc_enabled; ///< 1使用小yaw滑模，0保留既有双环PID。
     float big_follow_max_dps;
     float big_follow_start_deg;
     float big_follow_stop_deg;

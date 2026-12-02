@@ -233,6 +233,7 @@ set(MC02_APPLICATION_SINGLE_C_SOURCES
     application/cmd/robot_cmd.c
     application/cmd/robot_manual_motion.c # 人工 SI 意图到现有应用单位的转换。
     application/gimbal/gimbal.c
+    application/gimbal/gimbal_smc.c
     application/gimbal/gimbal_pitch.c # 达妙 pitch 的外部 IMU 闭环。
     application/gimbal/gimbal_follow.c # 双 yaw 精瞄与追中计算。
     application/shoot/shoot.c)
@@ -250,11 +251,13 @@ set(MC02_APPLICATION_GIMBAL_C_SOURCES
     application/cmd/robot_cmd.c
     application/cmd/robot_manual_motion.c # 云台侧人工意图转换。
     application/gimbal/gimbal.c
+    application/gimbal/gimbal_smc.c
     application/gimbal/gimbal_pitch.c # 云台 pitch 闭环在单板与云台板共用。
     application/gimbal/gimbal_follow.c # 双 yaw 精瞄与追中计算。
     application/shoot/shoot.c)
 set(MC02_APPLICATION_GIMBAL_COMMISSIONING_C_SOURCES
     application/gimbal/gimbal.c
+    application/gimbal/gimbal_smc.c
     application/gimbal/gimbal_pitch.c
     application/gimbal/gimbal_follow.c
     application/cmd/commissioning_gimbal_cmd.c
@@ -358,7 +361,11 @@ endif()
 
 # 按配置追加确实被入口调用的可选实现；其他保留模块不进入固件。
 set(MC02_SELECTED_SOURCES ${MC02_PLATFORM_C_SOURCES} ${MC02_BSP_C_SOURCES} ${MC02_COMMON_MODULE_C_SOURCES} ${MC02_APPLICATION_COMMON_C_SOURCES})
-if(MC02_COMMISSIONING_VEHICLE)
+if(MC02_COMMISSIONING_LOADER)
+    list(APPEND MC02_SELECTED_SOURCES application/cmd/commissioning_loader.c
+        application/topics/robot_topics.c application/robot_control_feedback.c
+        application/robot_control_feedback_runtime.c)
+elseif(MC02_COMMISSIONING_VEHICLE)
     set(vehicle_sources ${MC02_APPLICATION_GIMBAL_COMMISSIONING_C_SOURCES})
     list(REMOVE_ITEM vehicle_sources application/cmd/commissioning_gimbal_cmd.c)
     list(APPEND MC02_SELECTED_SOURCES ${vehicle_sources}

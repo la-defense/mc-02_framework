@@ -263,6 +263,20 @@
         "MC02_COMMISSIONING_TARGET": "both",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
       }
+    },
+    {
+      "name": "commission-vehicle-rel",
+      "inherits": "commission-vehicle-debug",
+      "displayName": "整车人工联测O2与调试符号",
+      "binaryDir": "${sourceDir}/build/wsl/commission-vehicle-rel",
+      "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo"}
+    },
+    {
+      "name": "commission-loader-rel",
+      "inherits": "commission-vehicle-rel",
+      "displayName": "空仓拨弹盘正反测试（摩擦轮关闭）",
+      "binaryDir": "${sourceDir}/build/wsl/commission-loader-rel",
+      "cacheVariables": {"MC02_COMMISSIONING_TARGET": "loader"}
     }
   ],
   "buildPresets": [
@@ -290,6 +304,8 @@
     {
       "name": "commission-vehicle-debug",
       "configurePreset": "commission-vehicle-debug"
-    }
+    },
+    {"name": "commission-vehicle-rel", "configurePreset": "commission-vehicle-rel", "jobs": 4},
+    {"name": "commission-loader-rel", "configurePreset": "commission-loader-rel", "jobs": 4}
   ]
 }
