@@ -1060,15 +1060,18 @@ static void DJIMotorPrepareSingleOutput(const void *source, uint32_t now_ms,
             (!policy_active || !permits.loader_test_only || (required & DJI_QUEUED_REFERENCE)==0u))
             continue; // 测试用途不能使用旧整车许可，也不能执行无代际的普通参考。
         if (permits.friction_test_only &&
-            (!policy_active || motor->output_role != MOTOR_OUTPUT_FRICTION || (required & DJI_QUEUED_REFERENCE)==0u))
-            continue; // 摩擦轮测试只执行同一代际的摩擦轮参考，拨弹及普通无代际写入均不放行。
+            (!policy_active || (motor->output_role != MOTOR_OUTPUT_FRICTION &&
+              !(motor->output_role == MOTOR_OUTPUT_LOADER_TEST && permits.loader_test_only)) ||
+             (required & DJI_QUEUED_REFERENCE)==0u))
+            continue; // 仅显式联动许可可增加LOADER_TEST；普通拨弹和无代际参考仍拒绝。
         if (policy_active == 0u && permits.functions != 0u)
         {
             memcpy(payload + 2u * slot, requested + 2u * slot, 2u); // 旧整车许可仍允许有效电机输出。
             continue; // 旧路径无需检查机构分类。
         }
         if ((motor->output_role == MOTOR_OUTPUT_LOADER_TEST && !permits.loader_test_only) ||
-            ((motor->output_role == MOTOR_OUTPUT_LOADER || motor->output_role == MOTOR_OUTPUT_FRICTION) && permits.loader_test_only))
+            (motor->output_role == MOTOR_OUTPUT_LOADER && permits.loader_test_only) ||
+            (motor->output_role == MOTOR_OUTPUT_FRICTION && permits.loader_test_only && !permits.friction_test_only))
             continue; // 测试许可只属于明确登记的拨弹测试电机。
         if (motor->output_role == MOTOR_OUTPUT_LOADER &&
             (permits.fire_allowed == 0u || (required & DJI_QUEUED_REFERENCE) == 0u))

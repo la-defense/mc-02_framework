@@ -3399,3 +3399,15 @@ target_compile_options(friction_pair_dispatch_test PRIVATE -Wall -Wextra -Werror
 target_link_options(friction_pair_dispatch_test PRIVATE -Wl,--gc-sections)
 mc02_apply_format_diagnostics(friction_pair_dispatch_test)
 add_test(NAME production_friction_pair_can_dispatch COMMAND friction_pair_dispatch_test friction-pair)
+
+# 同一生产入口以联动宏构建，验证第三台拨弹电机和独立许可。
+add_executable(commissioning_shooter_test commissioning_friction_test.c ../../application/cmd/commissioning_friction.c)
+target_include_directories(commissioning_shooter_test PRIVATE ${vehicle_command_includes})
+target_compile_definitions(commissioning_shooter_test PRIVATE ONE_BOARD=1 MC02_CONFIG_GENERATED=1 MC02_PROFILE_COMMISSIONING_FRICTION=1 MC02_PROFILE_COMMISSIONING_SHOOTER=1)
+target_compile_options(commissioning_shooter_test PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(commissioning_shooter_test PRIVATE m)
+mc02_apply_format_diagnostics(commissioning_shooter_test)
+add_test(NAME production_commissioning_shooter_interlocks_brake COMMAND commissioning_shooter_test)
+add_test(NAME production_commissioning_shooter_loader_startup_failure COMMAND commissioning_shooter_test partial-loader)
+
+add_test(NAME production_dji_shooter_test_role COMMAND motor_single_safety_test single-shooter-test-role)

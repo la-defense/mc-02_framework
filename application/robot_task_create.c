@@ -100,8 +100,8 @@ uint8_t OSTaskInit(void)
 
     // 裸板也要消费视觉等通信输入；只在机器人配置中运行电机控制。
 #if MC02_FEATURE_COMM_DISPATCH
-#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
-    // 整车在此任务内增加联合来源、反馈与两组控制；512字已实测栈溢出。
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE) || defined(MC02_PROFILE_COMMISSIONING_SHOOTER)
+    // 整车512字曾实测溢出；空仓发射联动新增三电机与制动反馈调用，也预留1024字，实车另读水位。
     CreateTask("motortask", StartMOTORTASK, 1024u, PLATFORM_TASK_NORMAL, &motorTaskHandle);
 #else
     CreateTask("motortask", StartMOTORTASK, 512u, PLATFORM_TASK_NORMAL, &motorTaskHandle); // 其他配置保留既有栈容量。

@@ -96,6 +96,15 @@ uint8_t RobotCanMotorPlanBuildFrictionTest(const Robot_Config_s *config, RobotCa
     *out=candidate;
     return 1u;
 }
+uint8_t RobotCanMotorPlanBuildShooterTest(const Robot_Config_s *config, RobotCanMotorPlan_t *out)
+{
+    if (config==NULL || out==NULL) return 0u;
+    RobotCanMotorPlan_t candidate={0};
+    if (!RobotCanMotorPlanBuildFrictionTest(config,&candidate) ||
+        !AddMotor(&candidate,&config->shoot_param.loader_motor_config,MOTOR_OUTPUT_LOADER_TEST,
+            config->shoot_param.loader_motor_config.can_init_config.tx_id)) return 0u; // 三台都完整后发布，不把普通拨弹当作测试用途。
+    *out=candidate;return 1u;
+}
 uint8_t RobotCanMotorPlanBuildLoaderTest(const Robot_Config_s *config, RobotCanMotorPlan_t *out)
 {
     if (config == NULL || out == NULL) return 0u;

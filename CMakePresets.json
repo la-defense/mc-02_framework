@@ -284,6 +284,13 @@
       "displayName": "空仓摩擦轮独立低速转向测试",
       "binaryDir": "${sourceDir}/build/wsl/commission-friction-rel",
       "cacheVariables": {"MC02_COMMISSIONING_TARGET": "friction"}
+    },
+    {
+      "name": "commission-shooter-rel",
+      "inherits": "commission-friction-rel",
+      "displayName": "空仓摩擦轮与拨弹联动及制动测试",
+      "binaryDir": "${sourceDir}/build/wsl/commission-shooter-rel",
+      "cacheVariables": {"MC02_COMMISSIONING_TARGET": "shooter"}
     }
   ],
   "buildPresets": [
@@ -314,6 +321,7 @@
     },
     {"name": "commission-vehicle-rel", "configurePreset": "commission-vehicle-rel", "jobs": 4},
     {"name": "commission-loader-rel", "configurePreset": "commission-loader-rel", "jobs": 4},
-    {"name": "commission-friction-rel", "configurePreset": "commission-friction-rel", "jobs": 4}
+    {"name": "commission-friction-rel", "configurePreset": "commission-friction-rel", "jobs": 4},
+    {"name": "commission-shooter-rel", "configurePreset": "commission-shooter-rel", "jobs": 4}
   ]
 }

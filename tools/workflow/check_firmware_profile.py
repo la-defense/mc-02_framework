@@ -205,7 +205,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
     parser.add_argument("--profile", choices=("bench_safe", "commissioning", "robot"), required=True)
-    parser.add_argument("--commissioning-target", choices=("observe", "chassis", "gimbal", "both", "loader", "friction"), default="observe")
+    parser.add_argument("--commissioning-target", choices=("observe", "chassis", "gimbal", "both", "loader", "friction", "shooter"), default="observe")
     parser.add_argument("--role", choices=("single", "chassis", "gimbal"), default="single")
     parser.add_argument("--vision-transport", choices=("usb", "uart"), default="usb")
     parser.add_argument("--ui-disabled", action="store_true", help="确认裁判UI源码未进入本配置")
@@ -216,7 +216,8 @@ def main():
     parser.add_argument("--usb-diagnostics", action="store_true")
     parser.add_argument("--motor-ident", action="store_true", help="确认只读电机识别固件不含控制入口")
     args = parser.parse_args()
-    friction_commissioning = args.profile == "commissioning" and args.commissioning_target == "friction"
+    shooter_commissioning = args.profile == "commissioning" and args.commissioning_target == "shooter"
+    friction_commissioning = args.profile == "commissioning" and args.commissioning_target in ("friction", "shooter")
     loader_commissioning = args.profile == "commissioning" and args.commissioning_target == "loader"
     vehicle_commissioning = args.profile == "commissioning" and args.commissioning_target == "both"
     chassis_commissioning = args.profile == "commissioning" and args.commissioning_target == "chassis"
@@ -236,7 +237,7 @@ def main():
     if args.motor_ident and (args.profile != "bench_safe" or args.role != "single" or "_ident_" not in args.elf.name or
                              args.rc_diagnostics or args.referee_diagnostics or args.usb_diagnostics):
         parser.error("motor identification requires the separate named bench_safe/single artifact")
-    expected_suffix = ("_commissioning_friction.elf" if friction_commissioning else "_commissioning_loader.elf" if loader_commissioning else
+    expected_suffix = ("_commissioning_shooter.elf" if shooter_commissioning else "_commissioning_friction.elf" if friction_commissioning else "_commissioning_loader.elf" if loader_commissioning else
                        "_commissioning_vehicle.elf" if vehicle_commissioning else
                        "_commissioning_chassis.elf" if chassis_commissioning else
                        "_commissioning_gimbal.elf" if gimbal_commissioning else
@@ -321,6 +322,10 @@ def main():
         forbidden |= {"CommissioningFrictionInit", "CommissioningFrictionTask", "RobotStopCommissioningFriction"} & functions
     if not loader_commissioning:
         forbidden |= {"CommissioningLoaderInit", "CommissioningLoaderTask", "RobotStopCommissioningLoader"} & functions
+    if shooter_commissioning:
+        missing |= {"shooter_loader_motor", "shooter_loader_ref_diag"} - symbols
+    elif friction_commissioning and "shooter_loader_motor" in symbols:
+        forbidden |= {"shooter_loader_motor"} # 单独摩擦轮配置不能混入拨弹实例。
     if missing or forbidden:
         raise SystemExit(f"profile check failed: missing={sorted(missing)}, forbidden={sorted(forbidden)}")
 
@@ -341,7 +346,8 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
     if (f"profile={profile}" not in lines or f"role={role}" not in lines
             or f"vision={vision_transport}" not in lines):
         raise SystemExit("selected-source report does not match the requested profile and role")
-    friction_commissioning = profile == "commissioning" and commissioning_target == "friction"
+    shooter_commissioning = profile == "commissioning" and commissioning_target == "shooter"
+    friction_commissioning = profile == "commissioning" and commissioning_target in ("friction", "shooter")
     loader_commissioning = profile == "commissioning" and commissioning_target == "loader"
     vehicle_commissioning = profile == "commissioning" and commissioning_target == "both"
     chassis_commissioning = profile == "commissioning" and commissioning_target == "chassis"
@@ -351,7 +357,7 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
         config = (build_dir / "generated" / "mc02_build_config.h").read_text(encoding="utf-8")
         if f"commissioning_target={commissioning_target}" not in lines:
             raise SystemExit("commissioning target does not match the selected-source report")
-        identity = "friction_test" if friction_commissioning else "loader_test" if loader_commissioning else "commission_car" if vehicle_commissioning else "commission_base" if chassis_commissioning else "commissioning"
+        identity = "shooter_test" if shooter_commissioning else "friction_test" if friction_commissioning else "loader_test" if loader_commissioning else "commission_car" if vehicle_commissioning else "commission_base" if chassis_commissioning else "commissioning"
         if f'#define MC02_BUILD_ROLE_NAME "{identity}"' not in config:
             raise SystemExit("commissioning build identity is missing")
         motion = ("COMMAND", "CHASSIS", "MOTOR_CONTROL")

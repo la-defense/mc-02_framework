@@ -40,6 +40,12 @@ uint8_t RobotCanMotorPlanBuild(const Robot_Config_s *config, const RobotModulePl
  * @return 两台身份完整有效1，错误0。
  */
 uint8_t RobotCanMotorPlanBuildFrictionTest(const Robot_Config_s *config, RobotCanMotorPlan_t *output);
+/** @brief 构建两摩擦轮与专用拨弹的空仓联动反馈计划。
+ * @param[in] config 长期车型配置。
+ * @param[out] output 成功完整交付三台身份，失败保留。
+ * @return 完整成功1，参数或身份错误0。
+ */
+uint8_t RobotCanMotorPlanBuildShooterTest(const Robot_Config_s *config, RobotCanMotorPlan_t *output);
 /** @brief 构建仅一台拨弹测试电机的反馈计划，不登记摩擦轮。
  * @param[in] config 已确认总线、型号和减速比的车型配置。
  * @param[out] output 成功后完整交付；失败保留。

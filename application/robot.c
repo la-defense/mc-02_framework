@@ -344,10 +344,20 @@ uint8_t RobotInit(void)
     }
 #endif
 #if defined(MC02_PROFILE_COMMISSIONING_FRICTION)
+#if defined(MC02_PROFILE_COMMISSIONING_SHOOTER)
+    const uint8_t test_mode=4u; // 明确组合摩擦轮与LOADER_TEST，仍不授予正式击发。
+#else
+    const uint8_t test_mode=3u;
+#endif
     const RobotControlPolicy_t friction_policy={.enabled_functions=ROBOT_CONTROL_SHOOTER,
-        .configured=1u,.formal_autonomous=0u,.commissioning=3u}; // 模式3只授权摩擦轮，不授予拨弹或击发。
+        .configured=1u,.formal_autonomous=0u,.commissioning=test_mode};
     RobotCanMotorPlan_t friction_feedback={0};
-    if (!RobotCanMotorPlanBuildFrictionTest(robot_config,&friction_feedback) ||
+#if defined(MC02_PROFILE_COMMISSIONING_SHOOTER)
+    const uint8_t plan_ok=RobotCanMotorPlanBuildShooterTest(robot_config,&friction_feedback);
+#else
+    const uint8_t plan_ok=RobotCanMotorPlanBuildFrictionTest(robot_config,&friction_feedback);
+#endif
+    if (!plan_ok ||
         !RobotControlFeedbackStart(&friction_feedback) || !RobotSafetyConfigureControl(&friction_policy))
     {
         InitDiagnosticReportFailure(INIT_STAGE_APPLICATION,INIT_MODULE_ROBOT,INIT_FAILURE_DEPENDENCY,0u);
