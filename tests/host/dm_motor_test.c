@@ -771,6 +771,38 @@ static void test_friction_pair_dispatch(void)
     PlatformDispatchCanTx(AllowFirstFrame,&checks);
     TEST_CHECK(tx_accepts==before+1u && checks==2u); // 第二帧预算不足时仍不得发送。
 }
+// 整车CAN2有小yaw、DM、左摩擦轮／拨弹、右摩擦轮四组；每组每拍都必须到HAL。
+static void test_integrated_quad_dispatch(void)
+{
+    TEST_CHECK(CANStartBus(&hfdcan2));
+    static const uint8_t sources[4]={0u,0u,0u,0u};
+    const uint8_t data[8]={0u,0u,0u,0u,0u,0u,1u,2u};
+    const uint32_t ids[4]={0x2ffu,0x01u,0x1ffu,0x200u};
+    const unsigned baseline=tx_accepts;
+    for(unsigned cycle=0u;cycle<20u;++cycle)
+    {
+        for(unsigned group=0u;group<4u;++group)
+        {
+            uint32_t request=0u;const CAN_TxFrame_t frame={ids[group],CAN_TX_ID_STANDARD,data,8u};
+            TEST_CHECK(CANSubmitPeriodic(&hfdcan2,&sources[group],0u,&frame,CAN_TX_PRIORITY_CONTROL,4u,2000u,&request)<=CAN_TX_SUBMIT_COALESCED);
+        }
+        PlatformDispatchCanTx(NULL,NULL); // 仅调用生产派发一次，不能由测试补发缺失组。
+        HAL_FDCAN_TxBufferCompleteCallback(&hfdcan2,0xffffu);tick_ms+=2u;
+    }
+    unsigned counts[4]={0u,0u,0u,0u};
+    for(unsigned index=baseline;index<tx_accepts;++index)
+        for(unsigned group=0u;group<4u;++group)if(sent_id[index]==ids[group])++counts[group];
+    for(unsigned group=0u;group<4u;++group)TEST_CHECK(counts[group]==20u);
+    for(unsigned group=0u;group<4u;++group)
+    {
+        uint32_t request=0u;const CAN_TxFrame_t frame={ids[group],CAN_TX_ID_STANDARD,data,8u};
+        TEST_CHECK(CANSubmitPeriodic(&hfdcan2,&sources[group],0u,&frame,CAN_TX_PRIORITY_CONTROL,4u,2000u,&request)<=CAN_TX_SUBMIT_COALESCED);
+    }
+    unsigned checks=0u;const unsigned before=tx_accepts;
+    PlatformDispatchCanTx(AllowFirstFrame,&checks);
+    TEST_CHECK(tx_accepts==before+1u && checks>=2u); // 首次之后的预算拒绝必须阻止其余所有组提交。
+}
+
 #endif
 
 int main(int argc, char **argv)
@@ -792,6 +824,7 @@ int main(int argc, char **argv)
     else if (strcmp(argv[1], "enable-feedback") == 0) test_enable_waits_for_feedback();
 #if defined(DM_TEST_GIMBAL_DISPATCH)
     else if (strcmp(argv[1], "shared-bus") == 0) test_shared_bus_dispatch();
+    else if (strcmp(argv[1], "integrated-quad") == 0) test_integrated_quad_dispatch();
     else if (strcmp(argv[1], "friction-pair") == 0) test_friction_pair_dispatch();
 #endif
 #if defined(DM_TEST_THREADS)

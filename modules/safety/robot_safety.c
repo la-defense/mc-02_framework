@@ -1065,7 +1065,12 @@ void RobotSafetyUpdate(void)
         {
             RobotControlPermits_t permits = {0}; // 独立功能许可由同一个管理者计算。
             const uint8_t valid = ControlEvaluateLocked(PlatformTimeNowMs(), &permits); // 使用当前来源和恢复起点，不借旧READY授权。
-            new_state = valid && permits.functions != 0u ? ROBOT_READY : ROBOT_SAFE; // 无可用功能时保持SAFE等待新条件。
+            const RobotControlFacts_t idle_facts=ControlFactsLocked(&control_inputs); // 待命也保留核心状态检查。
+            const uint32_t age=PlatformTimeNowMs()-control_inputs.manual.source_time_ms;
+            const uint8_t idle_ready=control_policy.commissioning==5u && enable_requested &&
+                idle_facts.core_ready && !idle_facts.immediate_inhibit && control_inputs.manual.valid &&
+                age<=control_inputs.manual.max_age_ms && control_inputs.blocked_functions==ROBOT_CONTROL_ALL;
+            new_state = valid && (permits.functions != 0u || idle_ready) ? ROBOT_READY : ROBOT_SAFE; // READY待命不能代替各电机功能许可。
         }
         else if (control_vehicle_feedback)
         {

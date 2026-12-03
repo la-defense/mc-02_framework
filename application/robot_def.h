@@ -232,6 +232,8 @@ typedef struct
 {
     attitude_t gimbal_imu_data;
     uint16_t yaw_motor_single_round_angle; // yaw 电机单圈角度，单位 deg，整型保存不含小数。
+    float heading_relative_deg; // 枪口相对底盘的左右角，包含大小yaw，左转为正。
+    uint8_t heading_relative_valid; // 两台编码器均新鲜且安装符号明确时为1。
 } Gimbal_Upload_Data_s;
 
 typedef struct

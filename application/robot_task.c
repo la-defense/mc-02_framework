@@ -38,7 +38,12 @@
 #elif defined(MC02_PROFILE_COMMISSIONING_LOADER)
 #include "commissioning_loader.h"
 #elif defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#include "commissioning_integrated_cmd.h"
+#define RobotStopCommissioningVehicleCommand RobotStopCommissioningIntegratedCommand
+#else
 #include "commissioning_vehicle_cmd.h"
+#endif
 #elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
 #include "commissioning_gimbal_cmd.h"
 #endif

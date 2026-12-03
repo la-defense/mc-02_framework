@@ -280,7 +280,28 @@ int main(int argc, char **argv)
     const RC_ctrl_t *rc = RemoteControlInit(PLATFORM_UART_5);
     CHECK(rc != NULL && dma_buffer != NULL);
     CHECK(!RemoteControlIsOnline());
-#if defined(MC02_PROFILE_COMMISSIONING_FRICTION)
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+    if(argc>1 && !strcmp(argv[1],"integrated-switches"))
+    {
+        uint8_t frame[18];uint16_t ch[5]={1024,1100,1024,1024,1684};
+        StdCmdRemoteMap_t map={0};
+        for(unsigned a=0u;a<STD_CMD_AXIS_COUNT;++a){map.remote_map.axis[a].input_limit=660.0f;map.keyboard_map.axis[a].input_limit=1.0f;}
+        map.remote_map.axis[STD_CMD_VX]=(StdCmdAxisMap_t){660.0f,1.0f/660.0f,1.0f};map.remote_axis[STD_CMD_VX]=STD_CMD_RC_RIGHT_Y;
+        map.remote_map.max_age_ms=map.keyboard_map.max_age_ms=100u;map.remote_map.allowed_frames=map.keyboard_map.allowed_frames=1u<<STD_CMD_FRAME_CHASSIS;
+        map.remote_frame=map.keyboard_frame=STD_CMD_FRAME_CHASSIS;
+        for(unsigned left=1u;left<=3u;++left)for(unsigned right=1u;right<=3u;++right)
+        {
+            now+=10u;encode(frame,ch,left,right);receive(frame,18);CHECK(!EstopIsLatched());
+            RemoteControlSnapshot_s input;RemoteControlGetSnapshot(&input);CHECK(RemoteControlRecoveryStillValid(&input,now));
+            StdCmdManualIntent_t intent;CHECK(StdCmdAdaptRemote(&map,&input,now,&intent)==STD_CMD_OK && intent.source==STD_CMD_REMOTE);
+            RemoteControlSnapshot_s old=input;now++;encode(frame,ch,left,right==1u?2u:1u);receive(frame,18);
+            CHECK(!RemoteControlRecoveryStillValid(&old,now)); // 右上离档会拒绝本拍尚未提交的旧发射请求。
+        }
+        ch[4]=364;now+=10u;encode(frame,ch,1u,1u);receive(frame,18);CHECK(!EstopIsLatched()); // 正反拨轮都用于供弹。
+        now+=101u;receive(frame,18);RobotSafetyUpdate();CHECK(EstopIsLatched() && RobotSafetyGetState()==ROBOT_ESTOP); // 新帧不能掩盖两次读取之间的无线断流。
+        return 0;
+    }
+#elif defined(MC02_PROFILE_COMMISSIONING_FRICTION)
     if (argc>1 && !strcmp(argv[1],"friction-stop-channel"))
     {
         uint8_t frame[18];uint16_t ch[5]={1024,1024,1024,1024,1024};

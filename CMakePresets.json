@@ -291,6 +291,13 @@
       "displayName": "空仓摩擦轮与拨弹联动及制动测试",
       "binaryDir": "${sourceDir}/build/wsl/commission-shooter-rel",
       "cacheVariables": {"MC02_COMMISSIONING_TARGET": "shooter"}
+    },
+    {
+      "name": "commission-integrated-rel",
+      "inherits": "commission-vehicle-rel",
+      "displayName": "整车运动与发射人工联动",
+      "binaryDir": "${sourceDir}/build/wsl/commission-integrated-rel",
+      "cacheVariables": {"MC02_COMMISSIONING_TARGET": "integrated"}
     }
   ],
   "buildPresets": [
@@ -322,6 +329,7 @@
     {"name": "commission-vehicle-rel", "configurePreset": "commission-vehicle-rel", "jobs": 4},
     {"name": "commission-loader-rel", "configurePreset": "commission-loader-rel", "jobs": 4},
     {"name": "commission-friction-rel", "configurePreset": "commission-friction-rel", "jobs": 4},
-    {"name": "commission-shooter-rel", "configurePreset": "commission-shooter-rel", "jobs": 4}
+    {"name": "commission-shooter-rel", "configurePreset": "commission-shooter-rel", "jobs": 4},
+    {"name": "commission-integrated-rel", "configurePreset": "commission-integrated-rel", "jobs": 4}
   ]
 }

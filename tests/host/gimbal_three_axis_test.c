@@ -12,6 +12,13 @@
 #include "robot_def.h"
 #include "topics/robot_topics.h"
 #include "general_def.h"
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#include "chassis_feedback.h"
+static uint8_t base_valid=1u;
+static float base_wz=3.14159265f;
+uint8_t Chassis_GetVelocityFeedback(ChassisVelocityFeedback_t *p)
+{*p=(ChassisVelocityFeedback_t){.twist={.wz_rad_s=base_wz},.source_time_ms=1200u};return base_valid;}
+#endif
 
 #include <math.h>
 #include <stddef.h>
@@ -430,6 +437,20 @@ static void CheckStopped(void)
 
 int main(int argc, char **argv)
 {
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+    if(argc==2 && strcmp(argv[1],"base-compensation")==0)
+    {
+        TEST_CHECK(GimbalInit()==1u);
+        const Motor_Init_Config_s *c=&motor_configs[MOTOR_YAW];
+        TEST_CHECK(c->controller_setting_init_config.feedforward_flag&SPEED_FEEDFORWARD);
+        const Motor_Signal_Source_s *source=&c->controller_param_init_config.speed_feedforward;
+        Motor_Signal_Snapshot_s ff={0};TEST_CHECK(source->read(source->context,&ff)==MOTOR_FEEDBACK_OK);
+        TEST_CHECK(fabsf(ff.value+gimbal_configuration.big_yaw_sign*base_wz)<0.0001f && ff.source_time_ms==1200u && ff.unit==MOTOR_UNIT_RAD_S && ff.reference==MOTOR_REFERENCE_OUTPUT_AXIS);
+        base_wz=-1.0f;TEST_CHECK(source->read(source->context,&ff)==MOTOR_FEEDBACK_OK && ff.value==gimbal_configuration.big_yaw_sign);
+        base_valid=0u;TEST_CHECK(source->read(source->context,&ff)==MOTOR_FEEDBACK_NOT_READY);
+        return 0;
+    }
+#endif
     if (argc == 2 && strcmp(argv[1], "smc") == 0)
     {
         gimbal_configuration.mini_yaw_smc_enabled = 1u;

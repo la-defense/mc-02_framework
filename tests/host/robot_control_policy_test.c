@@ -135,6 +135,17 @@ static int LoaderTestPolicy(void)
 
 int main(void)
 {
+    RobotControlPolicy_t integrated={ROBOT_CONTROL_ALL,1u,0u,5u};
+    RobotControlFacts_t i_facts=Facts();RobotControlPermits_t i_out;
+    i_facts.manual_fire_requested=1u;i_facts.vision_fire_requested=1u;
+    for(uint32_t mask=0u;mask<=ROBOT_CONTROL_ALL;++mask)
+    {
+        i_facts.blocked_functions=ROBOT_CONTROL_ALL&~mask;
+        CHECK(RobotControlEvaluate(&integrated,&i_facts,1000u,&i_out)==ROBOT_CONTROL_OK);
+        CHECK(i_out.functions==mask && !i_out.fire_allowed && i_out.loader_test_only && i_out.friction_test_only);
+    }
+    i_facts.mode=ROBOT_CONTROL_AUTONOMOUS;
+    CHECK(RobotControlEvaluate(&integrated,&i_facts,1000u,&i_out)==ROBOT_CONTROL_OK && !i_out.functions);
     CHECK(LoaderTestPolicy() == 0);
     RobotControlPolicy_t combined={ROBOT_CONTROL_SHOOTER,1u,0u,4u};
     RobotControlFacts_t combined_facts=Facts();RobotControlPermits_t combined_out;

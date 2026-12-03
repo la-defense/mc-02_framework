@@ -211,6 +211,20 @@ static int Autonomous(void)
 
 int main(void)
 {
+    now=2000u;Healthy(1u);
+    const RobotControlPolicy_t integrated={ROBOT_CONTROL_ALL,1u,0u,5u};
+    CHECK(RobotSafetyConfigureControl(&integrated));RobotSafetyRequestEnable();
+    now++;RobotSafetyControlInputs_t idle=Inputs(ROBOT_CONTROL_MANUAL);idle.blocked_functions=ROBOT_CONTROL_ALL;
+    CHECK(RobotSafetyPublishControlInputs(&idle));RobotSafetyUpdate();
+    CHECK(RobotSafetyGetState()==ROBOT_READY && !RobotSafetyIsReady());
+    RobotControlPermits_t ip;CHECK(RobotSafetyGetFunctionPermitsAt(now,&ip) && ip.functions==0u && !ip.fire_allowed);
+    now++;idle.manual.source_time_ms=now;idle.blocked_functions=0u;
+    CHECK(RobotSafetyPublishControlInputs(&idle));RobotSafetyUpdate();
+    CHECK(RobotSafetyGetFunctionPermitsAt(now,&ip) && ip.functions==ROBOT_CONTROL_ALL && ip.loader_test_only && ip.friction_test_only && !ip.fire_allowed);
+    RobotSafetySetRcOnline(0u);RobotSafetyUpdate();CHECK(RobotSafetyGetState()==ROBOT_ESTOP);
+    RobotSafetySetRcOnline(1u);CHECK(EstopClear());RobotSafetyUpdate();CHECK(RobotSafetyGetState()==ROBOT_SAFE);
+    now++;idle.manual.source_time_ms=now;CHECK(RobotSafetyPublishControlInputs(&idle));RobotSafetyUpdate();
+    CHECK(!RobotSafetyIsReady()); // 重连解除急停不能恢复旧使能请求。
     CHECK(ManualAndPulses() == 0);
     CHECK(FeedbackExpiry() == 0);
     CHECK(FeedbackWrap() == 0);

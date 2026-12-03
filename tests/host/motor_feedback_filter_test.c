@@ -539,6 +539,35 @@ static int single_shooter_test_role(void)
     return 0;
 }
 
+static int single_integrated_test_role(void)
+{
+    now_us=1000u;RobotSafetyInit();RobotSafetySetRcOnline(1u);RobotSafetySetImuValid(1u);
+    RobotSafetySetCalibValid(1u);RobotSafetySetTaskHealthy(1u);
+    const RobotControlPolicy_t policy={ROBOT_CONTROL_ALL,1u,0u,5u};
+    TEST_CHECK(RobotSafetyConfigureControl(&policy));RobotSafetyRequestEnable();RobotSafetyUpdate();
+    now_us=2000u;
+    RobotSafetyControlInputs_t input={.mode=ROBOT_CONTROL_MANUAL,.manual={2u,100u,1u},.feedback_valid_functions=ROBOT_CONTROL_ALL,.manual_fire_requested=1u};
+    for(unsigned i=0u;i<3u;++i)input.feedback[i]=(RobotControlLease_t){2u,100u,1u};
+    TEST_CHECK(RobotSafetyPublishControlInputs(&input));RobotSafetyUpdate();
+    RobotSafetySnapshot_t safety;TEST_CHECK(RobotSafetyGetSnapshot(&safety));
+    const MotorOutputRole_t roles[4]={MOTOR_OUTPUT_CHASSIS,MOTOR_OUTPUT_GIMBAL,MOTOR_OUTPUT_FRICTION,MOTOR_OUTPUT_LOADER_TEST};
+    DJIMotorInstance *friction=NULL;
+    for(unsigned i=0u;i<4u;++i)
+    {
+        Motor_Init_Config_s config=motor_config((uint8_t)i+1u);config.output_role=roles[i];
+        DJIMotorInstance *m=DJIMotorInit(&config);TEST_CHECK(m!=NULL);
+        receive(m,2000u,2u,0,0);DJIMotorEnable(m);
+        TEST_CHECK(DJIMotorSetRefForGeneration(m,10.0f,safety.control_generation)==1u);
+        if(i==2u)friction=m; // 后续检查无代际摩擦轮参考仍被拦截。
+    }
+    control_at(3000u);control_at(4000u);
+    TEST_CHECK(sent[0] || sent[1]);TEST_CHECK(sent[2] || sent[3]);TEST_CHECK(sent[4] || sent[5]);TEST_CHECK(sent[6] || sent[7]);
+    DJIMotorSetRef(friction,20.0f);control_at(5000u);TEST_CHECK(!sent[4] && !sent[5]); // 摩擦轮无代际接口不能借用测试许可。
+    now_us=5000u;RobotSafetyRequestDisable();control_at(6000u);
+    for(unsigned i=0u;i<8u;++i)TEST_CHECK(!sent[i]);
+    return 0;
+}
+
 static int single_loader_fire_permit(void)
 {
     now_us = 1000u; RobotSafetyInit(); // 从初始安全状态建立测试条件。
@@ -2006,6 +2035,7 @@ int main(int argc, char **argv)
         return single_chassis_feedback_dispatch_age();
     if (strcmp(argv[1], "single-chassis-gap-revokes-group") == 0)
         return single_chassis_gap_revokes_group();
+    if (strcmp(argv[1], "single-integrated-test-role") == 0) return single_integrated_test_role();
     if (strcmp(argv[1], "single-shooter-test-role") == 0) return single_shooter_test_role();
     if (strcmp(argv[1], "single-friction-test-role") == 0) return single_friction_test_role();
     if (strcmp(argv[1], "single-loader-test-role") == 0) return single_loader_test_role(0u);

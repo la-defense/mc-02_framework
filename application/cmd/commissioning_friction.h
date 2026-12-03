@@ -16,8 +16,25 @@ uint8_t CommissioningFrictionInit(const Robot_Config_s *config);
  * 联动构建双轮误差在5%内持续100ms、拨轮再回中100ms后，拨轮正反控制拨弹±6rad/s。
  */
 void CommissioningFrictionTask(void);
-/** @brief 撤销许可、来源与开状态，立即清零两轮及联动拨弹参考；用于失联、开关和任务故障。 */
+/** @brief 独立版撤销许可和来源并停发射；整车版仅清零发射驱动，全局许可由整车仲裁者撤销。 */
 void RobotStopCommissioningFriction(void);
 /** @brief 仅在启动未放行时撤销已登记电机；成功1、无法清理0。 */
 uint8_t CommissioningFrictionReleaseStartup(void);
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#include "remote_control.h"
+/** @brief 查询开启或正常制动是否仍需发射功能许可，不改变状态。
+ * @param[in] on 当前右上持续请求。
+ * @return 需要许可1，完全停机0。
+ */
+uint8_t CommissioningFrictionExternalNeedsPermit(uint8_t on);
+/** @brief 仅整车仲裁者在等待当前代际的新无线来源时调用；发射全部卸力，保留正常制动状态，清除拨弹回中资格。 */
+void CommissioningFrictionExternalSuspend(void);
+/** @brief 仅由整车唯一仲裁者调用，沿用双轮／拨弹与主动制动，不发布全局安全请求。
+ * @param[in] remote 当前真实无线输入，不能为空，最终提交时再次检查。
+ * @param[in] on 右上持续请求；0正常制动，硬停止调用RobotStopCommissioningFriction。
+ * @param[in] generation 本轮已发布人工来源对应的安全代际。
+ * @return 正常执行或停稳1；反馈、代际、提交或制动超时失败0，由调用方撤销整车动作。
+ */
+uint8_t CommissioningFrictionExternalStep(const RemoteControlSnapshot_s *remote,uint8_t on,uint32_t generation);
+#endif
 #endif

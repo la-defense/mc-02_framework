@@ -46,7 +46,11 @@ StdCmdStatus_t StdCmdAdaptRemote(const StdCmdRemoteMap_t *map, const RemoteContr
     StdCmdManualInput_t input = {0}; // 按当前档位构造完整的原始输入。
     const StdCmdManualMap_t *selected_map = NULL; // 每个来源使用自己的转换和期限配置。
     input.valid = 1u; // 遥控层已解析协议；本模块还要检查当前档位。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+    if (1) // 新整车各档位均使用同一份无线来源，开关由整车仲裁者解释。
+#else
     if (switch_is_down(remote->input.rc.switch_left))
+#endif
     {
         selected_map = &map->remote_map; // 摇杆的原始单位由该映射换算。
         input.source = STD_CMD_REMOTE; // 后续可以识别命令来源。

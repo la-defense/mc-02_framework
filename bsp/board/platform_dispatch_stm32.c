@@ -23,4 +23,9 @@ void PlatformDispatchCanTx(CAN_TxCheckStartFn_t check, void *context)
     // 云台每拍需小yaw与DM两帧；独立摩擦轮需0x1FF与0x200两帧，单次派发会让第二组持续等待。
     CANProcessTxChecked(NULL, check, context); // 第二次仍逐帧复查预算，预算不足时不会交给 HAL。
 #endif
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+    // CAN2每拍有小yaw、DM、0x1FF摩擦轮／拨弹和0x200右轮四组，不能沿用单项测试的两次派发。
+    CANProcessTxChecked(NULL, check, context); // 第三次仍受同一个2ms任务期限检查。
+    CANProcessTxChecked(NULL, check, context); // 第四次不给预算不足的报文额外放行。
+#endif
 }

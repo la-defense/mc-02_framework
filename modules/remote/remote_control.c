@@ -14,7 +14,10 @@
 
 static uint8_t InputRequestsStop(const RC_ctrl_t *input)
 {
-#if defined(MC02_PROFILE_COMMISSIONING_FRICTION)
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+    (void)input;
+    return 0u; // 拨轮用于送料，开关切换通过来源撤销立即阻止旧电机命令。
+#elif defined(MC02_PROFILE_COMMISSIONING_FRICTION)
     return input->rc.switch_left != RC_SW_DOWN ||
         (input->rc.switch_right != RC_SW_MID && input->rc.switch_right != RC_SW_UP); // 右中／上供启停手势，左非下或右下立即停止。
 #elif defined(MC02_PROFILE_COMMISSIONING_LOADER)
@@ -98,8 +101,10 @@ static void RevokePC(uint32_t now, RemotePcRevokeReason_e reason)
     {
         remote_control_diag.pc_revoke_tick = now;
         remote_control_diag.pc_revoke_reason = reason;
+#if !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
         if (switch_is_up(rc_ctrl[TEMP].rc.switch_left))
-            RobotSafetyRevokeManualSource(); // 已选键鼠失效时立即撤销，摇杆档的后台键鼠故障不影响其许可。
+            RobotSafetyRevokeManualSource(); // 旧配置左上选择键鼠，整车新配置左上仍为摇杆自旋。
+#endif // 已选键鼠失效时立即撤销，摇杆档的后台键鼠故障不影响其许可。
     }
     pc_sequence = 0u; pc_have_sequence = pc_authorized = 0u;
     ClearMousePending(); // 失联或人工撤销后不能重放旧鼠标位移。
@@ -436,6 +441,10 @@ uint8_t RemoteControlRecoveryStillValid(const RemoteControlSnapshot_s *snapshot,
         snapshot->radio_source_time_ms == remote_control_diag.last_valid_tick &&
         selected == rc_ctrl[TEMP].rc.switch_left &&
         (uint32_t)(now_ms - snapshot->radio_source_time_ms) <= REMOTE_RADIO_LEASE_MS); // 无线更新、切档或超时均要求重新采样。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+    valid=(uint8_t)(valid && snapshot->gesture_switch_generation==gesture_switch_generation &&
+        snapshot->input.rc.switch_right==rc_ctrl[TEMP].rc.switch_right); // 右上离档也不能继续提交旧发射参考。
+#else
     if (switch_is_up(selected))
         valid = (uint8_t)(valid && snapshot->pc_valid && pc_authorized &&
             snapshot->pc_sample_sequence != 0u && snapshot->pc_sample_sequence == pc_sample_sequence &&
@@ -443,6 +452,7 @@ uint8_t RemoteControlRecoveryStillValid(const RemoteControlSnapshot_s *snapshot,
             (uint32_t)(now_ms - snapshot->pc_source_time_ms) <= REMOTE_PC_LEASE_MS); // 键鼠档还要保留独立心跳期限。
     else if (!switch_is_down(selected))
         valid = 0u; // 中间档不提供人工控制命令。
+#endif
     PlatformIrqRestore(irq); // 恢复调用者原有中断状态。
     return valid; // 不触碰动作命令或运行许可。
 }

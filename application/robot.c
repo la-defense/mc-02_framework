@@ -10,7 +10,7 @@
 #include "robot.h"
 #if defined(MC02_PROFILE_COMMISSIONING_LOADER)
 #include "commissioning_loader.h"
-#elif defined(MC02_PROFILE_COMMISSIONING_FRICTION)
+#elif defined(MC02_PROFILE_COMMISSIONING_FRICTION) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
 #include "commissioning_friction.h"
 #endif
 #include "robot_startup.h"
@@ -89,7 +89,11 @@ void MotorIdentTask(void);    // 周期刷新只读记录。
 #endif // !ROBOT_DEF_PARAM_WARNING
 
 #if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#include "commissioning_integrated_cmd.h"
+#else
 #include "commissioning_vehicle_cmd.h"
+#endif
 #include "chassis/chassis_motion_diag.h"
 #elif defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
 #include "commissioning_chassis_cmd.h"
@@ -152,7 +156,11 @@ static uint8_t RobotStartConfiguredModule(void *context, unsigned module)
 #if defined(MC02_PROFILE_COMMISSIONING_LOADER) || defined(MC02_PROFILE_COMMISSIONING_FRICTION)
         return 1u; // 遥控已由REMOTE初始化，拨弹测试由同一2ms电机任务执行。
 #elif defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
-        return CommissioningVehicleCmdInit(&config->manual_input); // 两功能使用同一人工来源与手势。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+        return CommissioningIntegratedCmdInit(&config->manual_input);
+#else
+        return CommissioningVehicleCmdInit(&config->manual_input);
+#endif // 两功能使用同一人工来源与手势。
 #elif defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
         return CommissioningChassisCmdInit(&config->manual_input); // 只登记人工底盘命令。
 #elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
@@ -195,7 +203,7 @@ static uint8_t RobotStartConfiguredModule(void *context, unsigned module)
         return 0u;
 #endif
     case ROBOT_MODULE_SHOOTER:
-#if defined(MC02_PROFILE_COMMISSIONING_FRICTION)
+#if defined(MC02_PROFILE_COMMISSIONING_FRICTION) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
         return PlatformFeatureCanReady(config->shoot_param.friction_motor_config.can_init_config.can_bus) && CommissioningFrictionInit(config);
 #elif defined(MC02_PROFILE_COMMISSIONING_LOADER)
         return PlatformFeatureCanReady(config->shoot_param.loader_motor_config.can_init_config.can_bus) && CommissioningLoaderInit(config);
@@ -288,7 +296,7 @@ uint8_t RobotRecheckCanAfterDiagnostics(void)
     }
 #endif
     uint8_t released = 1u; // 所有辅助清理都要尝试，不能被短路条件跳过。
-#if defined(MC02_PROFILE_COMMISSIONING_FRICTION)
+#if defined(MC02_PROFILE_COMMISSIONING_FRICTION) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
     if (!RobotBuildModuleStarted(ROBOT_MODULE_SHOOTER) && !CommissioningFrictionReleaseStartup()) released=0u;
 #elif defined(MC02_PROFILE_COMMISSIONING_LOADER)
     if (!RobotBuildModuleStarted(ROBOT_MODULE_SHOOTER) && !CommissioningLoaderReleaseStartup()) released=0u;
@@ -377,8 +385,13 @@ uint8_t RobotInit(void)
     const PlatformPeriodicConfig_t *command_timing = RobotGetTaskPeriod(ROBOT_PERIODIC_COMM);
     const RobotModulePlan_t *vehicle_modules = RobotBuildGetPlan();
     const RobotControlPolicy_t vehicle_policy = {
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+        .enabled_functions = ROBOT_CONTROL_ALL,
+        .configured=1u,.formal_autonomous=0u,.commissioning=5u}; // 仅人工整车，普通自动发射不放行。
+#else
         .enabled_functions = ROBOT_CONTROL_CHASSIS | ROBOT_CONTROL_GIMBAL,
         .configured = 1u, .formal_autonomous = 0u, .commissioning = 1u};
+#endif
     RobotCanMotorPlan_t vehicle_feedback = {0};
     if (!RobotCommissioningChassisInputFitsPeriod(&robot_config->manual_input, command_timing->period_us) ||
         !RobotCanMotorPlanBuild(robot_config, vehicle_modules, &vehicle_feedback) ||
@@ -769,7 +782,7 @@ void RobotTask()
     if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL))
         GimbalTask();
 #endif
-#if MC02_FEATURE_SHOOTER && !MC02_TASK_SHOOTER && !defined(MC02_PROFILE_COMMISSIONING_LOADER) && !defined(MC02_PROFILE_COMMISSIONING_FRICTION)
+#if MC02_FEATURE_SHOOTER && !MC02_TASK_SHOOTER && !defined(MC02_PROFILE_COMMISSIONING_LOADER) && !defined(MC02_PROFILE_COMMISSIONING_FRICTION) && !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
     if (RobotBuildModuleStarted(ROBOT_MODULE_SHOOTER))
         ShootTask();
 #endif
@@ -814,7 +827,11 @@ void RobotCommissioningVehicleCycle(void)
 {
     if (InitDiagnosticIsFailed()) return;
     if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL)) GimbalUpdateFeedback(); // 同拍采集方向。
-    if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND)) CommissioningVehicleCmdTask(); // 唯一人工来源和联合发布。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+    if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND)) CommissioningIntegratedCmdTask();
+#else
+    if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND)) CommissioningVehicleCmdTask();
+#endif // 唯一人工来源和联合发布。
     if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL)) GimbalTask(); // 电机计算前采用当前云台目标。
     if (RobotBuildModuleStarted(ROBOT_MODULE_CHASSIS)) ChassisTask(); // 同拍交付轮组参考，避免跨任务耗尽方向期限。
 }

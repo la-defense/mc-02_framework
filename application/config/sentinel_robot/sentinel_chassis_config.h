@@ -21,9 +21,15 @@
 
 /* 受限调试限值；输出限幅与电机转速上限已按 2026-11-28 阶跃实测复核，其余待首次运动后复核。 */
 #define SENTINEL_WHEEL_OUTPUT_LIMIT_RAW 8000u // 2026-11-28 阶跃实测：4000 时制动饱和，停车 5～9 秒；8000 后 1～2 秒。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#define SENTINEL_CHASSIS_MAX_WZ_DEG_S 180.0f // 用户确认小陀螺目标，两秒一圈。
+#define SENTINEL_CHASSIS_MAX_MOTOR_SPEED_DEG_S 20000.0f // 避免原10000转子deg/s把180度每秒旋转先行缩小。
+#else
 #define SENTINEL_CHASSIS_MAX_WZ_DEG_S 90.0f
+#define SENTINEL_CHASSIS_MAX_MOTOR_SPEED_DEG_S 10000.0f // 原单项测试转子速度上限。
+#endif
 #define SENTINEL_CHASSIS_ROTATE_WZ_DEG_S 60.0f
-#define SENTINEL_CHASSIS_MAX_MOTOR_SPEED_DEG_S 10000.0f // 转子 deg/s；稳态速度由 90 W 功率预算约束。
+// 稳态速度仍由90W功率预算约束，实际自旋速度待现场测量。
 #define SENTINEL_CHASSIS_LINEAR_SPEED_M_S 1.0f
 #define SENTINEL_CHASSIS_ANGULAR_SPEED_RAD_S 1.5707963f
 

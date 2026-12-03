@@ -372,8 +372,13 @@ elseif(MC02_COMMISSIONING_LOADER)
 elseif(MC02_COMMISSIONING_VEHICLE)
     set(vehicle_sources ${MC02_APPLICATION_GIMBAL_COMMISSIONING_C_SOURCES})
     list(REMOVE_ITEM vehicle_sources application/cmd/commissioning_gimbal_cmd.c)
+    if(MC02_COMMISSIONING_INTEGRATED)
+        list(APPEND MC02_SELECTED_SOURCES application/cmd/commissioning_integrated_cmd.c
+            application/cmd/integrated_rc_mode.c application/cmd/commissioning_friction.c)
+    else()
+        list(APPEND MC02_SELECTED_SOURCES application/cmd/commissioning_vehicle_cmd.c)
+    endif()
     list(APPEND MC02_SELECTED_SOURCES ${vehicle_sources}
-        application/cmd/commissioning_vehicle_cmd.c
         application/cmd/commissioning_vehicle_plan.c
         application/cmd/robot_manual_motion.c
         application/config/commissioning_chassis_config.c

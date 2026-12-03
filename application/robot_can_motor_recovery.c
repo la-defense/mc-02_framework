@@ -78,7 +78,12 @@ uint8_t RobotCanMotorPlanBuild(const Robot_Config_s *config, const RobotModulePl
         for (uint8_t i = 0u; i < count; ++i)
             if (!AddMotor(&candidate, &shoot->friction_motor_config, MOTOR_OUTPUT_FRICTION,
                           shoot->friction_motor_id[i])) return 0u; // 每台摩擦轮独立检查。
-        if (!AddMotor(&candidate, &shoot->loader_motor_config, MOTOR_OUTPUT_LOADER,
+        if (!AddMotor(&candidate, &shoot->loader_motor_config,
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+                      MOTOR_OUTPUT_LOADER_TEST,
+#else
+                      MOTOR_OUTPUT_LOADER,
+#endif
                       shoot->loader_motor_config.can_init_config.tx_id)) return 0u; // 拨弹盘也单独检查。
     }
     if (candidate.count == 0u) return 0u; // 没有已知必需电机时不能声称电机反馈已验证。

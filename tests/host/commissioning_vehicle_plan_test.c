@@ -58,6 +58,20 @@ int main(void)
     CHECK(out.vx_m_s==0.0f && out.vy_m_s==0.0f && out.wz_rad_s==0.0f && out.yaw_deg==123.0f && out.pitch_deg==-35.0f);
     c.yaw_stop_deg=c.yaw_slow_deg;
     CHECK(!VehicleManualConfigValid(&c));
+    c.yaw_stop_deg=70.0f; // 非法参数用例结束，恢复有效配置再测新模式。
+    VehicleManualState_s modes={0};VehicleManualInput_s mi={.vx_m_s=1.0f,.big_raw_deg=200.0f,
+        .now_ms=1u,.generation=1u,.mode=VEHICLE_PLAN_SPIN,.requested_wz_rad_s=3.14159265f,.heading_relative_deg=90.0f};
+    VehicleManualOutput_s mo;
+    CHECK(VehicleManualPlanStep(&modes,&c,&mi,&mo));
+    for(unsigned i=1u;i<=300u;++i){mi.now_ms+=10u;CHECK(VehicleManualPlanStep(&modes,&c,&mi,&mo));}
+    CHECK(fabsf(mo.vx_m_s)<0.001f && mo.vy_m_s>0.999f && fabsf(mo.wz_rad_s-3.14159265f)<0.001f);
+    mi.yaw_stick=660;float start=mo.yaw_deg;
+    for(unsigned i=0u;i<100u;++i){mi.now_ms+=10u;CHECK(VehicleManualPlanStep(&modes,&c,&mi,&mo));}
+    CHECK(mo.yaw_deg>start+119.0f); // spin时即使大yaw偏角超过70度，人工世界yaw仍可移动。
+    modes=(VehicleManualState_s){0};mi.mode=VEHICLE_PLAN_CHASSIS;mi.requested_wz_rad_s=-1.0f;mi.generation++;
+    CHECK(VehicleManualPlanStep(&modes,&c,&mi,&mo));start=mo.yaw_deg;
+    for(unsigned i=0u;i<100u;++i){mi.now_ms+=10u;CHECK(VehicleManualPlanStep(&modes,&c,&mi,&mo));}
+    CHECK(fabsf(mo.wz_rad_s+1.0f)<0.001f && mo.yaw_deg==start && mo.vx_m_s>0.999f && fabsf(mo.vy_m_s)<0.001f);
     puts("vehicle manual plan checks passed");
     return 0;
 }

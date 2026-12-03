@@ -12,7 +12,10 @@
 #include <stdlib.h>
 static DJIMotorInstance *friction_test_motors[2];
 static uint8_t requested_on, enable_sent, had_permit, gesture_phase, middle_seen;
-static uint32_t gesture_since, last_radio_sequence, request_since, enable_since, last_update;
+static uint32_t last_radio_sequence,last_update;
+#if !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+static uint32_t gesture_since,request_since,enable_since;
+#endif
 static uint8_t braking, brake_zero_seen;
 static uint32_t brake_since, brake_zero_since;
 static float brake_initial_speed[2];
@@ -49,8 +52,10 @@ static void StopReferences(void)
 }
 void RobotStopCommissioningFriction(void)
 {
-    RobotSafetyRequestDisable(); // 先撤销所有正在排队的旧许可。
+#if !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+    RobotSafetyRequestDisable(); // 独立测试自行管理许可；整车由唯一仲裁者管理。
     (void)RobotSafetyPublishControlInputs(NULL); // 失效来源不能续期。
+#endif
     StopReferences(); // 清零双轮并停止驱动。
     requested_on=enable_sent=had_permit=gesture_phase=middle_seen=0u; // 失效后必须重新完成开关手势。
     last_radio_sequence=0u;friction_test_on_diag=0u;
@@ -137,7 +142,9 @@ static uint8_t ReadWheelSpeeds(uint32_t now,float speeds[2])
 }
 static void FinishBrake(void)
 {
+#if !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
     RobotSafetyRequestDisable();(void)RobotSafetyPublishControlInputs(NULL);
+#endif
     StopReferences();braking=brake_zero_seen=friction_brake_active_diag=enable_sent=had_permit=0u; // 保留手势检测，下次必须明确操作才能打开。
 #if defined(MC02_PROFILE_COMMISSIONING_SHOOTER)
     ResetLoader();
@@ -182,6 +189,39 @@ static float LoaderReference(const RemoteControlSnapshot_s *remote,uint32_t now,
     return abs(dial)<=40 ? 0.0f : fminf(fmaxf(-(float)dial/660.0f*6.0f,-6.0f),6.0f);
 }
 #endif
+// 提交双轮与拨弹前复查同一份遥控；任一路失败整组清零。
+static uint8_t CommitReferences(const RemoteControlSnapshot_s *remote,const float refs[2],float loader_ref,uint32_t generation)
+{
+#if !defined(MC02_PROFILE_COMMISSIONING_SHOOTER)
+    (void)loader_ref;
+#endif
+    const PlatformIrqState_t irq=PlatformIrqSaveAndDisable(); // 最后检查到双轮提交之间不允许插入新停止帧。
+    if (!RemoteControlRecoveryStillValid(remote,PlatformTimeNowMs())) RobotStopCommissioningFriction();
+    else
+    {
+        for (unsigned i=0u;i<2u;++i)
+        {
+            DJIMotorEnable(friction_test_motors[i]); // 两台同一代际，不再单轮选择。
+            if (!DJIMotorSetRefForGeneration(friction_test_motors[i],refs[i],generation))
+            {RobotStopCommissioningFriction();break;} // 任一轮失败立即同时停止。
+            friction_test_refs_diag[i]=refs[i]; // 仅公布实际接受的参考。
+        }
+#if defined(MC02_PROFILE_COMMISSIONING_SHOOTER)
+        if (requested_on && !braking && loader_ref!=0.0f && enable_sent && had_permit)
+        {
+            DJIMotorEnable(shooter_loader_motor);
+            if (DJIMotorSetRefForGeneration(shooter_loader_motor,loader_ref,generation)) shooter_loader_ref_diag=loader_ref;
+            else RobotStopCommissioningFriction(); // 拨弹提交失败也同时撤销双轮，不能保留半套联动。
+        }
+        else StopLoader();
+#endif
+    }
+    const uint8_t ok=enable_sent && had_permit; // 任一路提交失败都会清除这两个运行标记。
+    PlatformIrqRestore(irq); // 恢复之前的中断状态。
+    return ok;
+}
+
+#if !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
 // 只用新无线帧的源时刻计时；重复读取、启动档位和抖动都不能误开。
 static void ObserveSwitch(const RemoteControlSnapshot_s *remote)
 {
@@ -282,26 +322,54 @@ void CommissioningFrictionTask(void)
 #if defined(MC02_PROFILE_COMMISSIONING_SHOOTER)
     const float loader_ref=braking ? 0.0f : LoaderReference(&remote,now,speeds,max_rate);
 #endif
-    const PlatformIrqState_t irq=PlatformIrqSaveAndDisable(); // 最后检查到双轮提交之间不允许插入新停止帧。
-    if (!RemoteControlRecoveryStillValid(&remote,PlatformTimeNowMs())) RobotStopCommissioningFriction();
-    else
-    {
-        for (unsigned i=0u;i<2u;++i)
-        {
-            DJIMotorEnable(friction_test_motors[i]); // 两台同一代际，不再单轮选择。
-            if (!DJIMotorSetRefForGeneration(friction_test_motors[i],refs[i],safety.control_generation))
-            {RobotStopCommissioningFriction();break;} // 任一轮失败立即同时停止。
-            friction_test_refs_diag[i]=refs[i]; // 仅公布实际接受的参考。
-        }
+    (void)CommitReferences(&remote,refs,
 #if defined(MC02_PROFILE_COMMISSIONING_SHOOTER)
-        if (requested_on && !braking && loader_ref!=0.0f && enable_sent && had_permit)
-        {
-            DJIMotorEnable(shooter_loader_motor);
-            if (DJIMotorSetRefForGeneration(shooter_loader_motor,loader_ref,safety.control_generation)) shooter_loader_ref_diag=loader_ref;
-            else RobotStopCommissioningFriction(); // 拨弹提交失败也同时撤销双轮，不能保留半套联动。
-        }
-        else StopLoader();
+        loader_ref,
+#else
+        0.0f,
 #endif
-    }
-    PlatformIrqRestore(irq); // 恢复之前的中断状态。
+        safety.control_generation);
 }
+
+#else
+void CommissioningFrictionExternalSuspend(void)
+{
+    StopReferences();ResetLoader(); // 切档后等待新无线帧期间先卸力，不能续用旧参考。
+    last_update=PlatformTimeNowMs(); // 命令任务仍按时运行，合法等待不能误算成任务停顿。
+}
+uint8_t CommissioningFrictionExternalNeedsPermit(uint8_t on)
+{
+    return on || had_permit || braking; // 正常关闭尚未停稳时继续保留摩擦轮制动许可。
+}
+uint8_t CommissioningFrictionExternalStep(const RemoteControlSnapshot_s *remote,uint8_t on,uint32_t generation)
+{
+    const uint32_t now=PlatformTimeNowMs(); // 整车同拍调用，仍保留原任务间隔检查。
+    if (!remote || !friction_test_motors[0] || !friction_test_motors[1] || !shooter_loader_motor) return 0u;
+    requested_on=on!=0u;friction_test_on_diag=requested_on; // 右上为持续请求，不再依赖手势翻转。
+    if (!requested_on && !had_permit && !braking) {RobotStopCommissioningFriction();return 1u;}
+    float speeds[2]={0.0f,0.0f};
+    RobotControlPermits_t permits={0};uint8_t active=0u;
+    if (!ReadWheelSpeeds(now,speeds) || !RobotSafetyGetOutputPermitsForGeneration(now,generation,&permits,&active) ||
+        !active || !(permits.functions&ROBOT_CONTROL_SHOOTER) || !permits.friction_test_only ||
+        !permits.loader_test_only || permits.fire_allowed)
+    {RobotStopCommissioningFriction();return 0u;} // 整车只传代际，实际功能许可仍由安全管理复查。
+    if (requested_on && braking) {braking=brake_zero_seen=friction_brake_active_diag=0u;ResetLoader();}
+    if (!requested_on && had_permit && !braking)
+    {
+        braking=friction_brake_active_diag=1u;brake_zero_seen=0u;brake_since=now;friction_brake_elapsed_ms_diag=0u;
+        for (unsigned i=0u;i<2u;++i) brake_initial_speed[i]=speeds[i]; // 从关闭瞬间实际轮速开始。
+        ResetLoader(); // 先停拨弹，制动期间不送料。
+    }
+    if (!had_permit) last_update=now; // 首次运行先建立调用间隔，不能借用上次停机时刻。
+    const uint32_t elapsed=now-last_update;last_update=now;
+    if (elapsed>20u) {RobotStopCommissioningFriction();return 0u;}
+    enable_sent=had_permit=1u; // 许可已经通过当前代际检查。
+    const float rate=speed_levels_rpm[speed_level]*0.104719755f;
+    float refs[2]={pair_direction*rate,-pair_direction*rate};
+    const uint32_t old_timeouts=friction_brake_timeouts_diag;
+    if (braking && !BuildBrakeReferences(now,speeds,refs))
+        return friction_brake_timeouts_diag==old_timeouts; // 正常完成成功返回，超时交给整车停止处理。
+    const float loader_ref=braking ? 0.0f : LoaderReference(remote,now,speeds,rate);
+    return CommitReferences(remote,refs,loader_ref,generation); // 共用已验收的双轮和拨弹提交。
+}
+#endif

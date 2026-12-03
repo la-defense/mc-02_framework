@@ -17,12 +17,17 @@ typedef struct {
     float yaw_slow_deg, yaw_stop_deg; ///< 大yaw偏角增大时，逐渐减小继续向外的瞄准速率。
 } VehicleManualConfig_s;
 
+/** @brief 运动规划类型；0保留既有底盘跟随行为。 */
+typedef enum {VEHICLE_PLAN_FOLLOW=0,VEHICLE_PLAN_CHASSIS,VEHICLE_PLAN_SPIN} VehiclePlanMode_e;
 /** @brief 一拍已经校验来源的输入；摇杆范围−660～660。 */
 typedef struct {
     float vx_m_s, vy_m_s; ///< 已按车型映射的底盘本体平移，前／左为正。
     int16_t yaw_stick, pitch_stick;
     float yaw_deg, pitch_deg, big_raw_deg; ///< 当前世界yaw、物理pitch和大yaw单圈角。
     uint32_t now_ms, generation;
+    VehiclePlanMode_e mode; ///< 手动底盘、跟随或小陀螺，模式切换时调用方重建状态。
+    float requested_wz_rad_s; ///< 手动自转或小陀螺角速度；跟随模式忽略。
+    float heading_relative_deg; ///< 枪口相对底盘方向，包含大小yaw；仅小陀螺用于平移换算。
 } VehicleManualInput_s;
 
 /** @brief 交付目标；调用方仍须检查同一代际的联合许可和来源期限。 */

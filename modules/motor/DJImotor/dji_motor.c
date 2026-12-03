@@ -1061,7 +1061,9 @@ static void DJIMotorPrepareSingleOutput(const void *source, uint32_t now_ms,
             continue; // 测试用途不能使用旧整车许可，也不能执行无代际的普通参考。
         if (permits.friction_test_only &&
             (!policy_active || (motor->output_role != MOTOR_OUTPUT_FRICTION &&
-              !(motor->output_role == MOTOR_OUTPUT_LOADER_TEST && permits.loader_test_only)) ||
+              !(motor->output_role == MOTOR_OUTPUT_LOADER_TEST && permits.loader_test_only) &&
+              !(motor->output_role == MOTOR_OUTPUT_CHASSIS && (permits.functions&ROBOT_CONTROL_CHASSIS)) &&
+              !(motor->output_role == MOTOR_OUTPUT_GIMBAL && (permits.functions&ROBOT_CONTROL_GIMBAL))) ||
              (required & DJI_QUEUED_REFERENCE)==0u))
             continue; // 仅显式联动许可可增加LOADER_TEST；普通拨弹和无代际参考仍拒绝。
         if (policy_active == 0u && permits.functions != 0u)
@@ -1366,7 +1368,8 @@ void DJIMotorControl()
         if (current_internal_active) required |= DJI_QUEUED_CURRENT; // 内部电流环同样检查结果。
         if (motor_setting->outer_loop_type == ANGLE_LOOP && (motor_setting->close_loop_type & ANGLE_LOOP) != 0u &&
             motor_setting->angle_feedback_source == MOTOR_FEED) required |= DJI_QUEUED_POSITION; // 位置环使用编码器时需要多圈参考。
-        if ((motor->output_role == MOTOR_OUTPUT_LOADER || motor->output_role == MOTOR_OUTPUT_LOADER_TEST ||
+        if ((motor->output_role == MOTOR_OUTPUT_CHASSIS || motor->output_role == MOTOR_OUTPUT_GIMBAL ||
+             motor->output_role == MOTOR_OUTPUT_LOADER || motor->output_role == MOTOR_OUTPUT_LOADER_TEST ||
              motor->output_role == MOTOR_OUTPUT_FRICTION) && reference_generation_valid &&
             reference_generation == cycle_safety.control_generation)
             required |= DJI_QUEUED_REFERENCE; // 保留已有的参考代际检查条件。

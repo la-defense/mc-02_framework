@@ -16,6 +16,9 @@
 #include "topics/robot_topics.h"
 #include "general_def.h"
 #include "platform_sync.h"
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#include "chassis_feedback.h"
+#endif
 #include <math.h>
 #include <string.h>
 
@@ -43,6 +46,22 @@ static const GimbalSourceContext_s yaw_position_context = {GIMBAL_SOURCE_YAW_POS
 static const GimbalSourceContext_s yaw_speed_context = {GIMBAL_SOURCE_YAW_SPEED};
 static const GimbalSourceContext_s pitch_position_context = {GIMBAL_SOURCE_PITCH_POSITION};
 static const GimbalSourceContext_s pitch_speed_context = {GIMBAL_SOURCE_PITCH_SPEED};
+
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+// 从四轮实测速度估计取得底盘转速；不能用期望的180度每秒代替实际速度。
+static Motor_Feedback_Status_e ReadChassisYawCompensation(const void *context,Motor_Signal_Snapshot_s *out)
+{
+    const Gimbal_Config_s *g=(const Gimbal_Config_s*)context;
+    ChassisVelocityFeedback_t chassis={0};
+    if (!g || !out) return MOTOR_FEEDBACK_BAD_ARGUMENT;
+    if (!Chassis_GetVelocityFeedback(&chassis) || !isfinite(chassis.twist.wz_rad_s)) return MOTOR_FEEDBACK_NOT_READY;
+    const uint32_t sequence=chassis.source_time_ms+1u; // 信号接口保留0为没有样本，回绕时使用1。
+    *out=(Motor_Signal_Snapshot_s){.value=-g->big_yaw_sign*chassis.twist.wz_rad_s,
+        .unit=MOTOR_UNIT_RAD_S,.reference=MOTOR_REFERENCE_OUTPUT_AXIS,.source_time_ms=chassis.source_time_ms,
+        .sequence=sequence ? sequence : 1u,.valid=1u}; // 保持原始轮速期限，IMU更新不为其续期。
+    return MOTOR_FEEDBACK_OK;
+}
+#endif
 
 static Motor_Feedback_Status_e ReadGimbalSignal(const void *context,
                                                 Motor_Signal_Snapshot_s *snapshot)
@@ -359,6 +378,14 @@ uint8_t GimbalInit(void)
     Motor_Init_Config_s yaw_config = gimbal_config->yaw_motor_config;
     Motor_Init_Config_s mini_config = gimbal_config->mini_yaw_motor_config;
     Motor_Init_Config_s pitch_config = gimbal_config->pitch_motor_config;
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+    if (three_axes)
+    {
+        yaw_config.controller_param_init_config.speed_feedforward=(Motor_Signal_Source_s){ReadChassisYawCompensation,gimbal_config,
+            DJI_FEEDBACK_MAX_AGE_MS,MOTOR_UNIT_RAD_S,MOTOR_REFERENCE_OUTPUT_AXIS}; // 与编码器速度环使用同一输出轴单位。
+        yaw_config.controller_setting_init_config.feedforward_flag|=SPEED_FEEDFORWARD;
+    }
+#endif
     yaw_config.output_role = MOTOR_OUTPUT_GIMBAL; // 大 yaw 使用云台功能许可。
     mini_config.output_role = MOTOR_OUTPUT_GIMBAL; // 小 yaw 同样使用云台许可。
     if (gimbal_config->mini_yaw_smc_enabled)
@@ -483,13 +510,30 @@ void GimbalUpdateFeedback(void)
         (void)MessagePublisherInvalidate(gimbal_pub); // 读取过程中已过期时不保留上次结果。
         return;
     }
-    const uint32_t source_ms = ins_age >= yaw_age ? ins.timestamp_ms : yaw_ms; // 消息保留两者中较早的来源时间。
-    const uint32_t oldest_age = now_ms - source_ms; // 把剩余时长换算为从该来源起算的期限。
+    uint32_t source_ms = ins_age >= yaw_age ? ins.timestamp_ms : yaw_ms; // 消息保留两者中较早的来源时间。
+    uint32_t oldest_age = now_ms - source_ms; // 把剩余时长换算为从该来源起算的期限。
     const uint32_t ins_remaining = GIMBAL_INS_MAX_AGE_MS - ins_age; // 姿态离过期尚余多少 ms。
     const uint32_t yaw_remaining = DJI_FEEDBACK_MAX_AGE_MS - yaw_age; // 编码器离过期尚余多少 ms。
-    const uint32_t remaining = ins_remaining < yaw_remaining ? ins_remaining : yaw_remaining; // 采用最先到期的时刻。
+    uint32_t remaining = ins_remaining < yaw_remaining ? ins_remaining : yaw_remaining; // 采用最先到期的时刻。
+    float relative=gimbal_config->big_yaw_sign*WrapRelativeDeg(yaw_deg,gimbal_config->gimbal_offset.yaw_offset);
+    uint8_t relative_valid=1u; // 单yaw构型只使用大yaw角。
+    if (mini_yaw_motor!=NULL)
+    {
+        float mini_deg=0.0f;uint32_t mini_ms=0u;
+        if (!DJIMotorGetSingleTurnAngle(mini_yaw_motor,&mini_deg,&mini_ms) || now_ms-mini_ms>DJI_FEEDBACK_MAX_AGE_MS)
+            relative_valid=0u; // 小yaw过期时不能用大yaw代替枪口方向。
+        else
+        {
+            relative+=gimbal_config->mini_yaw_sign*WrapRelativeDeg(mini_deg,gimbal_config->mini_yaw_center_deg);
+            const uint32_t mini_age=now_ms-mini_ms; // 编码器的原始接收时间参与同一个最早期限。
+            if (mini_age>oldest_age) {oldest_age=mini_age;source_ms=mini_ms;}
+            if (DJI_FEEDBACK_MAX_AGE_MS-mini_age<remaining) remaining=DJI_FEEDBACK_MAX_AGE_MS-mini_age;
+        }
+    }
     const Gimbal_Upload_Data_s feedback = {
         .gimbal_imu_data = ins.attitude, // 保留应用消息中的度制姿态及三轴传感器量。
+        .heading_relative_deg = relative,
+        .heading_relative_valid = relative_valid,
         .yaw_motor_single_round_angle = (uint16_t)yaw_deg, // 维持原单圈角度的整数表示。
     };
     if (MessagePublishAtBounded(gimbal_pub, &feedback, source_ms, source_ms, now_ms,

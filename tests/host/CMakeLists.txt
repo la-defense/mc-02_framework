@@ -3411,3 +3411,53 @@ add_test(NAME production_commissioning_shooter_interlocks_brake COMMAND commissi
 add_test(NAME production_commissioning_shooter_loader_startup_failure COMMAND commissioning_shooter_test partial-loader)
 
 add_test(NAME production_dji_shooter_test_role COMMAND motor_single_safety_test single-shooter-test-role)
+
+# 新整车输入矩阵复用真实规划和已验收发射引擎，不连接探针。
+add_executable(integrated_rc_mode_test integrated_rc_mode_test.c ../../application/cmd/integrated_rc_mode.c)
+target_include_directories(integrated_rc_mode_test PRIVATE ../../application/cmd)
+target_compile_options(integrated_rc_mode_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME production_integrated_rc_modes COMMAND integrated_rc_mode_test)
+
+add_executable(integrated_shooter_test integrated_shooter_test.c ../../application/cmd/commissioning_friction.c)
+target_include_directories(integrated_shooter_test PRIVATE ${vehicle_command_includes})
+target_compile_definitions(integrated_shooter_test PRIVATE ONE_BOARD=1 MC02_CONFIG_GENERATED=1 MC02_PROFILE_COMMISSIONING_INTEGRATED=1 MC02_PROFILE_COMMISSIONING_SHOOTER=1)
+target_compile_options(integrated_shooter_test PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(integrated_shooter_test PRIVATE m)
+add_test(NAME production_integrated_shooter_external COMMAND integrated_shooter_test)
+add_executable(commissioning_integrated_cmd_test commissioning_integrated_cmd_test.c
+    ../../application/cmd/commissioning_integrated_cmd.c ../../application/cmd/integrated_rc_mode.c
+    ../../application/cmd/commissioning_vehicle_plan.c ../../application/config/commissioning_gimbal_config.c
+    ../../application/gimbal/gimbal_follow.c ../../modules/standard_cmd/std_cmd.c ../../modules/standard_cmd/std_cmd_remote.c)
+target_include_directories(commissioning_integrated_cmd_test PRIVATE ${vehicle_command_includes} ../../application/gimbal)
+target_compile_definitions(commissioning_integrated_cmd_test PRIVATE ONE_BOARD=1 MC02_CONFIG_GENERATED=1 MC02_PROFILE_COMMISSIONING_INTEGRATED=1 MC02_PROFILE_COMMISSIONING_SHOOTER=1 MC02_PROFILE_COMMISSIONING_VEHICLE=1 MC02_PROFILE_COMMISSIONING_GIMBAL=1 MC02_PROFILE_COMMISSIONING_CHASSIS=1)
+target_compile_options(commissioning_integrated_cmd_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+target_link_libraries(commissioning_integrated_cmd_test PRIVATE m)
+add_test(NAME production_integrated_vehicle_command COMMAND commissioning_integrated_cmd_test)
+add_test(NAME production_dji_integrated_test_roles COMMAND motor_single_safety_test single-integrated-test-role)
+
+add_executable(integrated_remote_test ${loader_remote_sources})
+target_include_directories(integrated_remote_test PRIVATE ${loader_remote_includes})
+target_compile_definitions(integrated_remote_test PRIVATE ${loader_remote_definitions} MC02_PROFILE_COMMISSIONING_INTEGRATED=1 MC02_STD_CMD_ADAPTER_TEST=1)
+target_link_libraries(integrated_remote_test PRIVATE m)
+add_test(NAME production_integrated_remote_channels COMMAND integrated_remote_test integrated-switches)
+
+get_target_property(integrated_gimbal_sources gimbal_three_axis_test SOURCES)
+get_target_property(integrated_gimbal_includes gimbal_three_axis_test INCLUDE_DIRECTORIES)
+add_executable(integrated_gimbal_test ${integrated_gimbal_sources})
+target_include_directories(integrated_gimbal_test BEFORE PRIVATE gimbal_mode_fakes)
+target_include_directories(integrated_gimbal_test PRIVATE ${integrated_gimbal_includes} ../../application/chassis)
+target_compile_definitions(integrated_gimbal_test PRIVATE MC02_PROFILE_BENCH_SAFE=1 ONE_BOARD=1 MC02_HOST_TEST=1 MC02_PROFILE_COMMISSIONING_INTEGRATED=1)
+target_compile_options(integrated_gimbal_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+target_link_libraries(integrated_gimbal_test PRIVATE m)
+add_test(NAME production_integrated_gimbal_base_compensation COMMAND integrated_gimbal_test base-compensation)
+
+get_target_property(integrated_dispatch_sources friction_pair_dispatch_test SOURCES)
+add_executable(integrated_quad_dispatch_test ${integrated_dispatch_sources})
+target_include_directories(integrated_quad_dispatch_test PRIVATE ${dm_dispatch_includes})
+target_compile_definitions(integrated_quad_dispatch_test PRIVATE DM_TEST_GIMBAL_DISPATCH=1 MC02_PROFILE_COMMISSIONING_INTEGRATED=1 MC02_PROFILE_COMMISSIONING_GIMBAL=1)
+target_compile_options(integrated_quad_dispatch_test PRIVATE -Wall -Wextra -Werror -Wno-type-limits -ffunction-sections -fdata-sections)
+target_link_options(integrated_quad_dispatch_test PRIVATE -Wl,--gc-sections)
+add_test(NAME production_integrated_quad_can_dispatch COMMAND integrated_quad_dispatch_test integrated-quad)
+foreach(target IN ITEMS integrated_rc_mode_test integrated_shooter_test commissioning_integrated_cmd_test integrated_remote_test integrated_gimbal_test integrated_quad_dispatch_test)
+    mc02_apply_format_diagnostics(${target})
+endforeach()

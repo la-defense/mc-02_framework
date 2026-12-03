@@ -1,0 +1,194 @@
+/** @file commissioning_integrated_cmd.c
+ * @brief 整车唯一人工仲裁入口，双下准备后按开关矩阵选择运动和发射。
+ */
+#include "commissioning_integrated_cmd.h"
+#include "commissioning_friction.h"
+#include "commissioning_vehicle_plan.h"
+#include "integrated_rc_mode.h"
+#include "daemon.h"
+#include "ins_task.h"
+#include "message_center.h"
+#include "platform_irq.h"
+#include "platform_sync.h"
+#include "remote_control.h"
+#include "robot_control_feedback_runtime.h"
+#include "robot_safety.h"
+#include "std_cmd_remote.h"
+#include "topics/robot_topics.h"
+#include <math.h>
+#include <string.h>
+#define RAD_TO_DEG 57.29577951308232f
+static MessagePublisher_t *chassis_pub,*gimbal_pub;
+static MessageSubscriber_t *pose_sub;
+static const RobotManualInputConfig_s *manual;
+static const Gimbal_Config_s *gimbal;
+static VehicleManualConfig_s config;
+static VehicleManualState_s planner;
+static IntegratedRcState_s radio_state;
+static IntegratedMotion_e last_motion;
+static uint32_t pose_max_age;
+volatile uint8_t integrated_motion_diag,integrated_ready_diag,integrated_shooter_diag;
+volatile uint32_t integrated_functions_diag;
+// 失去来源或发布失败时不能把部分目标留给另一个机构。
+static void ClearMotion(void)
+{
+    if (chassis_pub) (void)MessagePublisherInvalidate(chassis_pub);
+    if (gimbal_pub) (void)MessagePublisherInvalidate(gimbal_pub);
+    memset(&planner,0,sizeof(planner)); // 下一次获准时从实际姿态和零底盘速度开始。
+}
+static void DisableAll(uint8_t forget_ready)
+{
+    RobotSafetyRequestDisable(); // 先使所有排队电机参考的旧代际失效。
+    (void)RobotSafetyPublishControlInputs(NULL);
+    ClearMotion();RobotStopCommissioningFriction(); // 整车构建中此函数只停止发射本身，不覆盖全局来源。
+    if (forget_ready) memset(&radio_state,0,sizeof(radio_state)); // 失联和故障后必须重新双下。
+    integrated_ready_diag=integrated_motion_diag=integrated_shooter_diag=0u;integrated_functions_diag=0u;
+}
+void RobotStopCommissioningIntegratedCommand(void)
+{
+    const PlatformIrqState_t saved=PlatformIrqSaveAndDisable(); // 故障和来源撤销之间不接受新输入。
+    DisableAll(1u);
+    PlatformIrqRestore(saved);
+}
+uint8_t CommissioningIntegratedCmdInit(const RobotManualInputConfig_s *input)
+{
+    if (manual || !RobotCommissioningChassisInputIsValid(input) || !RobotCommissioningGimbalConfigValid()) return 0u;
+    const Gimbal_Config_s *g=GimbalConfigFeed();
+    if (!g || !g->directions_confirmed || (g->pitch_sign!=1 && g->pitch_sign!=-1) ||
+        (g->yaw_sign!=1 && g->yaw_sign!=-1)) return 0u; // 方向未确认不能制作有动作的入口。
+    VehicleManualConfig_s c={
+        .gimbal=*RobotCommissioningGimbalConfig(), // 沿用已验收的yaw／pitch速度和死区。
+        .pitch_min_deg=g->gimbal_offset.pitch_min_angle, // 物理下限−35度。
+        .pitch_max_deg=g->gimbal_offset.pitch_max_angle, // 物理上限+25度。
+        .big_center_deg=g->gimbal_offset.yaw_offset, // 已实测的大yaw车头零位。
+        .big_sign=g->big_yaw_sign, // 左转与编码器增大的对应关系。
+        .linear_accel_m_s2=input->commissioning_linear_accel_m_s2, // 本体平移向量变化上限。
+        .angular_accel_rad_s2=3.0f, // 跟随与小陀螺的命令转速变化上限。
+        .follow_kp=5.0f, // 沿用上一版跟随比例。
+        .follow_max_dps=90.0f, // 跟随上限；小陀螺目标单独指定为180度每秒。
+        .follow_deadband_deg=3.0f, // 车头附近不追逐整数角反馈的跳动。
+        .yaw_slow_deg=40.0f, // 仅跟随模式在大偏角时逐渐降低向外瞄准速率。
+        .yaw_stop_deg=70.0f}; // 小陀螺模式跳过这项朝车头的限制。
+    if (input->max_dt_ms<c.gimbal.max_dt_ms) c.gimbal.max_dt_ms=input->max_dt_ms;
+    if (!VehicleManualConfigValid(&c)) return 0u;
+    MessageTopicDescriptor_t descriptor;
+    if (MessageTopicGetDescriptor(ROBOT_TOPIC_GIMBAL_FEEDBACK,&descriptor)!=MESSAGE_OK ||
+        descriptor.source_clock!=MESSAGE_CLOCK_LOCAL || descriptor.max_age_ms==0u) return 0u;
+    chassis_pub=MessagePublisherRegister(ROBOT_TOPIC_CHASSIS_COMMAND,ROBOT_TOPIC_ENDPOINT_COMMAND);
+    gimbal_pub=MessagePublisherRegister(ROBOT_TOPIC_GIMBAL_COMMAND,ROBOT_TOPIC_ENDPOINT_COMMAND);
+    pose_sub=MessageSubscriberRegister(ROBOT_TOPIC_GIMBAL_FEEDBACK,ROBOT_TOPIC_ENDPOINT_COMMAND);
+    if (!chassis_pub || !gimbal_pub || !pose_sub) return 0u;
+    manual=input;gimbal=g;config=c;pose_max_age=descriptor.max_age_ms; // 全部准备好才放行周期入口。
+    return 1u;
+}
+// 运动命令同时受无线、姿态来源与话题发布时间限制，重复发布不能续期。
+static uint8_t MotionLease(const StdCmdManualIntent_t *intent,const MessageFreshness_t *pose,
+    uint8_t needs_pose,uint32_t now,uint32_t *source,uint32_t *age)
+{
+    const uint32_t radio_age=now-intent->source_time_ms;
+    if (radio_age>intent->max_age_ms) return 0u;
+    *source=intent->source_time_ms;*age=intent->max_age_ms;
+    if (!needs_pose) return 1u; // 手动底盘不借用未使能的云台方向。
+    const uint32_t pose_age=now-pose->source_time_ms;
+    const uint32_t limit=pose->source_max_age_ms ? pose->source_max_age_ms : pose_max_age;
+    const uint32_t pub_age=now-pose->published_time_ms;
+    if (pose_age>limit || pub_age>pose_max_age) return 0u;
+    uint32_t remaining=intent->max_age_ms-radio_age;
+    if (limit-pose_age<remaining) remaining=limit-pose_age;
+    if (pose_max_age-pub_age<remaining) remaining=pose_max_age-pub_age;
+    *source=radio_age>=pose_age ? intent->source_time_ms : pose->source_time_ms;
+    *age=(radio_age>=pose_age ? radio_age : pose_age)+remaining;
+    return *age!=0u;
+}
+void CommissioningIntegratedCmdTask(void)
+{
+    if (!manual) return;
+    (void)DaemonProcessTaskEvents(DAEMON_CONSUMER_ROBOT_TASK,DAEMON_EVENT_MAX_DEPTH,NULL);
+    RemoteControlSnapshot_s remote={0};RemoteControlGetSnapshot(&remote);
+    const uint32_t now=PlatformTimeNowMs();
+    const uint8_t fresh=remote.remote_online && remote.radio_sequence!=0u && now-remote.radio_source_time_ms<=REMOTE_RADIO_LEASE_MS;
+    RobotSafetySetRcOnline(fresh);
+    Gimbal_Upload_Data_s feedback={0};MessageFreshness_t pose={0};
+    const uint8_t pose_ok=MessageReadSnapshot(pose_sub,&feedback,sizeof(feedback),now,&pose)==MESSAGE_OK;
+    (void)RobotControlFeedbackPoll(pose_ok ? &pose : NULL); // 一次汇总全部三类机构的真实反馈。
+    if (!fresh)
+    {
+        DisableAll(1u);EstopRequest(ESTOP_REASON_RC_OFFLINE);RobotSafetyUpdate();return; // 丢无线立即全失能。
+    }
+    if (EstopIsLatched())
+    {
+        DisableAll(1u); // 重连只能解除到SAFE，不沿用断线前READY资格。
+        (void)EstopClearAfterDialRelease(0u);RobotSafetyUpdate();return; // 核心故障仍由安全管理拒绝解除。
+    }
+    RobotSafetySnapshot_t before={0};
+    if (!RobotSafetyGetSnapshot(&before) || before.fault_flags!=0u)
+    {DisableAll(1u);RobotSafetyUpdate();return;} // 真实故障不能靠保持工作档自动恢复。
+    const uint8_t was_ready=radio_state.armed;
+    const IntegratedRcMode_s mode=IntegratedRcModeStep(&radio_state,fresh,remote.input.rc.switch_left,
+        remote.input.rc.switch_right,remote.radio_sequence,remote.radio_source_time_ms,remote.gesture_switch_generation);
+    if (!mode.ready) {DisableAll(0u);RobotSafetyUpdate();return;} // 保留双下计时，但不授予任何电机许可。
+    if (!was_ready) RobotSafetyRequestEnable(); // 双下仅建立READY，分功能禁止仍为全禁止。
+    integrated_ready_diag=1u;integrated_motion_diag=(uint8_t)mode.motion;integrated_shooter_diag=mode.shooter;
+    if (mode.motion!=last_motion) ClearMotion(); // 模式切换先撤销旧参考系和积分目标。
+    last_motion=mode.motion;
+    uint32_t wanted=0u;
+    if (mode.motion!=INTEGRATED_IDLE) wanted|=ROBOT_CONTROL_CHASSIS;
+    if (mode.motion==INTEGRATED_FOLLOW || mode.motion==INTEGRATED_SPIN) wanted|=ROBOT_CONTROL_GIMBAL;
+    const uint8_t idle=!wanted && !mode.shooter;
+    if (idle) RobotStopCommissioningFriction(); // 双下或左下右中要求全部卸力，不跨入主动制动。
+    else if (CommissioningFrictionExternalNeedsPermit(mode.shooter)) wanted|=ROBOT_CONTROL_SHOOTER;
+    const RobotSafetyControlInputs_t inputs={.mode=ROBOT_CONTROL_MANUAL,
+        .manual={remote.radio_source_time_ms,REMOTE_RADIO_LEASE_MS,1u},.blocked_functions=ROBOT_CONTROL_ALL&~wanted};
+    if (!RobotSafetyPublishControlInputs(&inputs)) {RobotStopCommissioningIntegratedCommand();return;}
+    RobotSafetyUpdate();
+    RobotSafetySnapshot_t safety={0};RobotControlPermits_t permits={0};uint8_t active=0u;
+    if (!RobotSafetyGetSnapshot(&safety) || !RobotSafetyGetOutputPermitsForGeneration(now,safety.control_generation,&permits,&active) ||
+        !active || permits.fire_allowed)
+    {RobotStopCommissioningIntegratedCommand();return;}
+    integrated_functions_diag=permits.functions; // READY且此值为0表示整车准备但全部失能。
+    StdCmdManualIntent_t intent={0};INS_Control_Snapshot_s ins={0};
+    const uint8_t needs_gimbal=(wanted&ROBOT_CONTROL_GIMBAL)!=0u;
+    uint8_t motion_valid=(wanted&ROBOT_CONTROL_CHASSIS) &&
+        (permits.functions&(wanted&~ROBOT_CONTROL_SHOOTER))==(wanted&~ROBOT_CONTROL_SHOOTER) &&
+        StdCmdAdaptRemote(manual->map,&remote,now,&intent)==STD_CMD_OK;
+    if (needs_gimbal && (!pose_ok || !INSGetControlSnapshot(&ins) || !ins.valid || ins.sequence==0u ||
+        now-ins.timestamp_ms>pose_max_age || (mode.motion==INTEGRATED_SPIN && !feedback.heading_relative_valid))) motion_valid=0u;
+    VehicleManualState_s pending=planner;VehicleManualOutput_s target={0};
+    if (motion_valid)
+    {
+        const VehicleManualInput_s input={.vx_m_s=intent.axis[STD_CMD_VX],.vy_m_s=intent.axis[STD_CMD_VY],
+            .yaw_stick=needs_gimbal ? -remote.input.rc.rocker_l_ : 0,.pitch_stick=needs_gimbal ? remote.input.rc.rocker_l1 : 0,
+            .yaw_deg=gimbal->yaw_sign*ins.yaw_total_rad*RAD_TO_DEG,.pitch_deg=gimbal->pitch_sign*ins.pitch_rad*RAD_TO_DEG,
+            .big_raw_deg=pose_ok ? (float)feedback.yaw_motor_single_round_angle : 0.0f,.now_ms=now,.generation=safety.control_generation,
+            .mode=mode.motion==INTEGRATED_CHASSIS ? VEHICLE_PLAN_CHASSIS : mode.motion==INTEGRATED_SPIN ? VEHICLE_PLAN_SPIN : VEHICLE_PLAN_FOLLOW,
+            .requested_wz_rad_s=mode.motion==INTEGRATED_SPIN ? 3.14159265f : intent.axis[STD_CMD_WZ],
+            .heading_relative_deg=feedback.heading_relative_deg};
+        if (!VehicleManualPlanStep(&pending,&config,&input,&target)) {RobotStopCommissioningIntegratedCommand();return;}
+    }
+    else ClearMotion(); // 姿态暂不可用时不给半套运动目标，发射仍独立检查自身许可。
+    const PlatformIrqState_t saved=PlatformIrqSaveAndDisable(); // 发布运动和提交发射之间不处理新的模式切换。
+    const uint32_t publish=PlatformTimeNowMs();
+    uint8_t ok=RemoteControlRecoveryStillValid(&remote,publish);
+    uint32_t source=0u,max_age=0u;
+    if (ok && motion_valid)
+    {
+        ok=MotionLease(&intent,&pose,needs_gimbal,publish,&source,&max_age) &&
+            (!needs_gimbal || MessageSnapshotSourceIsCurrent(ROBOT_TOPIC_GIMBAL_FEEDBACK,pose.sequence,publish)) &&
+            RobotSafetyGetOutputPermitsForGeneration(publish,safety.control_generation,&permits,&active) && active &&
+            (permits.functions&(wanted&~ROBOT_CONTROL_SHOOTER))==(wanted&~ROBOT_CONTROL_SHOOTER);
+        const Chassis_Ctrl_Cmd_s chassis={.vx=target.vx_m_s*1000.0f,.vy=-target.vy_m_s*1000.0f,
+            .wz=target.wz_rad_s*RAD_TO_DEG,.chassis_mode=CHASSIS_NO_FOLLOW,.safety_generation=safety.control_generation};
+        const Gimbal_Ctrl_Cmd_s aim={.yaw=target.yaw_deg,.pitch=gimbal->pitch_sign*target.pitch_deg,
+            .gimbal_mode=GIMBAL_GYRO_MODE,.safety_generation=safety.control_generation};
+        if (ok) ok=MessagePublishAtBounded(chassis_pub,&chassis,source,source,publish,MESSAGE_CLOCK_LOCAL,max_age)==MESSAGE_OK;
+        if (ok && needs_gimbal) ok=MessagePublishAtBounded(gimbal_pub,&aim,source,source,publish,MESSAGE_CLOCK_LOCAL,max_age)==MESSAGE_OK;
+        else if (!needs_gimbal) (void)MessagePublisherInvalidate(gimbal_pub); // 仅底盘模式不发布保持云台的命令。
+        if (ok) planner=pending; // 成对成功后才保留积分状态。
+    }
+    if (ok && (wanted&ROBOT_CONTROL_SHOOTER) && (permits.functions&ROBOT_CONTROL_SHOOTER)) ok=CommissioningFrictionExternalStep(&remote,mode.shooter,safety.control_generation);
+    else if (ok && (wanted&ROBOT_CONTROL_SHOOTER)) CommissioningFrictionExternalSuspend(); // 切档接管等待不误报长调用间隔。
+    else if (!(wanted&ROBOT_CONTROL_SHOOTER)) RobotStopCommissioningFriction(); // 不给任何未选中的发射驱动。
+    if (!ok) DisableAll(1u); // 来源或任一提交失败同时撤销整车旧目标。
+    PlatformIrqRestore(saved);
+    if (!ok) RobotSafetyUpdate();
+}
