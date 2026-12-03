@@ -54,10 +54,10 @@ int main(void)
     Cycle(0u,660);Cycle(1500u,660);TEST_CHECK(!enabled && !enable_requests);
     Cycle(1501u,0);Cycle(2500u,0);TEST_CHECK(!enable_requests);
     Cycle(2501u,0);TEST_CHECK(enable_requests==1u && reference==0.0f && !enabled);
-    Cycle(2503u,660);TEST_CHECK(enabled && reference==6.0f);
-    Cycle(2504u,330);TEST_CHECK(enabled && reference==3.0f); // 半幅必须给半速，不能仅按正负决定固定转速。
-    Cycle(2505u,-660);TEST_CHECK(enabled && reference==-6.0f);
-    Cycle(2506u,-330);TEST_CHECK(enabled && reference==-3.0f); // 反向幅度也保持线性对应。
+    Cycle(2503u,660);TEST_CHECK(enabled && reference==-6.0f);
+    Cycle(2504u,330);TEST_CHECK(enabled && reference==-3.0f); // 反转后半幅仍给半速。
+    Cycle(2505u,-660);TEST_CHECK(enabled && reference==6.0f);
+    Cycle(2506u,-330);TEST_CHECK(enabled && reference==3.0f); // 两侧同时反转，送料安装方向不改。
     Cycle(2507u,0);TEST_CHECK(!enabled && reference==0.0f);
     Cycle(2509u,400);remote.input.rc.switch_right=RC_SW_UP;Cycle(2511u,400);
     TEST_CHECK(!enabled && reference==0.0f);

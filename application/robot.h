@@ -44,6 +44,10 @@ void RobotStopCommissioningCommand(void);
 
 #endif
 
+#if defined(MC02_PROFILE_COMMISSIONING_FRICTION)
+/** @brief 独立摩擦轮测试的2ms电机拍点入口，未成功初始化不执行。 */
+void RobotCommissioningFrictionCycle(void);
+#endif
 #if defined(MC02_PROFILE_COMMISSIONING_LOADER)
 /** @brief 空仓拨弹测试的通信拍点入口，未成功初始化时不驱动。 */
 void RobotCommissioningLoaderCycle(void);

@@ -280,7 +280,22 @@ int main(int argc, char **argv)
     const RC_ctrl_t *rc = RemoteControlInit(PLATFORM_UART_5);
     CHECK(rc != NULL && dma_buffer != NULL);
     CHECK(!RemoteControlIsOnline());
-#if defined(MC02_PROFILE_COMMISSIONING_LOADER)
+#if defined(MC02_PROFILE_COMMISSIONING_FRICTION)
+    if (argc>1 && !strcmp(argv[1],"friction-stop-channel"))
+    {
+        uint8_t frame[18];uint16_t ch[5]={1024,1024,1024,1024,1024};
+        now=10u;encode(frame,ch,RC_SW_DOWN,RC_SW_MID);receive(frame,18);CHECK(!EstopIsLatched());
+        now=20u;encode(frame,ch,RC_SW_DOWN,RC_SW_UP);receive(frame,18);CHECK(!EstopIsLatched()); // 右上不能截断中上中的手势。
+        now=30u;encode(frame,ch,RC_SW_DOWN,RC_SW_DOWN);receive(frame,18);CHECK(EstopIsLatched()); // 右下立即停，不等待应用任务。
+        return 0;
+    }
+    if (argc>1 && !strcmp(argv[1],"friction-master-stop"))
+    {
+        uint8_t frame[18];uint16_t ch[5]={1024,1024,1024,1024,1024};
+        now=10u;encode(frame,ch,RC_SW_DOWN,RC_SW_MID);receive(frame,18);CHECK(!EstopIsLatched());
+        now=20u;encode(frame,ch,RC_SW_UP,RC_SW_MID);receive(frame,18);CHECK(EstopIsLatched());return 0; // 左总失能同样在接收端生效。
+    }
+#elif defined(MC02_PROFILE_COMMISSIONING_LOADER)
     if (argc>1 && !strcmp(argv[1],"loader-stop-channel"))
     {
         uint8_t frame[18];uint16_t ch[5]={1024,1024,1024,1024,1684};

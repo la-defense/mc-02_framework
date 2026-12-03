@@ -34,6 +34,12 @@ typedef struct {
 uint8_t RobotCanMotorPlanBuild(const Robot_Config_s *config, const RobotModulePlan_t *modules,
                                RobotCanMotorPlan_t *output);
 
+/** @brief 构建仅两台摩擦轮的反馈计划，不登记拨弹。
+ * @param[in] config 已确认总线、型号和直驱比例的车型配置。
+ * @param[out] output 成功后完整交付；错误保留。
+ * @return 两台身份完整有效1，错误0。
+ */
+uint8_t RobotCanMotorPlanBuildFrictionTest(const Robot_Config_s *config, RobotCanMotorPlan_t *output);
 /** @brief 构建仅一台拨弹测试电机的反馈计划，不登记摩擦轮。
  * @param[in] config 已确认总线、型号和减速比的车型配置。
  * @param[out] output 成功后完整交付；失败保留。

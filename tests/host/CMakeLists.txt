@@ -3369,3 +3369,33 @@ foreach(target IN ITEMS gimbal_smc_test loader_remote_test commissioning_loader_
 endforeach()
 
 add_test(NAME production_shooter_direction_unconfirmed COMMAND shoot_freshness_test unconfirmed-direction)
+
+# 独立摩擦轮入口使用真实命令逻辑，边界硬件由测试替身提供。
+add_executable(commissioning_friction_test commissioning_friction_test.c ../../application/cmd/commissioning_friction.c)
+target_include_directories(commissioning_friction_test PRIVATE ${vehicle_command_includes})
+target_compile_definitions(commissioning_friction_test PRIVATE ONE_BOARD=1 MC02_CONFIG_GENERATED=1 MC02_PROFILE_COMMISSIONING_FRICTION=1)
+target_compile_options(commissioning_friction_test PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(commissioning_friction_test PRIVATE m)
+mc02_apply_format_diagnostics(commissioning_friction_test)
+add_test(NAME production_commissioning_friction_manual_safety COMMAND commissioning_friction_test)
+add_test(NAME production_commissioning_friction_partial_startup COMMAND commissioning_friction_test partial)
+add_executable(friction_remote_test ${loader_remote_sources})
+target_include_directories(friction_remote_test PRIVATE ${loader_remote_includes})
+target_compile_definitions(friction_remote_test PRIVATE ${loader_remote_definitions} MC02_PROFILE_COMMISSIONING_FRICTION=1)
+target_link_libraries(friction_remote_test PRIVATE m)
+mc02_apply_format_diagnostics(friction_remote_test)
+add_test(NAME production_friction_remote_stop_channel COMMAND friction_remote_test friction-stop-channel)
+
+add_test(NAME production_dji_friction_test_role COMMAND motor_single_safety_test single-friction-test-role)
+
+add_test(NAME production_friction_remote_master_stop COMMAND friction_remote_test friction-master-stop)
+
+# 复用既有HAL替身，测试真实两组周期帧和第二次发送的期限检查。
+add_executable(friction_pair_dispatch_test dm_motor_test.c ${MC02_HOST_DM_SOURCES}
+  ../../bsp/can/bsp_can.c ../../bsp/board/platform_dispatch_stm32.c ${MC02_HOST_DAEMON_SOURCES})
+target_include_directories(friction_pair_dispatch_test PRIVATE ${dm_dispatch_includes})
+target_compile_definitions(friction_pair_dispatch_test PRIVATE DM_TEST_GIMBAL_DISPATCH=1 MC02_PROFILE_COMMISSIONING_FRICTION=1)
+target_compile_options(friction_pair_dispatch_test PRIVATE -Wall -Wextra -Werror -Wno-type-limits -ffunction-sections -fdata-sections)
+target_link_options(friction_pair_dispatch_test PRIVATE -Wl,--gc-sections)
+mc02_apply_format_diagnostics(friction_pair_dispatch_test)
+add_test(NAME production_friction_pair_can_dispatch COMMAND friction_pair_dispatch_test friction-pair)

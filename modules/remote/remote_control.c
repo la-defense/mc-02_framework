@@ -14,7 +14,10 @@
 
 static uint8_t InputRequestsStop(const RC_ctrl_t *input)
 {
-#if defined(MC02_PROFILE_COMMISSIONING_LOADER)
+#if defined(MC02_PROFILE_COMMISSIONING_FRICTION)
+    return input->rc.switch_left != RC_SW_DOWN ||
+        (input->rc.switch_right != RC_SW_MID && input->rc.switch_right != RC_SW_UP); // 右中／上供启停手势，左非下或右下立即停止。
+#elif defined(MC02_PROFILE_COMMISSIONING_LOADER)
     return input->rc.switch_left != RC_SW_DOWN || input->rc.switch_right != RC_SW_DOWN;
 #else
     return input->rc.dial > REMOTE_ESTOP_DIAL_THRESHOLD;

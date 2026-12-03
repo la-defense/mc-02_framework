@@ -86,6 +86,16 @@ uint8_t RobotCanMotorPlanBuild(const Robot_Config_s *config, const RobotModulePl
     return 1u;
 }
 
+uint8_t RobotCanMotorPlanBuildFrictionTest(const Robot_Config_s *config, RobotCanMotorPlan_t *out)
+{
+    if (config==NULL || out==NULL) return 0u;
+    RobotCanMotorPlan_t candidate={0}; // 没有任何拨弹或运动机构条目。
+    for (unsigned i=0u;i<2u;++i)
+        if (!AddMotor(&candidate,&config->shoot_param.friction_motor_config,MOTOR_OUTPUT_FRICTION,
+            config->shoot_param.friction_motor_id[i])) return 0u; // 两台均有效后才发布计划。
+    *out=candidate;
+    return 1u;
+}
 uint8_t RobotCanMotorPlanBuildLoaderTest(const Robot_Config_s *config, RobotCanMotorPlan_t *out)
 {
     if (config == NULL || out == NULL) return 0u;

@@ -361,7 +361,11 @@ endif()
 
 # 按配置追加确实被入口调用的可选实现；其他保留模块不进入固件。
 set(MC02_SELECTED_SOURCES ${MC02_PLATFORM_C_SOURCES} ${MC02_BSP_C_SOURCES} ${MC02_COMMON_MODULE_C_SOURCES} ${MC02_APPLICATION_COMMON_C_SOURCES})
-if(MC02_COMMISSIONING_LOADER)
+if(MC02_COMMISSIONING_FRICTION)
+    list(APPEND MC02_SELECTED_SOURCES application/cmd/commissioning_friction.c
+        application/topics/robot_topics.c application/robot_control_feedback.c
+        application/robot_control_feedback_runtime.c)
+elseif(MC02_COMMISSIONING_LOADER)
     list(APPEND MC02_SELECTED_SOURCES application/cmd/commissioning_loader.c
         application/topics/robot_topics.c application/robot_control_feedback.c
         application/robot_control_feedback_runtime.c)

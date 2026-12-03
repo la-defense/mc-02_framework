@@ -13,7 +13,7 @@ include(cmake/mc02_dsp.cmake)
 set(MC02_PROFILE "bench_safe" CACHE STRING "固件运行配置")
 set_property(CACHE MC02_PROFILE PROPERTY STRINGS bench_safe commissioning robot)
 set(MC02_COMMISSIONING_TARGET "observe" CACHE STRING "上车调试目标：observe、chassis、gimbal 或 both")
-set_property(CACHE MC02_COMMISSIONING_TARGET PROPERTY STRINGS observe chassis gimbal both loader)
+set_property(CACHE MC02_COMMISSIONING_TARGET PROPERTY STRINGS observe chassis gimbal both loader friction)
 set(MC02_BOARD_ROLE "single" CACHE STRING "机器人板卡角色")
 set_property(CACHE MC02_BOARD_ROLE PROPERTY STRINGS single chassis gimbal)
 set(MC02_VISION_TRANSPORT "usb" CACHE STRING "视觉链路传输方式")
@@ -49,7 +49,7 @@ if(NOT MC02_PROFILE MATCHES "^(bench_safe|commissioning|robot)$")
     message(FATAL_ERROR "MC02_PROFILE 必须是 bench_safe、commissioning 或 robot")
 endif()
 if(MC02_PROFILE STREQUAL "commissioning")
-    if(NOT MC02_COMMISSIONING_TARGET MATCHES "^(observe|chassis|gimbal|both|loader)$")
+    if(NOT MC02_COMMISSIONING_TARGET MATCHES "^(observe|chassis|gimbal|both|loader|friction)$")
         message(FATAL_ERROR "Commissioning target is invalid")
     endif()
     if(MC02_COMMISSIONING_TARGET MATCHES "^(gimbal|both)$")
@@ -77,6 +77,11 @@ if(MC02_PROFILE STREQUAL "commissioning" AND MC02_COMMISSIONING_TARGET STREQUAL 
     set(MC02_COMMISSIONING_GIMBAL TRUE)
     add_compile_definitions(MC02_PROFILE_COMMISSIONING_VEHICLE=1
         MC02_PROFILE_COMMISSIONING_CHASSIS=1 MC02_PROFILE_COMMISSIONING_GIMBAL=1 ONE_BOARD)
+endif()
+set(MC02_COMMISSIONING_FRICTION FALSE)
+if(MC02_PROFILE STREQUAL "commissioning" AND MC02_COMMISSIONING_TARGET STREQUAL "friction")
+    set(MC02_COMMISSIONING_FRICTION TRUE)
+    add_compile_definitions(MC02_PROFILE_COMMISSIONING_FRICTION=1 ONE_BOARD)
 endif()
 set(MC02_COMMISSIONING_LOADER FALSE)
 if(MC02_PROFILE STREQUAL "commissioning" AND MC02_COMMISSIONING_TARGET STREQUAL "loader")
@@ -125,7 +130,7 @@ if(MC02_PROFILE STREQUAL "robot" AND MC02_ENABLE_HEATER)
 else()
     if(MC02_PROFILE STREQUAL "robot")
         add_compile_definitions(MC02_PROFILE_ROBOT=1 MC02_HEATER_ENABLED=0)
-    elseif(MC02_COMMISSIONING_CHASSIS OR MC02_COMMISSIONING_GIMBAL OR MC02_COMMISSIONING_LOADER)
+    elseif(MC02_COMMISSIONING_CHASSIS OR MC02_COMMISSIONING_GIMBAL OR MC02_COMMISSIONING_LOADER OR MC02_COMMISSIONING_FRICTION)
         add_compile_definitions(MC02_HEATER_ENABLED=0) # 受限调试不申请 IMU 加热输出。
     else()
         add_compile_definitions(MC02_PROFILE_BENCH_SAFE=1 MC02_HEATER_ENABLED=0)
@@ -236,7 +241,9 @@ if(MC02_BENCH_TIM5_DIAGNOSTICS OR MC02_FEATURE_CHASSIS)
 endif()
 # 源码清单读取已经解析并校验过的配置，确保协议和板级角色只编译所选实现。
 include(cmake/mc02_firmware_sources.cmake)
-if(MC02_COMMISSIONING_LOADER)
+if(MC02_COMMISSIONING_FRICTION)
+    set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_commissioning_friction")
+elseif(MC02_COMMISSIONING_LOADER)
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_commissioning_loader")
 elseif(MC02_COMMISSIONING_VEHICLE)
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_commissioning_vehicle")
@@ -440,6 +447,7 @@ set(MC02_OPTIONAL_PORTABLE_SOURCES
     application/robot_param_guard.c # 参数维护的任务监控与温控保护。
     application/robot_monitor_plan.c # 车型依赖到任务监控的映射。
     application/gimbal/gimbal.c # 云台命令、反馈和电机控制。
+    application/cmd/commissioning_friction.c
     application/cmd/commissioning_loader.c
     application/gimbal/gimbal_smc.c
     application/gimbal/gimbal_pitch.c # pitch 外部 IMU 闭环。

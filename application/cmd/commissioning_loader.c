@@ -81,7 +81,7 @@ void CommissioningLoaderTask(void)
     {if (had_permit) RobotStopCommissioningLoader();else StopReference();return;} // 启动可等待首个许可；运行中丢失许可必须重新回中。
     had_permit=1u; // 记录已进入运行态，后续失效不能沿用本轮使能。
     const int dial=remote.input.rc.dial;
-    const float requested=abs(dial)<=40 ? 0.0f : (float)dial/660.0f*loader_test_max_rad_s; // 拨轮满幅对应输出轴最高速度。
+    const float requested=abs(dial)<=40 ? 0.0f : -(float)dial/660.0f*loader_test_max_rad_s; // 用户要求反转拨轮映射；满幅仍为6rad/s，送料安装方向不改。
     const float reference=fminf(fmaxf(requested,-loader_test_max_rad_s),loader_test_max_rad_s); // 正反两侧使用同一上限。
     const PlatformIrqState_t previous=PlatformIrqSaveAndDisable(); // 防止检查到写参考之间被新停止帧打断。
     if (!RemoteControlRecoveryStillValid(&remote,PlatformTimeNowMs())) StopReference(); // 接收端已更新或期限已过时停止。

@@ -70,7 +70,7 @@ static void MotorTaskStep(uint8_t compute_due, uint8_t transmit_due,
 #endif
     // UART 和 USB 也在这里运行模块解析，避免将协议计算放在中断里；排队过时的数据由 BSP 跳过。
     PlatformDispatchUartRx();
-#if !defined(MC02_PROFILE_COMMISSIONING_CHASSIS) && !defined(MC02_PROFILE_COMMISSIONING_LOADER)
+#if !defined(MC02_PROFILE_COMMISSIONING_CHASSIS) && !defined(MC02_PROFILE_COMMISSIONING_LOADER) && !defined(MC02_PROFILE_COMMISSIONING_FRICTION)
     (void)USBTransportProcessRx();
 #endif
 

@@ -33,7 +33,9 @@
 #if MC02_TASK_MOTOR_SPLIT
 #include "robot_safety.h"
 #endif
-#if defined(MC02_PROFILE_COMMISSIONING_LOADER)
+#if defined(MC02_PROFILE_COMMISSIONING_FRICTION)
+#include "commissioning_friction.h"
+#elif defined(MC02_PROFILE_COMMISSIONING_LOADER)
 #include "commissioning_loader.h"
 #elif defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
 #include "commissioning_vehicle_cmd.h"
@@ -46,7 +48,7 @@
 #include "platform_maintenance.h"
 #include "platform_can_diagnostic.h"
 
-#if defined(MC02_PROFILE_BENCH_SAFE) || defined(MC02_PROFILE_ROBOT) || defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || defined(MC02_PROFILE_COMMISSIONING_GIMBAL) || defined(MC02_PROFILE_COMMISSIONING_LOADER)
+#if defined(MC02_PROFILE_BENCH_SAFE) || defined(MC02_PROFILE_ROBOT) || defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || defined(MC02_PROFILE_COMMISSIONING_GIMBAL) || defined(MC02_PROFILE_COMMISSIONING_LOADER) || defined(MC02_PROFILE_COMMISSIONING_FRICTION)
 /* 保留完整任务轮次最大耗时，供固定只读快照与任务栈数据一起核对。 */
 volatile PlatformProbe_t r25_task_ins = {0};
 volatile PlatformProbe_t r25_task_motor = {0};
@@ -125,7 +127,7 @@ static RobotTaskCycle_t OpenTaskCycle(RobotPeriodicTask_t task, TaskMonitor_Id_e
 static uint8_t UsesHardCycleDeadline(TaskMonitor_Id_e monitor)
 {
     return monitor == TASK_MONITOR_CHASSIS || monitor == TASK_MONITOR_GIMBAL || monitor == TASK_MONITOR_SHOOTER
-#if MC02_TASK_MOTOR_SPLIT || defined(MC02_PROFILE_COMMISSIONING_VEHICLE) || defined(MC02_PROFILE_COMMISSIONING_LOADER)
+#if MC02_TASK_MOTOR_SPLIT || defined(MC02_PROFILE_COMMISSIONING_VEHICLE) || defined(MC02_PROFILE_COMMISSIONING_LOADER) || defined(MC02_PROFILE_COMMISSIONING_FRICTION)
         || monitor == TASK_MONITOR_MOTOR // 漏过派发拍点后不计算也不发送该轮目标。
 #endif
 #if defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
@@ -185,7 +187,7 @@ static TaskMonitor_FaultReason_e CheckTaskCycleTiming(const RobotTaskCycle_t *cy
     return TASK_MONITOR_FAULT_NONE;
 }
 
-#if MC02_TASK_MOTOR_SPLIT || MC02_TASK_CONTROL || defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || defined(MC02_PROFILE_COMMISSIONING_VEHICLE) || defined(MC02_PROFILE_COMMISSIONING_LOADER)
+#if MC02_TASK_MOTOR_SPLIT || MC02_TASK_CONTROL || defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || defined(MC02_PROFILE_COMMISSIONING_VEHICLE) || defined(MC02_PROFILE_COMMISSIONING_LOADER) || defined(MC02_PROFILE_COMMISSIONING_FRICTION)
 // 获取监控许可之后，按原拍点复查时间，避免抢占后才执行已经到期的业务。
 static uint8_t TaskCycleCanStart(RobotTaskCycle_t *cycle)
 {
@@ -283,6 +285,10 @@ __attribute__((noreturn)) void StartMOTORTASK(void const *argument)
     if (cycle.ready && MotorTaskScheduleInit(&schedule, RobotGetMotorTaskPeriods(), dispatch->period_us,
         dispatch->period_us / cycle.clock.period_ticks, cycle.clock.next_tick) != PLATFORM_PERIODIC_READY)
         StopTaskClock(&cycle, TASK_MONITOR_FAULT_PERIOD_CLOCK); // 拍点建立失败时禁止再处理电机或队列。
+#elif defined(MC02_PROFILE_COMMISSIONING_FRICTION)
+    RobotTaskCycle_t cycle;
+    OpenConfiguredTaskCycle(&cycle,RobotGetTaskPeriod(ROBOT_PERIODIC_COMM),TASK_MONITOR_MOTOR,1u,
+        PLATFORM_PERIODIC_SOURCE_RTOS,RobotStopCommissioningFriction);
 #elif defined(MC02_PROFILE_COMMISSIONING_LOADER)
     RobotTaskCycle_t cycle;
     OpenConfiguredTaskCycle(&cycle,RobotGetTaskPeriod(ROBOT_PERIODIC_COMM),TASK_MONITOR_MOTOR,1u,
@@ -316,7 +322,10 @@ __attribute__((noreturn)) void StartMOTORTASK(void const *argument)
             continue; // 保留本轮进度，任务监控将发现没有完成报告。
         }
 #else
-#if defined(MC02_PROFILE_COMMISSIONING_LOADER)
+#if defined(MC02_PROFILE_COMMISSIONING_FRICTION)
+        if (!TaskCycleCanStart(&cycle)) continue; // 原2ms期限到达后不交付摩擦轮参考。
+        RobotCommissioningFrictionCycle();
+#elif defined(MC02_PROFILE_COMMISSIONING_LOADER)
         if (!TaskCycleCanStart(&cycle)) continue;
         RobotCommissioningLoaderCycle();
 #elif defined(MC02_PROFILE_COMMISSIONING_VEHICLE)

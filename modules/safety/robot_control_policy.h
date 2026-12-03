@@ -36,7 +36,7 @@ typedef struct {
     uint32_t enabled_functions; // 三个功能位，0表示纯观察，未知位拒绝。
     uint8_t configured; // 只有车型配置完整且校验通过后置1。
     uint8_t formal_autonomous; // 是否允许正式自主资格，不代替比赛阶段条件。
-    uint8_t commissioning; // 0正式路径；1运动调试禁发射；2仅空仓拨弹测试，不授权摩擦轮或击发。
+    uint8_t commissioning; // 0正式；1运动禁发射；2仅拨弹；3仅摩擦轮，测试均不授权击发。
 } RobotControlPolicy_t;
 
 typedef struct {
@@ -61,6 +61,7 @@ typedef struct {
     RobotControlSource_t gimbal_source; // 人工、视觉或本地索敌。
     RobotControlSource_t fire_source; // 只标识当前可执行的击发来源，无请求则NONE。
     uint8_t loader_test_only; // 仅模式2可置1，驱动只允许专用拨弹测试用途。
+    uint8_t friction_test_only; // 仅模式3可置1，只允许带代际参考的摩擦轮，不允许拨弹。
     uint8_t fire_allowed; // 还需发射模块执行摩擦轮就绪、裁判热量等检查。
 } RobotControlPermits_t;
 

@@ -277,6 +277,13 @@
       "displayName": "空仓拨弹盘正反测试（摩擦轮关闭）",
       "binaryDir": "${sourceDir}/build/wsl/commission-loader-rel",
       "cacheVariables": {"MC02_COMMISSIONING_TARGET": "loader"}
+    },
+    {
+      "name": "commission-friction-rel",
+      "inherits": "commission-loader-rel",
+      "displayName": "空仓摩擦轮独立低速转向测试",
+      "binaryDir": "${sourceDir}/build/wsl/commission-friction-rel",
+      "cacheVariables": {"MC02_COMMISSIONING_TARGET": "friction"}
     }
   ],
   "buildPresets": [
@@ -306,6 +313,7 @@
       "configurePreset": "commission-vehicle-debug"
     },
     {"name": "commission-vehicle-rel", "configurePreset": "commission-vehicle-rel", "jobs": 4},
-    {"name": "commission-loader-rel", "configurePreset": "commission-loader-rel", "jobs": 4}
+    {"name": "commission-loader-rel", "configurePreset": "commission-loader-rel", "jobs": 4},
+    {"name": "commission-friction-rel", "configurePreset": "commission-friction-rel", "jobs": 4}
   ]
 }
