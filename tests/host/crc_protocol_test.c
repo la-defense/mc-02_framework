@@ -119,6 +119,7 @@ int main(void)
     TEST_CHECK(USBTransportProcess() == USB_OK);
     USBTransportOnLink(USB_LINK_CONFIGURED, 1u);
     TEST_CHECK(USBTransportProcess() == USB_OK);
+    VisionSend(); TEST_CHECK(usb_sends == 0u); // 诊断版无有效接收时不主动发送，避免空闲耗尽USB恢复。
     Vision_Recv_s command = {0};
     command.head[0] = 'S'; command.head[1] = 'P';
     command.crc16 = (uint16_t)reference((const uint8_t *)&command, sizeof(command) - 2u, 0x8408u, 0xffffu);
@@ -164,6 +165,10 @@ int main(void)
     VisionGetStatus(&status); TEST_CHECK(status.last_rx_ms==16u && status.rx_count==5u);
     TEST_CHECK(vision_protocol_observer.accepted_count == 5u &&
         vision_protocol_observer.last_accepted_ms == 16u && vision_protocol_observer.crc_error_count >= 1u);
+
+    const uint32_t sends_before_expiry = usb_sends;
+    now_ms=67u; VisionSend(); // 最近帧首字节为16ms，51ms后应停止回包。
+    TEST_CHECK(usb_sends == sends_before_expiry && !vision_protocol_observer.fresh);
 
     UART_HandleTypeDef handle = {0}; TestRefereeUartBind(&handle);
     TEST_CHECK(RefereeInit(PLATFORM_UART_1, NULL) == REFEREE_OK);

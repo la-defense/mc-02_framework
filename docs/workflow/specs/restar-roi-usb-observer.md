@@ -6,7 +6,7 @@
 
 上位机为[Ze-CHEN1/restar-25 ROI分支](https://github.com/Ze-CHEN1/restar-25/tree/ROI)，冻结提交e67c4d28ced2387d9db215ea675f19cf4fec67bd。协议依据io/gimbal/gimbal.hpp、gimbal.cpp及tools/crc.cpp；上位机源码保持不变。
 
-下行29字节：SP头、mode、yaw／yaw_vel／yaw_acc／pitch／pitch_vel／pitch_acc六个float32和CRC16。角度rad、速度rad/s、加速度rad/s²；紧密排列、小端，CRC多项式反射形式0x8408、初值0xFFFF，无末尾异或，校验值低字节先传。上行43字节，含mode、wxyz四元数、yaw／yaw_vel／pitch／pitch_vel、弹速、累计计数和CRC。诊断版回传状态保持空闲，不向上位机宣告可执行瞄准。
+下行29字节：SP头、mode、yaw／yaw_vel／yaw_acc／pitch／pitch_vel／pitch_acc六个float32和CRC16。角度rad、速度rad/s、加速度rad/s²；紧密排列、小端，CRC多项式反射形式0x8408、初值0xFFFF，无末尾异或，校验值低字节先传。上行43字节，含mode、wxyz四元数、yaw／yaw_vel／pitch／pitch_vel、弹速、累计计数和CRC。诊断版回传状态保持空闲，不向上位机宣告可执行瞄准。MC02-0169补充：先收到新鲜有效帧才发送状态，超过50ms停止回包；启动后无人打开串口时不主动提交IN发送，USB恢复次数和发送超时限制保持不变。实际串口验证使用先发送中立帧的专用工具，不用等待首份姿态才发送的上位机构造入口。
 
 Windows克隆在D:/RoboMasterRelated/OpenSourseProject/restar-25-roi，WSL源码在/home/mc02/src/restar-25-roi。WSL构建目录/home/mc02/build/restar-25-roi-baseline位于源码树外。现成gimbal_test用于Linux伪终端协议核对；不带-f，不连接实体串口。standard_mpc已完成原样构建，但本任务不启动其相机或控制循环。
 
@@ -24,4 +24,4 @@ vision_protocol_observer是探针可读的112字节记录，magic为0x4F425331�
 
 新增protocol-observer-rel预设，只允许bench_safe／single／usb／sp、禁热且无其他诊断组合。编译和链接检查排除云台、底盘、发射与电机驱动控制入口；生成ELF／BIN／HEX及只读回读工具。
 
-软件验收覆盖字段、期限边界、uint32回绕、非有限数、范围、坏CRC、分包、重连、生产USB接收钩子、回读序号和固件源码隔离。未修改上位机的伪终端记录用于核对实际线上字段。板上USB收发和探针回读留待连接诊断固件后验收；本轮不烧录、不启动执行器。
+软件验收覆盖字段、期限边界、uint32回绕、非有限数、范围、坏CRC、分包、重连、生产USB接收钩子、回读序号和固件源码隔离。未修改上位机的伪终端记录用于核对实际线上字段。首次软件交付不烧录、不启动执行器。后续MC02-0169已完成修正版的中立帧USB收发、只读探针核对及参数保留验证，见[板上证据](../tickets/MC02-0169-evidence/README.md)；仍不接入执行器。

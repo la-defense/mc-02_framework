@@ -1017,6 +1017,11 @@ void VisionSend(void)
     return;
 #else
     VisionExpireIfStale(PlatformTimeNowMs());
+#if MC02_BENCH_PROTOCOL_OBSERVER
+    // 无主机打开串口时，主动IN发送会超时并耗尽USB恢复次数；诊断版先收有效帧再回报。
+    if (vision_protocol_observer.fresh == 0u)
+        return; // 原接收超过50ms或断链后也停止回包，不为无人读取持续建立发送。
+#endif
     // 两种传输都在提交时复制；组包使用本次独占的局部内容。
     Vision_Send_s tx_pkt;
     PlatformTaskCriticalEnter();
