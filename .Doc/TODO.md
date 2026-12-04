@@ -16,7 +16,7 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 ## 哨兵近期软件交付
 
-- [ ] **MC02-0170** [enhancement] [ready-for-agent] 整理已完成工程与固件并更新GitHub。验收：发布可追溯交付分支及标签，上传已验证ad10dbed固件、工具和校验值，核对远端提交及下载文件散列，区分已验收与待实测范围；保留原main及本机参数备份。见[交付说明](../docs/releases/2026-12-05.md)。
+- [x] **MC02-0170** [enhancement] 整理已完成工程与固件并更新GitHub。验收：delivery/2026-12-05-mc02-0169分支和mc02-0169-usb-observer-20261205标签已推送，ad10dbed诊断固件作为测试版本Release公开；8个附件均核对服务器摘要并公开下载验证大小／SHA256。发布范围、待实测项和固件来源已说明，原main及原工作区云台改动保留。见[交付说明](../docs/releases/2026-12-05.md)、[证据](../docs/workflow/tickets/MC02-0170-evidence/README.md)。
 
 - [x] **MC02-0169** [enhancement] 烧录隔离USB诊断版并完成中立帧收发与探针回读。验收：修复诊断版无人读串口时主动发送耗尽USB恢复的问题，ad10dbed烧录校验通过；COM14下发10份mode0帧，MCU接收增加10，PC收到100份CRC正确状态，超时清sample并保留历史。256KiB参数前后逐字节一致，最终全部失能、故障0，USB超时／恢复次数0，串口和探针均关闭；Debug／Release各939项及ARM／隔离检查通过。见[证据](../docs/workflow/tickets/MC02-0169-evidence/README.md)。
 
