@@ -3463,3 +3463,22 @@ add_test(NAME production_integrated_quad_can_dispatch COMMAND integrated_quad_di
 foreach(target IN ITEMS integrated_rc_mode_test integrated_shooter_test commissioning_integrated_cmd_test integrated_remote_test integrated_gimbal_test integrated_quad_dispatch_test)
     mc02_apply_format_diagnostics(${target})
 endforeach()
+
+# 只读观察器与生产SP流一起验证；不链接任何执行器实现。
+add_executable(vision_protocol_observer_test vision_protocol_observer_test.c
+  ../../modules/master_machine/vision_protocol_observer.c ../../modules/master_machine/vision_protocol.c)
+target_include_directories(vision_protocol_observer_test PRIVATE ../../modules/master_machine)
+target_link_libraries(vision_protocol_observer_test PRIVATE mc02_software_crc m)
+target_compile_options(vision_protocol_observer_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+add_test(NAME production_vision_protocol_observer COMMAND vision_protocol_observer_test)
+set_tests_properties(production_vision_protocol_observer PROPERTIES TIMEOUT 10)
+# 原有USB生产链路测试同时检查诊断钩子，UART和V2目标仍走默认路径。
+target_sources(crc_protocol_test PRIVATE ../../modules/master_machine/vision_protocol_observer.c)
+target_compile_definitions(crc_protocol_test PRIVATE MC02_BENCH_PROTOCOL_OBSERVER=1)
+mc02_apply_format_diagnostics(crc_protocol_test)
+
+add_test(NAME protocol_observer_readback_decoder COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/../tools/test_protocol_observer_read.py)
+set_tests_properties(protocol_observer_readback_decoder PROPERTIES TIMEOUT 10)
+
+mc02_apply_format_diagnostics(vision_protocol_observer_test) # 新目标也执行仓库统一格式检查。

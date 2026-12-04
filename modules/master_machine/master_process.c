@@ -4,6 +4,9 @@
  *        按构建配置使用SP兼容帧或V2业务帧，并支持USB VCP或UART传输。
  */
 #include "master_process.h"
+#if MC02_BENCH_PROTOCOL_OBSERVER
+#include "vision_protocol_observer.h"
+#endif
 #include "crc.h"
 #include "vision_protocol_v2.h"
 #include "message_freshness.h"
@@ -107,6 +110,12 @@ static void VisionFrameReceived(void *context, const Vision_Recv_s *packet,
                                 uint32_t received_ms, uint32_t generation)
 {
     (void)context;
+#if MC02_BENCH_PROTOCOL_OBSERVER
+    PlatformTaskCriticalEnter(); // 与周期清理串行更新诊断记录。
+    if (vision_stream_reset_requested == 0u && USBTransportGenerationIsCurrent(generation))
+        VisionProtocolObserverReceive(packet, received_ms, generation, PlatformTimeNowMs());
+    PlatformTaskCriticalExit();
+#endif
     if (packet->mode > 2u || !isfinite(packet->yaw) || !isfinite(packet->yaw_vel) ||
         !isfinite(packet->yaw_acc) || !isfinite(packet->pitch) || !isfinite(packet->pitch_vel) ||
         !isfinite(packet->pitch_acc))
@@ -502,6 +511,9 @@ Vision_Recv_s *VisionInit(PlatformUartPort_t port)
     // USB 模式没有 UART 依赖，未选择传输方式时也无需查询串口。
     (void)port;
 #endif
+    #if MC02_BENCH_PROTOCOL_OBSERVER
+    VisionProtocolObserverInit();
+    #endif
     memset(&recv_data, 0, sizeof(recv_data));
     memset(&send_data, 0, sizeof(send_data));
     vision_last_rx_ms = 0u;
@@ -609,6 +621,10 @@ Vision_Recv_s *VisionInit(PlatformUartPort_t port)
 static void VisionExpireIfStale(uint32_t now_ms)
 {
     PlatformTaskCriticalEnter();
+#if MC02_BENCH_PROTOCOL_OBSERVER
+    VisionProtocolObserverPoll(now_ms,
+        USBTransportGenerationIsCurrent(vision_protocol_observer.generation), vision_crc_error_count);
+#endif
 #if defined(MC02_VISION_PROTOCOL_V2)
     const uint32_t link_max_age_ms = 300u;
 #else

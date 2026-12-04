@@ -25,6 +25,15 @@
       }
     },
     {
+      "name": "protocol-observer-rel",
+      "displayName": "USB SP协议只读诊断，无执行器输出",
+      "inherits": "bench-rel",
+      "cacheVariables": {
+        "MC02_VISION_PROTOCOL": "sp",
+        "MC02_BENCH_PROTOCOL_OBSERVER": "ON"
+      }
+    },
+    {
       "name": "bench-debug",
       "displayName": "MC-02 bench_safe Debug",
       "inherits": "arm-base",
@@ -301,6 +310,7 @@
     }
   ],
   "buildPresets": [
+    {"name": "protocol-observer-rel", "configurePreset": "protocol-observer-rel"},
     {"name": "bench-debug", "configurePreset": "bench-debug", "jobs": 4},
     {"name": "bench-rel", "configurePreset": "bench-rel", "jobs": 4},
     {"name": "crashdiag-debug", "configurePreset": "crashdiag-debug", "jobs": 4},

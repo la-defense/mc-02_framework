@@ -278,6 +278,9 @@ if(MC02_FEATURE_HEATER)
     list(APPEND MC02_COMMON_MODULE_C_SOURCES modules/imu/imu_heater.c)
 endif()
 if(MC02_FEATURE_VISION)
+    if(MC02_BENCH_PROTOCOL_OBSERVER)
+        list(APPEND MC02_COMMON_MODULE_C_SOURCES modules/master_machine/vision_protocol_observer.c) # 只读接收结果。
+    endif()
     # 视觉适配与控制仅在车型启用视觉时进入固件。
     list(APPEND MC02_COMMON_MODULE_C_SOURCES
         modules/master_machine/master_process.c

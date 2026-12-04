@@ -7,6 +7,7 @@
 #include "crc_injection.h"
 #include "test_check.h"
 #include "master_process.h"
+#include "vision_protocol_observer.h"
 #include "referee_UI.h"
 #include "daemon.h"
 #include "usb_transport_port.h"
@@ -126,6 +127,7 @@ int main(void)
     Vision_Status_t status;
     VisionGetStatus(&status);
     TEST_CHECK(status.last_rx_ms == 10u && status.rx_count == 1u);
+    TEST_CHECK(vision_protocol_observer.accepted_count == 1u && vision_protocol_observer.fresh);
     uint32_t old_reloads = reloads;
     crc_fail_after = 0; now_ms = 11u; deliver_usb(sizeof(command));
     VisionGetStatus(&status);
@@ -139,6 +141,7 @@ int main(void)
     // 连接通知未执行时，查询也必须立即撤销旧连接的命令。
     USBTransportOnLink(USB_LINK_RESET, 1u);
     VisionGetStatus(&status); TEST_CHECK(!status.has_valid_frame);
+    TEST_CHECK(!vision_protocol_observer.fresh && vision_protocol_observer.disconnected_count == 1u);
     USBTransportOnLink(USB_LINK_CONFIGURED, 1u);
     memcpy(usb_bytes,&command,sizeof(command)); now_ms=12u; deliver_usb(sizeof(command));
     // 新连接首帧先于普通任务通知到来，迟来的通知不能把新帧清掉。
@@ -148,6 +151,8 @@ int main(void)
     command.crc16=(uint16_t)reference((const uint8_t *)&command,sizeof(command)-2u,0x8408u,0xffffu);
     memcpy(usb_bytes,&command,sizeof(command)); now_ms=13u; deliver_usb(sizeof(command));
     VisionGetStatus(&status); TEST_CHECK(status.last_rx_ms==12u && status.rx_count==2u);
+    TEST_CHECK(vision_protocol_observer.rejected_count == 1u &&
+        vision_protocol_observer.last_reject_mask == VISION_OBSERVER_REJECT_NONFINITE);
     command.yaw=0.0f;
     command.crc16=(uint16_t)reference((const uint8_t *)&command,sizeof(command)-2u,0x8408u,0xffffu);
     memcpy(usb_bytes,&command,10u); now_ms=14u; deliver_usb(10u);
@@ -157,6 +162,8 @@ int main(void)
     memcpy(usb_bytes,&command,sizeof(command)); memcpy(usb_bytes+sizeof(command),&command,sizeof(command));
     now_ms=16u; deliver_usb(2u*sizeof(command));
     VisionGetStatus(&status); TEST_CHECK(status.last_rx_ms==16u && status.rx_count==5u);
+    TEST_CHECK(vision_protocol_observer.accepted_count == 5u &&
+        vision_protocol_observer.last_accepted_ms == 16u && vision_protocol_observer.crc_error_count >= 1u);
 
     UART_HandleTypeDef handle = {0}; TestRefereeUartBind(&handle);
     TEST_CHECK(RefereeInit(PLATFORM_UART_1, NULL) == REFEREE_OK);

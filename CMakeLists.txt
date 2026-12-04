@@ -24,6 +24,7 @@ set(MC02_IMU_BACKEND "quaternion_ekf" CACHE STRING "INS姿态算法后端")
 set_property(CACHE MC02_IMU_BACKEND PROPERTY STRINGS quaternion_ekf fusion)
 
 option(MC02_ENABLE_HEATER "显式允许机器人配置使用 IMU 加热器" OFF)
+option(MC02_BENCH_PROTOCOL_OBSERVER "仅裸板USB/SP接收诊断，不编入执行器" OFF)
 option(MC02_BENCH_RC_DIAGNOSTICS "裸板遥控接收诊断；禁止请求 READY" OFF)
 option(MC02_BENCH_REFEREE_DIAGNOSTICS "裸板裁判有限负载诊断；默认关闭" OFF)
 option(MC02_LOG_TEST "编入类型化日志自测事件" OFF)
@@ -207,7 +208,15 @@ if(MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS AND
     MC02_BENCH_TIM5_DIAGNOSTICS))
     message(FATAL_ERROR "电机识别诊断仅允许禁热、无冲突诊断的bench_safe/single配置")
 endif()
-foreach(option_name IN ITEMS MC02_BENCH_RC_DIAGNOSTICS MC02_BENCH_REFEREE_DIAGNOSTICS MC02_LOG_TEST MC02_ENABLE_REFEREE_UI MC02_BENCH_CRASH_DIAGNOSTICS MC02_BENCH_LCD_DIAGNOSTICS MC02_BENCH_USB_DIAGNOSTICS MC02_BENCH_TIM5_DIAGNOSTICS MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS)
+if(MC02_BENCH_PROTOCOL_OBSERVER AND
+   (NOT MC02_PROFILE STREQUAL "bench_safe" OR NOT MC02_BOARD_ROLE STREQUAL "single" OR
+    NOT MC02_VISION_TRANSPORT STREQUAL "usb" OR NOT MC02_VISION_PROTOCOL STREQUAL "sp" OR
+    MC02_ENABLE_HEATER OR MC02_BENCH_RC_DIAGNOSTICS OR MC02_BENCH_REFEREE_DIAGNOSTICS OR
+    MC02_BENCH_CRASH_DIAGNOSTICS OR MC02_BENCH_LCD_DIAGNOSTICS OR MC02_BENCH_USB_DIAGNOSTICS OR
+    MC02_BENCH_TIM5_DIAGNOSTICS OR MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS))
+    message(FATAL_ERROR "SP接收诊断仅允许禁热、无其他诊断的bench_safe/single/usb/sp配置")
+endif()
+foreach(option_name IN ITEMS MC02_BENCH_PROTOCOL_OBSERVER MC02_BENCH_RC_DIAGNOSTICS MC02_BENCH_REFEREE_DIAGNOSTICS MC02_LOG_TEST MC02_ENABLE_REFEREE_UI MC02_BENCH_CRASH_DIAGNOSTICS MC02_BENCH_LCD_DIAGNOSTICS MC02_BENCH_USB_DIAGNOSTICS MC02_BENCH_TIM5_DIAGNOSTICS MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS)
     if(${option_name})
         if(option_name STREQUAL "MC02_LOG_TEST")
             add_compile_definitions(LOG_TEST=1)
@@ -288,6 +297,8 @@ elseif(MC02_BENCH_CRASH_DIAGNOSTICS)
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_crashdiag_bench_safe")
 elseif(MC02_BENCH_LCD_DIAGNOSTICS)
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_lcdtest_bench_safe")
+elseif(MC02_BENCH_PROTOCOL_OBSERVER)
+    set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_protocol_observer_bench_safe")
 elseif(MC02_BENCH_USB_DIAGNOSTICS)
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_usbtest_bench_safe")
 elseif(MC02_BENCH_TIM5_DIAGNOSTICS)
@@ -410,6 +421,7 @@ set(MC02_OPTIONAL_PORTABLE_SOURCES
     modules/algorithm/vector3.c # 三维向量计算。
     modules/master_machine/vision_control.c # 视觉数据到控制命令的检查和换算。
     modules/master_machine/vision_protocol.c # SP 协议帧查找与校验。
+    modules/master_machine/vision_protocol_observer.c # 只读字段检查和诊断期限。
     modules/master_machine/vision_protocol_v2.c # V2 协议帧编解码和校验。
     modules/power/power_manager.c # 当前功率管理占位实现。
     modules/lcd/lcd_font_cn.c # LCD 中文字模数据。

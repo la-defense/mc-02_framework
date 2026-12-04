@@ -16,6 +16,8 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 ## 哨兵近期软件交付
 
+- [x] **MC02-0168** [enhancement] 制作ROI USB协议只读验证固件。验收：上位机e67c4d28源码不变，SP字段／CRC／单位可核对；50ms原接收期限、坏帧不续期、断链清有效数据和只读历史记录已实现。Debug／Release各939项、ARM和无执行器检查通过，附回读及固定mode0测试工具；独立外部referee_sim_app依赖仍使快速工具集合报1项导入错误。交付固件产物，本轮未烧录；板上USB与探针验收后置。见[规格](../docs/workflow/specs/restar-roi-usb-observer.md)、[证据](../docs/workflow/tickets/MC02-0168-evidence/README.md)。
+
 按[近期／中期路线](../docs/workflow/specs/sentinel-software-delivery.md)依赖推进本机软件切片，原任务的硬件条件仍保留；本段不复制各任务状态。
 
 - [ ] **MC02-0144** [enhancement] [ready-for-agent] 建立独立受限上车调试配置的软件入口。验收：与 bench_safe 及 robot 区分构建身份，按确认模块选择依赖，默认失能、仅人工新鲜输入显式使能、发射关闭。缺少机械参数、输出限制或运动变化率时拒绝运动配置，主机故障及 ARM 构建验证通过。单板受限底盘已接入人工命令、轮组许可、CAN 撤销、报文限幅和平移与转动变化率限制。CMake 一次报告缺少的轮组供电和人工输入确认。观察配置可由本机预设构建并复核身份和执行器隔离。启动检查人工映射、变化率及输入期限与命令周期是否匹配，并检查已分配底盘轴在摇杆和键盘输入边界的速度换算。命令任务漏拍、超期或计时失败时，先撤销运行许可并清除旧底盘话题，再报告故障。哨兵底盘参数仍待确认，其他受限运动入口及现场验收继续按[交付路线](../docs/workflow/specs/sentinel-software-delivery.md)与[实施记录](../docs/workflow/tickets/MC02-0144.md)推进。构建入口与现场流程见 [MC02-0146](../docs/workflow/tickets/MC02-0146.md)。
