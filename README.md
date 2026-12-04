@@ -6,6 +6,10 @@
 
 当前 H723 固件只使用 CMake 入口；源码清单、板卡角色和视觉传输方式都由 CMake 配置明确选择。Windows VSCode 任务通过 WSL 调用 CMake，ARM 产物位于 `build/wsl/<预设名>/`。
 
+## 最新交付（2026-12-05）
+
+当前已验证的USB/SP隔离诊断固件为`ad10dbed`，固件、回读工具和校验值从[GitHub测试版本Release](https://github.com/la-defense/mc-02_framework/releases/tag/mc02-0169-usb-observer-20261205)下载。工程与各配置的完成范围、构建入口、板上证据和未完成验收见[本次交付说明](docs/releases/2026-12-05.md)。本Release固件全部执行器保持失能，原整车调试配置的持续运动验收继续在[TODO](.Doc/TODO.md)跟踪。
+
 ## 当前固件构建入口
 
 需要 WSL 中安装 CMake 3.21 以上、Ninja 和 `arm-none-eabi-gcc`。默认安全构建为 `bench_safe`，加热关闭：
