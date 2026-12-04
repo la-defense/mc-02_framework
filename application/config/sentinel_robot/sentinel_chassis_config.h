@@ -29,12 +29,20 @@
 #define SENTINEL_CHASSIS_MAX_MOTOR_SPEED_DEG_S 10000.0f // 原单项测试转子速度上限。
 #endif
 #define SENTINEL_CHASSIS_ROTATE_WZ_DEG_S 60.0f
-// 稳态速度仍由90W功率预算约束，实际自旋速度待现场测量。
+// 实际自旋速度仍受功率和电机速度上限影响，须以现场反馈验收。
 #define SENTINEL_CHASSIS_LINEAR_SPEED_M_S 1.0f
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#define SENTINEL_CHASSIS_ANGULAR_SPEED_RAD_S 3.14159265f // 整车调试手动自转上限180度每秒，原值的两倍。
+#else
 #define SENTINEL_CHASSIS_ANGULAR_SPEED_RAD_S 1.5707963f
+#endif
 
-/* 功率限幅：2027 高校联盟赛 3V3 规则哨兵底盘功率上限 100 W，按 90 W 控制。 */
+/* 整车现场调试暂用150W、扣除10W余量；其他构建仍按100W配置。 */
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#define SENTINEL_CHASSIS_POWER_LIMIT_W 150.0f // 用户授权放宽调试功率，实际可用140W。
+#else
 #define SENTINEL_CHASSIS_POWER_LIMIT_W 100.0f
+#endif
 #define SENTINEL_CHASSIS_POWER_MARGIN_W 10.0f
 #define SENTINEL_CHASSIS_POWER_FILTER_MS 30.0f
 #define SENTINEL_CHASSIS_BUS_VOLTAGE_FALLBACK_V 24.0f
@@ -49,8 +57,13 @@
 
 /* 人工运动的变化率与最大间隔；起步与停车是否足够平顺仍待实测。 */
 #define SENTINEL_MANUAL_MAX_DT_MS 20u
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#define SENTINEL_MANUAL_LINEAR_ACCEL_M_S2 4.0f // 1m/s满前进到满后退的规划时间由1.33s缩短到0.50s。
+#define SENTINEL_MANUAL_ANGULAR_ACCEL_RAD_S2 6.0f // 到180度每秒的规划加速约0.52s。
+#else
 #define SENTINEL_MANUAL_LINEAR_ACCEL_M_S2 1.5f
 #define SENTINEL_MANUAL_ANGULAR_ACCEL_RAD_S2 1.5f
+#endif
 
 /* 任务时序：先取保守值，首次上板后按实测抖动与耗时复核。 */
 #define SENTINEL_CHASSIS_TASK_PERIOD_US 5000u

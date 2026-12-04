@@ -991,6 +991,31 @@ static int single_chassis_reference_interleaving(void)
     return EXIT_SUCCESS;
 }
 
+// 应用层滑模给出开环电流时，排队电流仍须依赖真实速度／电流及原间断代次。
+static int single_open_gimbal_feedback_gap(void)
+{
+    now_us=1000u;RobotSafetyInit();RobotSafetySetRcOnline(1u);RobotSafetySetImuValid(1u);
+    RobotSafetySetCalibValid(1u);RobotSafetySetTaskHealthy(1u);RobotSafetyRequestEnable();RobotSafetyUpdate();
+    Motor_Init_Config_s config=motor_config(1u);config.output_role=MOTOR_OUTPUT_GIMBAL;
+    config.controller_setting_init_config.outer_loop_type=OPEN_LOOP;
+    config.controller_setting_init_config.close_loop_type=OPEN_LOOP;
+    DJI_Motor_Filter_Config_s filter=filter_config(DJI_MOTOR_FILTER_LEGACY_FRAME);filter.dt_min_s=0.004f;
+    DJIMotorInstance *motor=DJIMotorInitWithFilter(&config,&filter);TEST_CHECK(motor!=NULL);
+    receive(motor,960000u,2u,0,0);DJIMotorEnable(motor);
+    RobotSafetySnapshot_t safety={0};TEST_CHECK(RobotSafetyGetSnapshot(&safety));
+    TEST_CHECK(DJIMotorSetRefForGeneration(motor,10.0f,safety.control_generation));
+    control_at(3000u);control_at(4000u);
+    uint8_t original[8];memcpy(original,deferred_payload,sizeof(original));
+    TEST_CHECK(original[0] || original[1]);
+    now_us=5000u;receive(motor,2400000u,5u,0,0); // 3ms小于测试滤波下限，模拟应用读取之后反馈质量失效。
+    deferred_prepare(deferred_source,HAL_GetTick(),deferred_payload,sizeof(deferred_payload));
+    TEST_CHECK(!(deferred_payload[0] || deferred_payload[1]));
+    now_us=10000u;receive(motor,4800000u,10u,0,0); // 新反馈恢复不能给旧滑模电流续期。
+    memcpy(deferred_payload,original,sizeof(original));
+    deferred_prepare(deferred_source,HAL_GetTick(),deferred_payload,sizeof(deferred_payload));
+    TEST_CHECK(!(deferred_payload[0] || deferred_payload[1]));return EXIT_SUCCESS;
+}
+
 static int single_queued_feedback_gap(void)
 {
     now_us = 1000u; // 所有安全条件使用测试本机时间。
@@ -2054,6 +2079,8 @@ int main(int argc, char **argv)
         return single_chassis_queued_stop();
     if (strcmp(argv[1], "single-chassis-reference-interleaving") == 0)
         return single_chassis_reference_interleaving();
+    if (strcmp(argv[1], "single-open-gimbal-feedback-gap") == 0)
+        return single_open_gimbal_feedback_gap();
     if (strcmp(argv[1], "single-queued-feedback-gap") == 0)
         return single_queued_feedback_gap();
     if (strcmp(argv[1], "single-queued-external-expiry") == 0)

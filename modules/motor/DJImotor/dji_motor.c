@@ -226,13 +226,40 @@ static void UpdateFeedbackFilter(DJIMotorInstance *motor, uint8_t is_speed, floa
     *status = DJI_FILTER_STATUS_VALID;
 }
 
-// 调用方已保护电机反馈数据；底盘轮位共用整组许可。
-static void RecordFeedbackGap(DJIMotorInstance *motor)
+// 只读诊断按登记槽保存首次和最近间断；原因1为在线监测过期，2为接收时间间隔过长，3为滤波质量失效。
+typedef struct {
+    uint32_t events, first_ms, last_ms, reason;
+    uint32_t previous_rx_ms, incoming_rx_ms, source_gap_ms, sequence;
+    uint32_t speed_status, current_status;
+    float feedback_dt_s;
+} DJI_Feedback_Gap_Diagnostic_s;
+volatile DJI_Feedback_Gap_Diagnostic_s dji_feedback_gap_diag[DJI_MOTOR_CNT];
+
+// 调用方已保护电机反馈；记录真实时间后撤销依赖此反馈的旧功能许可。
+static void RecordFeedbackGap(DJIMotorInstance *motor, uint32_t reason, uint32_t incoming_ms)
 {
-    ++motor->feedback_gap_generation; // 发送前复核和反馈汇总都能识别已恢复的短断流。
+    const uint32_t now_ms = PlatformTimeNowMs();
+    for (size_t slot=0u;slot<idx;++slot)
+    {
+        if (dji_motor_instance[slot]!=motor) continue; // 登记槽与诊断槽保持对应。
+        volatile DJI_Feedback_Gap_Diagnostic_s *d=&dji_feedback_gap_diag[slot];
+        if (d->events==0u) d->first_ms=now_ms; // 后续事件不覆盖第一次触发时刻。
+        if (d->events<UINT32_MAX) ++d->events;
+        d->last_ms=now_ms;d->reason=reason;
+        d->previous_rx_ms=motor->last_feedback_timestamp_ms; // 解码新帧前的原始接收时刻。
+        d->incoming_rx_ms=incoming_ms; // 监测过期时为观察时刻，收到新帧时为该帧接收时刻。
+        d->source_gap_ms=incoming_ms-motor->last_feedback_timestamp_ms;
+        d->sequence=motor->feedback_sequence;
+        d->speed_status=motor->speed_filter_status;d->current_status=motor->current_filter_status;
+        d->feedback_dt_s=motor->feedback_dt_s;
+        break;
+    }
+    ++motor->feedback_gap_generation; // 发送前复核和反馈汇总识别已经恢复的短断流。
 #if defined(ONE_BOARD)
     if (motor->output_role == MOTOR_OUTPUT_CHASSIS)
-        RobotSafetyRevokeVehicleFeedback(ROBOT_CONTROL_CHASSIS); // 单轮失效立即撤销整组，覆盖其他 CAN 分组的旧帧。
+        RobotSafetyRevokeVehicleFeedback(ROBOT_CONTROL_CHASSIS); // 单轮失效立即撤销整组。
+    else if (motor->output_role == MOTOR_OUTPUT_GIMBAL)
+        RobotSafetyRevokeVehicleFeedback(ROBOT_CONTROL_GIMBAL); // 应用层滑模的旧电流同样不能跨反馈间断。
 #endif
 }
 
@@ -240,7 +267,7 @@ static void InvalidateFeedbackForMissingSample(DJIMotorInstance *motor)
 {
     PlatformTaskCriticalEnter(); // 使读取者一次看到失效标记和对应的间断代次。
     if (motor->speed_filter_valid || motor->current_filter_valid || motor->output_position_trusted)
-        RecordFeedbackGap(motor); // 主动判定缺样也留下间断记录，重复失效不重复计数。
+        RecordFeedbackGap(motor,1u,PlatformTimeNowMs()); // 主动判定缺样也留下时间记录，重复失效不重复计数。
     motor->output_position_trusted = 0u;
     if (motor->speed_filter_valid)
     {
@@ -432,7 +459,7 @@ static void DecodeDJIMotor(void *context, const PlatformCanRxFrame_t *frame)
 
     if ((!first_feedback && elapsed_ms > DJI_FEEDBACK_MAX_AGE_MS) ||
         !motor->speed_filter_valid || !motor->current_filter_valid)
-        RecordFeedbackGap(motor); // 检查周期之间曾断流或质量失效也须重新计时。
+        RecordFeedbackGap(motor,(!first_feedback && elapsed_ms>DJI_FEEDBACK_MAX_AGE_MS) ? 2u : 3u,frame->received_ms); // 区分真实接收间断和滤波质量失效。
     motor->feedback_dt_s = dt_s;
     motor->last_feedback_cycles = frame->received_ticks;
     motor->last_feedback_timestamp_ms = frame->received_ms;
@@ -1334,11 +1361,13 @@ void DJIMotorControl()
              (motor_setting->close_loop_type & ANGLE_LOOP) != 0u) ||
             (motor_setting->outer_loop_type == SPEED_LOOP &&
              (motor_setting->close_loop_type & SPEED_LOOP) != 0u));
-        const uint8_t speed_internal_active =
-            (motor_setting->close_loop_type & SPEED_LOOP) != 0u &&
-            (motor_setting->outer_loop_type & (ANGLE_LOOP | SPEED_LOOP)) != 0u &&
-            motor_setting->speed_feedback_source == MOTOR_FEED;
-        const uint8_t current_internal_active =
+        const uint8_t application_feedback_active = motor->output_role==MOTOR_OUTPUT_GIMBAL &&
+            motor_setting->outer_loop_type==OPEN_LOOP; // 应用层滑模虽直接给电流，仍依赖本电机速度和电流反馈。
+        const uint8_t speed_internal_active = application_feedback_active ||
+            ((motor_setting->close_loop_type & SPEED_LOOP) != 0u &&
+             (motor_setting->outer_loop_type & (ANGLE_LOOP | SPEED_LOOP)) != 0u &&
+             motor_setting->speed_feedback_source == MOTOR_FEED);
+        const uint8_t current_internal_active = application_feedback_active ||
             (motor_setting->close_loop_type & CURRENT_LOOP) != 0u;
         const uint8_t feedback_valid =
             (!speed_internal_active || (speed_filter_valid && feedback_fresh)) &&

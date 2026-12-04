@@ -65,6 +65,9 @@ uint8_t RobotCanMotorPlanBuild(const Robot_Config_s *config, const RobotModulePl
         {
             const Motor_Init_Config_s *mini = &config->gimbal_param.mini_yaw_motor_config; // 小 yaw 独立配置。
             if (!AddMotor(&candidate, mini, MOTOR_OUTPUT_GIMBAL, mini->can_init_config.tx_id)) return 0u; // 不能漏掉第三轴。
+            if (config->gimbal_param.mini_yaw_smc_enabled)
+                candidate.motors[candidate.count-1u].require_position=0u; // 应用层滑模使用有机械边界的单圈角；速度、电流、姿态及间断检查仍保留。
+
         }
         const Motor_Init_Config_s *pitch = &config->gimbal_param.pitch_motor_config; // pitch 配置。
         if (pitch->motor_type != DM4310 &&

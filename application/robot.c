@@ -822,18 +822,33 @@ void RobotCommissioningLoaderCycle(void)
     if (!InitDiagnosticIsFailed() && RobotBuildModuleStarted(ROBOT_MODULE_SHOOTER)) CommissioningLoaderTask();
 }
 #endif
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#include "platform_probe.h"
+volatile PlatformProbe_t integrated_phase_probe[4]; // 按反馈、整车命令、云台、底盘记录实际耗时。
+#endif
 #if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
 void RobotCommissioningVehicleCycle(void)
 {
     if (InitDiagnosticIsFailed()) return;
-    if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL)) GimbalUpdateFeedback(); // 同拍采集方向。
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+    uint32_t phase=PlatformProbeStart();
+    if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL)) GimbalUpdateFeedback(); // 先读取本拍方向来源。
+    PlatformProbeDone(&integrated_phase_probe[0],phase); // 反馈阶段包含实际来源读取和消息发布。
+    phase=PlatformProbeStart();
     if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND)) CommissioningIntegratedCmdTask();
+    PlatformProbeDone(&integrated_phase_probe[1],phase); // 唯一仲裁、反馈汇总和成对目标提交。
+    phase=PlatformProbeStart();
+    if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL)) GimbalTask();
+    PlatformProbeDone(&integrated_phase_probe[2],phase); // 云台三轴目标和控制计算。
+    phase=PlatformProbeStart();
+    if (RobotBuildModuleStarted(ROBOT_MODULE_CHASSIS)) ChassisTask();
+    PlatformProbeDone(&integrated_phase_probe[3],phase); // 四轮运动、功率及速度反馈计算。
 #else
+    if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL)) GimbalUpdateFeedback();
     if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND)) CommissioningVehicleCmdTask();
-#endif // 唯一人工来源和联合发布。
-    if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL)) GimbalTask(); // 电机计算前采用当前云台目标。
-    if (RobotBuildModuleStarted(ROBOT_MODULE_CHASSIS)) ChassisTask(); // 同拍交付轮组参考，避免跨任务耗尽方向期限。
+    if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL)) GimbalTask();
+    if (RobotBuildModuleStarted(ROBOT_MODULE_CHASSIS)) ChassisTask();
+#endif
 }
 #elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
 void RobotCommissioningGimbalCycle(void)

@@ -39,6 +39,16 @@ int main(void)
         plan.motors[2].id == 4u && plan.motors[3].id == 2u); // 恢复计划跟随轮序，编号没有被重新排列。
     TEST_CHECK(plan.motors[5].id == 1u && plan.motors[6].require_position); // 小 yaw 和内部位置需求都存在。
     RobotCanMotorPlan_t saved = plan; // 错误配置不能改写旧结果。
+    const Motor_Init_Config_s mini_before = config.gimbal_param.mini_yaw_motor_config;
+    config.gimbal_param.mini_yaw_motor_config.controller_setting_init_config.outer_loop_type=ANGLE_LOOP;
+    config.gimbal_param.mini_yaw_motor_config.controller_setting_init_config.close_loop_type=ANGLE_LOOP;
+    config.gimbal_param.mini_yaw_motor_config.controller_setting_init_config.angle_feedback_source=MOTOR_FEED;
+    config.gimbal_param.mini_yaw_smc_enabled=1u;
+    TEST_CHECK(RobotCanMotorPlanBuild(&config,&modules,&plan) && !plan.motors[5].require_position); // 滑模用有界单圈角，不能等待多圈可信标记。
+    config.gimbal_param.mini_yaw_smc_enabled=0u;
+    TEST_CHECK(RobotCanMotorPlanBuild(&config,&modules,&plan) && plan.motors[5].require_position); // 内部位置PID仍须连续位置。
+    config.gimbal_param.mini_yaw_motor_config=mini_before;plan=saved;
+
     config.chassis_param.wheel_motors[MOTOR_LF].device_id = 5u; // 左前轮的反馈 ID 会与 GM6020 的编号 1 重合。
     config.gimbal_param.mini_yaw_motor_config.can_init_config.can_bus = PLATFORM_CAN_BUS_1; // 同总线上的两台电机不能共享反馈 ID。
     TEST_CHECK(!RobotCanMotorPlanBuild(&config, &modules, &plan));

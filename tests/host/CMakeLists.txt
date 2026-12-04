@@ -1421,6 +1421,7 @@ if(UNIX)
   target_link_libraries(motor_single_safety_test PRIVATE m) # 主机数值函数由系统数学库提供。
 endif()
 add_test(NAME production_dji_single_safety_output_gate COMMAND motor_single_safety_test single-safety-output)
+add_test(NAME production_dji_single_open_gimbal_feedback_gap COMMAND motor_single_safety_test single-open-gimbal-feedback-gap) # 滑模电流同样受反馈间断约束。
 add_test(NAME production_dji_single_queued_feedback_expiry COMMAND motor_single_safety_test single-queued-feedback-expiry) # 排队目标不能借新反馈续期。
 add_test(NAME production_dji_single_chassis_reference_expiry COMMAND motor_single_safety_test single-chassis-reference-expiry) # 底盘命令跨回绕后仍按原截止点失效。
 add_test(NAME production_dji_single_chassis_queued_direction COMMAND motor_single_safety_test single-chassis-queued-direction) # 队列按原方向复核，不能被恢复后的新方向延用。
@@ -3450,6 +3451,7 @@ target_compile_definitions(integrated_gimbal_test PRIVATE MC02_PROFILE_BENCH_SAF
 target_compile_options(integrated_gimbal_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(integrated_gimbal_test PRIVATE m)
 add_test(NAME production_integrated_gimbal_base_compensation COMMAND integrated_gimbal_test base-compensation)
+add_test(NAME production_integrated_gimbal_bounded_feedback COMMAND integrated_gimbal_test bounded-feedback) # 间断后新鲜单圈反馈不依赖多圈标志。
 
 get_target_property(integrated_dispatch_sources friction_pair_dispatch_test SOURCES)
 add_executable(integrated_quad_dispatch_test ${integrated_dispatch_sources})

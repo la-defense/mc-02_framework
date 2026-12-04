@@ -101,6 +101,10 @@ int main(void)
 {
   /* USER CODE BEGIN 1 */
   BSP_SafetyStartupLatchOutputsOff();
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+  // 整车2ms任务同时处理三类机构；开启指令缓存，减少Flash取指等待。
+  SCB_EnableICache(); // CMSIS先清除旧指令缓存，再执行同步屏障并启用。
+#endif
   // 在看门狗清除RCC标志前保存本次复位来源。
   (void)BSP_ResetRecoveryInit(RCC->RSR);
   if (!BSPObservationInitEarly())

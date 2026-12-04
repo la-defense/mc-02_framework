@@ -63,7 +63,7 @@ uint8_t CommissioningIntegratedCmdInit(const RobotManualInputConfig_s *input)
         .big_center_deg=g->gimbal_offset.yaw_offset, // 已实测的大yaw车头零位。
         .big_sign=g->big_yaw_sign, // 左转与编码器增大的对应关系。
         .linear_accel_m_s2=input->commissioning_linear_accel_m_s2, // 本体平移向量变化上限。
-        .angular_accel_rad_s2=3.0f, // 跟随与小陀螺的命令转速变化上限。
+        .angular_accel_rad_s2=input->commissioning_angular_accel_rad_s2, // 自转、跟随及小陀螺共用车型角加速度。
         .follow_kp=5.0f, // 沿用上一版跟随比例。
         .follow_max_dps=90.0f, // 跟随上限；小陀螺目标单独指定为180度每秒。
         .follow_deadband_deg=3.0f, // 车头附近不追逐整数角反馈的跳动。

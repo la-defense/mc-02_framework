@@ -156,6 +156,8 @@ static float big_yaw_target_deg;
 static uint8_t big_yaw_target_valid;
 static uint32_t big_yaw_last_ms;
 static GimbalSmcState_t mini_smc_state;
+static uint32_t mini_smc_feedback_generation; // 反馈间断后不沿用旧目标导数。
+static uint8_t mini_smc_feedback_known;
 // 只用于已选择滑模的小yaw；输出为GM6020原始驱动值，drive_gain不是实测惯量。
 static const GimbalSmcConfig_t mini_smc_config = {
     .lambda=10.0f, .reach_gain=10.0f, .switch_accel=4.0f, .boundary_rate=0.25f,
@@ -170,6 +172,7 @@ static void StopAllAxes(void)
     StopAxis(yaw_motor);
     StopAxis(mini_yaw_motor);
     GimbalSmcReset(&mini_smc_state);
+    mini_smc_feedback_known = 0u; // 停止后从下一份新反馈建立滑模历史。
     StopAxis(pitch_motor);
     StopPitch();
     gimbal_follow_state.active = 0u;
@@ -202,15 +205,24 @@ static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, 
         (gimbal_config->big_yaw_sign != 1 && gimbal_config->big_yaw_sign != -1) ||
         !INSGetControlSnapshot(&ins) || ins.sequence == 0u || !ins.valid ||
         DJIMotorGetFeedbackSnapshot(mini_yaw_motor, now_ms, &mini_feedback) != MOTOR_FEEDBACK_OK ||
-        !mini_feedback.position.valid || mini_feedback.position.unit != MOTOR_UNIT_RAD ||
-        mini_feedback.position.reference != MOTOR_REFERENCE_OUTPUT_AXIS ||
-        !isfinite(mini_feedback.position.value) ||
-        (uint32_t)(now_ms - mini_feedback.position.source_time_ms) > DJI_FEEDBACK_MAX_AGE_MS ||
         !DJIMotorGetSingleTurnAngle(mini_yaw_motor, &mini_deg, &mini_ms) ||
         (uint32_t)(now_ms - ins.timestamp_ms) > GIMBAL_INS_MAX_AGE_MS ||
         (uint32_t)(now_ms - mini_ms) > DJI_FEEDBACK_MAX_AGE_MS ||
         (gimbal_config->mini_yaw_sign != 1 && gimbal_config->mini_yaw_sign != -1))
         return 0u;
+
+    float mini_position_rad = mini_feedback.position.value; // 位置PID仍使用原连续编码器位置。
+    if (gimbal_config->mini_yaw_smc_enabled)
+    {
+        const Motor_Output_Axis_Config_s *axis = &gimbal_config->mini_yaw_motor_config.output_axis;
+        mini_position_rad = (float)axis->direction * WrapRelativeDeg(mini_deg, gimbal_config->mini_yaw_center_deg) *
+            DEGREE_2_RAD / axis->gear_ratio; // 小yaw有±90度机械边界；相对中心的单圈角在行程内连续，不依赖补圈历史。
+    }
+    else if (!mini_feedback.position.valid || mini_feedback.position.unit != MOTOR_UNIT_RAD ||
+             mini_feedback.position.reference != MOTOR_REFERENCE_OUTPUT_AXIS ||
+             (uint32_t)(now_ms-mini_feedback.position.source_time_ms)>DJI_FEEDBACK_MAX_AGE_MS)
+        return 0u; // 内部位置PID不能用失去圈数的位置。
+    if (!isfinite(mini_position_rad)) return 0u; // 非有限角度或非法轴换算仍立即停止。
 
     const float small_rel = gimbal_config->mini_yaw_sign *
         WrapRelativeDeg(mini_deg, gimbal_config->mini_yaw_center_deg);
@@ -233,17 +245,21 @@ static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, 
     // 世界系跟随误差换到编码器坐标，参考与MOTOR_FEED使用同一机械零点。
     *big_ref_rad = big_feedback.position.value + gimbal_config->big_yaw_sign *
         (big_yaw_target_deg - big_meas) * DEGREE_2_RAD;
-    // 单圈相对角只用于计算误差，最终参考加到连续编码器位置，跨360度时不跳圈。
-    *mini_ref_rad = mini_feedback.position.value + gimbal_config->mini_yaw_sign *
+    // 目标和测量使用同一编码器坐标；有界滑模坐标跨原始360度仍连续。
+    *mini_ref_rad = mini_position_rad + gimbal_config->mini_yaw_sign *
         (small_cmd - small_rel) * DEGREE_2_RAD;
     if (gimbal_config->mini_yaw_smc_enabled)
     {
-        if (!mini_feedback.speed.valid || mini_feedback.speed.unit != MOTOR_UNIT_RAD_S ||
+        if (!mini_feedback.current.valid || !mini_feedback.speed.valid || mini_feedback.speed.unit != MOTOR_UNIT_RAD_S ||
             mini_feedback.speed.reference != MOTOR_REFERENCE_OUTPUT_AXIS ||
             (uint32_t)(now_ms-mini_feedback.speed.source_time_ms) > DJI_FEEDBACK_MAX_AGE_MS)
             return 0u; // 滑模的角度和速度必须同一输出轴且均新鲜。
+        if (!mini_smc_feedback_known || mini_smc_feedback_generation != mini_feedback.continuity_generation)
+            GimbalSmcReset(&mini_smc_state); // 新反馈区间先重新计时，不把缺样前后的目标差当作速度。
+        mini_smc_feedback_generation = mini_feedback.continuity_generation;
+        mini_smc_feedback_known = 1u;
         if (!GimbalSmcUpdate(&mini_smc_state,&mini_smc_config,*mini_ref_rad,
-                mini_feedback.position.value,mini_feedback.speed.value,now_ms,mini_ref_rad))
+                mini_position_rad,mini_feedback.speed.value,now_ms,mini_ref_rad))
             return 0u; // 非法反馈或间隔会使上层立即停止整组轴。
     }
     return 1u;
@@ -529,6 +545,11 @@ void GimbalUpdateFeedback(void)
             if (mini_age>oldest_age) {oldest_age=mini_age;source_ms=mini_ms;}
             if (DJI_FEEDBACK_MAX_AGE_MS-mini_age<remaining) remaining=DJI_FEEDBACK_MAX_AGE_MS-mini_age;
         }
+    }
+    if (gimbal_config->mini_yaw_smc_enabled && !relative_valid)
+    {
+        (void)MessagePublisherInvalidate(gimbal_pub); // 真实单圈缺样仍撤销许可，新的IMU不能替它续期。
+        return;
     }
     const Gimbal_Upload_Data_s feedback = {
         .gimbal_imu_data = ins.attitude, // 保留应用消息中的度制姿态及三轴传感器量。

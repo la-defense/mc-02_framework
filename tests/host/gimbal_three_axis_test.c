@@ -312,6 +312,13 @@ DMMotorStatus_t DMMotorControlInit(void)
     return DMMOTOR_STATUS_OK;
 }
 
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+static uint8_t mini_position_valid=1u, mini_current_valid=1u, mini_single_valid=1u;
+static uint32_t mini_feedback_generation;
+static unsigned mini_rebases;
+Motor_Feedback_Status_e DJIMotorRebaseReference(DJIMotorInstance *motor,uint32_t now_ms)
+{(void)now_ms;TEST_CHECK(motor==&motors[MOTOR_MINI_YAW]);++mini_rebases;mini_position_valid=1u;return MOTOR_FEEDBACK_OK;}
+#endif
 Motor_Feedback_Status_e DJIMotorGetFeedbackSnapshot(const DJIMotorInstance *motor, uint32_t now_ms,
     Motor_Feedback_Snapshot_s *snapshot)
 {
@@ -322,7 +329,12 @@ Motor_Feedback_Status_e DJIMotorGetFeedbackSnapshot(const DJIMotorInstance *moto
                 gimbal_configuration.mini_yaw_center_deg, 360.0f) + 360.0f) * DEGREE_2_RAD,.unit=MOTOR_UNIT_RAD,.reference=MOTOR_REFERENCE_OUTPUT_AXIS,
             .source_time_ms=now_ms,.sequence=1u,.valid=1u},
         .speed={.value=0.0f,.unit=MOTOR_UNIT_RAD_S,.reference=MOTOR_REFERENCE_OUTPUT_AXIS,
-            .source_time_ms=now_ms,.sequence=1u,.valid=1u}};
+            .source_time_ms=now_ms,.sequence=1u,.valid=1u},
+        .current={.source_time_ms=now_ms,.valid=1u}};
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+    if (motor==&motors[MOTOR_MINI_YAW]) {snapshot->position.valid=mini_position_valid;snapshot->continuity_generation=mini_feedback_generation;}
+    snapshot->current.valid=mini_current_valid;
+#endif
     return MOTOR_FEEDBACK_OK;
 }
 
@@ -330,6 +342,9 @@ uint8_t DJIMotorGetSingleTurnAngle(const DJIMotorInstance *motor, float *angle_d
                                    uint32_t *source_time_ms)
 {
     TEST_CHECK(motor == &motors[MOTOR_YAW] || motor == &motors[MOTOR_MINI_YAW]); // 大、小 yaw 都读编码器。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+    if (motor==&motors[MOTOR_MINI_YAW] && !mini_single_valid) return 0u;
+#endif
     *angle_deg = motor->measure.angle_single_round;
     *source_time_ms = yaw_source_ms;
     return 1u;
@@ -438,6 +453,31 @@ static void CheckStopped(void)
 int main(int argc, char **argv)
 {
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+    if (argc==2 && strcmp(argv[1],"bounded-feedback")==0)
+    {
+        gimbal_configuration.mini_yaw_smc_enabled=1u;
+        TEST_CHECK(GimbalInit()==1u);
+        motors[MOTOR_MINI_YAW].measure.angle_single_round=gimbal_configuration.mini_yaw_center_deg;
+        mini_position_valid=0u; // 模拟间断已结束、速度电流恢复，但驱动仍拒绝多圈位置。
+        current_time_ms=1234u;yaw_source_ms=current_time_ms;
+        incoming_status=MESSAGE_OK;
+        incoming_command=(Gimbal_Ctrl_Cmd_s){.yaw=380.0f,.pitch=0,.gimbal_mode=GIMBAL_GYRO_MODE};
+        ResetActions();GimbalTask();
+        TEST_CHECK(FindAction(MOTOR_ACTION_STOP,MOTOR_MINI_YAW)==NULL); // 有界单圈角可控制，不需要多圈恢复或重置零点。
+        current_time_ms+=2u;yaw_source_ms=current_time_ms;ins_snapshot.timestamp_ms=current_time_ms;
+        ResetActions();GimbalTask();
+        TEST_CHECK(fabsf(FindAction(MOTOR_ACTION_SET_REF,MOTOR_MINI_YAW)->reference)<=200.01f);
+        ++mini_feedback_generation;current_time_ms+=2u;yaw_source_ms=current_time_ms;ins_snapshot.timestamp_ms=current_time_ms;
+        ResetActions();GimbalTask();
+        TEST_CHECK(FindAction(MOTOR_ACTION_SET_REF,MOTOR_MINI_YAW)->reference==0.0f); // 新反馈区间先清滑模历史。
+        mini_single_valid=0u;ResetActions();GimbalTask();
+        TEST_CHECK(FindAction(MOTOR_ACTION_STOP,MOTOR_MINI_YAW)!=NULL && dm_pitch_ref==0.0f); // 单圈本身无效仍停止。
+        const unsigned invalid_before=invalidate_count;
+        GimbalUpdateFeedback();TEST_CHECK(invalidate_count==invalid_before+1u); // 反馈许可也必须撤销，不能由IMU独自维持。
+        mini_single_valid=1u;mini_current_valid=0u;ResetActions();GimbalTask();
+        TEST_CHECK(FindAction(MOTOR_ACTION_STOP,MOTOR_MINI_YAW)!=NULL); // 当前电流反馈无效仍停止。
+        TEST_CHECK(mini_rebases==0u);return 0;
+    }
     if(argc==2 && strcmp(argv[1],"base-compensation")==0)
     {
         TEST_CHECK(GimbalInit()==1u);

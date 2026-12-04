@@ -123,6 +123,8 @@ int main(void)
  Switch(1u,1u);Cycle(tick+10u,tick+10u);REQUIRE(!requested_enable && !shooter_running && !pubs && !enables);
  Ready();REQUIRE(enables==1u && !gestures_calls);
  Switch(3u,2u);radio.input.rc.rocker_l_=-330;radio.input.rc.rocker_r1=330;
+ Cycle(tick+10u,tick+10u);Cycle(tick+10u,tick+10u); // 第一拍建目标，下一拍必须采用车型给出的角加速度。
+ REQUIRE(fabsf(last_chassis.wz-manual.commissioning_angular_accel_rad_s2*0.01f*57.2957795f)<0.001f);
  for(unsigned i=0u;i<100u;++i)Cycle(tick+10u,tick+10u);
  REQUIRE(queued[0] && !queued[1] && last_chassis.wz>40.0f && !shooter_on); // 底盘模式只发布底盘，左水平手动自转。
  Switch(3u,3u);radio.input.rc.rocker_l_=0;radio.input.rc.rocker_l1=330;big_angle=118u;
