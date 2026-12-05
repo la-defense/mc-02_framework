@@ -51,6 +51,12 @@
 
 在已有主机测试构建中单独运行 `production_integrated_vision_priority` 和 `production_integrated_vision_shooter`，2/2 通过，日志为 `build/MC02-0171-mode12-host.log`。增加由现场人员手动运行的短时入口 `tools/integrated_aim_operator_trial.py`，不用上位机仓库的固定 1 rad 目标。入口先用 mode 0 等 READY，再用上行当前 yaw、pitch 作为目标；限制 0.5～5 秒，前馈为零，当前 pitch 超过 ±25°、READY 丢失、状态超时或姿态偏离超过 3° 时停止，并尝试重复发 mode 0。脚本编解码和停机帧的离线测试 3/3 通过；更新文档后重跑 `verify.py --fast`，225 项工具测试中跳过 4 项，其余通过，日志为 `build/MC02-0171-mode12-fast-final.log`。代理未运行实物串口试验，mode 1/2 的运动和反馈仍待现场人员执行与探针采集。
 
+## 2026-12-05 首次人工 mode 1 试验未接管
+
+首次操作命令在主仓库目录执行，`Tee-Object` 因日志目录不存在而报 `DirectoryNotFoundException`；随后 DAP 只读检查 `vision_rx_count=11`，未见新帧。改为独立工作树目录后，现场人员执行了两次 mode 1 短时试验，报告云台和摩擦轮均未动。脚本两次都在发送阶段报 `READY 已撤销`，尝试发送 mode 0 后退出；原始输出在 `build/MC02-0171-mode12/operator-mode1.log`（第二次覆盖了第一次）。探针采集的 `vision_rx_count` 最终到 208，CRC 错误保持 0；5 Hz 采样中 `integrated_vision_mode_diag` 只见 0 和 1，摩擦轮与拨弹参考均为 0。采样分辨率不足以证明从未短暂进入 mode 1，但没有持续接管或电机目标的证据。探针原始记录为 `live-diag-retry.jsonl`，采集尾部因 OpenOCD 读取失败提前结束；不能把缺失时段写成完整覆盖。
+
+失败后用 DAP 只读 `send_data`，解码到 pitch `0.679 rad`（约 38.9°），高于固件配置的最大允许值 35°；这可能使视觉 mode 1 被拒绝。但该值取得于试验后，旧脚本没有打印启动时的姿态，尚不能确认两次发送时也是同一角度。为避免再次盲试，人工入口现支持 `--mode 0` 只读预检并打印起始状态，失败时也会打印已发送帧数和最后上行状态；离线测试确认 mode 0 预检全程只生成 mode 0 帧。更新后 `verify.py --fast` 的 226 项工具测试中跳过 4 项，其余通过，日志为 `build/MC02-0171-mode12-preflight-fast.log`。mode 1 不重复，mode 2 尚未发送。
+
 ## 未完成
 
 尚未单独测 DTR 握手、MCU 任务周期、云台角度符号或空仓动作；也未验证视觉超时回退及遥控掉线的板上行为。代理不代现场人员发送使电机转动的 mode 1/2；准备好的人工入口尚未执行。CDC 枚举和 mode 0 收发通过，不代表自瞄运动通过。

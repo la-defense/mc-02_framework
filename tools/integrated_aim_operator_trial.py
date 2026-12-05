@@ -74,7 +74,7 @@ def stop_with_mode_zero(link):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", required=True, help="当前 STM32 CDC 串口，例如 COM14")
-    parser.add_argument("--mode", required=True, type=int, choices=(1, 2), help="1=云台与摩擦轮；2=再加空仓拨弹")
+    parser.add_argument("--mode", required=True, type=int, choices=(0, 1, 2), help="0=只读预检；1=云台与摩擦轮；2=再加空仓拨弹")
     parser.add_argument("--seconds", required=True, type=float, help="发模式帧时长，0.5～5 秒")
     parser.add_argument("--empty-bench-confirmed", action="store_true", help="现场人员确认空仓、限流、无障碍且可断电")
     args = parser.parse_args()
@@ -102,6 +102,10 @@ def main():
             if latest is None or latest["mode"] != 1 or time.monotonic() - last_status > 0.2:
                 raise RuntimeError("未读到 READY 状态，未发送 mode 1/2")
             initial = latest.copy()
+            print(json.dumps({"preflight_status": initial, "status_frames": reader.count,
+                              "crc_errors": reader.crc_errors}, ensure_ascii=False), flush=True)
+            if args.mode == 0:
+                return  # 只读预检只发 mode 0；finally 仍会重复发停机帧。
             if abs(initial["pitch"]) > math.radians(25):
                 raise RuntimeError("当前 pitch 超出保守的 ±25° 台架范围，未发送 mode 1/2")
             active = command_frame(args.mode, initial["yaw"], initial["pitch"])
@@ -123,6 +127,11 @@ def main():
                 if time.monotonic() - last_status > 0.2:
                     raise RuntimeError("上行状态超过 200 ms 未更新")
                 time.sleep(0.01)
+        except Exception:
+            print(json.dumps({"sent_mode": args.mode, "sent_frames": sent, "last_status": latest,
+                              "status_frames": reader.count, "crc_errors": reader.crc_errors},
+                             ensure_ascii=False), flush=True)
+            raise
         finally:
             try:
                 stop_with_mode_zero(link)
