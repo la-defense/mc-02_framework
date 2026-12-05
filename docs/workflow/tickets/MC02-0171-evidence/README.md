@@ -45,6 +45,12 @@
 
 第一次调用 `tools/protocol_observer_serial.py --port COM14 --count 10` 在第一份有效回包处主动报“回包非空闲 mode=0”，退出码 1；没有继续发送。复核协议发现它是隔离诊断版工具，误把上行状态 `mode` 当作下行命令回显。`ins_task.c` 在 READY 时填上行 `mode=1`，并不表示 MCU 收到了 mode 1 下行。于是用只调用 `neutral_frame()` 的有限串口测试重新发送 10 份固定 29 字节 `5350000000000000000000000000000000000000000000000000009971`，每份下行 mode 均为 0；收到 102 份 43 字节 SP 上行，CRC 错误 0、状态 mode 均为 1，退出码 0。串口原始摘要在 `mode0-safe-test.log`。DAP 随后读到 `vision_rx_count` 由 1 增至 11、`vision_crc_error_count=0`、`vision_tx_count=105`；USB `rx_blocks=11`、`rx_dispatched=11`、`tx_completed=105`、`timeouts=0`、`tx_errors=0`。一次 USB 记录读取碰到发布序号变化，探针脚本退出 2；下一次重读取到稳定记录，未把瞬时竞争当作硬件故障。所有自启 OpenOCD 进程均已停止。
 
+## 2026-12-05 mode 1/2 空仓试验准备
+
+用户确认现场已改为空仓、限流、云台活动范围无障碍且有人能立即断电；云台、双摩擦轮和拨弹电机接电，底盘轮电机断电。最初 DAP 读到遥控开关左 3、右 2，会请求底盘运动；现场人员改为双下后，复读两次均为左 2、右 2。此时 `online=1`、`fault_flags=0`、`estop_latched=0`、`safety_state=1`，启动完成且 tick 增长，USB `phase=ready`。只读记录在 `build/MC02-0171-mode12/`；本阶段未烧录新固件。
+
+在已有主机测试构建中单独运行 `production_integrated_vision_priority` 和 `production_integrated_vision_shooter`，2/2 通过，日志为 `build/MC02-0171-mode12-host.log`。增加由现场人员手动运行的短时入口 `tools/integrated_aim_operator_trial.py`，不用上位机仓库的固定 1 rad 目标。入口先用 mode 0 等 READY，再用上行当前 yaw、pitch 作为目标；限制 0.5～5 秒，前馈为零，当前 pitch 超过 ±25°、READY 丢失、状态超时或姿态偏离超过 3° 时停止，并尝试重复发 mode 0。脚本编解码和停机帧的离线测试 3/3 通过；更新文档后重跑 `verify.py --fast`，225 项工具测试中跳过 4 项，其余通过，日志为 `build/MC02-0171-mode12-fast-final.log`。代理未运行实物串口试验，mode 1/2 的运动和反馈仍待现场人员执行与探针采集。
+
 ## 未完成
 
-尚未单独测 DTR 握手、MCU 任务周期、云台角度符号或空仓动作；也未验证视觉超时回退及遥控掉线的板上行为。按仓库裸板 HIL 边界，本轮不发送使电机转动的 mode 1/2。CDC 枚举和 mode 0 收发通过，不代表自瞄运动通过。
+尚未单独测 DTR 握手、MCU 任务周期、云台角度符号或空仓动作；也未验证视觉超时回退及遥控掉线的板上行为。代理不代现场人员发送使电机转动的 mode 1/2；准备好的人工入口尚未执行。CDC 枚举和 mode 0 收发通过，不代表自瞄运动通过。
