@@ -13,7 +13,7 @@
 - 首次 `verify.py --fast` 在工具测试因独立 `referee_sim_app` 缺失而退出 1；将已有独立仓库以本地软链接接入后重跑，TODO、文档和工具检查通过，工具测试 221 项中 4 项跳过。
 - 首次 `verify.py --host` 在新测试的格式编译标志检查失败，补齐 `-Wformat` 系列标志后重跑通过；Debug、Release 各 942/942 项通过。修改测试用例后又单独执行两项自瞄回归，2/2 通过。
 
-固件文件：`build/wsl/commission-integrated-aim-rel/Basic_Framework_MC02_commissioning_integrated_aim.elf`，SHA256 `91E8E2BDF493BE5F51C99921B42A84CDD983C2A88AF7DD1ABA86C7BDA5DAC126`。回退时可使用本次整片备份恢复烧录前的板上内容；恢复前仍须备份届时的参数，避免覆盖后来修改的值。也可选择原 `commission-integrated-rel` 预设重新构建；本次自瞄修改位于独立工作树，不覆盖原人工整车分支。
+首次已烧录的 ELF SHA256 为 `91E8E2BDF493BE5F51C99921B42A84CDD983C2A88AF7DD1ABA86C7BDA5DAC126`；同路径现已由 USB 修正版构建覆盖，不能再把旧 SHA 当作当前文件摘要。回退时可使用本次整片备份恢复烧录前的板上内容；恢复前仍须备份届时的参数，避免覆盖后来修改的值。也可选择原 `commission-integrated-rel` 预设重新构建；本次自瞄修改位于独立工作树，不覆盖原人工整车分支。
 
 ## 2026-12-05 DAP 状态与单独烧录
 
@@ -29,6 +29,22 @@
 
 记录上述结果后重新执行 `python3 tools/workflow/verify.py --fast`，TODO、文档链接与工具检查通过；工具测试 221 项中 4 项跳过。原始输出见 `build/MC02-0171-hil/verify-fast-after.log`。
 
+## USB CDC 未枚举的定位与软件修正
+
+用户接上主控 USB-C 数据线后，主机仍只看到 DAP COM9，没有 STM32 的 VID:PID `0483:5740`。这是可重复的枚举失败，不把 USB-C 供电成功当作 USB 数据通路已工作。查看首版 ELF 的符号发现 `VisionInit` 和 `USBTransportInit` 在，却没有 `MX_USB_DEVICE_Init`、`USBTransportProcess`、`USBTransportProcessRx`、`USBPortStart` 或 `usb_observation`。源码中自瞄整车复用了 `MC02_PROFILE_COMMISSIONING_CHASSIS`，而 `Core/Src/freertos.c` 和 `modules/motor/motor_task.c` 把该标记视为“纯底盘、不运行 USB”；因此 USB 生命周期任务根本没有启动，主机无法枚举。
+
+只对 `MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM` 放开 USB 初始化、周期推进、接收派发和健康显示；纯底盘与原人工整车保持原条件。扩展 `check_firmware_profile.py`：自瞄固件若缺少 USB 启动、接收或视觉目标入口就失败。修正后 ELF 链接出上述 USB 函数和 `usb_observation`，ARM 构建成功，FLASH 302904 B、RAM 124656 B。新 ELF Build ID 为 `c372858978a3e3d2acde7d29283c841253d70c7c`，SHA256 为 `6B25358A15E8C99E0B9DB1D067742160345F627A019583F4B3514BBBA795E403`。原始构建日志为 `build/MC02-0171-usb-fix-build-final.log`。符号检查（不带 `--build-dir`）和 `test_integrated_firmware_profile.py` 的四项测试通过；带 `--build-dir` 的源码清单检查在原人工整车基线也报“缺少 portable framework source”，故未将它记为本次修正通过。
+
+用户已确认继续在裸板、执行器断电条件下重新备份和烧录修正版，后续只发送 mode 0。软件回归：`python3 tools/workflow/verify.py --host` 941/941 通过；`--fast` 222 项中跳过 4 项，其余通过。首次 `--fast` 因本工作树未接入已有独立 `referee_sim` 仓库而报模块缺失；临时软链接到原仓后重跑通过，软链接已移除。更新证据和教学文档后又重跑一次，仍通过。原始日志在 `build/MC02-0171-usb-fix-host.log` 与 `build/MC02-0171-usb-fix-fast-final.log`。
+
+## 2026-12-05 修正版烧录与 mode 0 通信
+
+烧录前再次以 100 kHz、16 个 64 KiB 块只读备份在板固件；16 块长度均为 65536 字节，合并的 1 MiB Flash SHA256 为 `B1B270D72C5F2F7A7F0B31CE0AFF8853A6506764BF77864FBB985412D2226AE0`。其中参数区 SHA256 为 `413F4DA1AFA9483A6BF156CB7124F05276927EB843CE5D040C85725257120DE4`。文件及原始日志在 `build/MC02-0171-usb-reflash/`。随后使用 `openocd -f interface/cmsis-dap.cfg -f target/stm32h7x.cfg -c 'adapter speed 100' -c 'init' -c 'program build/wsl/commission-integrated-aim-rel/Basic_Framework_MC02_commissioning_integrated_aim.elf verify reset' -c 'shutdown'`，退出码 0，日志显示 `Programming Finished`、`Verified OK`、`Resetting Target`；补齐擦除到 `0x0805ffff`，未触及 `0x080C0000` 参数区。烧录后重读四块参数区，逐字节等于烧录前，SHA256 不变。
+
+主机此前只列出 DAP COM9；修正版启动后新增 `STMicroelectronics Virtual COM Port (COM14)`，VID:PID `0483:5740`。只读 DAP 快照匹配新 ELF Build ID `c372858978a3e3d2acde7d29283c841253d70c7c`，`init_stage=5`、`init_failed=0`、tick 增长，USB `phase=ready`。此时遥控已在线，快照为 `online=1`、`fault_flags=0`、`estop_latched=0`、`safety_state=1`；与上一轮遥控离线状态不同，但执行器仍按用户确认物理断电。
+
+第一次调用 `tools/protocol_observer_serial.py --port COM14 --count 10` 在第一份有效回包处主动报“回包非空闲 mode=0”，退出码 1；没有继续发送。复核协议发现它是隔离诊断版工具，误把上行状态 `mode` 当作下行命令回显。`ins_task.c` 在 READY 时填上行 `mode=1`，并不表示 MCU 收到了 mode 1 下行。于是用只调用 `neutral_frame()` 的有限串口测试重新发送 10 份固定 29 字节 `5350000000000000000000000000000000000000000000000000009971`，每份下行 mode 均为 0；收到 102 份 43 字节 SP 上行，CRC 错误 0、状态 mode 均为 1，退出码 0。串口原始摘要在 `mode0-safe-test.log`。DAP 随后读到 `vision_rx_count` 由 1 增至 11、`vision_crc_error_count=0`、`vision_tx_count=105`；USB `rx_blocks=11`、`rx_dispatched=11`、`tx_completed=105`、`timeouts=0`、`tx_errors=0`。一次 USB 记录读取碰到发布序号变化，探针脚本退出 2；下一次重读取到稳定记录，未把瞬时竞争当作硬件故障。所有自启 OpenOCD 进程均已停止。
+
 ## 未完成
 
-尚无 USB CDC 枚举和真实上下行字节回读，也没有 DTR 握手、MCU 任务周期测量、云台角度符号核对或空仓动作验收。按仓库裸板 HIL 边界，本轮不发送使电机转动的 mode 1/2。DAP 启动和失联状态通过，不代表自瞄运动通过。
+尚未单独测 DTR 握手、MCU 任务周期、云台角度符号或空仓动作；也未验证视觉超时回退及遥控掉线的板上行为。按仓库裸板 HIL 边界，本轮不发送使电机转动的 mode 1/2。CDC 枚举和 mode 0 收发通过，不代表自瞄运动通过。

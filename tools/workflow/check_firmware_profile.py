@@ -212,7 +212,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
     parser.add_argument("--profile", choices=("bench_safe", "commissioning", "robot"), required=True)
-    parser.add_argument("--commissioning-target", choices=("observe", "chassis", "gimbal", "both", "loader", "friction", "shooter", "integrated"), default="observe")
+    parser.add_argument("--commissioning-target", choices=("observe", "chassis", "gimbal", "both", "loader", "friction", "shooter", "integrated", "integrated_aim"), default="observe")
     parser.add_argument("--role", choices=("single", "chassis", "gimbal"), default="single")
     parser.add_argument("--vision-transport", choices=("usb", "uart"), default="usb")
     parser.add_argument("--ui-disabled", action="store_true", help="确认裁判UI源码未进入本配置")
@@ -223,11 +223,12 @@ def main():
     parser.add_argument("--usb-diagnostics", action="store_true")
     parser.add_argument("--motor-ident", action="store_true", help="确认只读电机识别固件不含控制入口")
     args = parser.parse_args()
-    integrated_commissioning = args.profile == "commissioning" and args.commissioning_target == "integrated"
+    aim_commissioning = args.profile == "commissioning" and args.commissioning_target == "integrated_aim"
+    integrated_commissioning = args.profile == "commissioning" and args.commissioning_target in ("integrated", "integrated_aim")
     shooter_commissioning = args.profile == "commissioning" and args.commissioning_target == "shooter"
     friction_commissioning = args.profile == "commissioning" and args.commissioning_target in ("friction", "shooter")
     loader_commissioning = args.profile == "commissioning" and args.commissioning_target == "loader"
-    vehicle_commissioning = args.profile == "commissioning" and args.commissioning_target in ("both", "integrated")
+    vehicle_commissioning = args.profile == "commissioning" and args.commissioning_target in ("both", "integrated", "integrated_aim")
     chassis_commissioning = args.profile == "commissioning" and args.commissioning_target == "chassis"
     gimbal_commissioning = args.profile == "commissioning" and args.commissioning_target == "gimbal"
     if args.commissioning_target != "observe" and args.profile != "commissioning":
@@ -245,7 +246,7 @@ def main():
     if args.motor_ident and (args.profile != "bench_safe" or args.role != "single" or "_ident_" not in args.elf.name or
                              args.rc_diagnostics or args.referee_diagnostics or args.usb_diagnostics):
         parser.error("motor identification requires the separate named bench_safe/single artifact")
-    expected_suffix = ("_commissioning_integrated.elf" if integrated_commissioning else "_commissioning_shooter.elf" if shooter_commissioning else "_commissioning_friction.elf" if friction_commissioning else "_commissioning_loader.elf" if loader_commissioning else
+    expected_suffix = ("_commissioning_integrated_aim.elf" if aim_commissioning else "_commissioning_integrated.elf" if integrated_commissioning else "_commissioning_shooter.elf" if shooter_commissioning else "_commissioning_friction.elf" if friction_commissioning else "_commissioning_loader.elf" if loader_commissioning else
                        "_commissioning_vehicle.elf" if vehicle_commissioning else
                        "_commissioning_chassis.elf" if chassis_commissioning else
                        "_commissioning_gimbal.elf" if gimbal_commissioning else
@@ -268,7 +269,8 @@ def main():
         missing -= {"USBTransportProcess", "USBTransportProcessRx"}
         missing |= (COMMISSIONING_LOADER_ACTUATORS | {"RobotCommissioningLoaderCycle"}) - functions
     elif vehicle_commissioning:
-        missing -= {"USBTransportProcess", "USBTransportProcessRx"}
+        if not aim_commissioning:
+            missing -= {"USBTransportProcess", "USBTransportProcessRx"} # 纯遥控整车不用USB；自瞄版必须启动和派发。
         missing |= ((COMMISSIONING_INTEGRATED_ACTUATORS if integrated_commissioning else COMMISSIONING_VEHICLE_ACTUATORS) | {"RobotCommissioningVehicleCycle",
                     "RobotCanRuntimeInstall", "ChassisMotionDiagnosticInit"}) - functions
         if "StartCHASSISTASK" in functions:
@@ -284,6 +286,12 @@ def main():
     missing |= STARTUP_DIAGNOSTICS - symbols
     if integrated_commissioning:
         missing |= {"shooter_loader_motor","shooter_loader_ref_diag","integrated_ready_diag"}-symbols
+    if aim_commissioning:
+        # 仅有VisionInit不足以让主机枚举；还必须链接USB设备启动、周期推进和接收派发。
+        missing |= {"MX_USB_DEVICE_Init", "USBPortStart", "USBTransportProcess", "USBTransportProcessRx",
+                    "VisionInit", "VisionSend", "MC02CdcHostPortOpen",
+                    "CommissioningFrictionExternalAimStep"} - functions
+        missing |= {"usb_observation", "integrated_vision_mode_diag"} - symbols
     if args.profile == "robot":
         missing |= ROLE_INITIALIZERS[args.role] - functions
     if args.usb_diagnostics:
@@ -312,7 +320,8 @@ def main():
         forbidden = ((ACTUATORS-COMMISSIONING_LOADER_ACTUATORS) | {"VisionInit", "VisionSend", "RemoteBenchTask", "CommissioningGimbalCmdTask"}) & functions
     elif vehicle_commissioning:
         forbidden = ((ACTUATORS - (COMMISSIONING_INTEGRATED_ACTUATORS if integrated_commissioning else COMMISSIONING_VEHICLE_ACTUATORS)) |
-                     {"VisionInit", "VisionSend", "RemoteBenchTask", "ShootInit", "ShootTask",
+                     ({"VisionInit", "VisionSend"} if not aim_commissioning else set()) |
+                     {"RemoteBenchTask", "ShootInit", "ShootTask",
                       "RobotCMDInit", "RobotCMDTask", "CommissioningGimbalCmdTask"}) & functions
     elif chassis_commissioning:
         forbidden = ((ACTUATORS - COMMISSIONING_CHASSIS_ACTUATORS) |
@@ -356,11 +365,12 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
     if (f"profile={profile}" not in lines or f"role={role}" not in lines
             or f"vision={vision_transport}" not in lines):
         raise SystemExit("selected-source report does not match the requested profile and role")
-    integrated_commissioning = profile == "commissioning" and commissioning_target == "integrated"
+    aim_commissioning = profile == "commissioning" and commissioning_target == "integrated_aim"
+    integrated_commissioning = profile == "commissioning" and commissioning_target in ("integrated", "integrated_aim")
     shooter_commissioning = profile == "commissioning" and commissioning_target == "shooter"
     friction_commissioning = profile == "commissioning" and commissioning_target in ("friction", "shooter")
     loader_commissioning = profile == "commissioning" and commissioning_target == "loader"
-    vehicle_commissioning = profile == "commissioning" and commissioning_target in ("both", "integrated")
+    vehicle_commissioning = profile == "commissioning" and commissioning_target in ("both", "integrated", "integrated_aim")
     chassis_commissioning = profile == "commissioning" and commissioning_target == "chassis"
     gimbal_commissioning = profile == "commissioning" and commissioning_target == "gimbal"
     if profile == "commissioning":
@@ -368,13 +378,15 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
         config = (build_dir / "generated" / "mc02_build_config.h").read_text(encoding="utf-8")
         if f"commissioning_target={commissioning_target}" not in lines:
             raise SystemExit("commissioning target does not match the selected-source report")
-        identity = "integrated_car" if integrated_commissioning else "shooter_test" if shooter_commissioning else "friction_test" if friction_commissioning else "loader_test" if loader_commissioning else "commission_car" if vehicle_commissioning else "commission_base" if chassis_commissioning else "commissioning"
+        identity = "integrated_aim" if aim_commissioning else "integrated_car" if integrated_commissioning else "shooter_test" if shooter_commissioning else "friction_test" if friction_commissioning else "loader_test" if loader_commissioning else "commission_car" if vehicle_commissioning else "commission_base" if chassis_commissioning else "commissioning"
         if f'#define MC02_BUILD_ROLE_NAME "{identity}"' not in config:
             raise SystemExit("commissioning build identity is missing")
         motion = ("COMMAND", "CHASSIS", "MOTOR_CONTROL")
         if integrated_commissioning:
-            disabled=("HEATER","VISION","SUPERCAP","UI")
+            disabled=("HEATER","SUPERCAP","UI") if aim_commissioning else ("HEATER","VISION","SUPERCAP","UI")
             enabled=("COMMAND","CHASSIS","GIMBAL","SHOOTER","MOTOR_CONTROL","REMOTE","IMU","COMM_DISPATCH")
+            if aim_commissioning:
+                enabled += ("VISION",) # 上位机USB链路是自瞄版的必需模块。
         elif vehicle_commissioning:
             disabled = ("SHOOTER", "HEATER", "VISION", "SUPERCAP", "UI")
             enabled = ("COMMAND", "CHASSIS", "GIMBAL", "MOTOR_CONTROL", "REMOTE", "IMU", "COMM_DISPATCH")
@@ -458,8 +470,12 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
         missing |= required_vehicle_sources - compiled
         unexpected |= {"application/cmd/commissioning_chassis_cmd.c", "application/cmd/commissioning_gimbal_cmd.c",
                        "application/cmd/robot_cmd.c", "application/shoot/shoot.c",
-                       "modules/master_machine/master_process.c", "modules/master_machine/vision_control.c",
                        "modules/remote/remote_bench.c"} & compiled
+        vision_sources = {"modules/master_machine/master_process.c", "modules/master_machine/vision_control.c"}
+        if aim_commissioning:
+            missing |= vision_sources - compiled # 真正编译协议与目标换算，不能只设置VISION位。
+        else:
+            unexpected |= vision_sources & compiled
     elif chassis_commissioning:
         required_chassis_sources = commissioning_sources | {
             "application/chassis/chassis.c",  # 四轮登记和底盘周期计算。
