@@ -8,6 +8,10 @@
 #include "robot_control_feedback_runtime.h"
 #include "platform_irq.h"
 #include "platform_sync.h"
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+#include "master_process.h"
+#include "vision_control.h"
+#endif
 #include <math.h>
 #include <stdlib.h>
 static DJIMotorInstance *friction_test_motors[2];
@@ -188,15 +192,45 @@ static float LoaderReference(const RemoteControlSnapshot_s *remote,uint32_t now,
     }
     return abs(dial)<=40 ? 0.0f : fminf(fmaxf(-(float)dial/660.0f*6.0f,-6.0f),6.0f);
 }
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+// 自动送料仍等待双轮同方向、同幅值稳定100ms；模式1只保持摩擦轮。
+static float LoaderReferenceAim(uint8_t feed,uint32_t now,const float speeds[2],float target)
+{
+    const uint8_t ready=fabsf(speeds[0]-pair_direction*target)<=0.05f*target &&
+        fabsf(speeds[1]+pair_direction*target)<=0.05f*target;
+    if (!ready) {ResetLoader();return 0.0f;}
+    if (!wheels_ready_seen) {wheels_ready_seen=1u;wheels_ready_since=now;}
+    if (now-wheels_ready_since<100u) {StopLoader();return 0.0f;}
+    shooter_wheels_ready_diag=1u;
+    if (!feed) {StopLoader();return 0.0f;}
+    return -6.0f; // 空仓已确认原始电机负转为送料；这里只用正向送料，不反转。
+}
+#endif
 #endif
 // 提交双轮与拨弹前复查同一份遥控；任一路失败整组清零。
-static uint8_t CommitReferences(const RemoteControlSnapshot_s *remote,const float refs[2],float loader_ref,uint32_t generation)
+static uint8_t CommitReferences(const RemoteControlSnapshot_s *remote,const float refs[2],float loader_ref,
+    uint32_t generation,uint8_t automatic,uint8_t feed)
 {
 #if !defined(MC02_PROFILE_COMMISSIONING_SHOOTER)
     (void)loader_ref;
 #endif
+#if !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+    (void)automatic;(void)feed;
+#endif
     const PlatformIrqState_t irq=PlatformIrqSaveAndDisable(); // 最后检查到双轮提交之间不允许插入新停止帧。
-    if (!RemoteControlRecoveryStillValid(remote,PlatformTimeNowMs())) RobotStopCommissioningFriction();
+    const uint32_t now=PlatformTimeNowMs();
+    uint8_t current=RemoteControlRecoveryStillValid(remote,now);
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+    if (automatic)
+    {
+        Vision_Recv_s frame={0};Vision_Status_t status={0};
+        VisionGetSnapshot(&frame,&status);
+        current=(uint8_t)(current && status.online && status.has_valid_frame &&
+            now-status.last_rx_ms<=VISION_CONTROL_MAX_AGE_MS &&
+            frame.mode==(feed ? 2u : 1u)); // 最终电机提交不能借用已经失效或换档的视觉帧。
+    }
+#endif
+    if (!current) RobotStopCommissioningFriction();
     else
     {
         for (unsigned i=0u;i<2u;++i)
@@ -328,7 +362,7 @@ void CommissioningFrictionTask(void)
 #else
         0.0f,
 #endif
-        safety.control_generation);
+        safety.control_generation,0u,0u);
 }
 
 #else
@@ -341,7 +375,8 @@ uint8_t CommissioningFrictionExternalNeedsPermit(uint8_t on)
 {
     return on || had_permit || braking; // 正常关闭尚未停稳时继续保留摩擦轮制动许可。
 }
-uint8_t CommissioningFrictionExternalStep(const RemoteControlSnapshot_s *remote,uint8_t on,uint32_t generation)
+static uint8_t ExternalStep(const RemoteControlSnapshot_s *remote,uint8_t on,
+    uint8_t automatic,uint8_t feed,uint32_t generation)
 {
     const uint32_t now=PlatformTimeNowMs(); // 整车同拍调用，仍保留原任务间隔检查。
     if (!remote || !friction_test_motors[0] || !friction_test_motors[1] || !shooter_loader_motor) return 0u;
@@ -369,7 +404,27 @@ uint8_t CommissioningFrictionExternalStep(const RemoteControlSnapshot_s *remote,
     const uint32_t old_timeouts=friction_brake_timeouts_diag;
     if (braking && !BuildBrakeReferences(now,speeds,refs))
         return friction_brake_timeouts_diag==old_timeouts; // 正常完成成功返回，超时交给整车停止处理。
-    const float loader_ref=braking ? 0.0f : LoaderReference(remote,now,speeds,rate);
-    return CommitReferences(remote,refs,loader_ref,generation); // 共用已验收的双轮和拨弹提交。
+    float loader_ref=0.0f;
+    if (!braking)
+    {
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+        loader_ref=automatic ? LoaderReferenceAim(feed,now,speeds,rate) : LoaderReference(remote,now,speeds,rate);
+#else
+        (void)automatic;(void)feed;
+        loader_ref=LoaderReference(remote,now,speeds,rate);
+#endif
+    }
+    return CommitReferences(remote,refs,loader_ref,generation,automatic,feed); // 共用已验收的双轮和拨弹提交。
 }
+uint8_t CommissioningFrictionExternalStep(const RemoteControlSnapshot_s *remote,uint8_t on,uint32_t generation)
+{
+    return ExternalStep(remote,on,0u,0u,generation); // 原整车继续使用拨轮人工供弹。
+}
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+uint8_t CommissioningFrictionExternalAimStep(const RemoteControlSnapshot_s *remote,uint8_t on,
+    uint8_t feed,uint32_t generation)
+{
+    return ExternalStep(remote,on,1u,feed,generation);
+}
+#endif
 #endif

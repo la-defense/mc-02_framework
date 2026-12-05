@@ -15,6 +15,9 @@
 #include "robot_safety.h"
 #include "std_cmd_remote.h"
 #include "topics/robot_topics.h"
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+#include "master_process.h"
+#endif
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,6 +40,18 @@ static uint32_t last_source,last_age;
 static uint16_t big_angle=88u;
 static Chassis_Ctrl_Cmd_s last_chassis;
 static Gimbal_Ctrl_Cmd_s last_aim;
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+static Vision_Recv_s wire;
+static Vision_Status_t link;
+static uint8_t vision_live,auto_feed;
+static unsigned vision_sends;
+void VisionGetSnapshot(Vision_Recv_s *frame,Vision_Status_t *status)
+{if(frame)*frame=wire;if(status)*status=link;}
+void VisionSend(void){++vision_sends;}
+uint8_t CommissioningFrictionExternalAimStep(const RemoteControlSnapshot_s *p,uint8_t on,uint8_t feed,uint32_t gen)
+{REQUIRE(p->radio_sequence==radio.radio_sequence && gen==generation && requested_enable);
+ shooter_on=on;shooter_running=on;auto_feed=feed;++shooter_steps;return 1u;}
+#endif
 static int cp_storage,gp_storage,ps_storage;
 #define CP ((MessagePublisher_t*)&cp_storage)
 #define GP ((MessagePublisher_t*)&gp_storage)
@@ -98,14 +113,19 @@ MessageStatus_t MessagePublishAtBounded(MessagePublisher_t *p,const void *data,u
 static void Cycle(uint32_t now,uint32_t pose_time)
 {
  tick=now;radio.radio_source_time_ms=now;radio.radio_sequence++;
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+ if(vision_live){link.online=link.has_valid_frame=1u;link.mode=wire.mode;link.last_rx_ms=now;++link.rx_count;}
+#endif
  ins.timestamp_ms=now;pose=(MessageFreshness_t){.valid=1u,.sequence=9u,.source_time_ms=pose_time,
  .published_time_ms=pose_time,.received_time_ms=pose_time,.source_clock=MESSAGE_CLOCK_LOCAL,.source_max_age_ms=5u};
  pubs=0u;CommissioningIntegratedCmdTask();REQUIRE(irq==0u);
 }
 static void Switch(uint8_t left,uint8_t right)
 {radio.input.rc.switch_left=left;radio.input.rc.switch_right=right;++radio.gesture_switch_generation;++radio.source_selection_generation;}
+#if !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
 static void Ready(void)
 {Switch(2u,2u);for(unsigned i=0u;i<=101u;++i)Cycle(tick+10u,tick+10u);REQUIRE(requested_enable && !selected_functions && !queued[0] && !queued[1] && !shooter_running);}
+#endif
 int main(void)
 {
  for(unsigned i=0u;i<STD_CMD_AXIS_COUNT;++i){map.remote_map.axis[i].input_limit=660.0f;map.keyboard_map.axis[i].input_limit=1.0f;}
@@ -120,6 +140,25 @@ int main(void)
  gimbal.gimbal_offset.pitch_min_angle=-35.0f;gimbal.gimbal_offset.pitch_max_angle=25.0f;gimbal.gimbal_offset.yaw_offset=88.24f;
  gimbal.pitch_sign=-1;gimbal.yaw_sign=1;gimbal.big_yaw_sign=1;gimbal.directions_confirmed=1u;
  radio.remote_online=1u;ins.valid=1u;ins.sequence=1u;REQUIRE(CommissioningIntegratedCmdInit(&manual));
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+ Switch(2u,2u);wire=(Vision_Recv_s){.mode=1u,.yaw=0.25f,.pitch=-0.1f,.yaw_vel=0.2f};vision_live=1u;
+ Cycle(tick+10u,tick+10u);REQUIRE(requested_enable && queued[1] && !queued[0] &&
+   shooter_on && !auto_feed && integrated_vision_mode_diag==2u && vision_sends>0u);
+ REQUIRE(fabsf(last_aim.yaw-0.25f*57.2957795f)<0.01f &&
+   fabsf(last_aim.pitch+0.1f*57.2957795f)<0.01f);
+ wire.mode=2u;Cycle(tick+10u,tick+10u);REQUIRE(queued[1] && shooter_on && auto_feed && integrated_vision_mode_diag==3u);
+ wire.mode=1u;Cycle(tick+10u,tick+10u);REQUIRE(shooter_on && !auto_feed); // 2→1立即停止拨弹。
+ wire.mode=0u;Cycle(tick+10u,tick+10u);REQUIRE(!queued[1] && !shooter_on && requested_enable); // mode0保持READY但卸力。
+ wire.mode=1u;wire.pitch=1.0f;Cycle(tick+10u,tick+10u);
+ REQUIRE(!queued[1] && !shooter_on && integrated_vision_mode_diag==0u); // 超出物理pitch不能接管。
+ wire.pitch=-0.1f;
+ vision_live=0u;Switch(3u,3u);Cycle(tick+60u,tick+60u);
+ REQUIRE(queued[0] && queued[1] && !shooter_on && integrated_vision_mode_diag==0u); // 视觉过期回到手动。
+ radio.remote_online=0u;Cycle(tick+10u,tick+10u);REQUIRE(latched && !requested_enable && !shooter_running);
+ radio.remote_online=1u;Cycle(tick+10u,tick+10u);REQUIRE(!latched && !requested_enable);
+ vision_live=1u;wire.mode=1u;Cycle(tick+10u,tick+10u);REQUIRE(requested_enable && queued[1]); // 重连后新帧重新接管。
+ return 0;
+#else
  Switch(1u,1u);Cycle(tick+10u,tick+10u);REQUIRE(!requested_enable && !shooter_running && !pubs && !enables);
  Ready();REQUIRE(enables==1u && !gestures_calls);
  Switch(3u,2u);radio.input.rc.rocker_l_=-330;radio.input.rc.rocker_r1=330;
@@ -144,4 +183,5 @@ int main(void)
  REQUIRE(!queued[0] && !queued[1] && !requested_enable);fail_second=0u;
  Ready();Switch(1u,1u);final_remote=0u;Cycle(tick+10u,tick+10u);REQUIRE(!requested_enable && !shooter_on);
  REQUIRE(shooter_steps>0u && !gestures_calls);return 0;
+#endif
 }

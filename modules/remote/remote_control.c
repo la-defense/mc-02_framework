@@ -12,6 +12,7 @@
 #include "platform_irq.h"
 #include "platform_sync.h"
 
+#if !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
 static uint8_t InputRequestsStop(const RC_ctrl_t *input)
 {
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
@@ -26,6 +27,7 @@ static uint8_t InputRequestsStop(const RC_ctrl_t *input)
     return input->rc.dial > REMOTE_ESTOP_DIAL_THRESHOLD;
 #endif
 }
+#endif
 
 #define REMOTE_CONTROL_FRAME_SIZE 18u
 #define REMOTE_RX_DISPATCH_MAX_AGE_MS 50u // 从 UART 原始接收到提交遥控状态的最长间隔。
@@ -288,13 +290,21 @@ static void RemoteControlRxCallback(void *context, const USART_RxBlock_t *block)
     if (!switch_is_up(candidate.rc.switch_left)) ClearMousePending(); // 即使 PC 心跳重复，切出键鼠档也要清除旧位移。
     const uint8_t source_switched = (uint8_t)(remote_control_diag.has_valid_frame != 0u &&
         controls[TEMP].rc.switch_left != candidate.rc.switch_left); // 已取得合法输入后的切档才是来源变化。
+    // 自瞄整车只以无线失联触发ESTOP；拨轮仍保留为手动拨弹输入。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+    const uint8_t log_dial = 0u;
+#else
     const uint8_t dial_asserted = InputRequestsStop(&candidate); // 合法帧的拨轮急停不等待命令任务轮询。
     const uint8_t log_dial = EstopAcceptRemoteDial(dial_asserted); // 同一保护内锁存急停，再公开遥控输入。
+#endif
     if (remote_control_diag.has_valid_frame == 0u || source_switched)
         source_selection_generation = NextSampleSequence(source_selection_generation); // 合法来源切换即使很短也留下记录。
     if (remote_control_diag.has_valid_frame == 0u || source_switched ||
-        controls[TEMP].rc.switch_right != candidate.rc.switch_right ||
-        InputRequestsStop(&controls[TEMP]) != dial_asserted)
+        controls[TEMP].rc.switch_right != candidate.rc.switch_right
+#if !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+        || InputRequestsStop(&controls[TEMP]) != dial_asserted
+#endif
+        )
         gesture_switch_generation = NextSampleSequence(gesture_switch_generation); // 开关变化及拨轮触发或释放都会结束上一段手势。
     if (source_switched)
         RobotSafetyRevokeManualSource(); // 接收端先撤销旧人工许可，命令任务稍后用新来源接续。

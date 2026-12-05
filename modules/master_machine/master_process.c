@@ -15,6 +15,9 @@
 #include "vision_transport_select.h"
 #include "string.h"
 #include "platform_sync.h"
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+#include "usb_cdc_host.h"
+#endif
 #include <math.h>
 
 #if defined(MC02_VISION_PROTOCOL_V2)
@@ -1016,6 +1019,9 @@ void VisionSend(void)
     VisionSendV2();
     return;
 #else
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+    if (!MC02CdcHostPortOpen()) return; // 主机未打开串口时不占住IN端点，避免发送超时耗尽USB恢复。
+#endif
     VisionExpireIfStale(PlatformTimeNowMs());
 #if MC02_BENCH_PROTOCOL_OBSERVER
     // 无主机打开串口时，主动IN发送会超时并耗尽USB恢复次数；诊断版先收有效帧再回报。

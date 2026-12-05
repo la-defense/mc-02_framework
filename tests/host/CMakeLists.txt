@@ -3434,6 +3434,31 @@ target_compile_definitions(commissioning_integrated_cmd_test PRIVATE ONE_BOARD=1
 target_compile_options(commissioning_integrated_cmd_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(commissioning_integrated_cmd_test PRIVATE m)
 add_test(NAME production_integrated_vehicle_command COMMAND commissioning_integrated_cmd_test)
+add_executable(commissioning_integrated_aim_test commissioning_integrated_cmd_test.c
+    ../../application/cmd/commissioning_integrated_cmd.c ../../application/cmd/integrated_rc_mode.c
+    ../../application/cmd/commissioning_vehicle_plan.c ../../application/config/commissioning_gimbal_config.c
+    ../../application/gimbal/gimbal_follow.c ../../modules/standard_cmd/std_cmd.c
+    ../../modules/standard_cmd/std_cmd_remote.c ../../modules/master_machine/vision_control.c)
+target_include_directories(commissioning_integrated_aim_test PRIVATE ${vehicle_command_includes}
+    ../../application/gimbal ../../modules/master_machine)
+target_compile_definitions(commissioning_integrated_aim_test PRIVATE ONE_BOARD=1 MC02_CONFIG_GENERATED=1
+    MC02_PROFILE_COMMISSIONING_INTEGRATED=1 MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM=1
+    MC02_PROFILE_COMMISSIONING_SHOOTER=1 MC02_PROFILE_COMMISSIONING_VEHICLE=1
+    MC02_PROFILE_COMMISSIONING_GIMBAL=1 MC02_PROFILE_COMMISSIONING_CHASSIS=1)
+target_compile_options(commissioning_integrated_aim_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+target_link_libraries(commissioning_integrated_aim_test PRIVATE m)
+add_test(NAME production_integrated_vision_priority COMMAND commissioning_integrated_aim_test)
+add_executable(integrated_aim_shooter_test integrated_aim_shooter_test.c ../../application/cmd/commissioning_friction.c)
+target_include_directories(integrated_aim_shooter_test PRIVATE ${vehicle_command_includes} ../../modules/master_machine)
+target_compile_definitions(integrated_aim_shooter_test PRIVATE ONE_BOARD=1 MC02_CONFIG_GENERATED=1
+    MC02_PROFILE_COMMISSIONING_INTEGRATED=1 MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM=1
+    MC02_PROFILE_COMMISSIONING_SHOOTER=1)
+target_compile_options(integrated_aim_shooter_test PRIVATE -Wall -Wextra -Werror
+    -Wformat=2 -Wformat-overflow=2 -Wformat-truncation=2
+    -Werror=format -Werror=format-security -Werror=format-nonliteral
+    -Werror=format-overflow -Werror=format-truncation)
+target_link_libraries(integrated_aim_shooter_test PRIVATE m)
+add_test(NAME production_integrated_vision_shooter COMMAND integrated_aim_shooter_test)
 add_test(NAME production_dji_integrated_test_roles COMMAND motor_single_safety_test single-integrated-test-role)
 
 add_executable(integrated_remote_test ${loader_remote_sources})

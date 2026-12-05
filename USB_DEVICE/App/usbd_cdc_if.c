@@ -25,6 +25,7 @@
 /* USER CODE BEGIN INCLUDE */
 #include "usb_transport_port_stm32.h" // 中断只登记数据，任务执行解析和完成通知。
 #include "usb_diagnostic.h"
+#include "usb_cdc_host.h"
 /* USER CODE END INCLUDE */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -33,6 +34,10 @@
 
 /* USER CODE BEGIN PV */
 /* Private variables ---------------------------------------------------------*/
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+static volatile uint8_t cdc_host_port_open;
+uint8_t MC02CdcHostPortOpen(void){return cdc_host_port_open;}
+#endif
 
 
 /* USER CODE END PV */
@@ -157,6 +162,9 @@ USBD_CDC_ItfTypeDef USBD_Interface_fops_HS =
 static int8_t CDC_Init_HS(void)
 {
   /* USER CODE BEGIN 8 */
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+  cdc_host_port_open = 0u; // 重新枚举后须等主机再次打开串口。
+#endif
   /* Set Application Buffers */
   USBD_CDC_SetTxBuffer(&hUsbDeviceHS, UserTxBufferHS, 0);
   USBD_CDC_SetRxBuffer(&hUsbDeviceHS, UserRxBufferHS);
@@ -173,6 +181,9 @@ static int8_t CDC_Init_HS(void)
 static int8_t CDC_DeInit_HS(void)
 {
   /* USER CODE BEGIN 9 */
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+  cdc_host_port_open = 0u; // USB断开后立即停止主动上行。
+#endif
   USBPortOnLifecycle(USB_LINK_DECONFIGURED);
   return (USBD_OK);
   /* USER CODE END 9 */
@@ -188,7 +199,7 @@ static int8_t CDC_DeInit_HS(void)
 static int8_t CDC_Control_HS(uint8_t cmd, uint8_t* pbuf, uint16_t length)
 {
   /* USER CODE BEGIN 10 */
-  // 当前CDC不使用物理串口参数，也不以DTR或波特率授予业务许可。
+  // DTR只控制主动上行发送；它不授予云台或发射许可。
   (void)pbuf;
   (void)length;
   switch(cmd)
@@ -239,7 +250,13 @@ static int8_t CDC_Control_HS(uint8_t cmd, uint8_t* pbuf, uint16_t length)
     break;
 
   case CDC_SET_CONTROL_LINE_STATE:
-
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+    if (pbuf != NULL && length == 0u)
+    {
+      const USBD_SetupReqTypedef *request = (const USBD_SetupReqTypedef *)pbuf;
+      cdc_host_port_open = (uint8_t)((request->wValue & 1u) != 0u); // bit0表示主机DTR。
+    }
+#endif
     break;
 
   case CDC_SEND_BREAK:

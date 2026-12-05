@@ -49,3 +49,11 @@ MC02-0170把已验证的映像、源代码和硬件记录整理到同一个交�
 固件二进制放GitHub Release，工程源代码放交付分支与标签；build目录和私有参数备份继续留在本机。测试版本只陈述已完成的协议和失能验证，整车长期运动、其他控制器迁移等未完成项继续由TODO记录。实际发布入口与资产校验值见[交付说明](../releases/2026-12-05.md)。
 
 本次发布对8个附件做了两次核对：先比较GitHub上传响应的digest，再从公开下载地址取得原始字节重新计算SHA256。只看到上传成功或远端文件名，仍不足以证明用户下载到的内容与本机映像相同。实际结果见[发布证据](../workflow/tickets/MC02-0170-evidence/README.md)。
+
+## 从观察帧到自瞄命令
+
+MC02-0171 新增独立的 `commission-integrated-aim-rel` 预设，不改变本篇所述只读诊断固件。`master_process.c` 已经处理 SP 帧和 50 ms 接收期限；新整车命令在 `commissioning_integrated_cmd.c` 中读取这份结果，不再另写一套串口解析。读到 mode 0 时只取得优先权，云台和发射都停；mode 1/2 先经 `vision_control.c` 检查六个数值和 pitch 机械范围，再把 rad、rad/s、rad/s² 转成云台命令使用的度单位。
+
+上位机的 `standard_mpc` 会先等 MCU 姿态再发送第一帧。如果 MCU 又等到下行帧才发送姿态，双方都会等待。新固件在主机打开 CDC 串口并置位 DTR 后、尚未接到下行帧时就发送状态；未打开时不主动占用 USB IN 端点。第一份 mode 0 让遥控在线的整车进入 READY，上位机随后可以进入 mode 1/2。视觉目标的使用时间不能超过无线帧、视觉帧和云台反馈三者中最早到期的一项。视觉断链后清掉目标，交还当前遥控手动档位；遥控断链则进入 ESTOP。
+
+发射控制放在 `commissioning_friction.c` 的整车外部入口。mode 1 两轮按 6000 rpm 转，拨弹停；mode 2 还要双轮实测速率连续 100 ms 落在目标的 5% 内，才能给实际送料方向 6 rad/s。mode 2 回 mode 1、mode 0 或丢帧都会停止自动送料。这里仍是空仓测试许可，`fire_allowed=0`；源码中的自动送料能力不等于已完成带弹射击验收。软件测试与未做的板上核对见[MC02-0171 证据](../workflow/tickets/MC02-0171-evidence/README.md)。
