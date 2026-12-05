@@ -16,7 +16,7 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 ## 哨兵近期软件交付
 
-- [ ] **MC02-0171** [enhancement] [ready-for-human] 接入 ROI standard_mpc 的 USB 串口自瞄控制。验收：自瞄整车构建中，新鲜合法 mode 0/1/2 分别卸力、跟踪加 6000 rpm 摩擦轮、再加正向 6 rad/s 拨弹；遥控在线收到帧自动 READY，视觉过期退回遥控手动，遥控掉线急停；主机与 ARM 验证通过，板上串口／探针回读和空仓动作仍需现场确认。见[规格](../docs/workflow/specs/restar-roi-autoaim-mcu.md)和[证据](../docs/workflow/tickets/MC02-0171-evidence/README.md)。
+- [ ] **MC02-0171** [enhancement] [ready-for-human] 接入 ROI standard_mpc 的 USB 串口自瞄控制。验收：自瞄整车构建中，新鲜合法 mode 0/1/2 分别卸力、跟踪加 6000 rpm 摩擦轮、再加正向 6 rad/s 拨弹；遥控在线收到帧自动 READY，视觉过期退回遥控手动，遥控掉线急停；主机与 ARM 验证通过。独立固件已烧录 verify，Build ID、初始化和失联 ESTOP 经 DAP 核对，参数区前后相同；板上 USB 串口／协议回读和空仓动作仍待现场确认。见[规格](../docs/workflow/specs/restar-roi-autoaim-mcu.md)和[证据](../docs/workflow/tickets/MC02-0171-evidence/README.md)。
 
 - [x] **MC02-0170** [enhancement] 整理已完成工程与固件并更新GitHub。验收：delivery/2026-12-05-mc02-0169分支和mc02-0169-usb-observer-20261205标签已推送，ad10dbed诊断固件作为测试版本Release公开；8个附件均核对服务器摘要并公开下载验证大小／SHA256。发布范围、待实测项和固件来源已说明，原main及原工作区云台改动保留。见[交付说明](../docs/releases/2026-12-05.md)、[证据](../docs/workflow/tickets/MC02-0170-evidence/README.md)。
 
