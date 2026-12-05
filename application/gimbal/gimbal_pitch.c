@@ -1,5 +1,5 @@
 /** @file gimbal_pitch.c
- * @brief 用外部 IMU 的 pitch 角和角速度驱动达妙 pitch 力矩，角度与速度串级闭环。
+ * @brief 用外部 IMU 的 pitch 角和角速度驱动达妙力矩，可选串级 PID 或边界层滑模。
  */
 #include "gimbal_pitch.h"
 
@@ -11,6 +11,8 @@
 static GimbalPitchConfig_s pitch_config;
 static PIDInstance pitch_angle_pid;
 static PIDInstance pitch_speed_pid;
+static GimbalSmcState_t pitch_smc_state; // 与 PID 使用同一目标和 IMU 反馈，失能时清历史。
+static GimbalSmcConfig_t pitch_smc_config;
 static float pitch_target_rad;
 static uint8_t pitch_enabled;
 static uint8_t pitch_prepared;
@@ -27,7 +29,7 @@ static uint8_t ConfigValid(const GimbalPitchConfig_s *config)
            config->min_deg < config->max_deg &&
            isfinite(config->torque_limit) && config->torque_limit > 0.0f &&
            isfinite(config->gravity_gain) && isfinite(config->gravity_offset) &&
-           config->feedback_max_age_ms > 0u;
+           config->feedback_max_age_ms > 0u && config->smc_enabled <= 1u;
 }
 
 uint8_t GimbalPitchInit(const GimbalPitchConfig_s *config)
@@ -38,12 +40,23 @@ uint8_t GimbalPitchInit(const GimbalPitchConfig_s *config)
     pitch_last_calc_ms = 0u;
     pitch_target_rad = 0.0f;
     pitch_last_torque = 0.0f;
+    GimbalSmcReset(&pitch_smc_state);
 #if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
     gimbal_pitch_same_ms_hold_diag = 0u;
 #endif
     if (!ConfigValid(config))
         return 0u;
     pitch_config = *config;
+    // DM 输出单位为协议力矩，以下增益是初始调试值；幅值继续由车型配置限制。
+    pitch_smc_config = (GimbalSmcConfig_t){
+        .lambda = 5.0f, .reach_gain = 5.0f, .switch_accel = 0.2f,
+        .boundary_rate = 0.1f, .drive_gain = 1.0f,
+        .angle_deadband_rad = 0.25f * GIMBAL_PITCH_DEG_TO_RAD,
+        .target_rate_max = 1.0f, .target_accel_max = 10.0f,
+        .rate_filter_s = 0.008f, .output_slew_raw_s = 30.0f,
+        .output_max = config->torque_limit, .max_dt_ms = 20u};
+    if (config->smc_enabled && !GimbalSmcConfigValid(&pitch_smc_config))
+        return 0u;
     if (PIDInit(&pitch_angle_pid, &pitch_config.angle_pid) != PID_OK ||
         PIDInit(&pitch_speed_pid, &pitch_config.speed_pid) != PID_OK)
         return 0u;
@@ -72,6 +85,7 @@ void GimbalPitchSetEnabled(uint8_t enabled)
     pitch_has_sample = 0u;
     pitch_last_calc_ms = 0u;
     pitch_last_torque = 0.0f;
+    GimbalSmcReset(&pitch_smc_state);
     (void)PIDReset(&pitch_angle_pid);
     (void)PIDReset(&pitch_speed_pid);
 }
@@ -90,6 +104,16 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
     {
         pitch_last_calc_ms = now_ms;
         pitch_has_sample = 1u;
+        if (pitch_config.smc_enabled)
+        {
+            float ignored = 0.0f;
+            if (!GimbalSmcUpdate(&pitch_smc_state, &pitch_smc_config,
+                    pitch_target_rad, pitch_rad, rate_rad_s, now_ms, &ignored))
+            {
+                GimbalPitchStop();
+                return 0.0f;
+            }
+        }
         return 0.0f; // 第一帧只建立计算基准，下一拍开始闭环。
     }
     const uint32_t elapsed_ms = now_ms - pitch_last_calc_ms;
@@ -105,18 +129,31 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
     pitch_last_torque = 0.0f; // 本次后续计算若失败，同毫秒重入也不能重放更早的力矩。
     if (elapsed_ms > 50u)
     {
+        GimbalSmcReset(&pitch_smc_state);
+        pitch_has_sample = 0u;
         (void)PIDReset(&pitch_angle_pid);
         (void)PIDReset(&pitch_speed_pid);
         return 0.0f; // 长间隔属于异常，清除历史后从新反馈重新建立闭环。
     }
     const float dt_s = (float)elapsed_ms * 0.001f;
 
-    float rate_ref = 0.0f;
-    if (PIDCalculate(&pitch_angle_pid, pitch_rad, pitch_target_rad, dt_s, &rate_ref) != PID_OK)
-        return 0.0f;
     float torque = 0.0f;
-    if (PIDCalculate(&pitch_speed_pid, rate_rad_s, rate_ref, dt_s, &torque) != PID_OK)
-        return 0.0f;
+    if (pitch_config.smc_enabled)
+    {
+        if (!GimbalSmcUpdate(&pitch_smc_state, &pitch_smc_config,
+                pitch_target_rad, pitch_rad, rate_rad_s, now_ms, &torque))
+        {
+            pitch_has_sample = 0u; // 数值或时序失效后，下一帧重新建立时间基准。
+            return 0.0f;
+        }
+    }
+    else
+    {
+        float rate_ref = 0.0f;
+        if (PIDCalculate(&pitch_angle_pid, pitch_rad, pitch_target_rad, dt_s, &rate_ref) != PID_OK ||
+            PIDCalculate(&pitch_speed_pid, rate_rad_s, rate_ref, dt_s, &torque) != PID_OK)
+            return 0.0f;
+    }
 
     torque += pitch_config.gravity_gain * sinf(pitch_rad) + pitch_config.gravity_offset;
     if (!isfinite(torque))
@@ -135,6 +172,7 @@ void GimbalPitchStop(void)
     pitch_has_sample = 0u;
     pitch_last_calc_ms = 0u;
     pitch_last_torque = 0.0f;
+    GimbalSmcReset(&pitch_smc_state);
     if (!pitch_prepared)
         return;
     (void)PIDReset(&pitch_angle_pid);

@@ -195,6 +195,7 @@ static uint8_t DmPitchConfigValid(const Gimbal_Config_s *gimbal)
            isfinite(gimbal->pitch_control.gravity_gain) &&
            isfinite(gimbal->pitch_control.gravity_offset) &&
            gimbal->pitch_control.feedback_max_age_ms > 0u &&
+           gimbal->pitch_control.smc_enabled <= 1u &&
            PIDCheckConfig(&gimbal->pitch_control.angle_pid) == PID_OK &&
            PIDCheckConfig(&gimbal->pitch_control.speed_pid) == PID_OK;
 }
@@ -217,6 +218,7 @@ static uint8_t GimbalConfigIsValid(const Gimbal_Config_s *gimbal)
         !DmPitchConfigValid(gimbal) ||
         gimbal->directions_confirmed == 0u ||
         gimbal->mini_yaw_smc_enabled > 1u ||
+        gimbal->big_yaw_smc_enabled > 1u ||
         (gimbal->mini_yaw_sign != 1 && gimbal->mini_yaw_sign != -1) ||
         (gimbal->big_yaw_sign != 1 && gimbal->big_yaw_sign != -1) ||
         (gimbal->pitch_sign != 1 && gimbal->pitch_sign != -1) ||

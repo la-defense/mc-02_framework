@@ -16,8 +16,9 @@
 #include "chassis_feedback.h"
 static uint8_t base_valid=1u;
 static float base_wz=3.14159265f;
+static uint32_t base_source_ms=1200u;
 uint8_t Chassis_GetVelocityFeedback(ChassisVelocityFeedback_t *p)
-{*p=(ChassisVelocityFeedback_t){.twist={.wz_rad_s=base_wz},.source_time_ms=1200u};return base_valid;}
+{*p=(ChassisVelocityFeedback_t){.twist={.wz_rad_s=base_wz},.source_time_ms=base_source_ms};return base_valid;}
 #endif
 
 #include <math.h>
@@ -135,6 +136,7 @@ static Gimbal_Config_s gimbal_configuration = {
     .big_follow_start_deg = 15.0f,
     .big_follow_stop_deg = 10.0f,
 };
+static uint32_t big_feedback_generation; // 模拟大 yaw 编码器换段，检查旧滑模历史不会重放。
 const Gimbal_Config_s *GimbalConfigFeed(void) { return &gimbal_configuration; }
 
 static attitude_t imu_storage = {.Roll = -99.0f}; // 与失败报告使用不同值，发现误读旧存储。
@@ -331,6 +333,7 @@ Motor_Feedback_Status_e DJIMotorGetFeedbackSnapshot(const DJIMotorInstance *moto
         .speed={.value=0.0f,.unit=MOTOR_UNIT_RAD_S,.reference=MOTOR_REFERENCE_OUTPUT_AXIS,
             .source_time_ms=now_ms,.sequence=1u,.valid=1u},
         .current={.source_time_ms=now_ms,.valid=1u}};
+    if (motor==&motors[MOTOR_YAW]) snapshot->continuity_generation=big_feedback_generation;
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
     if (motor==&motors[MOTOR_MINI_YAW]) {snapshot->position.valid=mini_position_valid;snapshot->continuity_generation=mini_feedback_generation;}
     snapshot->current.valid=mini_current_valid;
@@ -494,16 +497,50 @@ int main(int argc, char **argv)
     if (argc == 2 && strcmp(argv[1], "smc") == 0)
     {
         gimbal_configuration.mini_yaw_smc_enabled = 1u;
+        gimbal_configuration.big_yaw_smc_enabled = 1u;
+        gimbal_configuration.pitch_control.smc_enabled = 1u;
         TEST_CHECK(GimbalInit() == 1u);
+        TEST_CHECK(motor_configs[MOTOR_YAW].controller_setting_init_config.outer_loop_type == OPEN_LOOP);
+        TEST_CHECK(motor_configs[MOTOR_YAW].controller_setting_init_config.close_loop_type == OPEN_LOOP);
         TEST_CHECK(motor_configs[MOTOR_MINI_YAW].controller_setting_init_config.outer_loop_type == OPEN_LOOP);
         TEST_CHECK(motor_configs[MOTOR_MINI_YAW].controller_setting_init_config.close_loop_type == OPEN_LOOP);
         current_time_ms=1234u; yaw_source_ms=current_time_ms;
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+        base_source_ms=current_time_ms;
+#endif
+        incoming_status=MESSAGE_OK; // 测试实际云台控制，不能让空消息的停止分支掩盖滑模路径。
         incoming_command=(Gimbal_Ctrl_Cmd_s){.yaw=380.0f,.pitch=0,.gimbal_mode=GIMBAL_GYRO_MODE};
         GimbalTask();
+        TEST_CHECK(FindAction(MOTOR_ACTION_SET_REF,MOTOR_YAW)->reference==0.0f);
         TEST_CHECK(FindAction(MOTOR_ACTION_SET_REF,MOTOR_MINI_YAW)->reference==0.0f);
         action_count=0u;current_time_ms+=2u;yaw_source_ms=current_time_ms;ins_snapshot.timestamp_ms=current_time_ms;
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+        base_source_ms=current_time_ms;
+#endif
         GimbalTask();
+        TEST_CHECK(isfinite(FindAction(MOTOR_ACTION_SET_REF,MOTOR_YAW)->reference));
+        TEST_CHECK(fabsf(FindAction(MOTOR_ACTION_SET_REF,MOTOR_YAW)->reference)<=200.01f);
         TEST_CHECK(fabsf(FindAction(MOTOR_ACTION_SET_REF,MOTOR_MINI_YAW)->reference)<=200.01f);
+        TEST_CHECK(isfinite(dm_pitch_ref) && fabsf(dm_pitch_ref)<=gimbal_configuration.pitch_control.torque_limit);
+        incoming_command.yaw=500.0f; // 追中目标在大yaw正方向，开环输出应为正。
+        current_time_ms+=2u;yaw_source_ms=current_time_ms;ins_snapshot.timestamp_ms=current_time_ms;
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+        base_source_ms=current_time_ms;
+#endif
+        ResetActions();GimbalTask();
+        TEST_CHECK(FindAction(MOTOR_ACTION_SET_REF,MOTOR_YAW)->reference>0.0f);
+        ++big_feedback_generation; // 反馈换段后首帧只建立时间基准。
+        current_time_ms+=2u;yaw_source_ms=current_time_ms;ins_snapshot.timestamp_ms=current_time_ms;
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+        base_source_ms=current_time_ms;
+#endif
+        ResetActions();GimbalTask();
+        TEST_CHECK(FindAction(MOTOR_ACTION_SET_REF,MOTOR_YAW)->reference==0.0f);
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+        base_valid=0u; // 轮速失效时不再沿用滑模输出，即使 IMU 和电机反馈仍新鲜。
+        ResetActions();GimbalTask();
+        TEST_CHECK(FindAction(MOTOR_ACTION_STOP,MOTOR_YAW)!=NULL);
+#endif
         return 0;
     }
     if (argc == 2)

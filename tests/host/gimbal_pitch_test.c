@@ -138,6 +138,20 @@ int main(void)
     CHECK(GimbalPitchUpdate(0.0f, 0.0f, 7100u, 7100u) == 0.0f);
     CHECK(GimbalPitchUpdate(0.0f, 0.0f, 7100u, 7100u) == 0.0f); // 长间隔之后也不能保持旧力矩。
     CHECK(GimbalPitchUpdate(0.0f, 0.0f, 7102u, 7102u) > 0.0f);
+
+    /* 同一边界层滑模在 DM 轴保留首帧清零、同毫秒保持和总力矩上限。 */
+    config.smc_enabled = 1u;
+    config.gravity_offset = 0.0f;
+    CHECK(GimbalPitchInit(&config) == 1u);
+    GimbalPitchSetTargetDeg(10.0f);
+    GimbalPitchSetEnabled(1u);
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 8000u, 8000u) == 0.0f);
+    const float smc_torque = GimbalPitchUpdate(0.0f, 0.0f, 8002u, 8002u);
+    CHECK(smc_torque > 0.0f && smc_torque <= config.torque_limit);
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 8002u, 8002u) == smc_torque);
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 7900u, 8002u) == 0.0f);
+    GimbalPitchSetEnabled(1u);
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 8004u, 8004u) == 0.0f);
     CHECK(GimbalPitchUpdate(FLT_MAX, 0.0f, 7104u, 7104u) == 0.0f);
     CHECK(GimbalPitchUpdate(0.0f, 0.0f, 7104u, 7104u) == 0.0f); // 数值失败后同毫秒重入仍为零。
 

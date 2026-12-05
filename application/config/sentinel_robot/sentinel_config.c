@@ -422,6 +422,9 @@ const Robot_Config_s *SentinelConfigInit(void)
                     .MaxOut = SENTINEL_PITCH_TORQUE_LIMIT, // 与总输出上限一致。
                 },
                 .feedback_max_age_ms = 20u,
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+                .smc_enabled = 1u, // 整车三轴共用边界层滑模；DM仍保留原力矩限幅及失效停止。
+#endif
             },
             .yaw_sign = 1, // 实测：物理左转对应 IMU yaw 增大。
             .pitch_sign = -1, // 实测：抬头对应 IMU pitch 减小。
@@ -431,8 +434,9 @@ const Robot_Config_s *SentinelConfigInit(void)
             .mini_yaw_max_deg = 80.0f, // 距约+90度机械端点留10度余量。
             .mini_yaw_sign = 1, // 实测：左转编码器增大。
             .big_yaw_sign = 1, // 实测：左转编码器增大。
-#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
-            .mini_yaw_smc_enabled = 1u, // MC02-0162用户要求更换小yaw控制，保留单独云台PID作比较。
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+            .mini_yaw_smc_enabled = 1u, // 整车三轴使用滑模，单独云台仍保留原PID供比较。
+            .big_yaw_smc_enabled = 1u, // 大yaw直接提交原始驱动值；目标导数含底盘转动，仍检查轮速期限。
 #endif
             .big_follow_max_dps = 120.0f, // 匹配人工yaw命令，避免持续转动时小yaw逐渐顶到限位。
             .big_follow_start_deg = 15.0f,

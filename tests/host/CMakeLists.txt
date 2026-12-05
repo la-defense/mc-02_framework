@@ -3451,6 +3451,7 @@ target_compile_definitions(integrated_gimbal_test PRIVATE MC02_PROFILE_BENCH_SAF
 target_compile_options(integrated_gimbal_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(integrated_gimbal_test PRIVATE m)
 add_test(NAME production_integrated_gimbal_base_compensation COMMAND integrated_gimbal_test base-compensation)
+add_test(NAME production_integrated_gimbal_smc COMMAND integrated_gimbal_test smc)
 add_test(NAME production_integrated_gimbal_bounded_feedback COMMAND integrated_gimbal_test bounded-feedback) # 间断后新鲜单圈反馈不依赖多圈标志。
 
 get_target_property(integrated_dispatch_sources friction_pair_dispatch_test SOURCES)
