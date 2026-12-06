@@ -136,3 +136,11 @@ USB 初次读到 `waiting-configuration` 且主机无 STM32 COM 口；现场重�
 源码与主机回归揭示一个可重现的早停路径：上次失能后，首次 mode 0 解开云台禁止时，安全管理仍要求禁止之后的新遥控来源；在新无线帧到达前功能许可为 0，`RobotSafetyUpdate()` 将状态设为 SAFE，INS 上行随即回报 mode 0。测速脚本见到一帧 mode 0 即停发。真实安全管理测试把“全禁止→解除禁止，但遥控来源尚旧”重现为 READY 断言失败（`production_safety_control_manager` 第 230 行）；修正后该断言通过，同时验证此时云台许可为 0、击发不允许。修正只在调试策略 5、人工使能和核心状态正常、人工来源尚新鲜、所请求机构原始反馈有效时保持上行 READY；局部恢复仍要等新的遥控帧，电机许可并未提前放行。现有板上仍是修正前固件；此改动尚未烧录及复测，不能认定现场故障已消除。新测量、完整验证与目标固件检查日志在 `build/MC02-0171-rate/`。
 
 `verify.py --host --firmware` 通过：Debug／Release 主机测试各 942/942，固件验证通过。另对实际 `commission-integrated-aim-rel` 预设单独构建及画像检查；第一次画像命令误把 `commissioning_integrated_aim` 当作 `--profile`，参数解析退出 2，改为 `--profile commissioning --commissioning-target integrated_aim` 后通过。候选 ELF 为 `build/MC02-0171-rate/firmware-ready-report-fix.elf`，SHA256 `baf7324321c230267e91f152082ec4901adb3643ab21ba9413ea5fa5bcd36796`，Build ID `fbf3186269e9d6aa3658c9eff0aa8c2db913d634`。尚未烧录。
+
+## 2026-12-06 READY 回报修正版烧录与静态检查
+
+现场人员确认空仓、限流、云台无障碍、底盘断电、遥控双下、有人可立即断电，COM14 程序关闭，并允许烧录及 mode 0 复测。烧录前用匹配旧 ELF 的只读 DAP 检查：遥控三次均在线双下、无离线事件、故障 0、急停未锁存、READY；初始化阶段 5、无失败。以 OpenOCD 100 kHz 分 16 个 64 KiB 块读取整片 Flash，全部命令退出 0、块大小正确；合并 1 MiB SHA256 `ad300868c77341cc3efeca6f4f217ebfe08d86779d6e5649408cc388bb85490d`，包含旧 Build ID `fb03090699d9369e01996c59afc8aba877850dfe`。参数区 256 KiB SHA256 `413f4da1afa9483a6bf156cb7124f05276927eb843ce5d040c85725257120de4`。
+
+核对候选 ELF SHA256 后，执行 `openocd -f interface/cmsis-dap.cfg -f build/MC02-0171-ramp-flash/openocd_target.cfg -c "init; program <候选 ELF 绝对路径> verify reset; shutdown"`，退出 0，日志显示 `Programming Finished`、`Verified OK`、`Resetting Target`。烧录补齐擦除止于 `0x0805ffff`。烧录后四个参数块均读满，合并 262144 字节与烧录前逐字节相同，SHA256 未变。使用新 ELF 的只读探针检查：初始化阶段 5、无失败；遥控三次在线双下、故障 0、急停未锁存、READY；云台反馈汇总和最终功能位均为 7，视觉接收计数 0、pitch 力矩 0。只读打开 COM14 两秒，收到 333 帧状态、CRC 错误 0，183 个轮询样本均为上行 mode 1，pitch 约 0.682 rad；未发送下行控制。原始备份、每块日志、烧录和检查记录位于 `build/MC02-0171-ready-report-flash/`。新版 mode 0 的现场运动结果仍待人员运行，不能由静态检查替代。
+
+若要恢复烧录前整片 Flash，使用 `build/MC02-0171-ready-report-flash/flash-before.bin`，先复核上述 SHA256，再在现场许可下执行 `openocd -f interface/cmsis-dap.cfg -f build/MC02-0171-ramp-flash/openocd_target.cfg -c "init; program <备份 BIN 绝对路径> 0x08000000 verify reset; shutdown"`。该恢复命令尚未执行，不能写成已验证恢复。
