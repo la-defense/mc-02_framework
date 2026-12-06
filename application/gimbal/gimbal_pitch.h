@@ -8,6 +8,8 @@
 #include <stdint.h>
 #include "controller.h"
 
+#define GIMBAL_PITCH_RECOVERY_MARGIN_DEG 5.0f /**< 仅回中位流程可低于普通软件下限的角度。 */
+
 /** @brief pitch 闭环参数；角度单位度，力矩为 DM 协议量。 */
 typedef struct
 {
@@ -26,6 +28,11 @@ uint8_t GimbalPitchInit(const GimbalPitchConfig_s *config);
 
 /** @brief 设置目标角，内部按配置上下限钳位；非有限值被忽略。 */
 void GimbalPitchSetTargetDeg(float target_deg);
+
+/** @brief 抬升到中位期间设置 pitch 目标；仅允许正常限位下方 5° 到上限之间的有限角度。
+ * @return 目标可用时返回 1，否则保持原目标并返回 0。
+ */
+uint8_t GimbalPitchSetRecoveryTargetDeg(float target_deg);
 
 /** @brief 使能或停止 pitch 输出；停止时清零 PID 历史。 */
 void GimbalPitchSetEnabled(uint8_t enabled);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""现场人员手动运行的空仓自瞄短时试验；本脚本不由代理启动实物动作。
+"""旧版固件的空仓自瞄短时试验；新版 mode 0 会使云台抬升，本入口已停用。
 
 只接受显式串口、模式和现场确认。先以 mode 0 等待 READY，再把当前回传角度
 作为目标发送 mode 1/2；退出时重复发送 mode 0。串口断开时仍须现场断电。
@@ -71,7 +71,8 @@ def stop_with_mode_zero(link):
         time.sleep(0.01)
 
 
-def main():
+def legacy_main():
+    """保留旧版试验实现供离线追溯；不得用于新版固件。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", required=True, help="当前 STM32 CDC 串口，例如 COM14")
     parser.add_argument("--mode", required=True, type=int, choices=(0, 1, 2), help="0=只读预检；1=云台与摩擦轮；2=再加空仓拨弹")
@@ -142,6 +143,11 @@ def main():
                       "status_crc_errors": reader.crc_errors, "initial": initial, "last": latest,
                       "max_yaw_change_deg": math.degrees(max_yaw_change),
                       "max_pitch_change_deg": math.degrees(max_pitch_change)}, ensure_ascii=False))
+
+
+def main():
+    """新版 mode 0 会使能云台，拒绝旧脚本的预检和异常停机步骤。"""
+    raise SystemExit("旧版 mode 0 停机试验入口已停用；新协议需重新制定现场动作流程")
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@ static uint8_t pitch_prepared;
 static uint8_t pitch_has_sample;
 static uint32_t pitch_last_calc_ms;
 static float pitch_last_torque; // 同一毫秒重复调用时保持最近一次成功计算的力矩。
+static uint8_t pitch_recovering; // 回中位时还要限制角速度环目标。
 #if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
 volatile uint32_t gimbal_pitch_same_ms_hold_diag; // 记录避免零力矩脉冲的次数，失能后保留便于只读核对。
 #endif
@@ -38,6 +39,7 @@ uint8_t GimbalPitchInit(const GimbalPitchConfig_s *config)
     pitch_last_calc_ms = 0u;
     pitch_target_rad = 0.0f;
     pitch_last_torque = 0.0f;
+    pitch_recovering = 0u;
 #if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
     gimbal_pitch_same_ms_hold_diag = 0u;
 #endif
@@ -60,6 +62,18 @@ void GimbalPitchSetTargetDeg(float target_deg)
     if (target_deg > pitch_config.max_deg)
         target_deg = pitch_config.max_deg;
     pitch_target_rad = target_deg * GIMBAL_PITCH_DEG_TO_RAD;
+    pitch_recovering = 0u;
+}
+
+uint8_t GimbalPitchSetRecoveryTargetDeg(float target_deg)
+{
+    // 机械下止点约比正常软件下限低 3°，只给抬升流程留 5° 回程，不扩大普通跟踪行程。
+    if (!pitch_prepared || !isfinite(target_deg) || target_deg < pitch_config.min_deg - GIMBAL_PITCH_RECOVERY_MARGIN_DEG ||
+        target_deg > pitch_config.max_deg || pitch_config.min_deg > 0.0f || pitch_config.max_deg < 0.0f)
+        return 0u;
+    pitch_target_rad = target_deg * GIMBAL_PITCH_DEG_TO_RAD;
+    pitch_recovering = 1u;
+    return 1u;
 }
 
 void GimbalPitchSetEnabled(uint8_t enabled)
@@ -114,6 +128,12 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
     float rate_ref = 0.0f;
     if (PIDCalculate(&pitch_angle_pid, pitch_rad, pitch_target_rad, dt_s, &rate_ref) != PID_OK)
         return 0.0f;
+    if (pitch_recovering)
+    {
+        const float limit=20.0f*GIMBAL_PITCH_DEG_TO_RAD; // 与位置斜坡一样，不请求超过每秒20度的速度。
+        if (rate_ref>limit) rate_ref=limit;
+        if (rate_ref< -limit) rate_ref= -limit;
+    }
     float torque = 0.0f;
     if (PIDCalculate(&pitch_speed_pid, rate_rad_s, rate_ref, dt_s, &torque) != PID_OK)
         return 0.0f;
@@ -135,6 +155,7 @@ void GimbalPitchStop(void)
     pitch_has_sample = 0u;
     pitch_last_calc_ms = 0u;
     pitch_last_torque = 0.0f;
+    pitch_recovering = 0u;
     if (!pitch_prepared)
         return;
     (void)PIDReset(&pitch_angle_pid);

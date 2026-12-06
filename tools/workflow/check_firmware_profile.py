@@ -82,7 +82,6 @@ ATTITUDE_ADAPTER_SOURCE = "modules/algorithm/attitude_filter.c"
 FUSION_SOURCE = "Middlewares/Third_Party/Fusion/FusionAhrs.c"
 # 这些源文件编入无芯片／RTOS 头路径的框架对象目标，仍属于车型源码清单。
 PORTABLE_FRAMEWORK_SOURCES = {
-    "modules/master_machine/vision_protocol_observer.c", # 只读协议诊断。
     "modules/safety/robot_control_policy.c",  # 整车安全管理共用的三模式策略。
     "bsp/os/platform_startup_wait.c",  # 启动前的固定期限和检查次数。
     "bsp/os/platform_clock_guard.c",  # 主时钟配置的固定期限和停表兜底。
@@ -103,6 +102,7 @@ PORTABLE_FRAMEWORK_SOURCES = {
 }
 # 可选文件只有被车型清单选中时才进入独立框架目标。
 OPTIONAL_PORTABLE_FRAMEWORK_SOURCES = {
+    "modules/master_machine/vision_protocol_observer.c",  # 只有选中协议观察构建时才会编译。
     "application/config/sentinel_robot/sentinel_chassis_config.c",  # 实测底盘几何、限值与人工映射。
     "modules/standard_cmd/std_cmd.c",  # 人工 SI 意图及来源期限。
     "modules/standard_cmd/std_cmd_remote.c",  # 遥控与键盘输入映射。

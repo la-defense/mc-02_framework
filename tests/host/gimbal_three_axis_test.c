@@ -271,6 +271,8 @@ struct DMMotorInstance
 };
 static struct DMMotorInstance dm_pitch_instance;
 static float dm_pitch_ref;
+extern volatile float gimbal_startup_pitch_target_diag;
+extern volatile uint8_t gimbal_startup_complete_diag;
 static uint32_t dm_pitch_stops;
 static uint32_t dm_init_count;
 static uint32_t dm_feedback_age_ms;
@@ -542,7 +544,23 @@ int main(int argc, char **argv)
     GimbalUpdateFeedback(); // 先刷新反馈，再按周期运行控制。
     TEST_CHECK(publish_count == 1u && published_feedback.yaw_motor_single_round_angle == 42u);
 
-    CheckTracking(10.0f, -60.0f); // 低于下限，钳到 -25 度。
+    CheckTracking(10.0f, -60.0f); // 首拍从当前 -28.6° 起步，不执行外部 -60°。
+    TEST_CHECK(!gimbal_startup_complete_diag && fabsf(gimbal_startup_pitch_target_diag+28.6479f)<0.1f);
+    float previous_startup=gimbal_startup_pitch_target_diag;
+    for (unsigned sample=0u;sample<800u && !gimbal_startup_complete_diag;++sample)
+    {
+        current_time_ms+=2u;
+        ins_snapshot.timestamp_ms=current_time_ms;
+        yaw_source_ms=current_time_ms-4u;
+        ins_snapshot.pitch_rad=gimbal_startup_pitch_target_diag*DEGREE_2_RAD; // 模拟机构跟上上一拍的斜坡目标。
+        ResetActions();GimbalTask();
+        TEST_CHECK(gimbal_startup_pitch_target_diag>=previous_startup-1e-4f &&
+            gimbal_startup_pitch_target_diag-previous_startup<=0.041f); // 每2 ms最多抬升0.04°。
+        previous_startup=gimbal_startup_pitch_target_diag;
+    }
+    TEST_CHECK(gimbal_startup_complete_diag && fabsf(gimbal_startup_pitch_target_diag)<0.01f);
+    ins_snapshot.pitch_rad=-0.5f; // 抬升完成后恢复既有闭环方向测试的输入。
+    CheckTracking(10.0f, -60.0f); // 低于下限，普通跟踪仍钳到 -25 度。
     CheckTracking(-90.0f, 90.0f); // 高于上限，钳到 25 度。
     CheckTracking(0.0f, 10.0f); // 范围内保持原值。
     CheckTracking(0.0f, 10.0f);
@@ -577,10 +595,12 @@ int main(int argc, char **argv)
 
     incoming_status = MESSAGE_ERR_EXPIRED; // 读取失败时不得沿用上一次目标。
     CheckStopped();
+    TEST_CHECK(!gimbal_startup_complete_diag); // 停机清掉已完成的回中位资格。
 
     dm_feedback_age_ms = 21u; // DM 超过配置的 20 ms，即使 IMU 和两路 yaw 有效也必须给零力矩。
     CheckTracking(0.0f, 10.0f);
     TEST_CHECK(dm_pitch_ref == 0.0f);
+    TEST_CHECK(!gimbal_startup_complete_diag && fabsf(gimbal_startup_pitch_target_diag+28.6479f)<0.1f);
     dm_feedback_age_ms = 0u;
     CheckTracking(0.0f, 10.0f);
     CheckTracking(0.0f, 10.0f);

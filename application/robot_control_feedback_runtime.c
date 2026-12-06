@@ -11,6 +11,9 @@
 
 static RobotControlFeedback_t collector; // 启动时固定，只由命令任务更新间断记录。
 static uint32_t gimbal_pose_sequence; // 最近验证过的姿态序号，零表示没有可比较的发布区间。
+volatile uint32_t gimbal_feedback_collect_diag; // DAP 只读：电机及姿态汇总后仍有效的功能位。
+volatile uint32_t gimbal_feedback_final_diag; // DAP 只读：发布前复核后仍有效的功能位。
+volatile uint32_t gimbal_feedback_pose_age_diag; // DAP 只读：本轮姿态来源距现在的毫秒数，UINT32_MAX 表示无姿态。
 
 uint8_t RobotControlFeedbackStart(const RobotCanMotorPlan_t *plan)
 {
@@ -27,9 +30,11 @@ uint8_t RobotControlFeedbackPoll(const MessageFreshness_t *pose)
     DJI_RecoveryFeedback_s samples = {0}; // 每个登记项携带自己的原始时间与有效标志。
     RobotControlFeedbackResult_t result = {0}; // 汇总失败时以全部无效提交。
     const uint32_t now_ms = PlatformTimeNowMs(); // 使用电机和消息通用的本机毫秒时钟。
+    gimbal_feedback_pose_age_diag=pose ? now_ms-pose->source_time_ms : UINT32_MAX;
     if (DJIMotorGetRecoveryFeedback(now_ms, &samples))
         (void)RobotControlFeedbackCollect(&collector, &samples, pose,
             PlatformTimeNowMs(), &result); // 汇总时重新取时，避免把晚到的样本判成将来数据。
+    gimbal_feedback_collect_diag=result.valid_functions; // 区分汇总本身失败与最终复核撤销。
 
     const PlatformIrqState_t previous = PlatformIrqSaveAndDisable(); // 最终检查和提交之间不让出执行权。
     const uint32_t publish_ms = PlatformTimeNowMs(); // 汇总结束后反馈仍必须在原期限内。
@@ -53,6 +58,7 @@ uint8_t RobotControlFeedbackPoll(const MessageFreshness_t *pose)
             result.valid_functions &= ~ROBOT_CONTROL_GIMBAL; // 若两次检查间换过区间，先报告一次云台失效。
     }
     const uint8_t accepted = RobotSafetyPublishVehicleFeedback(result.valid_functions, result.feedback); // 只更新反馈，不改写来源选择。
+    gimbal_feedback_final_diag=result.valid_functions; // 现场只读，不改写许可选择。
     gimbal_pose_sequence = accepted ? current_pose_sequence : 0u; // 成功发布后才比较下一次读取的区间。
     PlatformIrqRestore(previous); // 恢复调用前的中断屏蔽。
     return accepted;

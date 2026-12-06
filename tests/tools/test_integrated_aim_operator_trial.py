@@ -1,13 +1,9 @@
 """空仓操作入口的离线编解码测试；不打开串口或启动执行器。"""
 
 from pathlib import Path
-import contextlib
-import io
-import itertools
 import math
 import struct
 import sys
-import types
 import unittest
 from unittest import mock
 
@@ -76,36 +72,10 @@ class TrialProtocolTest(unittest.TestCase):
         self.assertEqual(len(link.writes), 30)
         self.assertTrue(all(data[2] == 0 for data in link.writes))
 
-    def test_mode_zero_preflight_never_sends_active_mode(self):
-        class FakePort:
-            def __init__(self):
-                self.writes = []
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *_):
-                return False
-
-            def write(self, data):
-                self.writes.append(data)
-                return len(data)
-
-            def read(self, _):
-                return sample_status(pitch=0.68)  # 即使超过动作范围，只读预检仍可报告姿态。
-
-        port = FakePort()
-        ticks = itertools.count()
-        argv = ["trial", "--port", "FAKE", "--mode", "0", "--seconds", "0.5",
-                "--empty-bench-confirmed"]
-        with mock.patch.object(sys, "argv", argv), \
-             mock.patch.dict(sys.modules, {"serial": types.SimpleNamespace(Serial=lambda *a, **k: port)}), \
-             mock.patch.object(trial.time, "monotonic", side_effect=lambda: next(ticks) * 0.02), \
-             mock.patch.object(trial.time, "sleep"), contextlib.redirect_stdout(io.StringIO()) as output:
+    def test_old_operator_entry_is_disabled_before_serial_open(self):
+        # 新 mode 0 会使能云台，旧入口不得再把它当成只读预检或停机帧。
+        with self.assertRaisesRegex(SystemExit, "已停用"):
             trial.main()
-        self.assertIn("preflight_status", output.getvalue())
-        self.assertTrue(port.writes)
-        self.assertTrue(all(data[2] == 0 for data in port.writes))
 
 
 if __name__ == "__main__":

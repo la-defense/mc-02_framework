@@ -59,4 +59,16 @@
 
 ## 未完成
 
-尚未单独测 DTR 握手、MCU 任务周期、云台角度符号或空仓动作；也未验证视觉超时回退及遥控掉线的板上行为。代理不代现场人员发送使电机转动的 mode 1/2；准备好的人工入口尚未执行。CDC 枚举和 mode 0 收发通过，不代表自瞄运动通过。
+尚未单独测 MCU 任务周期、云台角度符号或空仓动作；也未验证视觉超时回退及遥控掉线的板上行为。CDC 枚举和旧版 mode 0 收发通过，不代表新版云台运动通过；后续试验状态见下节。
+
+## 2026-12-06 下止点回中位与新 mode 语义
+
+现场人员第三次运行旧 mode 1 脚本时，预检上行 `yaw=-2.383134365 rad`、`pitch=-0.013420740 rad`、状态帧 82、CRC 错误 0；发送 1 帧 mode 1 后最后状态 mode 0，脚本报 `RuntimeError: READY 已撤销`，现场报告机构仍未动。旧映像的 DAP 只读样本连续 20 次为 `feedback_valid_functions=5`，即底盘和发射有效而云台位缺失；`gimbal_pose_sequence=0`。因此第三次失败不能归因于发送瞬间 pitch 超出限位；云台反馈位为何缺失仍待定位，不能通过放宽安全许可掩盖。
+
+用户将目标改为：机械下止点约 −38°，使能后无论遥控或 USB 都先以最高 20°/s 回到物理 0°；mode 0 已使能并跟踪云台，mode 1 再开 6000 rpm 摩擦轮，mode 2 再以正向 6 rad/s 送料。源码将 mode 0 纳入视觉目标检查和云台许可，允许接管时的下止点角输入但保留正常 −35° 软件下限；共享三轴云台任务从实测位置起步，到 0°±1° 才响应外部目标。抬升目标和闭环速度请求均限制为 20°/s。`robot_control_feedback_runtime.c` 增加三个只读变量，以便下一次上板区分反馈汇总与最终复核的失效阶段。旧人工脚本依赖 mode 0 卸力，入口现已停用；新版不再把 mode 0 作为无动作测试或停机帧。
+
+本轮只做本机验证。定向主机命令 `cmake --build build/wsl/host-autoaim --target commissioning_integrated_aim_test gimbal_three_axis_test gimbal_pitch_test -j4` 与 `ctest --test-dir build/wsl/host-autoaim -R "production_integrated_vision_priority|production_gimbal_three_axis$|production_gimbal_pitch_loop" --output-on-failure` 均退出 0，3/3 通过；额外 `python -m unittest tests.tools.test_integrated_aim_operator_trial -v` 退出 0，4/4 通过。ARM 命令 `cmake --build --preset commission-integrated-aim-rel -j4` 退出 0，原始日志 `build/MC02-0171-ramp-firmware.log`。首次 `verify.py --fast` 因本工作树缺少未跟踪的 `tools/referee_sim` 链接，工具测试报 `ModuleNotFoundError: referee_sim_app`；临时建立指向已有本机工具的链接并重跑后，226 项中跳过 4 项、其余通过，链接已移除，原始日志 `build/MC02-0171-ramp-fast.log`。`verify.py --host` 941/941 通过，日志 `build/MC02-0171-ramp-host.log`。新版尚未烧录、未发送新 mode 0/1/2 帧，也未证明云台反馈许可、机械速度或机构动作符合目标。
+
+首次 `verify.py --firmware` 在 `bench-debug` 的源码清单检查报 `selected-source report is missing a portable framework source`，原因是检查脚本把只在观察构建选入的 `vision_protocol_observer.c` 误列为所有固件必选；已将其移到可选清单。重跑 `verify.py --firmware --presets bench-debug` 退出 0，日志 `build/MC02-0171-ramp-bench-check.log`。该验证入口没有自瞄整车预设，所以另用 `cmake --build --preset commission-integrated-aim-rel -j4` 和 `check_firmware_profile.py` 对自瞄 ELF 单独核对，两项均退出 0，日志 `build/MC02-0171-ramp-aim-final.log`。新 ELF 的 SHA256 为 `4431526853c71dc843f445f9811a8f52fb469c1678c26f259824998586d6f6dc`；它是待现场验证的产物，不是板上现有映像。
+
+文档和检查脚本更新后重跑 `verify.py --fast`，226 项工具测试中跳过 4 项、其余通过，日志 `build/MC02-0171-ramp-fast-final.log`。最终定向三项主机回归 3/3 通过，日志 `build/MC02-0171-ramp-targeted-final.log`；随后增加停机后重新抬升的断言，单独运行 `gimbal_three_axis_test` 退出 0。新固件仍未上板。

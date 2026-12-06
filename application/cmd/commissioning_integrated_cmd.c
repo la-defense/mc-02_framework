@@ -47,15 +47,15 @@ static void SendVisionStatus(uint32_t now)
         VisionSend();
     }
 }
-// mode 0也取得来源优先权，但只使云台和发射失能；mode 1/2须通过真实机械范围检查。
+// 三种 mode 都跟踪云台；mode 0 只禁止发射，不跳过目标和机械范围检查。
 static uint8_t ReadVision(uint32_t now,Vision_Status_t *status,VisionControlGimbalCommand_s *aim)
 {
     Vision_Recv_s frame={0};
     VisionGetSnapshot(&frame,status);
     if (!status->online || !status->has_valid_frame || now-status->last_rx_ms>VISION_CONTROL_MAX_AGE_MS)
         return 0u;
-    if (frame.mode==0u) return 1u;
-    const VisionControlInput_s input={.online=1u,.mode=frame.mode,.last_rx_ms=status->last_rx_ms,
+    // 通用视觉换算器的 mode 1/2 表示可跟踪；这里把 mode 0 的云台部分按 mode 1 检查。
+    const VisionControlInput_s input={.online=1u,.mode=frame.mode==0u ? 1u : frame.mode,.last_rx_ms=status->last_rx_ms,
         .now_ms=now,.max_age_ms=VISION_CONTROL_MAX_AGE_MS,.limits=&vision_limits,
         .yaw=frame.yaw,.yaw_vel=frame.yaw_vel,.yaw_acc=frame.yaw_acc,
         .pitch=frame.pitch,.pitch_vel=frame.pitch_vel,.pitch_acc=frame.pitch_acc};
@@ -138,6 +138,9 @@ uint8_t CommissioningIntegratedCmdInit(const RobotManualInputConfig_s *input)
         .yaw_min_deg=0.0f,.yaw_max_deg=0.0f,.pitch_zero_offset_deg=0.0f,
         .pitch_min_deg=g->pitch_sign>0 ? c.pitch_min_deg : -c.pitch_max_deg,
         .pitch_max_deg=g->pitch_sign>0 ? c.pitch_max_deg : -c.pitch_min_deg}; // 上位机沿用MCU原始pitch符号。
+    // 机械下止点约 -38°；接管时允许这一段输入，电机正常目标仍由云台闭环限制到 -35°。
+    if (g->pitch_sign<0) vision_limits.pitch_max_deg=40.0f;
+    else vision_limits.pitch_min_deg=-40.0f;
 #endif
     return 1u;
 }
@@ -217,7 +220,8 @@ void CommissioningIntegratedCmdTask(void)
     {
         wanted&=~(uint32_t)ROBOT_CONTROL_GIMBAL; // mode0/1/2都先覆盖人工云台来源。
         mode.shooter=0u; // 自动模式不沿用右上档位与拨轮的发射请求。
-        if (vision_mode!=0u) {wanted|=ROBOT_CONTROL_GIMBAL;mode.shooter=1u;}
+        wanted|=ROBOT_CONTROL_GIMBAL; // mode 0 收到合法帧就请求云台许可，并先执行抬升。
+        if (vision_mode>=1u) mode.shooter=1u; // mode 1/2 才允许摩擦轮。
     }
 #endif
     const uint8_t idle=!wanted && !mode.shooter;
@@ -282,7 +286,7 @@ void CommissioningIntegratedCmdTask(void)
         if (ok) planner=pending; // 成对成功后才保留积分状态。
     }
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
-    if (ok && vision_selected && vision_mode!=0u)
+    if (ok && vision_selected)
     {
         Vision_Status_t current={0};VisionControlGimbalCommand_s current_aim={0};
         uint32_t aim_source=0u,aim_age=0u;
@@ -299,7 +303,7 @@ void CommissioningIntegratedCmdTask(void)
         if (ok) ok=MessagePublishAtBounded(gimbal_pub,&aim,aim_source,aim_source,publish,
             MESSAGE_CLOCK_LOCAL,aim_age)==MESSAGE_OK;
     }
-    else if (vision_selected || !manual_gimbal) (void)MessagePublisherInvalidate(gimbal_pub); // mode0及无云台档位卸力。
+    else if (vision_selected || !manual_gimbal) (void)MessagePublisherInvalidate(gimbal_pub); // 无可用视觉目标或无云台档位卸力。
 #endif
     if (ok && (wanted&ROBOT_CONTROL_SHOOTER) && (permits.functions&ROBOT_CONTROL_SHOOTER))
     {

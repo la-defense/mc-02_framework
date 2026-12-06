@@ -24,6 +24,8 @@
 
 #define GIMBAL_INS_MAX_AGE_MS 5u // 云台外环和应用反馈共用现有 IMU 期限，单位 ms。
 #define GIMBAL_PITCH_LIMIT_DEG 90.0f // pitch 限位只能落在该行程内，单位度。
+#define GIMBAL_STARTUP_PITCH_SPEED_DPS 20.0f // 使能后先以最高每秒20度向物理水平位抬升。
+#define GIMBAL_STARTUP_CENTER_TOLERANCE_DEG 1.0f // 实际角度进入此范围后才响应控制目标。
 static DJIMotorInstance *yaw_motor, *mini_yaw_motor;
 static DJIMotorInstance *pitch_motor; // 两轴构型沿用 DJI 角度环。
 static DMMotorInstance *dm_pitch_motor; // 三轴构型的达妙 pitch 只接受力矩。
@@ -109,6 +111,11 @@ static MessagePublisher_t *gimbal_pub;             // 云台应用消息发布�
 static MessageSubscriber_t *gimbal_sub;            // cmd控制消息订阅者
 static Gimbal_Ctrl_Cmd_s gimbal_cmd_recv;         // 来自cmd的控制信息
 static uint8_t gimbal_rollback_failed; // 记录启动资源无法撤销的故障。
+static uint8_t startup_started,startup_complete;
+static float startup_pitch_deg;
+static uint32_t startup_last_ms;
+volatile float gimbal_startup_pitch_target_diag; // DAP 可只读核对斜坡目标，单位物理度。
+volatile uint8_t gimbal_startup_complete_diag;
 
 /* 判断当前配置是否为三轴构型：大 yaw、小 yaw、pitch。 */
 static uint8_t GimbalHasThreeAxes(void)
@@ -178,6 +185,9 @@ static void StopAllAxes(void)
     gimbal_follow_state.active = 0u;
     big_yaw_target_valid = 0u;
     big_yaw_last_ms = 0u;
+    startup_started=startup_complete=0u; // 任一失能边沿后，下一次必须重新抬升。
+    startup_last_ms=0u;
+    gimbal_startup_complete_diag=0u;
 }
 
 /* 把编码器原始角换到以中心为 0 的相对角，范围 [-180, 180]。 */
@@ -304,10 +314,50 @@ static void DrivePitch(uint32_t now_ms)
         (void)DMMotorSetRef(dm_pitch_motor, 0.0f); // 保留协议轮询，等待新的电调反馈。
         return;
     }
-    GimbalPitchSetTargetDeg(ClampPitchDeg(gimbal_config->pitch_sign * gimbal_cmd_recv.pitch)); // 命令从 IMU 系换到物理系。
+    if (startup_started && !startup_complete)
+    {
+        if (!GimbalPitchSetRecoveryTargetDeg(startup_pitch_deg)) {StopPitch();return;} // 限位外不送力矩。
+    }
+    else GimbalPitchSetTargetDeg(ClampPitchDeg(gimbal_config->pitch_sign * gimbal_cmd_recv.pitch)); // 普通目标仍守软件限位。
     GimbalPitchSetEnabled(1u);
     const float torque = GimbalPitchUpdate(pitch_meas, rate_meas, ins.timestamp_ms, now_ms);
     (void)DMMotorSetRef(dm_pitch_motor, torque); // 手推实测 DM 正位置对应抬头；物理力矩同向，不再随 IMU 反转。
+}
+
+/* 首次使能从当前物理角开始，每拍最多走 20°/s；实际到中位前锁住 yaw 和外部目标。 */
+static uint8_t PrepareStartupAim(uint32_t now_ms)
+{
+    if (!GimbalHasThreeAxes() || startup_complete) return 1u;
+    INS_Control_Snapshot_s ins={0};
+    if (!INSGetControlSnapshot(&ins) || !ins.valid || ins.sequence==0u ||
+        now_ms-ins.timestamp_ms>GIMBAL_INS_MAX_AGE_MS ||
+        (gimbal_config->pitch_sign!=1 && gimbal_config->pitch_sign!=-1)) return 0u;
+    const float measured=gimbal_config->pitch_sign*ins.pitch_rad*RAD_2_DEGREE;
+    const float lower=gimbal_config->gimbal_offset.pitch_min_angle-GIMBAL_PITCH_RECOVERY_MARGIN_DEG;
+    const float upper=gimbal_config->gimbal_offset.pitch_max_angle;
+    if (!isfinite(measured) || measured<lower || measured>upper) return 0u; // 不从未知角或机械行程外盲抬。
+    if (!startup_started)
+    {
+        startup_pitch_deg=measured; // 首帧从现位起步，不把 0° 一步交给 PID。
+        startup_last_ms=now_ms;
+        startup_started=1u;
+    }
+    const uint32_t elapsed=now_ms-startup_last_ms;
+    if (elapsed>20u) return 0u; // 调度中断过久时重新等待使能，不能补走大步。
+    startup_last_ms=now_ms;
+    const float step=GIMBAL_STARTUP_PITCH_SPEED_DPS*(float)elapsed*0.001f;
+    if (startup_pitch_deg<0.0f) startup_pitch_deg=fminf(0.0f,startup_pitch_deg+step);
+    else startup_pitch_deg=fmaxf(0.0f,startup_pitch_deg-step);
+    gimbal_startup_pitch_target_diag=startup_pitch_deg;
+    if (fabsf(startup_pitch_deg)<=0.001f && fabsf(measured)<=GIMBAL_STARTUP_CENTER_TOLERANCE_DEG)
+    {
+        startup_complete=1u;
+        gimbal_startup_complete_diag=1u;
+        return 1u; // 从下一行起，本次已可响应最新遥控或视觉目标。
+    }
+    gimbal_cmd_recv.yaw=gimbal_config->yaw_sign*ins.yaw_total_rad*RAD_2_DEGREE;
+    gimbal_cmd_recv.pitch=gimbal_config->pitch_sign*startup_pitch_deg;
+    return 1u;
 }
 
 /* GYRO 与 FREE 目前都按外部姿态跟踪：使能 yaw 并下发本次目标，pitch 走 DM 闭环。 */
@@ -322,6 +372,7 @@ static void DriveTrackingAxes(void)
     if (mini_yaw_motor != NULL)
         DJIMotorEnable(mini_yaw_motor); // 小 yaw 与另外两轴一起使能。
     const uint32_t now_ms = PlatformTimeNowMs();
+    if (!PrepareStartupAim(now_ms)) {StopAllAxes();return;} // IMU 或起始角不可用时保持失能。
     float yaw_ref = 0.0f;
     float mini_ref = 0.0f;
     float pitch_ref = 0.0f;

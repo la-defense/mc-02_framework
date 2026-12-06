@@ -148,7 +148,9 @@ int main(void)
    fabsf(last_aim.pitch+0.1f*57.2957795f)<0.01f);
  wire.mode=2u;Cycle(tick+10u,tick+10u);REQUIRE(queued[1] && shooter_on && auto_feed && integrated_vision_mode_diag==3u);
  wire.mode=1u;Cycle(tick+10u,tick+10u);REQUIRE(shooter_on && !auto_feed); // 2→1立即停止拨弹。
- wire.mode=0u;Cycle(tick+10u,tick+10u);REQUIRE(!queued[1] && !shooter_on && requested_enable); // mode0保持READY但卸力。
+ wire.mode=0u;Cycle(tick+10u,tick+10u);REQUIRE(queued[1] && !shooter_on && requested_enable && (selected_functions&ROBOT_CONTROL_GIMBAL)); // mode0保持跟踪，只关闭发射。
+ wire.pitch=38.0f/57.2957795f;Cycle(tick+10u,tick+10u);
+ REQUIRE(queued[1] && !shooter_on && integrated_vision_mode_diag==1u); // 下止点附近的姿态不能阻止抬升接管。
  wire.mode=1u;wire.pitch=1.0f;Cycle(tick+10u,tick+10u);
  REQUIRE(!queued[1] && !shooter_on && integrated_vision_mode_diag==0u); // 超出物理pitch不能接管。
  wire.pitch=-0.1f;
