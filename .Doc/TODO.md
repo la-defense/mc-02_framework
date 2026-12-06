@@ -18,7 +18,7 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 - [ ] **MC02-0172** [bug] [ready-for-agent] 修复自瞄回中与跟踪时 yaw 保持力弱。验收：从下止点回中和固定视觉 yaw 目标期间，两只 yaw 电机保持有效控制参考；现场受限低力扰动后能回到原目标，且不越过已设机械范围、不触发误失能；主机与 ARM 验证后再由现场人员确认。当前 mode 1 试验两次手拨 yaw 约 5° 均触发停止，mode 0 小圆实际 yaw 跨约 5.15°（目标跨 10°）；原因仍需区分回中阶段每拍重置 yaw 目标与电机闭环输出。见[现场证据](../docs/workflow/tickets/MC02-0171-evidence/README.md)。
 
-- [ ] **MC02-0171** [enhancement] [ready-for-human] 接入 ROI standard_mpc 的 USB 串口自瞄控制。验收：遥控在线时合法 mode 0 使能云台，以最高 40°/s、目标加减速 80°/s² 从机械下止点回到物理 0° 后跟踪；mode 1 再使能 6000 rpm 摩擦轮，mode 2 再正向送料 6 rad/s；遥控手动云台也先回中位；视觉过期退回遥控、遥控掉线急停，主机与 ARM 验证通过，现场确认实际动作。受控 mode 0/1/2 试验已分别观察到云台、摩擦轮和空仓拨弹动作。真实相机首次联调出现许可快速切换；短间隙保持版复测中 DAP 许可稳定，但无装甲板时 yaw 约转半圈。全零 mode 0 仅作空目标的 MCU 修正候选已完成主机和 ARM 验证，待烧录及带电跟踪复测；mode 1/2 的实际帧间隔仍待测，yaw 弱保持另见 MC02-0172。见[规格](../docs/workflow/specs/restar-roi-autoaim-mcu.md)和[证据](../docs/workflow/tickets/MC02-0171-evidence/README.md)。
+- [ ] **MC02-0171** [enhancement] [ready-for-human] 接入 ROI standard_mpc 的 USB 串口自瞄控制。验收：遥控在线时合法 mode 0 使能云台，以最高 40°/s、目标加减速 80°/s² 从机械下止点回到物理 0° 后跟踪；mode 1 再使能 6000 rpm 摩擦轮，mode 2 再正向送料 6 rad/s；遥控手动云台也先回中位；视觉过期退回遥控、遥控掉线急停，主机与 ARM 验证通过，现场确认实际动作。受控 mode 0/1/2 试验已分别观察到云台、摩擦轮和空仓拨弹动作。真实相机首次联调出现许可快速切换；短间隙保持版复测中 DAP 许可稳定，但无装甲板时 yaw 约转半圈。全零 mode 0 仅作空目标的 MCU 修正版已备份烧录并通过静态检查，待带电相机和手持装甲板复测；mode 1/2 的实际帧间隔仍待测，yaw 弱保持另见 MC02-0172。见[规格](../docs/workflow/specs/restar-roi-autoaim-mcu.md)和[证据](../docs/workflow/tickets/MC02-0171-evidence/README.md)。
 
 - [x] **MC02-0170** [enhancement] 整理已完成工程与固件并更新GitHub。验收：delivery/2026-12-05-mc02-0169分支和mc02-0169-usb-observer-20261205标签已推送，ad10dbed诊断固件作为测试版本Release公开；8个附件均核对服务器摘要并公开下载验证大小／SHA256。发布范围、待实测项和固件来源已说明，原main及原工作区云台改动保留。见[交付说明](../docs/releases/2026-12-05.md)、[证据](../docs/workflow/tickets/MC02-0170-evidence/README.md)。
 
