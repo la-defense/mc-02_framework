@@ -559,15 +559,16 @@ Vision_Recv_s *VisionInit(PlatformUartPort_t port)
         return NULL;
 #endif
 
+    // 自瞄调试版让链路离线回调等到 300 ms；视觉目标仍由 VisionExpireIfStale 在 50 ms 清除。
     Daemon_Init_Config_s daemon_conf = {
         .transport_timeout_ms =
-#if defined(MC02_VISION_PROTOCOL_V2)
+#if defined(MC02_VISION_PROTOCOL_V2) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
             300u,
 #else
             50u,
 #endif
         .data_timeout_ms =
-#if defined(MC02_VISION_PROTOCOL_V2)
+#if defined(MC02_VISION_PROTOCOL_V2) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
             300u,
 #else
             50u,

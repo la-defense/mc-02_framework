@@ -17,6 +17,7 @@
 #include "topics/robot_topics.h"
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
 #include "master_process.h"
+#include "vision_control.h"
 #endif
 #include <math.h>
 #include <stdio.h>
@@ -81,7 +82,11 @@ uint8_t EstopIsLatched(void){return latched;}
 void EstopRequest(Estop_Reason_e reason){REQUIRE(reason==ESTOP_REASON_RC_OFFLINE);latched=1u;requested_enable=0u;}
 uint8_t EstopClearAfterDialRelease(uint32_t ms){REQUIRE(ms==0u);latched=0u;return 1u;}
 void CommissioningFrictionExternalSuspend(void){}
-void RobotStopCommissioningFriction(void){shooter_running=shooter_on=0u;}
+void RobotStopCommissioningFriction(void){shooter_running=shooter_on=0u;
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+ auto_feed=0u;
+#endif
+}
 uint8_t CommissioningFrictionExternalNeedsPermit(uint8_t on){return on||shooter_running;}
 uint8_t CommissioningFrictionExternalStep(const RemoteControlSnapshot_s *p,uint8_t on,uint32_t gen)
 {REQUIRE(p==&radio || p->radio_sequence==radio.radio_sequence);REQUIRE(gen==generation && requested_enable && (selected_functions&ROBOT_CONTROL_SHOOTER));shooter_on=on;shooter_running=on;++shooter_steps;return 1u;}
@@ -115,6 +120,8 @@ static void Cycle(uint32_t now,uint32_t pose_time)
  tick=now;radio.radio_source_time_ms=now;radio.radio_sequence++;
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
  if(vision_live){link.online=link.has_valid_frame=1u;link.mode=wire.mode;link.last_rx_ms=now;++link.rx_count;}
+ else if(now-link.last_rx_ms>VISION_CONTROL_MAX_AGE_MS)
+     link.online=link.has_valid_frame=0u; // 生产接收器在 50 ms 后清除目标，但保留接收时刻供诊断。
 #endif
  ins.timestamp_ms=now;pose=(MessageFreshness_t){.valid=1u,.sequence=9u,.source_time_ms=pose_time,
  .published_time_ms=pose_time,.received_time_ms=pose_time,.source_clock=MESSAGE_CLOCK_LOCAL,.source_max_age_ms=5u};
@@ -149,6 +156,28 @@ int main(void)
  wire.mode=2u;Cycle(tick+10u,tick+10u);REQUIRE(queued[1] && shooter_on && auto_feed && integrated_vision_mode_diag==3u);
  wire.mode=1u;Cycle(tick+10u,tick+10u);REQUIRE(shooter_on && !auto_feed); // 2→1立即停止拨弹。
  wire.mode=0u;Cycle(tick+10u,tick+10u);REQUIRE(queued[1] && !shooter_on && requested_enable && (selected_functions&ROBOT_CONTROL_GIMBAL)); // mode0保持跟踪，只关闭发射。
+ // 真实上位机的相邻合法帧可能超过 50 ms：旧目标到期后应保持当前姿态，不反复关断云台。
+ vision_live=0u;Cycle(tick+60u,tick+60u);
+ REQUIRE(queued[1] && requested_enable && (selected_functions&ROBOT_CONTROL_GIMBAL) &&
+   !shooter_on && integrated_vision_mode_diag==0u && integrated_vision_gap_hold_diag==1u);
+ REQUIRE(fabsf(last_aim.yaw-ins.yaw_total_rad*57.2957795f)<0.01f &&
+   fabsf(last_aim.pitch-ins.pitch_rad*57.2957795f)<0.01f); // 只保持实测姿态，不沿用视觉旧目标。
+ const float held_yaw=last_aim.yaw,held_pitch=last_aim.pitch;
+ ins.yaw_total_rad+=0.05f;ins.pitch_rad+=0.03f; // 模拟保持期间受到外力，目标不能跟着实测姿态漂移。
+ for(unsigned i=0u;i<15u;++i){Cycle(tick+10u,tick+10u);
+   REQUIRE(queued[1] && (selected_functions&ROBOT_CONTROL_GIMBAL) && !shooter_on &&
+     fabsf(last_aim.yaw-held_yaw)<0.01f && fabsf(last_aim.pitch-held_pitch)<0.01f);}
+ ins.yaw_total_rad=ins.pitch_rad=0.0f;
+ vision_live=1u;Cycle(tick+10u,tick+10u);
+ REQUIRE(queued[1] && (selected_functions&ROBOT_CONTROL_GIMBAL)); // 下一份合法帧接续跟踪。
+ wire.mode=2u;Cycle(tick+10u,tick+10u);REQUIRE(shooter_on && auto_feed);
+ vision_live=0u;Cycle(tick+60u,tick+60u);
+ REQUIRE(queued[1] && !shooter_on && !auto_feed && (selected_functions&ROBOT_CONTROL_GIMBAL)); // 旧 mode2 不许在间隙送料。
+ for(unsigned i=0u;i<25u;++i)Cycle(tick+10u,tick+10u); // 无线持续更新，单独考察视觉长间隙。
+ REQUIRE(!queued[1] && !shooter_on && !(selected_functions&ROBOT_CONTROL_GIMBAL)); // 超过保持窗口就回双下失能。
+ REQUIRE(integrated_vision_gap_hold_diag==0u);
+ vision_live=1u;wire.mode=0u;Cycle(tick+10u,tick+10u);
+ REQUIRE(queued[1] && !shooter_on); // 长间隙后也只有新帧可重新接管。
  final_remote=0u;Cycle(tick+10u,tick+10u);
  REQUIRE(requested_enable && integrated_ready_diag && !queued[0] && !queued[1] && !shooter_on &&
    selected_functions==0u && integrated_commit_park_count_diag==1u &&
@@ -172,10 +201,20 @@ int main(void)
  REQUIRE(!queued[1] && !shooter_on && integrated_vision_mode_diag==0u); // 超出物理pitch不能接管。
  wire.pitch=-0.1f;
  vision_live=0u;Switch(3u,3u);Cycle(tick+60u,tick+60u);
- REQUIRE(queued[0] && queued[1] && !shooter_on && integrated_vision_mode_diag==0u); // 视觉过期回到手动。
+ REQUIRE(queued[0] && queued[1] && !shooter_on && integrated_vision_mode_diag==0u &&
+   !integrated_vision_gap_hold_diag); // 手动工作档位在视觉过期时立即接管。
  radio.remote_online=0u;Cycle(tick+10u,tick+10u);REQUIRE(latched && !requested_enable && !shooter_running);
  radio.remote_online=1u;Cycle(tick+10u,tick+10u);REQUIRE(!latched && !requested_enable);
  vision_live=1u;wire.mode=1u;Cycle(tick+10u,tick+10u);REQUIRE(requested_enable && queued[1]); // 重连后新帧重新接管。
+ Switch(2u,2u);wire.mode=0u;Cycle(tick+10u,tick+10u);REQUIRE(queued[1]);
+ vision_live=0u;Cycle(tick+60u,tick+60u);REQUIRE(queued[1] && integrated_vision_gap_hold_diag);
+ final_remote=0u;Cycle(tick+10u,tick+10u);REQUIRE(!queued[1]); // 提交复核失败先撤目标。
+ final_remote=1u;Cycle(tick+10u,tick+10u);
+ REQUIRE(!queued[1] && !integrated_vision_gap_hold_diag); // 没有新帧时不能把旧间隙保持重新打开。
+ vision_live=1u;Cycle(tick+10u,tick+10u);REQUIRE(queued[1]); // 新合法帧后才重新接管。
+ vision_live=0u;Cycle(tick+60u,tick+60u);REQUIRE(queued[1] && integrated_vision_gap_hold_diag);
+ radio.remote_online=0u;Cycle(tick+10u,tick+10u);
+ REQUIRE(latched && !requested_enable && !queued[1] && !shooter_on); // 遥控掉线优先于短暂保持。
  return 0;
 #else
  Switch(1u,1u);Cycle(tick+10u,tick+10u);REQUIRE(!requested_enable && !shooter_running && !pubs && !enables);

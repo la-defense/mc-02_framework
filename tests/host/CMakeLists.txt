@@ -3502,6 +3502,26 @@ target_sources(crc_protocol_test PRIVATE ../../modules/master_machine/vision_pro
 target_compile_definitions(crc_protocol_test PRIVATE MC02_BENCH_PROTOCOL_OBSERVER=1)
 mc02_apply_format_diagnostics(crc_protocol_test)
 
+# 用相同生产接收入口另测自瞄构型的守护期限；普通 SP 的 50 ms 行为不受影响。
+get_target_property(crc_protocol_sources crc_protocol_test SOURCES)
+get_target_property(crc_protocol_includes crc_protocol_test INCLUDE_DIRECTORIES)
+get_target_property(crc_protocol_definitions crc_protocol_test COMPILE_DEFINITIONS)
+get_target_property(crc_protocol_options crc_protocol_test COMPILE_OPTIONS)
+get_target_property(crc_protocol_libraries crc_protocol_test LINK_LIBRARIES)
+get_target_property(crc_protocol_link_options crc_protocol_test LINK_OPTIONS)
+add_executable(crc_protocol_aim_gap_test ${crc_protocol_sources})
+target_include_directories(crc_protocol_aim_gap_test PRIVATE ${crc_protocol_includes})
+target_compile_definitions(crc_protocol_aim_gap_test PRIVATE ${crc_protocol_definitions}
+  MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM=1)
+if(crc_protocol_options)
+  target_compile_options(crc_protocol_aim_gap_test PRIVATE ${crc_protocol_options})
+endif()
+target_link_libraries(crc_protocol_aim_gap_test PRIVATE ${crc_protocol_libraries})
+if(crc_protocol_link_options)
+  target_link_options(crc_protocol_aim_gap_test PRIVATE ${crc_protocol_link_options})
+endif()
+add_test(NAME production_vision_aim_gap_daemon_timeout COMMAND crc_protocol_aim_gap_test)
+
 add_test(NAME protocol_observer_readback_decoder COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/../tools/test_protocol_observer_read.py)
 set_tests_properties(protocol_observer_readback_decoder PROPERTIES TIMEOUT 10)

@@ -14,6 +14,8 @@ void CommissioningIntegratedCmdTask(void);
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
 /** @brief 当前视觉选择：0未接管，1为mode0，2为mode1，3为mode2；仅供只读诊断。 */
 extern volatile uint8_t integrated_vision_mode_diag;
+/** @brief 1 表示合法视觉帧暂时中断、云台仅保持当前姿态；超过 300 ms 或新帧到来时为 0。 */
+extern volatile uint8_t integrated_vision_gap_hold_diag;
 /** @brief READY 命令资格：1表示本轮可继续判断各执行器许可；仅供只读诊断。 */
 extern volatile uint8_t integrated_ready_diag;
 /** @brief 本轮最终检查失败并清除电机目标的累计次数；仅供只读诊断。 */

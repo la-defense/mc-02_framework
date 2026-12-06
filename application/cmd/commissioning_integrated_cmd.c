@@ -18,6 +18,7 @@
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
 #include "master_process.h"
 #include "vision_control.h"
+#define VISION_GIMBAL_GAP_HOLD_MS 300u // 短暂无帧时只保持当前姿态，发射仍按原 50 ms 期限停止。
 #endif
 #include <math.h>
 #include <string.h>
@@ -37,7 +38,11 @@ volatile uint32_t integrated_functions_diag;
 static VisionControlLimits_s vision_limits;
 static uint32_t vision_last_tx_ms;
 static uint8_t last_vision_selected;
+static uint8_t vision_hold_started;
+static uint8_t vision_hold_blocked; // 间隙保持提交失败后，必须等新合法帧才可再接管。
+static float vision_hold_yaw_deg,vision_hold_pitch_deg; // 第一拍的真实姿态，后续不随重力下落改写目标。
 volatile uint8_t integrated_vision_mode_diag;
+volatile uint8_t integrated_vision_gap_hold_diag; // 1 表示只保持当前姿态，视觉目标已过 50 ms。
 volatile uint32_t integrated_commit_park_count_diag; // DAP 只读累计本拍撤销目标、等待新输入的次数。
 volatile uint32_t integrated_precommit_functions_diag; // 最终复核前取得的功能许可位。
 volatile uint8_t integrated_commit_last_failure_diag; // 最后一次失败发生在本拍的哪一步。
@@ -99,6 +104,9 @@ static void DisableAll(uint8_t forget_ready)
     (void)RobotSafetyPublishControlInputs(NULL);
     ClearMotion();RobotStopCommissioningFriction(); // 整车构建中此函数只停止发射本身，不覆盖全局来源。
     if (forget_ready) memset(&radio_state,0,sizeof(radio_state)); // 失联和故障后必须重新双下。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+    vision_hold_started=0u; // 再次接管要从新姿态建立短间隙保持目标。
+#endif
     integrated_ready_diag=integrated_motion_diag=integrated_shooter_diag=0u;integrated_functions_diag=0u;
 }
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
@@ -197,6 +205,14 @@ void CommissioningIntegratedCmdTask(void)
     VisionControlGimbalCommand_s vision_aim={0};
     const uint8_t vision_selected=ReadVision(now,&vision_status,&vision_aim);
     const uint8_t vision_mode=vision_selected ? vision_status.mode : 0u;
+    if (vision_selected) vision_hold_blocked=0u; // 新鲜合法帧才清除上次保持失败的禁止。
+    const uint8_t vision_gap_hold=(uint8_t)(!vision_selected && !vision_status.has_valid_frame &&
+        !vision_hold_blocked && vision_status.rx_count!=0u &&
+        now-vision_status.last_rx_ms<=VISION_GIMBAL_GAP_HOLD_MS &&
+        remote.input.rc.switch_left==2u && remote.input.rc.switch_right==2u); // 其他遥控档位立即回人工选择。
+    const uint8_t vision_context=(uint8_t)(vision_selected || vision_gap_hold); // 间隙里不反复切换来源和回中起点。
+    if (!vision_gap_hold) vision_hold_started=0u; // 新帧或人工档位结束上一段保持。
+    integrated_vision_gap_hold_diag=vision_gap_hold;
     integrated_vision_mode_diag=vision_selected ? (uint8_t)(vision_mode+1u) : 0u; // 1表示mode0，2/3表示跟踪/供弹。
 #endif
     const uint8_t fresh=remote.remote_online && remote.radio_sequence!=0u && now-remote.radio_source_time_ms<=REMOTE_RADIO_LEASE_MS;
@@ -227,12 +243,12 @@ void CommissioningIntegratedCmdTask(void)
     integrated_ready_diag=1u;integrated_motion_diag=(uint8_t)mode.motion;integrated_shooter_diag=mode.shooter;
     if (mode.motion!=last_motion
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
-        || vision_selected!=last_vision_selected
+        || vision_context!=last_vision_selected
 #endif
         ) ClearMotion(); // 人工／视觉切换先撤销旧参考系和积分目标。
     last_motion=mode.motion;
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
-    last_vision_selected=vision_selected;
+    last_vision_selected=vision_context;
 #endif
     uint32_t wanted=0u;
     if (mode.motion!=INTEGRATED_IDLE) wanted|=ROBOT_CONTROL_CHASSIS;
@@ -245,11 +261,16 @@ void CommissioningIntegratedCmdTask(void)
         wanted|=ROBOT_CONTROL_GIMBAL; // mode 0 收到合法帧就请求云台许可，并先执行抬升。
         if (vision_mode>=1u) mode.shooter=1u; // mode 1/2 才允许摩擦轮。
     }
+    else if (vision_gap_hold)
+    {
+        wanted|=ROBOT_CONTROL_GIMBAL; // 只保留云台保持许可，不执行已过期的视觉目标。
+        mode.shooter=0u; // 间隙中无论上一帧是哪档，都立即停止摩擦轮和拨弹。
+    }
 #endif
     const uint8_t idle=!wanted && !mode.shooter;
     if (idle
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
-        || (vision_selected && vision_mode==0u)
+        || (vision_context && vision_mode==0u)
 #endif
         ) RobotStopCommissioningFriction(); // 视觉mode0立即撤销发射，不能借旧摩擦轮许可继续制动。
     else if (CommissioningFrictionExternalNeedsPermit(mode.shooter)) wanted|=ROBOT_CONTROL_SHOOTER;
@@ -268,7 +289,7 @@ void CommissioningIntegratedCmdTask(void)
     StdCmdManualIntent_t intent={0};INS_Control_Snapshot_s ins={0};
     const uint8_t needs_gimbal=(wanted&ROBOT_CONTROL_GIMBAL)!=0u;
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
-    const uint8_t manual_gimbal=(uint8_t)(needs_gimbal && !vision_selected);
+    const uint8_t manual_gimbal=(uint8_t)(needs_gimbal && !vision_context);
 #else
     const uint8_t manual_gimbal=needs_gimbal;
 #endif
@@ -290,7 +311,11 @@ void CommissioningIntegratedCmdTask(void)
             .heading_relative_deg=feedback.heading_relative_deg};
         if (!VehicleManualPlanStep(&pending,&config,&input,&target)) {RobotStopCommissioningIntegratedCommand();return;}
     }
-    else ClearMotion(); // 姿态暂不可用时不给半套运动目标，发射仍独立检查自身许可。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+    else if (vision_context && !(wanted&ROBOT_CONTROL_CHASSIS))
+        (void)MessagePublisherInvalidate(chassis_pub); // 只等视觉云台时，不在两次发布之间短暂撤销云台话题。
+#endif
+    else ClearMotion(); // 人工运动需要的姿态失效时，不保留半套目标。
     const PlatformIrqState_t saved=PlatformIrqSaveAndDisable(); // 发布运动和提交发射之间不处理新的模式切换。
     const uint32_t publish=PlatformTimeNowMs();
     uint8_t ok=RemoteControlRecoveryStillValid(&remote,publish);
@@ -344,7 +369,43 @@ void CommissioningIntegratedCmdTask(void)
             if (!ok) failure_stage=10u; // 10：云台话题发布失败。
         }
     }
-    else if (vision_selected || !manual_gimbal) (void)MessagePublisherInvalidate(gimbal_pub); // 无可用视觉目标或无云台档位卸力。
+    else if (ok && vision_gap_hold)
+    {
+        Vision_Status_t current={0};
+        VisionGetSnapshot(NULL,&current); // 提交前再看断链或长时间无帧是否已结束保持窗口。
+        INS_Control_Snapshot_s hold_ins={0};
+        const uint8_t pose_current=(uint8_t)(pose_ok &&
+            MessageSnapshotSourceIsCurrent(ROBOT_TOPIC_GIMBAL_FEEDBACK,pose.sequence,publish) &&
+            INSGetControlSnapshot(&hold_ins) && hold_ins.valid && hold_ins.sequence!=0u &&
+            publish-hold_ins.timestamp_ms<=pose_max_age &&
+            isfinite(hold_ins.yaw_total_rad) && isfinite(hold_ins.pitch_rad));
+        if (!pose_current || current.rx_count==0u ||
+            publish-current.last_rx_ms>VISION_GIMBAL_GAP_HOLD_MS)
+            {ok=0u;failure_stage=5u;} // 姿态或接收时刻不可用时不能靠旧目标保持。
+        const StdCmdManualIntent_t radio_intent={.source_time_ms=remote.radio_source_time_ms,
+            .max_age_ms=REMOTE_RADIO_LEASE_MS};
+        if (ok && !MotionLease(&radio_intent,&pose,1u,publish,&source,&max_age))
+            {ok=0u;failure_stage=7u;} // 保持命令只继承新鲜无线和姿态的期限。
+        if (ok && (!RobotSafetyGetOutputPermitsForGeneration(publish,safety.control_generation,
+                &permits,&active) || !active || !(permits.functions&ROBOT_CONTROL_GIMBAL)))
+            {ok=0u;failure_stage=9u;} // 云台功能被撤销就不再给保持参考。
+        if (ok && !vision_hold_started)
+        {
+            vision_hold_yaw_deg=gimbal->yaw_sign*hold_ins.yaw_total_rad*RAD_TO_DEG;
+            vision_hold_pitch_deg=hold_ins.pitch_rad*RAD_TO_DEG;
+            vision_hold_started=1u; // 只在进入间隙时取一次，阻止目标跟着掉落的轴移动。
+        }
+        const Gimbal_Ctrl_Cmd_s hold={.yaw=vision_hold_yaw_deg,
+            .pitch=vision_hold_pitch_deg,.gimbal_mode=GIMBAL_GYRO_MODE,
+            .safety_generation=safety.control_generation}; // 保持这一刻的实际姿态，过期视觉目标不继续移动。
+        if (ok)
+        {
+            ok=MessagePublishAtBounded(gimbal_pub,&hold,source,source,publish,
+                MESSAGE_CLOCK_LOCAL,max_age)==MESSAGE_OK;
+            if (!ok) failure_stage=10u;
+        }
+    }
+    else if (vision_context || !manual_gimbal) (void)MessagePublisherInvalidate(gimbal_pub); // 没有可用目标时卸力。
 #endif
     if (ok && (wanted&ROBOT_CONTROL_SHOOTER) && (permits.functions&ROBOT_CONTROL_SHOOTER))
     {
@@ -361,6 +422,11 @@ void CommissioningIntegratedCmdTask(void)
     if (!ok)
     {
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+        if (vision_gap_hold)
+        {
+            vision_hold_blocked=1u; // 姿态或许可复核失败后，旧视觉时刻不能再次启动保持。
+            vision_hold_started=0u;
+        }
         integrated_commit_last_failure_diag=failure_stage ? failure_stage : 11u; // 11：发射提交等其他末段失败。
         if (failure_stage==9u && !(integrated_precommit_functions_diag&ROBOT_CONTROL_GIMBAL))
         {

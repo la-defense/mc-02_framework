@@ -35,7 +35,21 @@ static USARTInstance uart_instance = {0};
 static DaemonInstance daemon_instance;
 
 uint32_t HAL_GetTick(void) { return now_ms; }
-DaemonInstance *DaemonRegister(const Daemon_Init_Config_s *config) { (void)config; return &daemon_instance; }
+DaemonInstance *DaemonRegister(const Daemon_Init_Config_s *config)
+{
+    if (config->source_id == 0x7002u)
+    {
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+        TEST_CHECK(config->transport_timeout_ms == 300u && config->data_timeout_ms == 300u);
+#else
+        TEST_CHECK(config->transport_timeout_ms == 50u && config->data_timeout_ms == 50u);
+#endif
+    }
+    return &daemon_instance;
+}
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+uint8_t MC02CdcHostPortOpen(void) { return 1u; } // 测试只检查视觉发送门槛，不模拟操作系统串口。
+#endif
 uint8_t DaemonUnregister(DaemonInstance *instance) { (void)instance; return 1u; }
 void DaemonReload(DaemonInstance *instance) { (void)instance; ++reloads; }
 DaemonStatus_t DaemonReportAt(DaemonInstance *instance, uint32_t received_ms, uint8_t flags)
