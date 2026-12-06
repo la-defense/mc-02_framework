@@ -202,3 +202,24 @@ DAP 只读轨迹 `camera-retest-live.jsonl` SHA256 `9cf025dee83aa819c78ed99fa701
 新 ELF 对应的 DAP 快照均退出 0：初始化阶段 5、无失败且 tick 增长；遥控在线双下、无故障急停、READY；USB 为 ready、接收派发 0；视觉接收和 CRC 错误计数均为 0。另按新 ELF 解析符号后连续三次读到云台功能请求 0、间隙保持 0、摩擦轮两路及拨弹参考 0，见 `postflash-init.log`、`postflash-rc.log`、`postflash-usb.log`、`postflash-vision.log`、`postflash-static-diag.log`。OpenOCD 已退出，本次没有启动相机或发送任何 SP 控制帧，不能把静态检查当成手持装甲板跟踪验收。
 
 若需恢复烧录前状态，先再次确认执行器断电，并备份届时可能变化的参数，再用同一 DAP 配置将 `flash-before-idle-zero.bin` 作为原始 BIN 从 `0x08000000` 烧回并校验。完整备份包含当时参数；恢复步骤尚未在额外副本上实测。
+
+## 2026-12-06 手持装甲板录像重放
+
+空目标修正版在只给云台接电的条件下先做 6 秒无目标相机试验：DAP 记录 94 帧新下行，云台许可只从 0 变为 2 一次，yaw 实际变化约 −1.64°，pitch 从物理约 −39.88° 到接近 0°；现场确认只抬 pitch、yaw 基本保持、无异常。再做 6 秒手持目标试验时，用户没来得及把装甲板放进视野，不能据此评价跟踪。两份只读轨迹在 `build/MC02-0171-idle-zero-flash/camera-idle-zero-live.jsonl`、`camera-target-short-live.jsonl`。
+
+随后用户将点亮的红色装甲板预先放在相机前，确认仅云台接电、其余执行器物理断电，允许最长 12 秒。`standard_mpc` 用 CPU、`standard4` 标定及 `fire_thresh: 0` 的临时配置运行，外层 `timeout` 返回 124；DAP 轨迹 `camera-target-12s-live.jsonl` 有 131 组、覆盖 11.222 秒，期间视觉接收增加 177 帧，诊断档位同时出现 mode 0 和 mode 1，没有 mode 2，拨弹参考始终为 0。云台许可大部分时间为 2 或 6，但约第 6.23 秒有一组样本降为 0，下一组恢复；粗采样不能确定它持续了多少毫秒。yaw 实际相对起点到约 +15.07° 时触发脚本保护；脚本的停止请求没有在外层 12 秒超时前确认进程退出，故不能算作成功提前制动。结束后探针见许可和发射参考为 0，用户确认已切断云台电源，反馈“跟踪不佳、偶有抖动”，未报告碰限位或线缆异常。轨迹 SHA256 `a4e17d7d47e66ef7b6d5c7942bcfd44ed7b9acb58880e71c578ca37f72dee57f`，上位机日志 SHA256 `777c2f2d981fc375bbfc13fce8d71ef75ef298fdfb817e943990c46f6e914239`。现场摩擦轮、拨弹和底盘均物理断电，软件摩擦轮参考不等于实物动作。
+
+把原版 ROI 的 `auto_aim_test` 编译后，使用同一临时 CPU 配置离线重放 `restar-25-roi/records/2026-12-06_22-59-11.avi`，没有打开 MCU 串口；279 份绘图数据中 102 帧检出一块装甲板、177 帧未检出。原录像共 280 帧，离线程序的 279 份绘图数据不能当成在线发送帧数。录像中两条灯条常贴近画面边缘、只出现一条或完全出画；按配置的灰度阈值 150 粗看，280 帧里只有 28 帧可见两条未贴边的亮条。粗阈值统计不是 YOLO 识别结果；识别数来自原版离线程序。绘图数据 `offline-autoaim-plot.jsonl` SHA256 `c270c4efba3ceaed21866e31998d8522038cccb94b9a2af187b40c0bdd9faeb7`。这支持先改善目标在画面中的位置，但还不能确定那次许可短暂降为 0 的原因，也不能据此调大 PID。
+
+## 2026-12-06 移远目标后的 30 秒试验与回中起始角修正
+
+用户确认红色装甲板移远、仅云台接电、空仓限流、遥控双下且有人可立即断电，允许最长 30 秒试验。脚本仍在 15° yaw 偏离、1.5 秒内三次云台许可变化、mode 2／拨弹目标或 READY 撤销时请求停机，并把上次因权限不足未生效的 `pkill` 改为 root 调用；本次无保护触发，不能据此证明提前停止逻辑已在实物触发时可靠。`camera_target_30s_retest.py` 只在 `build/`，未改 ROI 仓库源码。相机与 CDC 均经 USB/IP 附加到 WSL，`standard_mpc` 外层 30 秒超时返回 124，进程结束后已核对无残留；USB/IP 随 WSL 退出自动脱离，DAP 会话随后也关闭。
+
+DAP `camera-target-30s-live.jsonl` 共 346 组、跨度 30.426 秒，视觉接收从 380 增到 956（新增 576 帧），全部样本 READY 为 1、反馈汇总位为 7，云台许可在约第 1.26 秒从 0 到 2，此后 331 组样本均保持 2；采样未见 mode 1/2 或发射参考，退让计数一直为 0。可是 pitch 原始读数对应物理 −40.107° 至 −40.065°，回中目标诊断始终 0，回中完成位始终 0；现场确认云台完全未动、试验时确实接电，结束后已物理断电。`last_failure=9` 在试验前已是 9，全程不变，因此不能用它认定这次发生了步骤 9 失败。结束后两次只读均见许可 0、两轮和拨弹参考 0。轨迹 SHA256 `a2e869be9a6fd659c9fe93861396383a54b7500f598ee6e128e8f6dc966b3344`，上位机日志 SHA256 `542b0fac4b80e5d297560781b6d355f6db7604f049879dfe72e56a5ef9da968f`；新录像 `restar-25-roi/records/2026-12-06_23-10-47.avi` 共 753 帧，按灰度 150 的粗阈值均无亮点。云台始终朝下，录像不能用来判断移远后的识别能力。
+
+源码检查定位到拒绝条件：`sentinel_config.c` 中普通 pitch 下限为 −35°，`GIMBAL_PITCH_RECOVERY_MARGIN_DEG` 为 5°，`PrepareStartupAim()` 要求起始读数不低于 −40°，否则 `DriveTrackingAxes()` 调用 `StopAllAxes()`。这与 30 秒试验中约 −40.1° 的读数、零回中目标及完全无动作相符。候选只允许起始角测量比 −40° 再低 1°；第一份回中目标仍钳在 −40°，后续只向 0° 走，普通跟踪下限仍为 −35°。主机回归先在旧代码的 `gimbal_three_axis_test recovery-edge` 命中 `CHECK failed: FindAction(MOTOR_ACTION_STOP, MOTOR_YAW) == NULL`，再验证 −40.1° 可进入回中且下一拍力矩为向上、−41.1° 仍停机；Debug／Release 各 943/943 通过。自瞄和原人工整车 ARM 预设均构建并通过画像检查。候选 ELF 为 `build/MC02-0171-idle-zero-flash/firmware-pitch-edge-candidate.elf`，SHA256 `ccd2e6ddea7796a975f959a45fcbd132bee088a9a47ec4612a30d527cd748182`，Build ID `0d99bac38f9c8dae6db2f4e16ecd7ede4f830479`。**此候选尚未烧录**，现场机械止点与 IMU 零位偏差仍待核对；不能把软件回归写成回中或跟踪已经实物通过。原始构建与测试记录在 `build/MC02-0171-idle-zero-flash/`。
+
+修改前的 `gimbal.c` 逐字节副本保存在 `build/MC02-0171-idle-zero-flash/gimbal-before-edge.c`，SHA256 `fa8d610ad942ad8f3ba1d195b2f2e1956bbfac3ed950bf5103463fa0fbdfd891`；本次修改后的源码 SHA256 为 `5403eea4d645d11544413784b90f61a3961cbfa9f4d977995ec4f93aa83497b6`。恢复时可从该副本覆盖源码，或用修复前 Git 提交取回；已在额外副本 `gimbal-restore-trial.c` 上覆盖并与修复前 Git 内容逐字节比较，摘要相同，未触碰当前源码。板上仍是上次空目标版，并未被本次软件改动覆盖。
+
+首次直接运行 `python tools/workflow/verify.py --fast` 时，工具测试因本工作树未带独立的 `tools/referee_sim/referee_sim_app` 而报 `ModuleNotFoundError`、退出 1；TODO 和文档检查已通过。改为在 WSL 设置 `PYTHONPATH=/mnt/d/RoboMasterRelated/OpenSourseProject/developing/tools/referee_sim` 后运行同一 `--fast` 入口，241 项工具测试通过、4 项跳过，TODO 与文档链接检查也通过；没有把外部模拟器复制进本工作树。两次原始输出分别为 `verify-fast-recovery-edge.log` 和 `verify-fast-recovery-edge-with-referee-path.log`。
+随后对最终文档再运行相同的 `--fast` 入口，仍通过；输出为 `verify-fast-recovery-edge-final.log`。

@@ -27,6 +27,7 @@
 #define GIMBAL_STARTUP_PITCH_SPEED_DPS 40.0f // 回中位目标的最高速度，单位度/秒。
 #define GIMBAL_STARTUP_PITCH_ACCEL_DPS2 80.0f // 起步和接近中位时逐步改变目标速度，单位度/秒²。
 #define GIMBAL_STARTUP_CENTER_TOLERANCE_DEG 1.0f // 实际角度进入此范围后才响应控制目标。
+#define GIMBAL_STARTUP_PITCH_MEASURE_TOLERANCE_DEG 1.0f // 下止点读数略低于回中目标下限时，只允许向上恢复。
 static DJIMotorInstance *yaw_motor, *mini_yaw_motor;
 static DJIMotorInstance *pitch_motor; // 两轴构型沿用 DJI 角度环。
 static DMMotorInstance *dm_pitch_motor; // 三轴构型的达妙 pitch 只接受力矩。
@@ -338,10 +339,11 @@ static uint8_t PrepareStartupAim(uint32_t now_ms)
     const float measured=gimbal_config->pitch_sign*ins.pitch_rad*RAD_2_DEGREE;
     const float lower=gimbal_config->gimbal_offset.pitch_min_angle-GIMBAL_PITCH_RECOVERY_MARGIN_DEG;
     const float upper=gimbal_config->gimbal_offset.pitch_max_angle;
-    if (!isfinite(measured) || measured<lower || measured>upper) return 0u; // 不从未知角或机械行程外盲抬。
+    if (!isfinite(measured) || measured<lower-GIMBAL_STARTUP_PITCH_MEASURE_TOLERANCE_DEG ||
+        measured>upper) return 0u; // 读数再低 1° 才拒绝，仍不从明显越界处盲抬。
     if (!startup_started)
     {
-        startup_pitch_deg=measured; // 首帧从现位起步，不把 0° 一步交给 PID。
+        startup_pitch_deg=fmaxf(measured,lower); // 读数略低于 -40° 时目标从 -40° 起步，不再向下要力。
         startup_speed_dps=0.0f; // 每次使能都从零目标速度起步，不沿用上一次的运动速度。
         startup_last_ms=now_ms;
         startup_started=1u;

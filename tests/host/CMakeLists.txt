@@ -2244,6 +2244,7 @@ target_link_libraries(commissioning_vehicle_plan_test PRIVATE m)
 add_test(NAME production_commissioning_vehicle_plan COMMAND commissioning_vehicle_plan_test)
 
 add_test(NAME production_gimbal_three_axis COMMAND gimbal_three_axis_test)
+add_test(NAME production_gimbal_three_axis_recovery_edge COMMAND gimbal_three_axis_test recovery-edge) # 实测 -40.1° 起步仍只向上恢复。
 foreach(scenario IN ITEMS 1 2 3 4)
   add_test(NAME production_gimbal_three_axis_startup_${scenario} COMMAND gimbal_three_axis_test ${scenario}) # 注入登记失败和非法限位。
 endforeach()

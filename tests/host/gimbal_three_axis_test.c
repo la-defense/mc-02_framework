@@ -454,6 +454,39 @@ static void CheckStopped(void)
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && strcmp(argv[1], "recovery-edge") == 0)
+    {
+        // 现场下止点读到 -40.1°：允许从该角向上回中，目标仍不得低于 -40°。
+        gimbal_configuration.gimbal_offset.pitch_min_angle = -35.0f;
+        gimbal_configuration.pitch_sign = -1;
+        TEST_CHECK(GimbalInit() == 1u);
+        current_time_ms = 1234u;
+        yaw_source_ms = current_time_ms - 4u;
+        ins_snapshot.timestamp_ms = current_time_ms;
+        ins_snapshot.pitch_rad = 40.1f * DEGREE_2_RAD;
+        incoming_status = MESSAGE_OK;
+        incoming_command = (Gimbal_Ctrl_Cmd_s){.yaw = 0.0f, .pitch = 0.0f,
+                                                .gimbal_mode = GIMBAL_GYRO_MODE};
+        ResetActions();GimbalTask();
+        TEST_CHECK(FindAction(MOTOR_ACTION_STOP, MOTOR_YAW) == NULL);
+        TEST_CHECK(gimbal_startup_pitch_target_diag >= -40.0f &&
+                   gimbal_startup_pitch_target_diag < -39.9f);
+        current_time_ms += 2u;
+        yaw_source_ms = current_time_ms - 4u;
+        ins_snapshot.timestamp_ms = current_time_ms;
+        ResetActions();GimbalTask();
+        TEST_CHECK(gimbal_startup_pitch_target_diag > -40.0f);
+        TEST_CHECK(dm_pitch_ref > 0.0f); // 保持 -40.1° 测量值时，力矩只请求向上抬。
+        // 再低 1° 已超出测量容差，仍要停止整组轴。
+        current_time_ms += 2u;
+        yaw_source_ms = current_time_ms - 4u;
+        ins_snapshot.timestamp_ms = current_time_ms;
+        ins_snapshot.pitch_rad = 41.1f * DEGREE_2_RAD;
+        ResetActions();GimbalTask();
+        TEST_CHECK(FindAction(MOTOR_ACTION_STOP, MOTOR_YAW) != NULL);
+        TEST_CHECK(dm_pitch_ref == 0.0f);
+        return 0;
+    }
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
     if (argc==2 && strcmp(argv[1],"bounded-feedback")==0)
     {
