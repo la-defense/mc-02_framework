@@ -46,7 +46,7 @@ class FakeLink:
 
 class Mode1TrialTest(unittest.TestCase):
     def test_frame_modes_crc_and_zero_velocity(self):
-        for mode in (0, 1):
+        for mode in (0, 1, 2):
             frame = trial.target_frame(mode, -0.6)
             self.assertEqual(len(frame), 29)
             self.assertEqual(frame[:3], b"SP" + bytes([mode]))
@@ -55,7 +55,7 @@ class Mode1TrialTest(unittest.TestCase):
             self.assertAlmostEqual(values[0], -0.6)
             self.assertEqual(values[1:], (0.0,) * 5)
         with self.assertRaises(ValueError):
-            trial.target_frame(2, -0.6)
+            trial.target_frame(3, -0.6)
         with self.assertRaises(ValueError):
             trial.target_frame(1, math.nan)
 

@@ -17,8 +17,8 @@ from protocol_observer_serial import crc16
 
 
 def target_frame(mode: int, yaw: float) -> bytes:
-    """只接受 mode 0/1；固定当前 yaw、水平 pitch，前馈均为零。"""
-    if mode not in (0, 1) or not math.isfinite(yaw):
+    """编码 mode 0/1/2；本文件的 run() 仍只发送 mode 0/1。"""
+    if mode not in (0, 1, 2) or not math.isfinite(yaw):
         raise ValueError("模式或 yaw 无效")
     payload = struct.pack("<2sB6f", b"SP", mode, yaw, 0.0, 0.0, 0.0, 0.0, 0.0)
     return payload + struct.pack("<H", crc16(payload))
