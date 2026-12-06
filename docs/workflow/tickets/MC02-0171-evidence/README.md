@@ -72,3 +72,15 @@
 首次 `verify.py --firmware` 在 `bench-debug` 的源码清单检查报 `selected-source report is missing a portable framework source`，原因是检查脚本把只在观察构建选入的 `vision_protocol_observer.c` 误列为所有固件必选；已将其移到可选清单。重跑 `verify.py --firmware --presets bench-debug` 退出 0，日志 `build/MC02-0171-ramp-bench-check.log`。该验证入口没有自瞄整车预设，所以另用 `cmake --build --preset commission-integrated-aim-rel -j4` 和 `check_firmware_profile.py` 对自瞄 ELF 单独核对，两项均退出 0，日志 `build/MC02-0171-ramp-aim-final.log`。新 ELF 的 SHA256 为 `4431526853c71dc843f445f9811a8f52fb469c1678c26f259824998586d6f6dc`；它是待现场验证的产物，不是板上现有映像。
 
 文档和检查脚本更新后重跑 `verify.py --fast`，226 项工具测试中跳过 4 项、其余通过，日志 `build/MC02-0171-ramp-fast-final.log`。最终定向三项主机回归 3/3 通过，日志 `build/MC02-0171-ramp-targeted-final.log`；随后增加停机后重新抬升的断言，单独运行 `gimbal_three_axis_test` 退出 0。新固件仍未上板。
+
+## 2026-12-06 新版烧录与只读调试
+
+用户确认现场空仓、云台活动范围无障碍、供电限流且有人可立即断电；云台、摩擦轮和拨弹接电，底盘断电，上位机关闭，遥控在线并保持双下。先用 `openocd -f tools/openocd_running_inspection.cfg` 只读连接成功，再以 100 kHz 分 16 块读取 `0x08000000` 起整片 1 MiB Flash，每块均为 65536 字节。备份在 `build/MC02-0171-ramp-flash/flash-before.bin`，SHA256 `60deac7a7cfaa6883a146f229095591b04ae7cafa4cae3b6229bfe8c55d96b31`；原片包含旧 Build ID `c372858978a3e3d2acde7d29283c841253d70c7c`。烧录前参数区 SHA256 为 `413f4da1afa9483a6bf156cb7124f05276927eb843ce5d040c85725257120de4`，与此前记录相同。所有分块与原始日志保存在 `build/MC02-0171-ramp-flash/flash-before/`。
+
+通用 `openocd_flasher.py` 首次调用因本机安装版本不识别 `--no-save-profile` 而退出 2，未烧录。随后使用已验证的 CMSIS-DAP + STM32H7 配置执行 `openocd ... -c "init; program <ELF> verify reset; shutdown"`，退出 0，日志明确记录 `Programming Finished`、`Verified OK` 和复位，见 `build/MC02-0171-ramp-flash/flash-new.log`。新 ELF SHA256 为 `4431526853c71dc843f445f9811a8f52fb469c1678c26f259824998586d6f6dc`，板上 GNU Build ID 为 `9005500644c60a7cf302847c535977f33fe203d6`。复位后重读参数区四块，与烧录前 262144 字节逐字节一致，SHA256 未变；原始文件在 `build/MC02-0171-ramp-flash/parameters-after/`。
+
+只读 DAP 的 `--init` 两次采样为 `init_stage=5`、`init_failed=0`、tick 增长；`--rc` 为在线、双下、无故障、无急停、READY。刚启动时 `gimbal_feedback_collect_diag=5`、`gimbal_feedback_pose_age_diag=UINT32_MAX`，云台反馈话题尚未发布；小 yaw 实例已登记在 CAN2，接收 ID `0x20A`，但电机反馈时间戳为 0。CAN2 的总接收帧数增长，不能据此认为该 ID 的反馈已到。现场人员核对电源、接线和 ID 6 后报告均正确；之后 DAP 观察到小 yaw 时间戳开始增长，云台话题持续发布，连续 12 次采样反馈位均为 7、最终复核位均为 7。不能确定最初缺样的具体原因，仍需在动作试验中持续观察。原始记录为 `postflash-state-*.log`、`gimbal-motors-readonly.log`、`can-readonly-*.log`、`mini-rx-*.log`、`feedback-stability-*.log`。
+
+USB 初次读到 `waiting-configuration` 且主机无 STM32 COM 口；现场重插 USB-C 数据线后，Windows 枚举 `VID_0483&PID_5740` 为 COM14。截止本节，未向新固件发送任何 SP 控制帧、未启动云台或发射机构动作。新建 `tools/integrated_aim_ramp_trial.py` 作为现场人员手动运行的限时 mode 0 入口；它先只读预检，再只发送当前 yaw、0° pitch 目标，结束时停止发送而不重复发 mode 0。离线测试 3/3 通过，现场结果仍待执行。
+
+新入口加入后运行 `python3 tools/workflow/verify.py --fast`，229 项工具测试中跳过 4 项、其余通过，原始日志 `build/MC02-0171-ramp-hil-fast.log`。本轮仅新增主机脚本和文档，已烧录 ELF 未改动。

@@ -87,3 +87,9 @@ MC02-0171 的改动让整车自瞄 mode 0 也申请云台许可，mode 1 才开�
 新版 mode 0 会使云台抬升并随后跟踪，不再是安全的“只读预检”或停机帧。因此停用旧 `integrated_aim_operator_trial.py` 入口；此前的 mode 0 串口记录只对应旧映像。下一次上板前需要重新确认现场机械空间、供电和执行器状态，先定位云台反馈许可缺失，再设计适用于新语义的人工试验。
 
 为下一轮只读排查，`robot_control_feedback_runtime.c` 另留三项 DAP 变量：`gimbal_feedback_collect_diag` 是电机与姿态汇总后的功能位，`gimbal_feedback_final_diag` 是最后复核后的功能位，`gimbal_feedback_pose_age_diag` 是本轮姿态来源年龄。它们不改变许可结果，只帮助区分反馈汇总阶段与最终复核阶段；新映像尚未上板，所以目前没有这些变量的实测值。
+
+## 上板后怎样区分接线问题与许可问题
+
+2026-12-06 将新版 ELF 烧录并复位后，DAP 先读到 `gimbal_feedback_collect_diag=5`、`gimbal_feedback_pose_age_diag=UINT32_MAX`，云台反馈话题发布数为 0。小 yaw 的电机实例和 CAN2 接收端点已登记，端点期待的反馈 ID 为 `0x20A`，但该电机的反馈时间戳仍为 0；同一时间 CAN2 总线上有其他帧。它说明缺的是小 yaw 这一路可用反馈，不能把 CAN2 总接收计数增长当成这台电机在线。现场检查电源、接线和 ID 后，小 yaw 时间戳开始增长；没有记录到具体接线改动，不能把恢复归因于某一步。随后 12 次 DAP 采样均为反馈功能位 7，云台话题序号持续增加。第一次缺样为何出现仍需观察。
+
+新版 mode 0 会运动，旧人工入口已经禁用。新增 `integrated_aim_ramp_trial.py` 供现场人员做第一段 2～4 秒抬升：先只读 READY 和下止点姿态，随后只发送 mode 0，目标 yaw 取当前值、pitch 取 0°。脚本在 READY 消失、姿态超时、yaw 偏离或 pitch 朝下止点反向移动时停止发送；关闭串口后由视觉帧超时回退到双下人工档位。离线测试只核对帧内容和停止发送条件，实际角速度与机械方向仍要靠现场观察和 DAP 数据验收。
