@@ -130,7 +130,7 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
         return 0.0f;
     if (pitch_recovering)
     {
-        const float limit=20.0f*GIMBAL_PITCH_DEG_TO_RAD; // 与位置斜坡一样，不请求超过每秒20度的速度。
+        const float limit=40.0f*GIMBAL_PITCH_DEG_TO_RAD; // 回中位时速度环目标最多每秒40度，普通跟踪不受此项限制。
         if (rate_ref>limit) rate_ref=limit;
         if (rate_ref< -limit) rate_ref= -limit;
     }

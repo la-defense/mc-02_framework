@@ -221,6 +221,17 @@ int main(void)
     now++;idle.manual.source_time_ms=now;idle.blocked_functions=0u;
     CHECK(RobotSafetyPublishControlInputs(&idle));RobotSafetyUpdate();
     CHECK(RobotSafetyGetFunctionPermitsAt(now,&ip) && ip.functions==ROBOT_CONTROL_ALL && ip.loader_test_only && ip.friction_test_only && !ip.fire_allowed);
+    now++;idle.blocked_functions=ROBOT_CONTROL_ALL; // 本拍最终复核失败时，先禁止所有功能。
+    CHECK(RobotSafetyPublishControlInputs(&idle));RobotSafetyUpdate();
+    CHECK(RobotSafetyGetFunctionPermitsAt(now,&ip) && ip.functions==0u);
+    now++;idle.blocked_functions=0u; // 解除禁止时，旧无线时间仍在禁止前。
+    CHECK(RobotSafetyPublishControlInputs(&idle));RobotSafetyUpdate();
+    CHECK(RobotSafetyGetFunctionPermitsAt(now,&ip) && ip.functions==0u);
+    now++;CHECK(RobotSafetyPublishControlInputs(&idle));RobotSafetyUpdate(); // 不再次禁止，等待真正的新无线帧。
+    CHECK(RobotSafetyGetFunctionPermitsAt(now,&ip) && ip.functions==0u);
+    now++;idle.manual.source_time_ms=now; // 只有禁止后的新来源才能恢复功能许可。
+    CHECK(RobotSafetyPublishControlInputs(&idle));RobotSafetyUpdate();
+    CHECK(RobotSafetyGetFunctionPermitsAt(now,&ip) && ip.functions==ROBOT_CONTROL_ALL);
     RobotSafetySetRcOnline(0u);RobotSafetyUpdate();CHECK(RobotSafetyGetState()==ROBOT_ESTOP);
     RobotSafetySetRcOnline(1u);CHECK(EstopClear());RobotSafetyUpdate();CHECK(RobotSafetyGetState()==ROBOT_SAFE);
     now++;idle.manual.source_time_ms=now;CHECK(RobotSafetyPublishControlInputs(&idle));RobotSafetyUpdate();

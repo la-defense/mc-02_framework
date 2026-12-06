@@ -547,6 +547,8 @@ int main(int argc, char **argv)
     CheckTracking(10.0f, -60.0f); // 首拍从当前 -28.6° 起步，不执行外部 -60°。
     TEST_CHECK(!gimbal_startup_complete_diag && fabsf(gimbal_startup_pitch_target_diag+28.6479f)<0.1f);
     float previous_startup=gimbal_startup_pitch_target_diag;
+    float previous_step=0.0f,max_step=0.0f;
+    uint8_t saw_slowdown=0u;
     for (unsigned sample=0u;sample<800u && !gimbal_startup_complete_diag;++sample)
     {
         current_time_ms+=2u;
@@ -554,10 +556,18 @@ int main(int argc, char **argv)
         yaw_source_ms=current_time_ms-4u;
         ins_snapshot.pitch_rad=gimbal_startup_pitch_target_diag*DEGREE_2_RAD; // 模拟机构跟上上一拍的斜坡目标。
         ResetActions();GimbalTask();
-        TEST_CHECK(gimbal_startup_pitch_target_diag>=previous_startup-1e-4f &&
-            gimbal_startup_pitch_target_diag-previous_startup<=0.041f); // 每2 ms最多抬升0.04°。
+        const float current_step=gimbal_startup_pitch_target_diag-previous_startup; // 两次目标相差的角度。
+        TEST_CHECK(current_step>=-1e-4f && current_step<=0.081f); // 每 2 ms 最多抬升 0.08°。
+        TEST_CHECK(current_step<=previous_step+0.00034f); // 80°/s² 时，目标每拍增量至多再增加 0.00032°。
+        if (gimbal_startup_pitch_target_diag<0.0f)
+            TEST_CHECK(current_step>=previous_step-0.00034f); // 除最后贴住 0° 的一拍，减速也不超过 80°/s²。
+        if (sample==0u) TEST_CHECK(current_step<0.001f); // 起步不再直接请求最高速度。
+        if (current_step<previous_step-0.0001f) saw_slowdown=1u; // 接近中位时目标会减速。
+        if (current_step>max_step) max_step=current_step;
+        previous_step=current_step;
         previous_startup=gimbal_startup_pitch_target_diag;
     }
+    TEST_CHECK(max_step>0.075f && saw_slowdown); // 行程足够时能接近 40°/s，也能在终点减速。
     TEST_CHECK(gimbal_startup_complete_diag && fabsf(gimbal_startup_pitch_target_diag)<0.01f);
     ins_snapshot.pitch_rad=-0.5f; // 抬升完成后恢复既有闭环方向测试的输入。
     CheckTracking(10.0f, -60.0f); // 低于下限，普通跟踪仍钳到 -25 度。

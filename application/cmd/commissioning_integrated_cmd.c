@@ -38,6 +38,9 @@ static VisionControlLimits_s vision_limits;
 static uint32_t vision_last_tx_ms;
 static uint8_t last_vision_selected;
 volatile uint8_t integrated_vision_mode_diag;
+volatile uint32_t integrated_commit_park_count_diag; // DAP 只读累计本拍撤销目标、等待新输入的次数。
+volatile uint32_t integrated_precommit_functions_diag; // 最终复核前取得的功能许可位。
+volatile uint8_t integrated_commit_last_failure_diag; // 最后一次失败发生在本拍的哪一步。
 // 上位机先等第一份姿态才发命令；首次回包不能依赖已收到视觉帧。
 static void SendVisionStatus(uint32_t now)
 {
@@ -98,6 +101,25 @@ static void DisableAll(uint8_t forget_ready)
     if (forget_ready) memset(&radio_state,0,sizeof(radio_state)); // 失联和故障后必须重新双下。
     integrated_ready_diag=integrated_motion_diag=integrated_shooter_diag=0u;integrated_functions_diag=0u;
 }
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+/* 最终复核或提交失败时先撤销全部目标，下轮重新取样；不把单次失败当作人工失能。 */
+static void ParkAfterFailedCommit(const RemoteControlSnapshot_s *remote)
+{
+    ClearMotion(); // 已发布的底盘、云台参考都不能借旧帧继续执行。
+    RobotStopCommissioningFriction(); // 本轮发射来源也随之停止。
+    const RobotSafetyControlInputs_t idle={.mode=ROBOT_CONTROL_MANUAL,
+        .manual={remote->radio_source_time_ms,REMOTE_RADIO_LEASE_MS,1u},
+        .blocked_functions=ROBOT_CONTROL_ALL}; // 保留本轮无线期限，但不允许任何执行器。
+    if (!RobotSafetyPublishControlInputs(&idle))
+    {
+        DisableAll(1u); // 连全禁止来源都不能提交时，仍走原有失能路径。
+        return;
+    }
+    integrated_functions_diag=0u;
+    integrated_shooter_diag=0u;
+    ++integrated_commit_park_count_diag; // 现场可核对是否因短暂重采样而停过一次。
+}
+#endif
 void RobotStopCommissioningIntegratedCommand(void)
 {
     const PlatformIrqState_t saved=PlatformIrqSaveAndDisable(); // 故障和来源撤销之间不接受新输入。
@@ -240,6 +262,9 @@ void CommissioningIntegratedCmdTask(void)
         !active || permits.fire_allowed)
     {RobotStopCommissioningIntegratedCommand();return;}
     integrated_functions_diag=permits.functions; // READY且此值为0表示整车准备但全部失能。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+    integrated_precommit_functions_diag=permits.functions; // 即使随后退让，也保留本拍原本得到的许可。
+#endif
     StdCmdManualIntent_t intent={0};INS_Control_Snapshot_s ins={0};
     const uint8_t needs_gimbal=(wanted&ROBOT_CONTROL_GIMBAL)!=0u;
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
@@ -269,6 +294,9 @@ void CommissioningIntegratedCmdTask(void)
     const PlatformIrqState_t saved=PlatformIrqSaveAndDisable(); // 发布运动和提交发射之间不处理新的模式切换。
     const uint32_t publish=PlatformTimeNowMs();
     uint8_t ok=RemoteControlRecoveryStillValid(&remote,publish);
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+    uint8_t failure_stage=ok ? 0u : 1u; // 1：本拍无线快照在最终提交前已变。
+#endif
     uint32_t source=0u,max_age=0u;
     if (ok && motion_valid)
     {
@@ -284,24 +312,37 @@ void CommissioningIntegratedCmdTask(void)
         if (ok && manual_gimbal) ok=MessagePublishAtBounded(gimbal_pub,&aim,source,source,publish,MESSAGE_CLOCK_LOCAL,max_age)==MESSAGE_OK;
         else if (!manual_gimbal) (void)MessagePublisherInvalidate(gimbal_pub); // 自动目标在下方按视觉自己的期限发布。
         if (ok) planner=pending; // 成对成功后才保留积分状态。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+        else if (!failure_stage) failure_stage=2u; // 2：手动运动期限、姿态或发布复核未过。
+#endif
     }
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
     if (ok && vision_selected)
     {
         Vision_Status_t current={0};VisionControlGimbalCommand_s current_aim={0};
         uint32_t aim_source=0u,aim_age=0u;
-        ok=ReadVision(publish,&current,&current_aim) && current.mode==vision_mode &&
-            current.rx_count==vision_status.rx_count && pose_ok &&
-            MessageSnapshotSourceIsCurrent(ROBOT_TOPIC_GIMBAL_FEEDBACK,pose.sequence,publish) &&
-            VisionAimLease(&remote,&current,&pose,publish,&aim_source,&aim_age) &&
-            RobotSafetyGetOutputPermitsForGeneration(publish,safety.control_generation,&permits,&active) && active &&
-            (permits.functions&ROBOT_CONTROL_GIMBAL);
+        if (!ReadVision(publish,&current,&current_aim)) {ok=0u;failure_stage=3u;} // 3：视觉帧刚过期或目标非法。
+        if (ok && (current.mode!=vision_mode || current.rx_count!=vision_status.rx_count))
+            {ok=0u;failure_stage=4u;} // 4：任务执行期间收到另一份视觉帧或 mode 改变。
+        if (ok && !pose_ok) {ok=0u;failure_stage=5u;} // 5：本拍未读到姿态话题。
+        if (ok && !MessageSnapshotSourceIsCurrent(ROBOT_TOPIC_GIMBAL_FEEDBACK,pose.sequence,publish))
+            {ok=0u;failure_stage=6u;} // 6：姿态话题在提交前更新。
+        if (ok && !VisionAimLease(&remote,&current,&pose,publish,&aim_source,&aim_age))
+            {ok=0u;failure_stage=7u;} // 7：无线、视觉或姿态的使用期限已尽。
+        if (ok && !RobotSafetyGetOutputPermitsForGeneration(publish,safety.control_generation,&permits,&active))
+            {ok=0u;failure_stage=8u;} // 8：安全许可代次未通过。
+        if (ok && (!active || !(permits.functions&ROBOT_CONTROL_GIMBAL)))
+            {ok=0u;failure_stage=9u;} // 9：本拍云台功能未获许可。
         const Gimbal_Ctrl_Cmd_s aim={.yaw=current_aim.yaw,.yaw_vel=current_aim.yaw_vel,
             .yaw_acc=current_aim.yaw_acc,.pitch=current_aim.pitch,.pitch_vel=current_aim.pitch_vel,
             .pitch_acc=current_aim.pitch_acc,.gimbal_mode=GIMBAL_GYRO_MODE,
             .safety_generation=safety.control_generation}; // 协议角度和前馈在此统一从rad换为deg。
-        if (ok) ok=MessagePublishAtBounded(gimbal_pub,&aim,aim_source,aim_source,publish,
-            MESSAGE_CLOCK_LOCAL,aim_age)==MESSAGE_OK;
+        if (ok)
+        {
+            ok=MessagePublishAtBounded(gimbal_pub,&aim,aim_source,aim_source,publish,
+                MESSAGE_CLOCK_LOCAL,aim_age)==MESSAGE_OK;
+            if (!ok) failure_stage=10u; // 10：云台话题发布失败。
+        }
     }
     else if (vision_selected || !manual_gimbal) (void)MessagePublisherInvalidate(gimbal_pub); // 无可用视觉目标或无云台档位卸力。
 #endif
@@ -317,7 +358,21 @@ void CommissioningIntegratedCmdTask(void)
     }
     else if (ok && (wanted&ROBOT_CONTROL_SHOOTER)) CommissioningFrictionExternalSuspend(); // 切档接管等待不误报长调用间隔。
     else if (!(wanted&ROBOT_CONTROL_SHOOTER)) RobotStopCommissioningFriction(); // 不给任何未选中的发射驱动。
-    if (!ok) DisableAll(1u); // 来源或任一提交失败同时撤销整车旧目标。
+    if (!ok)
+    {
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+        integrated_commit_last_failure_diag=failure_stage ? failure_stage : 11u; // 11：发射提交等其他末段失败。
+        if (failure_stage==9u && !(integrated_precommit_functions_diag&ROBOT_CONTROL_GIMBAL))
+        {
+            ClearMotion(); // 云台本已无许可，清掉全部运动目标，不再刷新局部禁止的恢复起点。
+            RobotStopCommissioningFriction(); // 发射目标同样不能留在软件队列。
+            integrated_functions_diag=integrated_shooter_diag=0u;
+        }
+        else ParkAfterFailedCommit(&remote); // 其他失败全功能禁止，等待下一份新的有效来源。
+#else
+        DisableAll(1u); // 原人工整车继续要求重新取得 READY。
+#endif
+    }
     PlatformIrqRestore(saved);
     if (!ok) RobotSafetyUpdate();
 }

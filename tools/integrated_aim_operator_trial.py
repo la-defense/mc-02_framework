@@ -31,7 +31,8 @@ def status_frame(frame: bytes) -> dict:
     fields = struct.unpack("<2sB9fHH", frame)
     if not all(math.isfinite(value) for value in fields[2:11]):
         raise ValueError("上行姿态含非有限数值")
-    return {"mode": fields[1], "yaw": fields[6], "pitch": fields[8], "bullet_count": fields[11]}
+    return {"mode": fields[1], "yaw": fields[6], "pitch": fields[8],
+            "pitch_vel": fields[9], "bullet_count": fields[11]}
 
 
 class StatusReader:

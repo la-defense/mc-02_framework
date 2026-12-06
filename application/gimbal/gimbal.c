@@ -24,7 +24,8 @@
 
 #define GIMBAL_INS_MAX_AGE_MS 5u // 云台外环和应用反馈共用现有 IMU 期限，单位 ms。
 #define GIMBAL_PITCH_LIMIT_DEG 90.0f // pitch 限位只能落在该行程内，单位度。
-#define GIMBAL_STARTUP_PITCH_SPEED_DPS 20.0f // 使能后先以最高每秒20度向物理水平位抬升。
+#define GIMBAL_STARTUP_PITCH_SPEED_DPS 40.0f // 回中位目标的最高速度，单位度/秒。
+#define GIMBAL_STARTUP_PITCH_ACCEL_DPS2 80.0f // 起步和接近中位时逐步改变目标速度，单位度/秒²。
 #define GIMBAL_STARTUP_CENTER_TOLERANCE_DEG 1.0f // 实际角度进入此范围后才响应控制目标。
 static DJIMotorInstance *yaw_motor, *mini_yaw_motor;
 static DJIMotorInstance *pitch_motor; // 两轴构型沿用 DJI 角度环。
@@ -113,6 +114,7 @@ static Gimbal_Ctrl_Cmd_s gimbal_cmd_recv;         // 来自cmd的控制信息
 static uint8_t gimbal_rollback_failed; // 记录启动资源无法撤销的故障。
 static uint8_t startup_started,startup_complete;
 static float startup_pitch_deg;
+static float startup_speed_dps;
 static uint32_t startup_last_ms;
 volatile float gimbal_startup_pitch_target_diag; // DAP 可只读核对斜坡目标，单位物理度。
 volatile uint8_t gimbal_startup_complete_diag;
@@ -186,6 +188,7 @@ static void StopAllAxes(void)
     big_yaw_target_valid = 0u;
     big_yaw_last_ms = 0u;
     startup_started=startup_complete=0u; // 任一失能边沿后，下一次必须重新抬升。
+    startup_speed_dps=0.0f;
     startup_last_ms=0u;
     gimbal_startup_complete_diag=0u;
 }
@@ -324,7 +327,7 @@ static void DrivePitch(uint32_t now_ms)
     (void)DMMotorSetRef(dm_pitch_motor, torque); // 手推实测 DM 正位置对应抬头；物理力矩同向，不再随 IMU 反转。
 }
 
-/* 首次使能从当前物理角开始，每拍最多走 20°/s；实际到中位前锁住 yaw 和外部目标。 */
+/* 首次使能从当前物理角起步，按加减速目标回中位；实际到中位前锁住 yaw 和外部目标。 */
 static uint8_t PrepareStartupAim(uint32_t now_ms)
 {
     if (!GimbalHasThreeAxes() || startup_complete) return 1u;
@@ -339,15 +342,24 @@ static uint8_t PrepareStartupAim(uint32_t now_ms)
     if (!startup_started)
     {
         startup_pitch_deg=measured; // 首帧从现位起步，不把 0° 一步交给 PID。
+        startup_speed_dps=0.0f; // 每次使能都从零目标速度起步，不沿用上一次的运动速度。
         startup_last_ms=now_ms;
         startup_started=1u;
     }
     const uint32_t elapsed=now_ms-startup_last_ms;
     if (elapsed>20u) return 0u; // 调度中断过久时重新等待使能，不能补走大步。
     startup_last_ms=now_ms;
-    const float step=GIMBAL_STARTUP_PITCH_SPEED_DPS*(float)elapsed*0.001f;
-    if (startup_pitch_deg<0.0f) startup_pitch_deg=fminf(0.0f,startup_pitch_deg+step);
-    else startup_pitch_deg=fmaxf(0.0f,startup_pitch_deg-step);
+    const float dt_s=(float)elapsed*0.001f; // MCU 毫秒间隔换成秒，供速度和距离计算。
+    const float remaining=fabsf(startup_pitch_deg); // 距离中位还有多少物理角度。
+    const float brake_speed=fminf(GIMBAL_STARTUP_PITCH_SPEED_DPS,
+        sqrtf(2.0f*GIMBAL_STARTUP_PITCH_ACCEL_DPS2*remaining)); // 剩余角度决定从现在开始制动的目标速度。
+    const float speed_change=GIMBAL_STARTUP_PITCH_ACCEL_DPS2*dt_s; // 本拍目标速度最多改变多少。
+    const float next_speed=startup_speed_dps<brake_speed ?
+        fminf(brake_speed,startup_speed_dps+speed_change) :
+        fmaxf(brake_speed,startup_speed_dps-speed_change); // 加速与减速都逐拍进行，不瞬间跳到制动速度。
+    const float step=fminf(remaining,0.5f*(startup_speed_dps+next_speed)*dt_s); // 用前后速度的均值减少单拍跳变。
+    startup_pitch_deg+=copysignf(step,-startup_pitch_deg); // 朝 0° 走，最后一拍不越过中位。
+    startup_speed_dps=remaining<=step ? 0.0f : next_speed; // 到达 0° 后清掉速度，供下次使能重新起步。
     gimbal_startup_pitch_target_diag=startup_pitch_deg;
     if (fabsf(startup_pitch_deg)<=0.001f && fabsf(measured)<=GIMBAL_STARTUP_CENTER_TOLERANCE_DEG)
     {

@@ -149,6 +149,23 @@ int main(void)
  wire.mode=2u;Cycle(tick+10u,tick+10u);REQUIRE(queued[1] && shooter_on && auto_feed && integrated_vision_mode_diag==3u);
  wire.mode=1u;Cycle(tick+10u,tick+10u);REQUIRE(shooter_on && !auto_feed); // 2→1立即停止拨弹。
  wire.mode=0u;Cycle(tick+10u,tick+10u);REQUIRE(queued[1] && !shooter_on && requested_enable && (selected_functions&ROBOT_CONTROL_GIMBAL)); // mode0保持跟踪，只关闭发射。
+ final_remote=0u;Cycle(tick+10u,tick+10u);
+ REQUIRE(requested_enable && integrated_ready_diag && !queued[0] && !queued[1] && !shooter_on &&
+   selected_functions==0u && integrated_commit_park_count_diag==1u &&
+   integrated_commit_last_failure_diag==1u); // 最终无线复核失败时撤销全部电机目标，但不丢 READY 资格。
+ final_remote=1u;Cycle(tick+10u,tick+10u);
+ REQUIRE(queued[1] && requested_enable && integrated_ready_diag && (selected_functions&ROBOT_CONTROL_GIMBAL)); // 新帧可恢复 mode0 云台许可。
+ permitted=0u;Cycle(tick+10u,tick+10u);
+ REQUIRE(!queued[1] && integrated_precommit_functions_diag==0u &&
+   integrated_commit_last_failure_diag==9u && integrated_commit_park_count_diag==1u &&
+   (selected_functions&ROBOT_CONTROL_GIMBAL)); // 已无许可时只撤目标，不重复提交全禁止来延后恢复起点。
+ permitted=ROBOT_CONTROL_ALL;Cycle(tick+10u,tick+10u);
+ REQUIRE(queued[1] && requested_enable && integrated_ready_diag); // 许可恢复后继续接收 mode0。
+ wire.mode=1u;permitted=ROBOT_CONTROL_SHOOTER;Cycle(tick+10u,tick+10u);
+ REQUIRE(!queued[1] && !shooter_on && integrated_precommit_functions_diag==ROBOT_CONTROL_SHOOTER &&
+   integrated_commit_last_failure_diag==9u && integrated_commit_park_count_diag==1u); // mode1仅发射许可时也不持续刷新云台恢复起点。
+ wire.mode=0u;permitted=ROBOT_CONTROL_ALL;Cycle(tick+10u,tick+10u);
+ REQUIRE(queued[1] && !shooter_on); // 新云台许可恢复后 mode0 仍只跟踪。
  wire.pitch=38.0f/57.2957795f;Cycle(tick+10u,tick+10u);
  REQUIRE(queued[1] && !shooter_on && integrated_vision_mode_diag==1u); // 下止点附近的姿态不能阻止抬升接管。
  wire.mode=1u;wire.pitch=1.0f;Cycle(tick+10u,tick+10u);

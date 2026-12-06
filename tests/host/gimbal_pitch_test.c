@@ -141,7 +141,7 @@ int main(void)
     CHECK(GimbalPitchUpdate(FLT_MAX, 0.0f, 7104u, 7104u) == 0.0f);
     CHECK(GimbalPitchUpdate(0.0f, 0.0f, 7104u, 7104u) == 0.0f); // 数值失败后同毫秒重入仍为零。
 
-    /* 从 -38° 下止点抬升时允许低于普通 -35° 的起点，但速度目标最多 20°/s。 */
+    /* 从 -38° 下止点抬升时允许低于普通 -35° 的起点，但速度环目标最多 40°/s。 */
     config.gravity_offset=0.0f;
     config.speed_pid=PidConfig(3.0f,3.6f);
     CHECK(GimbalPitchInit(&config)==1u);
@@ -153,7 +153,7 @@ int main(void)
     CHECK(GimbalPitchUpdate(low,0.0f,7202u,7202u)>0.0f);
     CHECK(GimbalPitchSetRecoveryTargetDeg(0.0f));
     const float limited=GimbalPitchUpdate(low,0.0f,7204u,7204u);
-    CHECK(limited>0.0f && limited<=1.05f); // 3×20°/s 约为 1.047 协议力矩。
+    CHECK(limited>1.9f && limited<=2.1f); // 3×40°/s 约为 2.094 协议力矩。
     GimbalPitchSetTargetDeg(0.0f);
     CHECK(GimbalPitchUpdate(low,0.0f,7206u,7206u)>limited); // 普通控制恢复既有 PID 上限。
 

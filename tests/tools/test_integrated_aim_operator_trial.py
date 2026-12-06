@@ -41,6 +41,7 @@ class TrialProtocolTest(unittest.TestCase):
         self.assertEqual(result["mode"], 1)
         self.assertAlmostEqual(result["yaw"], 0.4)
         self.assertAlmostEqual(result["pitch"], -0.2)
+        self.assertAlmostEqual(result["pitch_vel"], 0.0)
         self.assertEqual(result["bullet_count"], 7)
         bad = bytearray(sample_status())
         bad[10] ^= 1

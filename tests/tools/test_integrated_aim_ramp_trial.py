@@ -4,6 +4,7 @@ from pathlib import Path
 import math
 import struct
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
@@ -60,12 +61,28 @@ class RampTrialTest(unittest.TestCase):
 
     def test_bounded_run_sends_only_mode_zero_then_stops(self):
         link = FakeLink()
-        result = trial.run(link, 2.0, clock=FakeClock(), sleep=lambda _: None)
+        trace = []
+        result = trial.run(link, 2.0, clock=FakeClock(), sleep=lambda _: None, trace=trace)
         self.assertGreater(result["sent_frames"], 0)
         self.assertEqual(result["sent_frames"], len(link.writes))
         self.assertGreater(result["pitch_change_deg"], 0.0)
+        self.assertEqual(result["observed_pitch_samples"], len(trace))
+        self.assertGreater(result["measured_peak_dps"], 0.0)
         self.assertTrue(all(frame[2] == 0 for frame in link.writes))
         self.assertTrue(all(struct.unpack_from("<f", frame, 15)[0] == 0.0 for frame in link.writes))
+
+    def test_rate_uses_angle_difference_and_trace_creates_parent(self):
+        samples = [(index * 0.02, 0.15 - math.radians(30.0) * index * 0.02, 0.0)
+                   for index in range(21)]
+        summary = trial.measured_rate_summary(samples)
+        self.assertAlmostEqual(summary["measured_peak_dps"], 30.0, places=2)
+        self.assertAlmostEqual(summary["measured_p90_dps"], 30.0, places=2)
+        self.assertIsNotNone(summary["time_to_5deg_s"])
+        self.assertIsNotNone(summary["time_to_1deg_s"])
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "nested" / "rate.csv"
+            trial.save_trace(path, samples)
+            self.assertEqual(len(path.read_text(encoding="utf-8").splitlines()), 22)
 
 
 if __name__ == "__main__":
