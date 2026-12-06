@@ -180,3 +180,15 @@ mode 1 现场留下三份 CSV：`mode1-20261206-183311.csv` 只到回中位阶�
 文档改动后的 `verify.py --fast` 首次因独立 `referee_sim_app` 未在本工作树导入而失败，241 项中 1 项导入错误、4 项跳过；未影响板上状态。随后在 WSL 以 `PYTHONPATH=/mnt/d/RoboMasterRelated/OpenSourseProject/developing/tools/referee_sim` 指向已有独立仓库重跑，241 项中 4 项跳过、其余通过，TODO 和文档链接检查也通过。两次原始记录为 `verify-fast-postflash.log` 和 `verify-fast-postflash-retry.log`。
 
 恢复旧版时，可在再次确认执行器断电、备份当时参数区后，使用同一 DAP 配置对 `flash-before-gap-hold.bin` 执行 `program <备份绝对路径> 0x08000000 verify reset`。这条恢复命令尚未在额外副本上实测；完整备份含当时参数，直接恢复会覆盖之后的参数变化。
+
+## 2026-12-06 相机复测与空目标转向
+
+用户要求直接用真实相机复测，并确认仅云台接电，摩擦轮、拨弹和底盘物理断电；空仓、云台无障碍、供电限流、遥控在线双下且现场有人可立即断电。沿用未修改的 ROI `standard_mpc` 二进制和 `standard4-tracking-only.yaml`，后者 SHA256 `3fab79eb10285e11cd0b640450eda8685c939775f77c67526149794fe67fd387`、`fire_thresh: 0`。第一次 8 秒启动时 WSL 已自动退出，USB/IP 附加随之消失，程序报 `Failed to open serial: ... No such file or directory` 并退出 1；DAP 49 组读数中视觉接收与功能请求均为 0，未进入动作试验。原始记录为 `camera-retest-run.log`。
+
+随后保持 WSL 实例运行，`usbipd attach --wsl --busid 2-13` 和 `--busid 4-4` 均退出 0，Linux 重新列出相机和 `/dev/ttyACM0`。通过 `build/MC02-0171-joint/camera_retest_bounded.py` 运行同一配置，命令中的 `timeout --signal=INT --kill-after=2s 8s` 到时退出 124；日志记录串口 921600 打开、收到首个姿态、进入 `AUTO_AIM`、相机采集启动并结束，未见串口或相机错误。监测脚本在 1.5 秒内云台许可切换三次时会提前请求退出，这次未触发。原始上位机日志 `camera-retest-upper.log` SHA256 `422b85f9b6fbaa14db82c7c2f29676578f84c85899058428f321cdc4b797c370`。
+
+DAP 只读轨迹 `camera-retest-live.jsonl` SHA256 `9cf025dee83aa819c78ed99fa701b46070d7d4c26e418c78e10cf89c3e96361b`，105 组覆盖 8.219 秒；首次视觉接收在约 1.266 秒，活动段 6.953 秒内接收计数增至 107，按此窗口约 15.39 帧／秒。云台功能许可只从 0 变成 2 一次，89 个活动样本均为 2；其中 43 个样本处于短间隙保持，回中完成位在约 2.836 秒变为 1。所有样本 READY 为 1、反馈最终位为 7，两只摩擦轮及拨弹参考均为 0，采样未见 mode 1/2。采样间隔不能提供每份 SP 帧的真实间距，也不能排除样本间短暂事件。程序结束后 `camera-retest-poststop.log` 两次读取均见功能许可 0、三路发射参考 0；上位机进程与 OpenOCD 均已退出。
+
+现场人员确认相机前没有装甲板；云台确实抬升，但 yaw 随后约转了半圈，无碰限位、异响或线缆拉扯，之后已切断云台执行器电源。因此前一项许可反复撤销在本次采样中未重现，但无目标 yaw 运动不正确，不能将联调验收为通过。源码显示 ROI `Planner::plan(std::nullopt)` 返回 `control=false`，`io::Gimbal::send()` 将它编码为 mode 0、六个 float 为 0；MCU 旧逻辑却照常把 yaw=0 当作绝对目标。这里的负载内容来自源码和无目标条件推断，本轮 DAP 没有逐字节抓取下行负载。
+
+用户确认全零 mode 0 只表示合法通信及无目标：云台保持使能，pitch 仍按既定斜坡回到 0°，yaw 固定接管时的实际方向；非全零 mode 0 继续跟踪。先在原 `commissioning_integrated_aim_test` 注入约 172° 的 IMU yaw 与全零 mode 0，测试于第 154 行失败、退出 8，直接重现发布绝对 yaw=0°。MCU 修正后，单项测试覆盖连续全零帧、60 ms 间隙、非全零 mode 0、mode 1 全零仍按目标档处理，以及目标消失后重新锁 yaw，1/1 通过；`verify.py --host` Debug 和 Release 各 942/942 通过。新 ARM ELF 链接及固件画像检查退出 0，原人工整车预设也重新链接并通过画像检查；`verify.py --fast` 的 241 项工具测试跳过 4 项、其余通过，TODO 与文档链接检查通过。候选 `build/MC02-0171-joint/firmware-idle-zero-candidate.elf` SHA256 `1465bd55d378cff908720fee7d5cd87e3bd6c770856bbc1897306d309e85edf6`、Build ID `55cfd4a34401ff05038e62a2ca5b050736e89f0e`；原始测试与构建输出在 `idle-zero-red.log`、`idle-zero-green*.log`、`idle-zero-mode1-regression.log`、`verify-host-idle-zero.log`、`verify-fast-idle-zero.log`、`firmware-idle-zero-*.log` 和 `manual-idle-zero-build-profile.log`。此候选尚未烧录，也未做手持装甲板的带电跟踪复测。下一次烧录与动作需重新确认现场条件；摩擦轮、拨弹和底盘仍应断电。

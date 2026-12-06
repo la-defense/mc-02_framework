@@ -41,6 +41,8 @@ static uint8_t last_vision_selected;
 static uint8_t vision_hold_started;
 static uint8_t vision_hold_blocked; // 间隙保持提交失败后，必须等新合法帧才可再接管。
 static float vision_hold_yaw_deg,vision_hold_pitch_deg; // 第一拍的真实姿态，后续不随重力下落改写目标。
+static uint8_t vision_idle_yaw_started; // 上位机无目标的全零 mode0，yaw 只在首次接管时取一次。
+static float vision_idle_yaw_deg;
 volatile uint8_t integrated_vision_mode_diag;
 volatile uint8_t integrated_vision_gap_hold_diag; // 1 表示只保持当前姿态，视觉目标已过 50 ms。
 volatile uint32_t integrated_commit_park_count_diag; // DAP 只读累计本拍撤销目标、等待新输入的次数。
@@ -55,10 +57,19 @@ static void SendVisionStatus(uint32_t now)
         VisionSend();
     }
 }
-// 三种 mode 都跟踪云台；mode 0 只禁止发射，不跳过目标和机械范围检查。
-static uint8_t ReadVision(uint32_t now,Vision_Status_t *status,VisionControlGimbalCommand_s *aim)
+// 原版 standard_mpc 没有目标时发送全零 mode0；与非零 mode0 目标分开处理。
+static uint8_t VisionFrameIsEmptyTarget(const Vision_Recv_s *frame)
+{
+    return (uint8_t)(frame->mode==0u && frame->yaw==0.0f && frame->yaw_vel==0.0f &&
+        frame->yaw_acc==0.0f && frame->pitch==0.0f && frame->pitch_vel==0.0f &&
+        frame->pitch_acc==0.0f);
+}
+// 三种 mode 都允许云台；全零 mode0 仍检查帧与机械范围，随后固定当前 yaw。
+static uint8_t ReadVision(uint32_t now,Vision_Status_t *status,VisionControlGimbalCommand_s *aim,
+    uint8_t *empty_target)
 {
     Vision_Recv_s frame={0};
+    *empty_target=0u;
     VisionGetSnapshot(&frame,status);
     if (!status->online || !status->has_valid_frame || now-status->last_rx_ms>VISION_CONTROL_MAX_AGE_MS)
         return 0u;
@@ -67,7 +78,9 @@ static uint8_t ReadVision(uint32_t now,Vision_Status_t *status,VisionControlGimb
         .now_ms=now,.max_age_ms=VISION_CONTROL_MAX_AGE_MS,.limits=&vision_limits,
         .yaw=frame.yaw,.yaw_vel=frame.yaw_vel,.yaw_acc=frame.yaw_acc,
         .pitch=frame.pitch,.pitch_vel=frame.pitch_vel,.pitch_acc=frame.pitch_acc};
-    return VisionControlBuildGimbalCommand(&input,aim);
+    if (!VisionControlBuildGimbalCommand(&input,aim)) return 0u;
+    *empty_target=VisionFrameIsEmptyTarget(&frame);
+    return 1u;
 }
 // 三项来源都有效才给视觉目标；发布时保留最早到期点。
 static uint8_t VisionAimLease(const RemoteControlSnapshot_s *remote,const Vision_Status_t *vision,
@@ -106,6 +119,7 @@ static void DisableAll(uint8_t forget_ready)
     if (forget_ready) memset(&radio_state,0,sizeof(radio_state)); // 失联和故障后必须重新双下。
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
     vision_hold_started=0u; // 再次接管要从新姿态建立短间隙保持目标。
+    vision_idle_yaw_started=0u; // 失能后不能沿用旧的空目标 yaw。
 #endif
     integrated_ready_diag=integrated_motion_diag=integrated_shooter_diag=0u;integrated_functions_diag=0u;
 }
@@ -203,7 +217,8 @@ void CommissioningIntegratedCmdTask(void)
     SendVisionStatus(now); // 即使还没有下行帧，也让原样standard_mpc取得第一份姿态。
     Vision_Status_t vision_status={0};
     VisionControlGimbalCommand_s vision_aim={0};
-    const uint8_t vision_selected=ReadVision(now,&vision_status,&vision_aim);
+    uint8_t vision_idle=0u;
+    const uint8_t vision_selected=ReadVision(now,&vision_status,&vision_aim,&vision_idle);
     const uint8_t vision_mode=vision_selected ? vision_status.mode : 0u;
     if (vision_selected) vision_hold_blocked=0u; // 新鲜合法帧才清除上次保持失败的禁止。
     const uint8_t vision_gap_hold=(uint8_t)(!vision_selected && !vision_status.has_valid_frame &&
@@ -212,6 +227,8 @@ void CommissioningIntegratedCmdTask(void)
         remote.input.rc.switch_left==2u && remote.input.rc.switch_right==2u); // 其他遥控档位立即回人工选择。
     const uint8_t vision_context=(uint8_t)(vision_selected || vision_gap_hold); // 间隙里不反复切换来源和回中起点。
     if (!vision_gap_hold) vision_hold_started=0u; // 新帧或人工档位结束上一段保持。
+    if (!vision_context || (vision_selected && !vision_idle))
+        vision_idle_yaw_started=0u; // 新目标或人工接管后，下次空目标要从新位置锁 yaw。
     integrated_vision_gap_hold_diag=vision_gap_hold;
     integrated_vision_mode_diag=vision_selected ? (uint8_t)(vision_mode+1u) : 0u; // 1表示mode0，2/3表示跟踪/供弹。
 #endif
@@ -345,9 +362,11 @@ void CommissioningIntegratedCmdTask(void)
     if (ok && vision_selected)
     {
         Vision_Status_t current={0};VisionControlGimbalCommand_s current_aim={0};
+        uint8_t current_idle=0u;
         uint32_t aim_source=0u,aim_age=0u;
-        if (!ReadVision(publish,&current,&current_aim)) {ok=0u;failure_stage=3u;} // 3：视觉帧刚过期或目标非法。
-        if (ok && (current.mode!=vision_mode || current.rx_count!=vision_status.rx_count))
+        if (!ReadVision(publish,&current,&current_aim,&current_idle)) {ok=0u;failure_stage=3u;} // 3：视觉帧刚过期或目标非法。
+        if (ok && (current.mode!=vision_mode || current.rx_count!=vision_status.rx_count ||
+            current_idle!=vision_idle))
             {ok=0u;failure_stage=4u;} // 4：任务执行期间收到另一份视觉帧或 mode 改变。
         if (ok && !pose_ok) {ok=0u;failure_stage=5u;} // 5：本拍未读到姿态话题。
         if (ok && !MessageSnapshotSourceIsCurrent(ROBOT_TOPIC_GIMBAL_FEEDBACK,pose.sequence,publish))
@@ -358,7 +377,20 @@ void CommissioningIntegratedCmdTask(void)
             {ok=0u;failure_stage=8u;} // 8：安全许可代次未通过。
         if (ok && (!active || !(permits.functions&ROBOT_CONTROL_GIMBAL)))
             {ok=0u;failure_stage=9u;} // 9：本拍云台功能未获许可。
-        const Gimbal_Ctrl_Cmd_s aim={.yaw=current_aim.yaw,.yaw_vel=current_aim.yaw_vel,
+        if (ok && vision_idle && !vision_idle_yaw_started)
+        {
+            INS_Control_Snapshot_s idle_ins={0};
+            if (!INSGetControlSnapshot(&idle_ins) || !idle_ins.valid || idle_ins.sequence==0u ||
+                publish-idle_ins.timestamp_ms>pose_max_age || !isfinite(idle_ins.yaw_total_rad))
+                {ok=0u;failure_stage=5u;} // 不能取得新鲜实际 yaw 时，不把全零帧送成回绝对零位。
+            else
+            {
+                vision_idle_yaw_deg=gimbal->yaw_sign*idle_ins.yaw_total_rad*RAD_TO_DEG;
+                vision_idle_yaw_started=1u; // 后续全零帧及短间隙都保持同一 yaw 目标。
+            }
+        }
+        const Gimbal_Ctrl_Cmd_s aim={.yaw=vision_idle ? vision_idle_yaw_deg : current_aim.yaw,
+            .yaw_vel=current_aim.yaw_vel,
             .yaw_acc=current_aim.yaw_acc,.pitch=current_aim.pitch,.pitch_vel=current_aim.pitch_vel,
             .pitch_acc=current_aim.pitch_acc,.gimbal_mode=GIMBAL_GYRO_MODE,
             .safety_generation=safety.control_generation}; // 协议角度和前馈在此统一从rad换为deg。
@@ -391,8 +423,9 @@ void CommissioningIntegratedCmdTask(void)
             {ok=0u;failure_stage=9u;} // 云台功能被撤销就不再给保持参考。
         if (ok && !vision_hold_started)
         {
-            vision_hold_yaw_deg=gimbal->yaw_sign*hold_ins.yaw_total_rad*RAD_TO_DEG;
-            vision_hold_pitch_deg=hold_ins.pitch_rad*RAD_TO_DEG;
+            vision_hold_yaw_deg=vision_idle_yaw_started ? vision_idle_yaw_deg :
+                gimbal->yaw_sign*hold_ins.yaw_total_rad*RAD_TO_DEG;
+            vision_hold_pitch_deg=vision_idle_yaw_started ? 0.0f : hold_ins.pitch_rad*RAD_TO_DEG;
             vision_hold_started=1u; // 只在进入间隙时取一次，阻止目标跟着掉落的轴移动。
         }
         const Gimbal_Ctrl_Cmd_s hold={.yaw=vision_hold_yaw_deg,

@@ -148,7 +148,30 @@ int main(void)
  gimbal.pitch_sign=-1;gimbal.yaw_sign=1;gimbal.big_yaw_sign=1;gimbal.directions_confirmed=1u;
  radio.remote_online=1u;ins.valid=1u;ins.sequence=1u;REQUIRE(CommissioningIntegratedCmdInit(&manual));
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
- Switch(2u,2u);wire=(Vision_Recv_s){.mode=1u,.yaw=0.25f,.pitch=-0.1f,.yaw_vel=0.2f};vision_live=1u;
+ // ROI 无装甲板时发送全零 mode0；不能把它误当成绝对 yaw=0 的目标。
+ Switch(2u,2u);wire=(Vision_Recv_s){.mode=0u};vision_live=1u;ins.yaw_total_rad=3.0f;
+ Cycle(tick+10u,tick+10u);
+ REQUIRE(queued[1] && !shooter_on && integrated_vision_mode_diag==1u &&
+   fabsf(last_aim.yaw-3.0f*57.2957795f)<0.01f && fabsf(last_aim.pitch)<0.01f);
+ const float idle_yaw=last_aim.yaw;
+ ins.yaw_total_rad=3.1f;Cycle(tick+10u,tick+10u);
+ REQUIRE(queued[1] && fabsf(last_aim.yaw-idle_yaw)<0.01f); // 无目标持续发送时，yaw 目标不跟着实际角漂移。
+ vision_live=0u;Cycle(tick+60u,tick+60u);
+ REQUIRE(queued[1] && integrated_vision_gap_hold_diag && !shooter_on &&
+   fabsf(last_aim.yaw-idle_yaw)<0.01f && fabsf(last_aim.pitch)<0.01f); // 短暂断帧也不重新取 yaw。
+ vision_live=1u;Cycle(tick+10u,tick+10u);
+ REQUIRE(queued[1] && fabsf(last_aim.yaw-idle_yaw)<0.01f); // 新的全零帧接续原空目标。
+ wire.mode=0u;wire.yaw=0.25f;Cycle(tick+10u,tick+10u);
+ REQUIRE(queued[1] && fabsf(last_aim.yaw-0.25f*57.2957795f)<0.01f); // 非全零 mode0 仍跟踪目标。
+ wire=(Vision_Recv_s){.mode=0u,.yaw_vel=0.01f};Cycle(tick+10u,tick+10u);
+ REQUIRE(queued[1] && fabsf(last_aim.yaw)<0.01f &&
+   fabsf(last_aim.yaw_vel-0.01f*57.2957795f)<0.01f); // 任一非零字段都不当作空目标。
+ wire=(Vision_Recv_s){.mode=0u};Cycle(tick+10u,tick+10u);
+ REQUIRE(queued[1] && fabsf(last_aim.yaw-3.1f*57.2957795f)<0.01f); // 目标消失后从当时姿态重新锁定。
+ wire=(Vision_Recv_s){.mode=1u};Cycle(tick+10u,tick+10u);
+ REQUIRE(queued[1] && shooter_on && fabsf(last_aim.yaw)<0.01f); // mode1 即使六字段全零也是真实目标档。
+ ins.yaw_total_rad=0.0f;
+ wire=(Vision_Recv_s){.mode=1u,.yaw=0.25f,.pitch=-0.1f,.yaw_vel=0.2f};
  Cycle(tick+10u,tick+10u);REQUIRE(requested_enable && queued[1] && !queued[0] &&
    shooter_on && !auto_feed && integrated_vision_mode_diag==2u && vision_sends>0u);
  REQUIRE(fabsf(last_aim.yaw-0.25f*57.2957795f)<0.01f &&
