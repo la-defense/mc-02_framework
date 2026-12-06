@@ -226,7 +226,8 @@ int main(void)
     CHECK(RobotSafetyGetFunctionPermitsAt(now,&ip) && ip.functions==0u);
     now++;idle.blocked_functions=0u; // 解除禁止时，旧无线时间仍在禁止前。
     CHECK(RobotSafetyPublishControlInputs(&idle));RobotSafetyUpdate();
-    CHECK(RobotSafetyGetFunctionPermitsAt(now,&ip) && ip.functions==0u);
+    CHECK(RobotSafetyGetFunctionPermitsAt(now,&ip) && ip.functions==0u && !ip.fire_allowed);
+    CHECK(RobotSafetyGetState()==ROBOT_READY); // 核心与原始反馈正常，等待新无线帧期间上位机仍可继续发送。
     now++;CHECK(RobotSafetyPublishControlInputs(&idle));RobotSafetyUpdate(); // 不再次禁止，等待真正的新无线帧。
     CHECK(RobotSafetyGetFunctionPermitsAt(now,&ip) && ip.functions==0u);
     now++;idle.manual.source_time_ms=now; // 只有禁止后的新来源才能恢复功能许可。

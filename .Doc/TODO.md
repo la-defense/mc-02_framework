@@ -16,7 +16,7 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 ## 哨兵近期软件交付
 
-- [ ] **MC02-0171** [enhancement] [ready-for-human] 接入 ROI standard_mpc 的 USB 串口自瞄控制。验收：遥控在线时合法 mode 0 使能云台，以最高 40°/s、目标加减速 80°/s² 从机械下止点回到物理 0° 后跟踪；mode 1 再使能 6000 rpm 摩擦轮，mode 2 再正向送料 6 rad/s；遥控手动云台也先回中位；视觉过期退回遥控、遥控掉线急停，主机与 ARM 验证通过，现场确认实际动作。恢复起点修正版已备份烧录、参数不变，现场 mode 0 抬升约 38.38°，但响应仍偏慢，DAP 约 0.1 秒采样的中段实际速度为 29～33°/s、目标最多领先约 8.42°；高频上行速率工具已完成离线测试，待现场复测，mode 1/2 未验收。见[规格](../docs/workflow/specs/restar-roi-autoaim-mcu.md)和[证据](../docs/workflow/tickets/MC02-0171-evidence/README.md)。
+- [ ] **MC02-0171** [enhancement] [ready-for-human] 接入 ROI standard_mpc 的 USB 串口自瞄控制。验收：遥控在线时合法 mode 0 使能云台，以最高 40°/s、目标加减速 80°/s² 从机械下止点回到物理 0° 后跟踪；mode 1 再使能 6000 rpm 摩擦轮，mode 2 再正向送料 6 rad/s；遥控手动云台也先回中位；视觉过期退回遥控、遥控掉线急停，主机与 ARM 验证通过，现场确认实际动作。恢复起点修正版已备份烧录、参数不变，现场 mode 0 抬升约 38.38°，但响应仍偏慢，DAP 约 0.1 秒采样的中段实际速度为 29～33°/s、目标最多领先约 8.42°；测速首试因接管瞬间上行 READY 短暂撤销而早停；待命状态与电机许可分离的修正已通过主机与 ARM 验证，尚未烧录复测，mode 1/2 未验收。见[规格](../docs/workflow/specs/restar-roi-autoaim-mcu.md)和[证据](../docs/workflow/tickets/MC02-0171-evidence/README.md)。
 
 - [x] **MC02-0170** [enhancement] 整理已完成工程与固件并更新GitHub。验收：delivery/2026-12-05-mc02-0169分支和mc02-0169-usb-observer-20261205标签已推送，ad10dbed诊断固件作为测试版本Release公开；8个附件均核对服务器摘要并公开下载验证大小／SHA256。发布范围、待实测项和固件来源已说明，原main及原工作区云台改动保留。见[交付说明](../docs/releases/2026-12-05.md)、[证据](../docs/workflow/tickets/MC02-0170-evidence/README.md)。
 

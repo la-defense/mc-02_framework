@@ -1067,10 +1067,13 @@ void RobotSafetyUpdate(void)
             const uint8_t valid = ControlEvaluateLocked(PlatformTimeNowMs(), &permits); // 使用当前来源和恢复起点，不借旧READY授权。
             const RobotControlFacts_t idle_facts=ControlFactsLocked(&control_inputs); // 待命也保留核心状态检查。
             const uint32_t age=PlatformTimeNowMs()-control_inputs.manual.source_time_ms;
-            const uint8_t idle_ready=control_policy.commissioning==5u && enable_requested &&
+            const uint32_t requested=control_policy.enabled_functions & ~control_inputs.blocked_functions;
+            const uint8_t standby_ready=control_policy.commissioning==5u && enable_requested &&
                 idle_facts.core_ready && !idle_facts.immediate_inhibit && control_inputs.manual.valid &&
-                age<=control_inputs.manual.max_age_ms && control_inputs.blocked_functions==ROBOT_CONTROL_ALL;
-            new_state = valid && (permits.functions != 0u || idle_ready) ? ROBOT_READY : ROBOT_SAFE; // READY待命不能代替各电机功能许可。
+                control_inputs.manual.max_age_ms!=0u && age<=control_inputs.manual.max_age_ms &&
+                (control_inputs.feedback_valid_functions & requested)==requested;
+            // 现场自瞄等待禁止后的新遥控帧时仍回报 READY；功能许可保持为 0，不提前驱动电机。
+            new_state = valid && (permits.functions != 0u || standby_ready) ? ROBOT_READY : ROBOT_SAFE;
         }
         else if (control_vehicle_feedback)
         {
