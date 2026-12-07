@@ -37,6 +37,32 @@ typedef struct
 /* 视觉数据最长可使用 50 毫秒，max_age_ms 可设得更短。 */
 #define VISION_CONTROL_MAX_AGE_MS 50u
 
+/** @brief 保存视觉 pitch 目标和上一拍速度，供下一帧限制目标变化。 */
+typedef struct
+{
+    float target_deg;
+    float speed_dps;
+    uint32_t last_ms;
+    uint8_t started;
+} VisionPitchSlew_s;
+
+/** @brief 清除上一段视觉跟踪；下次从实测 pitch 开始。 */
+void VisionPitchSlewReset(VisionPitchSlew_s *state);
+
+/** @brief 按速度和加速度上限更新视觉 pitch 目标。
+ * @param[in,out] state 连续跟踪期间保留的状态；NULL 时失败。
+ * @param[in] target_deg 本帧视觉目标，单位 deg。
+ * @param[in] measured_deg 当前实测 pitch，单位 deg；首次接管或长时间断帧时作为起点。
+ * @param[in] now_ms 本机毫秒时间，与上一拍共用时基。
+ * @param[in] max_speed_dps 目标最大变化速度，单位 deg/s，须大于 0。
+ * @param[in] max_accel_dps2 目标速度每秒最大变化量，单位 deg/s²，须大于 0。
+ * @param[out] output_deg 本拍可交给云台的 pitch 目标，失败时保持原值。
+ * @return 1=目标有效；0=参数无效，state 不变。
+ */
+uint8_t VisionPitchSlewStep(VisionPitchSlew_s *state, float target_deg, float measured_deg,
+                            uint32_t now_ms, float max_speed_dps, float max_accel_dps2,
+                            float *output_deg);
+
 /**
  * @brief 这次计算使用的视觉数据、接收时间和角度设置。
  * @note SP 角度使用弧度（rad）；last_rx_ms 和 now_ms 要使用同一种毫秒计时方式。

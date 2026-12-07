@@ -175,7 +175,14 @@ int main(void)
  Cycle(tick+10u,tick+10u);REQUIRE(requested_enable && queued[1] && !queued[0] &&
    shooter_on && !auto_feed && integrated_vision_mode_diag==2u && vision_sends>0u);
  REQUIRE(fabsf(last_aim.yaw-0.25f*57.2957795f)<0.01f &&
-   fabsf(last_aim.pitch+0.1f*57.2957795f)<0.01f);
+   fabsf(last_aim.pitch)<2.0f); // 视觉 pitch 突变不能在一拍内原样交给电机。
+ const float jitter_pitch_rad[]={0.30f,-0.25f,0.35f,-0.20f};
+ for (unsigned i=0u;i<4u;++i) {
+   const float previous=last_aim.pitch;
+   wire.pitch=jitter_pitch_rad[i];Cycle(tick+10u,tick+10u);
+   REQUIRE(queued[1] && fabsf(last_aim.pitch-previous)<=1.21f &&
+     last_aim.pitch_vel==0.0f && last_aim.pitch_acc==0.0f); // 实际命令出口不能传递连续跳角和原始速度尖峰。
+ }
  wire.mode=2u;Cycle(tick+10u,tick+10u);REQUIRE(queued[1] && shooter_on && auto_feed && integrated_vision_mode_diag==3u);
  wire.mode=1u;Cycle(tick+10u,tick+10u);REQUIRE(shooter_on && !auto_feed); // 2→1立即停止拨弹。
  wire.mode=0u;Cycle(tick+10u,tick+10u);REQUIRE(queued[1] && !shooter_on && requested_enable && (selected_functions&ROBOT_CONTROL_GIMBAL)); // mode0保持跟踪，只关闭发射。

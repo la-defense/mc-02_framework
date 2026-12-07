@@ -2,7 +2,7 @@
  * @file vision_control.c
  * @brief 检查视觉数据、换算云台角度，并计算这次使用的发射命令。
  *
- * 供 robot_cmd.c 调用，只计算命令，不直接控制电机或保存旧命令。
+ * 供命令任务调用；除视觉 pitch 的变化速度外，只计算本拍命令，不直接控制电机。
  * 参数和返回值见 vision_control.h。
  */
 #include "vision_control.h"
@@ -10,6 +10,46 @@
 #include <math.h>
 #include <stddef.h>
 
+void VisionPitchSlewReset(VisionPitchSlew_s *state)
+{
+    if (state != NULL) *state = (VisionPitchSlew_s){0}; // 丢目标后不沿用旧速度。
+}
+
+uint8_t VisionPitchSlewStep(VisionPitchSlew_s *state, float target_deg, float measured_deg,
+                            uint32_t now_ms, float max_speed_dps, float max_accel_dps2,
+                            float *output_deg)
+{
+    if (state == NULL || output_deg == NULL || !isfinite(target_deg) || !isfinite(measured_deg) ||
+        !isfinite(max_speed_dps) || max_speed_dps <= 0.0f ||
+        !isfinite(max_accel_dps2) || max_accel_dps2 <= 0.0f) return 0u;
+    VisionPitchSlew_s next = *state;
+    if (!next.started || (uint32_t)(now_ms-next.last_ms)>50u)
+    {
+        next = (VisionPitchSlew_s){.target_deg=measured_deg,.last_ms=now_ms,.started=1u};
+        *state=next;*output_deg=next.target_deg;
+        return 1u; // 首帧或视觉断流后从当前角度起步，不追赶积压的旧目标。
+    }
+    const uint32_t elapsed=now_ms-next.last_ms;
+    if (elapsed==0u) {*output_deg=next.target_deg;return 1u;}
+    const float dt=(float)elapsed*0.001f;
+    const float error=target_deg-next.target_deg;
+    const float braking=sqrtf(2.0f*max_accel_dps2*fabsf(error));
+    const float desired=copysignf(fminf(max_speed_dps,braking),error); // 靠近目标时提前降速。
+    const float dv=max_accel_dps2*dt;
+    const float new_speed=fmaxf(next.speed_dps-dv,fminf(next.speed_dps+dv,desired));
+    const float step=0.5f*(next.speed_dps+new_speed)*dt;
+    next.target_deg+=step;
+    next.speed_dps=new_speed;
+    if ((error>=0.0f && next.target_deg>=target_deg) ||
+        (error<=0.0f && next.target_deg<=target_deg))
+    {
+        next.target_deg=target_deg;
+        next.speed_dps=0.0f; // 目标附近不反复跨越；下一拍仍按加速度上限启动。
+    }
+    next.last_ms=now_ms;
+    *state=next;*output_deg=next.target_deg;
+    return 1u;
+}
 /* 生成关闭命令，command 不能为 NULL。 */
 static void ResetShootCommand(VisionControlShootCommand_s *command)
 {

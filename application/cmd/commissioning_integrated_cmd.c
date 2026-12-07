@@ -19,6 +19,8 @@
 #include "master_process.h"
 #include "vision_control.h"
 #define VISION_GIMBAL_GAP_HOLD_MS 300u // 短暂无帧时只保持当前姿态，发射仍按原 50 ms 期限停止。
+#define VISION_PITCH_TRACK_SPEED_DPS 120.0f // 跟踪目标每秒最多改变 120°，比回中位的 40°/s 更快。
+#define VISION_PITCH_TRACK_ACCEL_DPS2 600.0f // 突变目标先增减速，不把单帧跳角直接交给 pitch 电机。
 #endif
 #include <math.h>
 #include <string.h>
@@ -43,6 +45,7 @@ static uint8_t vision_hold_blocked; // 间隙保持提交失败后，必须等�
 static float vision_hold_yaw_deg,vision_hold_pitch_deg; // 第一拍的真实姿态，后续不随重力下落改写目标。
 static uint8_t vision_idle_yaw_started; // 上位机无目标的全零 mode0，yaw 只在首次接管时取一次。
 static float vision_idle_yaw_deg;
+static VisionPitchSlew_s vision_pitch_slew; // 仅视觉非空目标使用；空目标或断流后重新从实测角度起步。
 volatile uint8_t integrated_vision_mode_diag;
 volatile uint8_t integrated_vision_gap_hold_diag; // 1 表示只保持当前姿态，视觉目标已过 50 ms。
 volatile uint32_t integrated_commit_park_count_diag; // DAP 只读累计本拍撤销目标、等待新输入的次数。
@@ -120,6 +123,7 @@ static void DisableAll(uint8_t forget_ready)
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
     vision_hold_started=0u; // 再次接管要从新姿态建立短间隙保持目标。
     vision_idle_yaw_started=0u; // 失能后不能沿用旧的空目标 yaw。
+    VisionPitchSlewReset(&vision_pitch_slew); // 失能后也不能沿用上次跟踪速度。
 #endif
     integrated_ready_diag=integrated_motion_diag=integrated_shooter_diag=0u;integrated_functions_diag=0u;
 }
@@ -178,6 +182,7 @@ uint8_t CommissioningIntegratedCmdInit(const RobotManualInputConfig_s *input)
     if (!chassis_pub || !gimbal_pub || !pose_sub) return 0u;
     manual=input;gimbal=g;config=c;pose_max_age=descriptor.max_age_ms; // 全部准备好才放行周期入口。
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+    VisionPitchSlewReset(&vision_pitch_slew); // 再初始化时也从下一份实测姿态开始。
     vision_limits=(VisionControlLimits_s){.configured=1u,.yaw_constraint=VISION_YAW_CONTINUOUS,
         .yaw_min_deg=0.0f,.yaw_max_deg=0.0f,.pitch_zero_offset_deg=0.0f,
         .pitch_min_deg=g->pitch_sign>0 ? c.pitch_min_deg : -c.pitch_max_deg,
@@ -219,6 +224,7 @@ void CommissioningIntegratedCmdTask(void)
     VisionControlGimbalCommand_s vision_aim={0};
     uint8_t vision_idle=0u;
     const uint8_t vision_selected=ReadVision(now,&vision_status,&vision_aim,&vision_idle);
+    if (!vision_selected || vision_idle) VisionPitchSlewReset(&vision_pitch_slew);
     const uint8_t vision_mode=vision_selected ? vision_status.mode : 0u;
     if (vision_selected) vision_hold_blocked=0u; // 新鲜合法帧才清除上次保持失败的禁止。
     const uint8_t vision_gap_hold=(uint8_t)(!vision_selected && !vision_status.has_valid_frame &&
@@ -389,16 +395,28 @@ void CommissioningIntegratedCmdTask(void)
                 vision_idle_yaw_started=1u; // 后续全零帧及短间隙都保持同一 yaw 目标。
             }
         }
-        const Gimbal_Ctrl_Cmd_s aim={.yaw=vision_idle ? vision_idle_yaw_deg : current_aim.yaw,
+        Gimbal_Ctrl_Cmd_s aim={.yaw=vision_idle ? vision_idle_yaw_deg : current_aim.yaw,
             .yaw_vel=current_aim.yaw_vel,
             .yaw_acc=current_aim.yaw_acc,.pitch=current_aim.pitch,.pitch_vel=current_aim.pitch_vel,
             .pitch_acc=current_aim.pitch_acc,.gimbal_mode=GIMBAL_GYRO_MODE,
             .safety_generation=safety.control_generation}; // 协议角度和前馈在此统一从rad换为deg。
+        VisionPitchSlew_s pending_pitch=vision_pitch_slew;
+        if (ok && !vision_idle)
+        {
+            INS_Control_Snapshot_s pitch_ins={0};
+            if (!INSGetControlSnapshot(&pitch_ins) || !pitch_ins.valid || pitch_ins.sequence==0u ||
+                publish-pitch_ins.timestamp_ms>pose_max_age || !isfinite(pitch_ins.pitch_rad) ||
+                !VisionPitchSlewStep(&pending_pitch,aim.pitch,pitch_ins.pitch_rad*RAD_TO_DEG,
+                    publish,VISION_PITCH_TRACK_SPEED_DPS,VISION_PITCH_TRACK_ACCEL_DPS2,&aim.pitch))
+                {ok=0u;failure_stage=5u;} // 无新鲜实测角时不从猜测位置开始跟踪。
+            aim.pitch_vel=0.0f;aim.pitch_acc=0.0f; // 当前 pitch 闭环只用位置目标，避免原始尖峰绕过滤波。
+        }
         if (ok)
         {
             ok=MessagePublishAtBounded(gimbal_pub,&aim,aim_source,aim_source,publish,
                 MESSAGE_CLOCK_LOCAL,aim_age)==MESSAGE_OK;
             if (!ok) failure_stage=10u; // 10：云台话题发布失败。
+            else if (!vision_idle) vision_pitch_slew=pending_pitch; // 发布失败不消耗速度和时间步。
         }
     }
     else if (ok && vision_gap_hold)
