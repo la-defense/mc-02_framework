@@ -310,3 +310,15 @@ pitch 的物理角按安装符号 `pitch_sign=-1` 换算；现场只读范围约
 目标 `Basic_Framework_MC02_commissioning_integrated_aim.elf` 已单独 ARM 构建及 profile 检查，均退出 0。保留 ELF `build/MC02-0171-gimbal-only-fix/firmware-gimbal-only-fix.elf`，SHA256 `a27ecee74e10e5a0e53cb9a98b83b28b4256bd71cabfeab959f447d77b422ebb`，Build ID `3537862c8b43c4f96d03a974c862c13e8da50df8`。**未烧录第二版，也未在带电状态验证**；板上仍是第一版 SHA256 `c9520288…e3dce70`。在当时，绕过 70° 停转后的线缆与机械安全行程尚待现场确认，故未安排越界动作。若日后获准烧录，先重新确认执行器全断电、保留板上当前 Flash 与参数备份，再按短时、有限角度的试验逐级验证，并同步采集大小 yaw 电机实测及参考。原始只读记录和首次带电目标图均在 `build/MC02-0171-yaw-rc-candidate/`；第二次断电采集的四轨图为 `build/MC02-0171-gimbal-only-fix/rc-channels-second.svg`，其中 yaw 是命令目标，不是电机实测。
 
 随后操作者确认大 yaw 可连续旋转、无缠线；这是现场提供的机械条件，尚非由本次 DAP 或软件测得。首次带电试验出现顿挫，因此即使机械可连续转动，第二版仍需单独授权烧录，并从短时、小角度试验起步。
+
+## 2026-12-07 第二版完整备份、烧录与断电静态读回
+
+现场再次确认云台、摩擦轮、拨弹、底盘执行器均物理断电，主控板和 DAP 供电、遥控在线双下，`standard_mpc` 与其他串口程序关闭；授权完整备份、烧录 SHA256 `a27ecee74e10e5a0e53cb9a98b83b28b4256bd71cabfeab959f447d77b422ebb` 的第二版并只做静态检查。探针单次连接探测退出 0；本轮没有发送 SP 帧、打开相机或给执行器接电。
+
+烧录前，OpenOCD Telnet 从 `0x08000000` 起分 16 块读出整片 1048576 字节 Flash，每块 65536 字节，脚本退出 0。合并文件 `build/MC02-0171-gimbal-only-fix/flash-before-gimbal-only.bin` SHA256 为 `912b1f1978ad1ba08b7de0f8894c33d79ebcd20649d6640b98ff019c2621f64d`；逐块长度与 SHA256 再核对、重新拼接与合并文件逐字节相同。备份前 306344 字节与上一版烧录后的只读代码逐字节相同，含旧 Build ID `a443196dfcbcb2c8dfff778547c4229cba78dc3d`。末尾参数区 262144 字节 SHA256 `413f4da1afa9483a6bf156cb7124f05276927eb843ce5d040c85725257120de4`。另存待恢复用的前 786432 字节 `flash-before-code.bin`，SHA256 `e7af52a55394d5c8e6dd4f56aa08961e7dd71909c65b72a6fbfe4f6c6bd13e71`。清单及原始输出为 `flash-before-gimbal-only.json`、`flash-before-blocks/`、`flash-backup-console.log`。
+
+调用 `openocd_flasher.py --artifact build/MC02-0171-gimbal-only-fix/firmware-gimbal-only-fix.elf --interface cmsis-dap --target build/MC02-0171-ramp-flash/openocd_target.cfg --no-detect -v`。工具先报告“烧录成功，校验通过”，之后仍因自身读取不存在的 `args.no_save_profile` 抛 `AttributeError`，**脚本最终退出 1**；原始输出为 `flash-candidate.log`。没有把脚本的成功字样或失败退出单独当成 Flash 结论。独立 OpenOCD 只读回前 306408 字节，与新 ELF 转出的 BIN 逐字节相同，SHA256 均为 `7b796c1a846ef1b55cf63428beae65325ab1f38913e37a06b6cb98ff5dcc725f`；新 Build ID `3537862c8b43c4f96d03a974c862c13e8da50df8` 在头部，旧 Build ID 不在。参数区 262144 字节与本次烧录前备份逐字节相同。`readback_after.py` 退出 0，结论和原始回读在 `postflash-readback-check.json`、`postflash-code.bin`、`postflash-parameters.bin`、`postflash-readback-console.log`。
+
+按新 ELF 的符号地址只读三次，MCU tick 343994→344351→344743，READY 均为 1、视觉接收计数 0、云台及发射功能许可 0、两只摩擦轮与拨弹参考均为 0；急停、故障、视觉 CRC 错误和发送丢弃计数均为 0。`read_postflash_static.py` 和 `read_postflash_faults.py` 均退出 0，原始数据为 `postflash-static.jsonl`、`postflash-faults.json`。这只证明板上版本、参数及静态运行状态，不能证明带电 yaw、pitch 已改善。已关闭 OpenOCD，会后继续保持执行器断电。
+
+如需恢复烧录前的第一版代码，先重新确认四类执行器断电，另行备份届时参数，再将本次 `flash-before-code.bin` 从 `0x08000000` 烧回并读回核对；**不要直接整片覆盖当前参数区**。恢复尚未实际执行。第二版的独立云台效果须在新的现场许可下从短时、小角度试验起步，同时记录大小 yaw 的参考与实测；没有这一步就不能把“目标不再被软件停住”写成“电机已经跟上”。
