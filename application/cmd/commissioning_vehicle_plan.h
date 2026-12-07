@@ -28,6 +28,7 @@ typedef struct {
     VehiclePlanMode_e mode; ///< 手动底盘、跟随或小陀螺，模式切换时调用方重建状态。
     float requested_wz_rad_s; ///< 手动自转或小陀螺角速度；跟随模式忽略。
     float heading_relative_deg; ///< 枪口相对底盘方向，包含大小yaw；仅小陀螺用于平移换算。
+    uint8_t hold_pitch_at_center; ///< 云台尚未回到中位时为1；此时忽略pitch摇杆，目标保持0°。
 } VehicleManualInput_s;
 
 /** @brief 交付目标；调用方仍须检查同一代际的联合许可和来源期限。 */
@@ -42,6 +43,7 @@ typedef struct {
     float pitch_rate_dps;
     uint32_t last_ms, generation;
     uint8_t ready;
+    uint8_t pitch_centering; ///< 上一拍仍处于回中阶段，完成后留一拍0°目标再接受摇杆。
 } VehicleManualState_s;
 
 /** @brief 检查规划参数是否完整、有限且范围正确。

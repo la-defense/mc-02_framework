@@ -186,6 +186,7 @@ typedef struct
     float yaw_acc;
     float pitch_vel;
     float pitch_acc;
+    uint8_t vision_tracking; // 非空视觉目标为1；仅调整大小yaw分配，不改变串口协议。
 
     gimbal_mode_e gimbal_mode;
     uint32_t safety_generation; // 单板命令所属安全代际。
@@ -234,6 +235,7 @@ typedef struct
     uint16_t yaw_motor_single_round_angle; // yaw 电机单圈角度，单位 deg，整型保存不含小数。
     float heading_relative_deg; // 枪口相对底盘的左右角，包含大小yaw，左转为正。
     uint8_t heading_relative_valid; // 两台编码器均新鲜且安装符号明确时为1。
+    uint8_t startup_complete; // 三轴云台已从机械下止点回到中位时为1；人工摇杆在此之前不控制pitch。
 } Gimbal_Upload_Data_s;
 
 typedef struct

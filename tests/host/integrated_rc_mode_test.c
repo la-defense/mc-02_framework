@@ -17,7 +17,8 @@ int main(void)
     {
         source+=10u;m=IntegratedRcModeStep(&s,1u,left,right,seq++,source,changes++);CHECK(m.ready);
         CHECK(m.shooter==(right==1u));
-        CHECK(m.motion==(left==1u?INTEGRATED_SPIN:left==3u?(right==2u?INTEGRATED_CHASSIS:INTEGRATED_FOLLOW):INTEGRATED_IDLE));
+        CHECK(m.motion==(left==1u?INTEGRATED_SPIN:left==3u?(right==2u?INTEGRATED_CHASSIS:INTEGRATED_FOLLOW):
+            right==3u?INTEGRATED_GIMBAL_ONLY:INTEGRATED_IDLE)); // 左下右中独立使能云台。
     }
     m=IntegratedRcModeStep(&s,0u,1u,1u,seq++,source,changes);CHECK(!m.ready);
     m=IntegratedRcModeStep(&s,1u,1u,1u,seq++,source+10u,changes);CHECK(!m.ready && !m.shooter); // 重连保持工作档不能自动恢复。

@@ -179,7 +179,8 @@ void CommissioningVehicleCmdTask(void)
         .yaw_deg = gimbal->yaw_sign * ins.yaw_total_rad * VEHICLE_RAD_TO_DEG,
         .pitch_deg = gimbal->pitch_sign * ins.pitch_rad * VEHICLE_RAD_TO_DEG,
         .big_raw_deg = (float)feedback.yaw_motor_single_round_angle,
-        .now_ms = now, .generation = safety.control_generation};
+        .now_ms = now, .generation = safety.control_generation,
+        .hold_pitch_at_center = (uint8_t)!feedback.startup_complete};
     if (!VehicleManualPlanStep(&pending, &planner_config, &input, &target))
     {
         ClearTargets(1u);

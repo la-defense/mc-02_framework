@@ -39,6 +39,7 @@ static unsigned pubs, invalidations[2], revokes, enables_stopped, gestures_calls
 static uint8_t queued[2];
 static uint32_t last_source,last_age;
 static uint16_t big_angle=88u;
+static uint8_t gimbal_centered=1u;
 static Chassis_Ctrl_Cmd_s last_chassis;
 static Gimbal_Ctrl_Cmd_s last_aim;
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
@@ -104,7 +105,7 @@ MessageSubscriber_t *MessageSubscriberRegister(MessageTopicId_t topic,MessageEnd
 {REQUIRE(topic==ROBOT_TOPIC_GIMBAL_FEEDBACK && e==ROBOT_TOPIC_ENDPOINT_COMMAND);return PS;}
 MessageStatus_t MessageReadSnapshot(MessageSubscriber_t *p,void *data,size_t size,uint32_t now,MessageFreshness_t *f)
 {(void)now;REQUIRE(p==PS && size==sizeof(Gimbal_Upload_Data_s));memset(data,0,size);
- ((Gimbal_Upload_Data_s*)data)->yaw_motor_single_round_angle=big_angle;((Gimbal_Upload_Data_s*)data)->heading_relative_deg=90.0f;((Gimbal_Upload_Data_s*)data)->heading_relative_valid=1u;*f=pose;return MESSAGE_OK;}
+ ((Gimbal_Upload_Data_s*)data)->yaw_motor_single_round_angle=big_angle;((Gimbal_Upload_Data_s*)data)->heading_relative_deg=90.0f;((Gimbal_Upload_Data_s*)data)->heading_relative_valid=1u;((Gimbal_Upload_Data_s*)data)->startup_complete=gimbal_centered;*f=pose;return MESSAGE_OK;}
 uint8_t MessageSnapshotSourceIsCurrent(MessageTopicId_t t,uint32_t seq,uint32_t now)
 {(void)now;REQUIRE(t==ROBOT_TOPIC_GIMBAL_FEEDBACK);return seq==pose.sequence;}
 MessageStatus_t MessagePublisherInvalidate(MessagePublisher_t *p)
@@ -155,14 +156,14 @@ int main(void)
    fabsf(last_aim.yaw-3.0f*57.2957795f)<0.01f && fabsf(last_aim.pitch)<0.01f);
  const float idle_yaw=last_aim.yaw;
  ins.yaw_total_rad=3.1f;Cycle(tick+10u,tick+10u);
- REQUIRE(queued[1] && fabsf(last_aim.yaw-idle_yaw)<0.01f); // 无目标持续发送时，yaw 目标不跟着实际角漂移。
+ REQUIRE(queued[1] && fabsf(last_aim.yaw-idle_yaw)<0.01f && !last_aim.vision_tracking); // 无目标持续发送时不启用追中加速。
  vision_live=0u;Cycle(tick+60u,tick+60u);
  REQUIRE(queued[1] && integrated_vision_gap_hold_diag && !shooter_on &&
    fabsf(last_aim.yaw-idle_yaw)<0.01f && fabsf(last_aim.pitch)<0.01f); // 短暂断帧也不重新取 yaw。
  vision_live=1u;Cycle(tick+10u,tick+10u);
  REQUIRE(queued[1] && fabsf(last_aim.yaw-idle_yaw)<0.01f); // 新的全零帧接续原空目标。
  wire.mode=0u;wire.yaw=0.25f;Cycle(tick+10u,tick+10u);
- REQUIRE(queued[1] && fabsf(last_aim.yaw-0.25f*57.2957795f)<0.01f); // 非全零 mode0 仍跟踪目标。
+ REQUIRE(queued[1] && fabsf(last_aim.yaw-0.25f*57.2957795f)<0.01f && last_aim.vision_tracking); // 非全零 mode0 跟踪时提前分配大yaw。
  wire=(Vision_Recv_s){.mode=0u,.yaw_vel=0.01f};Cycle(tick+10u,tick+10u);
  REQUIRE(queued[1] && fabsf(last_aim.yaw)<0.01f &&
    fabsf(last_aim.yaw_vel-0.01f*57.2957795f)<0.01f); // 任一非零字段都不当作空目标。
@@ -175,7 +176,7 @@ int main(void)
  Cycle(tick+10u,tick+10u);REQUIRE(requested_enable && queued[1] && !queued[0] &&
    shooter_on && !auto_feed && integrated_vision_mode_diag==2u && vision_sends>0u);
  REQUIRE(fabsf(last_aim.yaw-0.25f*57.2957795f)<0.01f &&
-   fabsf(last_aim.pitch)<2.0f); // 视觉 pitch 突变不能在一拍内原样交给电机。
+   fabsf(last_aim.pitch)<2.0f && last_aim.vision_tracking); // 视觉 pitch 突变不能在一拍内原样交给电机。
  const float jitter_pitch_rad[]={0.30f,-0.25f,0.35f,-0.20f};
  for (unsigned i=0u;i<4u;++i) {
    const float previous=last_aim.pitch;
@@ -233,6 +234,9 @@ int main(void)
  vision_live=0u;Switch(3u,3u);Cycle(tick+60u,tick+60u);
  REQUIRE(queued[0] && queued[1] && !shooter_on && integrated_vision_mode_diag==0u &&
    !integrated_vision_gap_hold_diag); // 手动工作档位在视觉过期时立即接管。
+ Switch(2u,3u);Cycle(tick+10u,tick+10u);
+ REQUIRE(!queued[0] && queued[1] && !shooter_on &&
+   selected_functions==ROBOT_CONTROL_GIMBAL); // 左下右中仅使能人工云台，不给底盘或发射许可。
  radio.remote_online=0u;Cycle(tick+10u,tick+10u);REQUIRE(latched && !requested_enable && !shooter_running);
  radio.remote_online=1u;Cycle(tick+10u,tick+10u);REQUIRE(!latched && !requested_enable);
  vision_live=1u;wire.mode=1u;Cycle(tick+10u,tick+10u);REQUIRE(requested_enable && queued[1]); // 重连后新帧重新接管。
@@ -249,6 +253,11 @@ int main(void)
 #else
  Switch(1u,1u);Cycle(tick+10u,tick+10u);REQUIRE(!requested_enable && !shooter_running && !pubs && !enables);
  Ready();REQUIRE(enables==1u && !gestures_calls);
+ Switch(2u,3u);ins.pitch_rad=40.0f/57.2957795f;radio.input.rc.rocker_l1=0;gimbal_centered=0u;
+ Cycle(tick+10u,tick+10u);
+ REQUIRE(!queued[0] && queued[1] && selected_functions==ROBOT_CONTROL_GIMBAL &&
+   fabsf(last_aim.pitch)<0.01f); // 从下止点使能人工云台，发布中位而非旧的 -35° 目标。
+ ins.pitch_rad=0.0f;gimbal_centered=1u;
  Switch(3u,2u);radio.input.rc.rocker_l_=-330;radio.input.rc.rocker_r1=330;
  Cycle(tick+10u,tick+10u);Cycle(tick+10u,tick+10u); // 第一拍建目标，下一拍必须采用车型给出的角加速度。
  REQUIRE(fabsf(last_chassis.wz-manual.commissioning_angular_accel_rad_s2*0.01f*57.2957795f)<0.001f);
@@ -262,7 +271,7 @@ int main(void)
  for(unsigned i=0u;i<200u;++i)Cycle(tick+10u,tick+10u);
  REQUIRE(last_chassis.wz>179.0f && fabsf(last_chassis.vx)<0.01f && last_chassis.vy< -490.0f && shooter_on); // 枪口正90度时前推变成底盘左移。
  Switch(2u,1u);Cycle(tick+10u,tick+10u);REQUIRE(!queued[0] && !queued[1] && shooter_on);
- Switch(2u,3u);Cycle(tick+10u,tick+10u);REQUIRE(requested_enable && !shooter_on && !queued[0] && !queued[1]);
+  Switch(2u,3u);Cycle(tick+10u,tick+10u);REQUIRE(requested_enable && !shooter_on && !queued[0] && queued[1]); // 新增独立云台档仍不能使能底盘。
  radio.remote_online=0u;Cycle(tick+10u,tick+10u);REQUIRE(latched && !requested_enable && !shooter_running);
  radio.remote_online=1u;Switch(1u,1u);Cycle(tick+10u,tick+10u);REQUIRE(!latched && !requested_enable);
  for(unsigned i=0u;i<120u;++i){Cycle(tick+10u,tick+10u);}

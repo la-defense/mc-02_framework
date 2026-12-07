@@ -53,9 +53,15 @@ int main(void)
     in.now_ms=state.last_ms+1u;in.yaw_deg=NAN;
     CHECK(!VehicleManualPlanStep(&state,&c,&in,&out));
     CHECK(memcmp(&state,&saved,sizeof(state))==0);
-    in.yaw_deg=123.0f;in.pitch_deg=-40.0f;++in.generation;
+    in.yaw_deg=123.0f;in.pitch_deg=-40.0f;in.hold_pitch_at_center=1u;++in.generation;
     CHECK(VehicleManualPlanStep(&state,&c,&in,&out));
-    CHECK(out.vx_m_s==0.0f && out.vy_m_s==0.0f && out.wz_rad_s==0.0f && out.yaw_deg==123.0f && out.pitch_deg==-35.0f);
+    CHECK(out.vx_m_s==0.0f && out.vy_m_s==0.0f && out.wz_rad_s==0.0f && out.yaw_deg==123.0f && out.pitch_deg==0.0f);
+    in.pitch_stick=660;in.pitch_deg=-20.0f;in.now_ms+=10u;
+    CHECK(VehicleManualPlanStep(&state,&c,&in,&out) && out.pitch_deg==0.0f); // 尚未回中，不积累摇杆目标。
+    in.pitch_deg=0.0f;in.hold_pitch_at_center=0u;in.now_ms+=10u;
+    CHECK(VehicleManualPlanStep(&state,&c,&in,&out) && out.pitch_deg==0.0f); // 到中位这一拍才允许后续人工目标。
+    in.now_ms+=10u;
+    CHECK(VehicleManualPlanStep(&state,&c,&in,&out) && out.pitch_deg>0.0f); // 完成回中后，摇杆才开始抬头。
     c.yaw_stop_deg=c.yaw_slow_deg;
     CHECK(!VehicleManualConfigValid(&c));
     c.yaw_stop_deg=70.0f; // 非法参数用例结束，恢复有效配置再测新模式。

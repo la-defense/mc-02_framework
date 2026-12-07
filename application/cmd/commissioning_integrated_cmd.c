@@ -274,8 +274,10 @@ void CommissioningIntegratedCmdTask(void)
     last_vision_selected=vision_context;
 #endif
     uint32_t wanted=0u;
-    if (mode.motion!=INTEGRATED_IDLE) wanted|=ROBOT_CONTROL_CHASSIS;
-    if (mode.motion==INTEGRATED_FOLLOW || mode.motion==INTEGRATED_SPIN) wanted|=ROBOT_CONTROL_GIMBAL;
+    if (mode.motion!=INTEGRATED_IDLE && mode.motion!=INTEGRATED_GIMBAL_ONLY)
+        wanted|=ROBOT_CONTROL_CHASSIS;
+    if (mode.motion==INTEGRATED_FOLLOW || mode.motion==INTEGRATED_SPIN ||
+        mode.motion==INTEGRATED_GIMBAL_ONLY) wanted|=ROBOT_CONTROL_GIMBAL;
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
     if (vision_selected)
     {
@@ -316,7 +318,7 @@ void CommissioningIntegratedCmdTask(void)
 #else
     const uint8_t manual_gimbal=needs_gimbal;
 #endif
-    uint8_t motion_valid=(wanted&ROBOT_CONTROL_CHASSIS) &&
+    uint8_t motion_valid=((wanted&ROBOT_CONTROL_CHASSIS) || manual_gimbal) &&
         (permits.functions&(wanted&~ROBOT_CONTROL_SHOOTER))==(wanted&~ROBOT_CONTROL_SHOOTER) &&
         StdCmdAdaptRemote(manual->map,&remote,now,&intent)==STD_CMD_OK;
     if ((manual_gimbal || ((wanted&ROBOT_CONTROL_CHASSIS) && mode.motion!=INTEGRATED_CHASSIS)) &&
@@ -331,7 +333,8 @@ void CommissioningIntegratedCmdTask(void)
             .big_raw_deg=pose_ok ? (float)feedback.yaw_motor_single_round_angle : 0.0f,.now_ms=now,.generation=safety.control_generation,
             .mode=mode.motion==INTEGRATED_CHASSIS ? VEHICLE_PLAN_CHASSIS : mode.motion==INTEGRATED_SPIN ? VEHICLE_PLAN_SPIN : VEHICLE_PLAN_FOLLOW,
             .requested_wz_rad_s=mode.motion==INTEGRATED_SPIN ? 3.14159265f : intent.axis[STD_CMD_WZ],
-            .heading_relative_deg=feedback.heading_relative_deg};
+            .heading_relative_deg=feedback.heading_relative_deg,
+            .hold_pitch_at_center=(uint8_t)(manual_gimbal && !feedback.startup_complete)};
         if (!VehicleManualPlanStep(&pending,&config,&input,&target)) {RobotStopCommissioningIntegratedCommand();return;}
     }
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
@@ -356,7 +359,9 @@ void CommissioningIntegratedCmdTask(void)
             .wz=target.wz_rad_s*RAD_TO_DEG,.chassis_mode=CHASSIS_NO_FOLLOW,.safety_generation=safety.control_generation};
         const Gimbal_Ctrl_Cmd_s aim={.yaw=target.yaw_deg,.pitch=gimbal->pitch_sign*target.pitch_deg,
             .gimbal_mode=GIMBAL_GYRO_MODE,.safety_generation=safety.control_generation};
-        if (ok) ok=MessagePublishAtBounded(chassis_pub,&chassis,source,source,publish,MESSAGE_CLOCK_LOCAL,max_age)==MESSAGE_OK;
+        if (ok && (wanted&ROBOT_CONTROL_CHASSIS))
+            ok=MessagePublishAtBounded(chassis_pub,&chassis,source,source,publish,MESSAGE_CLOCK_LOCAL,max_age)==MESSAGE_OK;
+        else if (!(wanted&ROBOT_CONTROL_CHASSIS)) (void)MessagePublisherInvalidate(chassis_pub); // 仅云台档不保留旧底盘目标。
         if (ok && manual_gimbal) ok=MessagePublishAtBounded(gimbal_pub,&aim,source,source,publish,MESSAGE_CLOCK_LOCAL,max_age)==MESSAGE_OK;
         else if (!manual_gimbal) (void)MessagePublisherInvalidate(gimbal_pub); // 自动目标在下方按视觉自己的期限发布。
         if (ok) planner=pending; // 成对成功后才保留积分状态。
@@ -399,6 +404,7 @@ void CommissioningIntegratedCmdTask(void)
             .yaw_vel=current_aim.yaw_vel,
             .yaw_acc=current_aim.yaw_acc,.pitch=current_aim.pitch,.pitch_vel=current_aim.pitch_vel,
             .pitch_acc=current_aim.pitch_acc,.gimbal_mode=GIMBAL_GYRO_MODE,
+            .vision_tracking=(uint8_t)!vision_idle,
             .safety_generation=safety.control_generation}; // 协议角度和前馈在此统一从rad换为deg。
         VisionPitchSlew_s pending_pitch=vision_pitch_slew;
         if (ok && !vision_idle)

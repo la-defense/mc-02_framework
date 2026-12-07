@@ -2244,6 +2244,7 @@ target_link_libraries(commissioning_vehicle_plan_test PRIVATE m)
 add_test(NAME production_commissioning_vehicle_plan COMMAND commissioning_vehicle_plan_test)
 
 add_test(NAME production_gimbal_three_axis COMMAND gimbal_three_axis_test)
+add_test(NAME production_gimbal_three_axis_vision_follow COMMAND gimbal_three_axis_test vision-follow) # 视觉12°误差让大yaw提前分担，人工仍沿用原门限。
 add_test(NAME production_gimbal_three_axis_recovery_edge COMMAND gimbal_three_axis_test recovery-edge) # 实测 -40.1° 起步仍只向上恢复。
 foreach(scenario IN ITEMS 1 2 3 4)
   add_test(NAME production_gimbal_three_axis_startup_${scenario} COMMAND gimbal_three_axis_test ${scenario}) # 注入登记失败和非法限位。
@@ -3478,6 +3479,7 @@ target_compile_options(integrated_gimbal_test PRIVATE -Wall -Wextra -Werror -fno
 target_link_libraries(integrated_gimbal_test PRIVATE m)
 add_test(NAME production_integrated_gimbal_base_compensation COMMAND integrated_gimbal_test base-compensation)
 add_test(NAME production_integrated_gimbal_bounded_feedback COMMAND integrated_gimbal_test bounded-feedback) # 间断后新鲜单圈反馈不依赖多圈标志。
+add_test(NAME production_integrated_gimbal_vision_follow COMMAND integrated_gimbal_test vision-follow) # 三轴整车构型也验证视觉大yaw提前分担。
 
 get_target_property(integrated_dispatch_sources friction_pair_dispatch_test SOURCES)
 add_executable(integrated_quad_dispatch_test ${integrated_dispatch_sources})

@@ -29,6 +29,7 @@ IntegratedRcMode_s IntegratedRcModeStep(IntegratedRcState_s *s,uint8_t fresh,uin
     if (!mode.ready) return mode; // 未准备时任何工作档位都不产生动作。
     if (left==3u) mode.motion=right==2u ? INTEGRATED_CHASSIS : INTEGRATED_FOLLOW; // 左中：右下手动自转，右中／上跟随。
     else if (left==1u) mode.motion=INTEGRATED_SPIN; // 左上：底盘自旋与云台稳定。
+    else if (right==3u) mode.motion=INTEGRATED_GIMBAL_ONLY; // 左下右中仅供人工云台，不带动底盘。
     mode.shooter=right==1u; // 右上叠加发射；左下时可单独运行发射机构。
     return mode;
 }

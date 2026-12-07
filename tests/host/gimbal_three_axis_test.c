@@ -454,6 +454,24 @@ static void CheckStopped(void)
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && strcmp(argv[1], "vision-follow") == 0)
+    {
+        TEST_CHECK(GimbalInit() == 1u);
+        current_time_ms=1234u;yaw_source_ms=1230u;ins_snapshot.timestamp_ms=1234u;
+        ins_snapshot.yaw_total_rad=0.0f;ins_snapshot.pitch_rad=0.0f;
+        motors[MOTOR_MINI_YAW].measure.angle_single_round=gimbal_configuration.mini_yaw_center_deg;
+        incoming_status=MESSAGE_OK;
+        incoming_command=(Gimbal_Ctrl_Cmd_s){.yaw=0.0f,.pitch=0.0f,.gimbal_mode=GIMBAL_GYRO_MODE};
+        ResetActions();GimbalTask();
+        TEST_CHECK(FindAction(MOTOR_ACTION_SET_REF,MOTOR_YAW)!=NULL);
+        current_time_ms+=2u;ins_snapshot.timestamp_ms=current_time_ms;yaw_source_ms=current_time_ms-4u;
+        incoming_command.yaw=12.0f;ResetActions();GimbalTask();
+        TEST_CHECK(fabsf(FindAction(MOTOR_ACTION_SET_REF,MOTOR_YAW)->reference-1.25f)<1e-5f);
+        current_time_ms+=2u;ins_snapshot.timestamp_ms=current_time_ms;yaw_source_ms=current_time_ms-4u;
+        incoming_command.vision_tracking=1u;ResetActions();GimbalTask();
+        TEST_CHECK(FindAction(MOTOR_ACTION_SET_REF,MOTOR_YAW)->reference>1.2501f); // 相同12°误差，视觉目标让大yaw提前分担。
+        return 0;
+    }
     if (argc == 2 && strcmp(argv[1], "recovery-edge") == 0)
     {
         // 现场下止点读到 -40.1°：允许从该角向上回中，目标仍不得低于 -40°。
@@ -575,7 +593,8 @@ int main(int argc, char **argv)
     current_time_ms = 1234u;
     yaw_source_ms = current_time_ms - 4u;
     GimbalUpdateFeedback(); // 先刷新反馈，再按周期运行控制。
-    TEST_CHECK(publish_count == 1u && published_feedback.yaw_motor_single_round_angle == 42u);
+    TEST_CHECK(publish_count == 1u && published_feedback.yaw_motor_single_round_angle == 42u &&
+        !published_feedback.startup_complete); // 机械下止点尚未抬升，人工目标必须等回中。
 
     CheckTracking(10.0f, -60.0f); // 首拍从当前 -28.6° 起步，不执行外部 -60°。
     TEST_CHECK(!gimbal_startup_complete_diag && fabsf(gimbal_startup_pitch_target_diag+28.6479f)<0.1f);
@@ -602,6 +621,8 @@ int main(int argc, char **argv)
     }
     TEST_CHECK(max_step>0.075f && saw_slowdown); // 行程足够时能接近 40°/s，也能在终点减速。
     TEST_CHECK(gimbal_startup_complete_diag && fabsf(gimbal_startup_pitch_target_diag)<0.01f);
+    GimbalUpdateFeedback();
+    TEST_CHECK(published_feedback.startup_complete); // 实际回中完成后，反馈才放行人工pitch。
     ins_snapshot.pitch_rad=-0.5f; // 抬升完成后恢复既有闭环方向测试的输入。
     CheckTracking(10.0f, -60.0f); // 低于下限，普通跟踪仍钳到 -25 度。
     CheckTracking(-90.0f, 90.0f); // 高于上限，钳到 25 度。

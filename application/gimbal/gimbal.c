@@ -28,6 +28,8 @@
 #define GIMBAL_STARTUP_PITCH_ACCEL_DPS2 80.0f // 起步和接近中位时逐步改变目标速度，单位度/秒²。
 #define GIMBAL_STARTUP_CENTER_TOLERANCE_DEG 1.0f // 实际角度进入此范围后才响应控制目标。
 #define GIMBAL_STARTUP_PITCH_MEASURE_TOLERANCE_DEG 1.0f // 下止点读数略低于回中目标下限时，只允许向上恢复。
+#define GIMBAL_VISION_BIG_START_DEG 8.0f // 非空视觉目标偏离大yaw超过8°即开始追中，降低小yaw独自承担的角差。
+#define GIMBAL_VISION_BIG_STOP_DEG 4.0f // 比启动门限小4°，避免目标轻微跳动时大yaw频繁启停。
 static DJIMotorInstance *yaw_motor, *mini_yaw_motor;
 static DJIMotorInstance *pitch_motor; // 两轴构型沿用 DJI 角度环。
 static DMMotorInstance *dm_pitch_motor; // 三轴构型的达妙 pitch 只接受力矩。
@@ -251,9 +253,12 @@ static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, 
     }
     const float dt_s = (float)(uint32_t)(now_ms - big_yaw_last_ms) * 0.001f;
     big_yaw_last_ms = now_ms;
+    const float start_deg=gimbal_cmd_recv.vision_tracking ? GIMBAL_VISION_BIG_START_DEG :
+        gimbal_config->big_follow_start_deg;
+    const float stop_deg=gimbal_cmd_recv.vision_tracking ? GIMBAL_VISION_BIG_STOP_DEG :
+        gimbal_config->big_follow_stop_deg;
     big_yaw_target_deg = GimbalFollowBigStep(&gimbal_follow_state, big_yaw_target_deg, command_deg,
-        dt_s, gimbal_config->big_follow_max_dps, gimbal_config->big_follow_start_deg,
-        gimbal_config->big_follow_stop_deg);
+        dt_s, gimbal_config->big_follow_max_dps, start_deg, stop_deg); // 只提前让大yaw分担，不提高转速或电机增益。
     const float small_cmd = GimbalFollowSmallTarget(command_deg, big_meas,
         gimbal_config->mini_yaw_min_deg, gimbal_config->mini_yaw_max_deg);
     // 世界系跟随误差换到编码器坐标，参考与MOTOR_FEED使用同一机械零点。
@@ -620,6 +625,7 @@ void GimbalUpdateFeedback(void)
         .gimbal_imu_data = ins.attitude, // 保留应用消息中的度制姿态及三轴传感器量。
         .heading_relative_deg = relative,
         .heading_relative_valid = relative_valid,
+        .startup_complete = (uint8_t)(!GimbalHasThreeAxes() || startup_complete), // 实际回中完成后再放开人工pitch目标。
         .yaw_motor_single_round_angle = (uint16_t)yaw_deg, // 维持原单圈角度的整数表示。
     };
     if (MessagePublishAtBounded(gimbal_pub, &feedback, source_ms, source_ms, now_ms,

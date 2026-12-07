@@ -261,4 +261,15 @@ DAP `camera-target-30s-live.jsonl` 共 346 组、跨度 30.426 秒，视觉接�
 
 对每个 mode 1 帧配对发帧前 30 ms 内最近的上行 yaw，212 对的目标与实测绝对角差中位数约 3.34°、90 分位约 10.95°、最大约 19.77°。mode 1 分成 12 段，最长连续约 2.11 秒；上位机日志还在两处记录 `Target diverged!`。录像 `restar-25-roi/records/2026-12-07_19-00-11.avi` 共 734 帧、标称 30 fps；抽看的画面有完整双灯条，也有仅一条灯条贴近下边缘，以及完全看不到亮点的帧。以灰度值 150 做**独立画面统计**，320 帧无超过此值的像素，204 帧有亮点靠近 30 像素边界；这不是 ROI 检测器的输出，不能直接等同于装甲板识别失败。原始录像和 `target30-video-brightness.json` 可供复核。
 
-用户报告装甲板向右移动时 yaw 跟随幅度不足、目标很快出画。现有证据说明**抓到的**下行帧均被 MCU 计入合法接收，下位机也确实转动；同时目标时有时无，快速目标下 yaw 还有接近 20° 的瞬时落后。装甲板出画可能使上位机改发全零 mode 0，MCU 按已确认规则保持当前 yaw；反过来，下位机转动滞后也可能促成出画。因此**尚不能只归咎于上位机或下位机**，也不能在未量两只 yaw 电机的参考／实际速度前贸然增大增益。下一步宜先用现有录像和下行时间对齐目标位置，再在现场许可下做固定 yaw 角阶跃，分开测目标断续与电机响应。30 秒试验后已请求现场切断云台电源；截至本文记录时，尚未收到单独的断电和 pitch 体感回复。
+用户报告装甲板向右移动时 yaw 跟随幅度不足、目标很快出画。现有证据说明**抓到的**下行帧均被 MCU 计入合法接收，下位机也确实转动；同时目标时有时无，快速目标下 yaw 还有接近 20° 的瞬时落后。装甲板出画可能使上位机改发全零 mode 0，MCU 按已确认规则保持当前 yaw；反过来，下位机转动滞后也可能促成出画。因此**尚不能只归咎于上位机或下位机**，也不能在未量两只 yaw 电机的参考／实际速度前贸然增大增益。下一步宜先用现有录像和下行时间对齐目标位置，再在现场许可下做固定 yaw 角阶跃，分开测目标断续与电机响应。30 秒试验后现场已切断云台电源；该轮 pitch 手感未单独报告。
+
+## 2026-12-07 人工回中与双 yaw 分配的离线候选
+
+用户报告上一轮相机试验向右跟踪幅度不足，又补充人工整车的左下右中应能独立使能云台；人工使能后 pitch 曾从下止点抬升到中位，接着剧烈晃动并落回下方。用户确认云台执行器已物理断电，本轮只做源码分析、主机回归与 ARM 构建，**未烧录、未接电或发送控制帧**。
+
+旧 `integrated_rc_mode.c` 在左下右中返回 `INTEGRATED_IDLE`，整车命令又把人工云台发布绑在底盘运动的分支里；因此该档没有云台目标。旧 `VehicleManualPlanStep()` 在首次使能时从约 −40° 的真实 pitch 生成 −35° 目标；`gimbal.c` 的回中斜坡暂时覆盖它，斜坡完成后旧目标立即要求向下。这是可在代码与主机测试复现的目标跳变，但未证明它是现场全部抖动的唯一原因。
+
+候选改动让左下右中只请求并发布人工云台，不发布底盘或发射目标；保留双下 1 秒 READY 步骤。内部云台反馈增加回中完成位，人工规划在未完成时给 0° pitch 且不积分摇杆，完成的第一拍仍给 0°；既已回中的人工模式切换从实测位置起步。SP 上下行帧布局不变。视觉非空目标另试 8° 启动／4° 停止的大 yaw 追中门限，人工与空目标继续用配置中的 15°／10°；大 yaw 的 120°/s 最高速与电机 PID/SMC 增益未改。此门限只改变两个 yaw 电机承担角差的时机，不能补回相机已经丢失的目标，也不能据此宣称电机响应已变快。
+
+定向主机测试曾在旧代码失败：左下右中没有人工云台目标、回中前规划输出 −35°、12° 视觉目标下大 yaw 不提前承担；候选实现后 `integrated_rc_mode_test`、`commissioning_vehicle_plan_test`、`commissioning_integrated_cmd_test`、`commissioning_integrated_aim_test`、`commissioning_vehicle_cmd_test`、`gimbal_three_axis_test` 及新增 `vision-follow` 场景通过。`verify.py --fast` 首次因本 worktree 未带入独立的 `tools/referee_sim` 包报 `ModuleNotFoundError: referee_sim_app`，不是本次控制逻辑失败；在 WSL 命令中设 `PYTHONPATH=/mnt/d/RoboMasterRelated/OpenSourseProject/developing/tools/referee_sim` 后重跑，241 项通过、4 项跳过。原始输出在 `build/MC02-0171-yaw-rc-candidate/verify-fast.log` 与 `verify-fast-fixed.log`。`verify.py --host --build-root /home/mc02/build/yaw-rc-candidate` 初次在新增 CTest 注册前 Debug、Release 各 943/943 项通过，日志为同目录 `verify-host.log`；注册视觉双 yaw 用例后重跑，各 945/945 项通过，日志为 `verify-host-final.log`。`verify.py --firmware --build-root /home/mc02/build/yaw-rc-candidate` 退出 0，日志为 `verify-firmware.log`。目标 `commission-integrated-aim-rel` 单独 ARM 构建、profile 检查均退出 0，日志为 `build-aim.log`、`check-aim-profile.log`。保留候选 ELF `build/MC02-0171-yaw-rc-candidate/firmware-yaw-rc-candidate.elf`，大小 3779932 字节，SHA256 `c9520288c06f8b9305912e93242720cf3db827a0a107b133791b2c808e3dce70`，Build ID `a443196dfcbcb2c8dfff778547c4229cba78dc3d`。现场 pitch 与 yaw 效果均待新固件备份烧录后，在单独确认的限流、仅云台接电条件下验收。
+更新教学文档、规格和 TODO 后再跑 `verify.py --fast`，退出 0，241 项通过、4 项跳过，原始日志为 `build/MC02-0171-yaw-rc-candidate/verify-fast-final.log`。

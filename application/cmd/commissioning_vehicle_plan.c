@@ -48,14 +48,17 @@ uint8_t VehicleManualPlanStep(VehicleManualState_s *state, const VehicleManualCo
         in->big_raw_deg >= 360.0f || in->yaw_stick < -660 || in->yaw_stick > 660 ||
         in->pitch_stick < -660 || in->pitch_stick > 660 ||
         (unsigned)in->mode>VEHICLE_PLAN_SPIN || !isfinite(in->requested_wz_rad_s) ||
-        fabsf(in->requested_wz_rad_s)>10.0f || !isfinite(in->heading_relative_deg))
+        fabsf(in->requested_wz_rad_s)>10.0f || !isfinite(in->heading_relative_deg) ||
+        in->hold_pitch_at_center > 1u)
         return 0u; // 不让非法输入留下半拍规划结果。
     VehicleManualState_s next = *state; // 成功后才提交本拍状态。
     if (!next.ready || next.generation != in->generation)
     {
         next = (VehicleManualState_s){.ready = 1u, .last_ms = in->now_ms, .generation = in->generation};
         next.output.yaw_deg = in->yaw_deg; // 使能时先保持当前朝向。
-        next.output.pitch_deg = Bound(in->pitch_deg, c->pitch_min_deg, c->pitch_max_deg);
+        next.pitch_centering = in->hold_pitch_at_center;
+        next.output.pitch_deg = in->hold_pitch_at_center ? 0.0f : Bound(in->pitch_deg, c->pitch_min_deg, c->pitch_max_deg);
+        // 首次使能从下止点回中时，不能预存 -35° 的旧目标，供斜坡结束后突然执行。
     }
     else
     {
@@ -88,14 +91,23 @@ uint8_t VehicleManualPlanStep(VehicleManualState_s *state, const VehicleManualCo
             // 偏角过大时只减小继续向外的瞄准速度，向内回转仍立即放行。
         if (in->mode==VEHICLE_PLAN_CHASSIS) yaw_rate=0.0f; // 左水平已用于底盘自转，不再积累云台目标。
         next.output.yaw_deg += yaw_rate * dt;
-        const float pitch_rate = abs(in->pitch_stick) < c->gimbal.stick_deadband ? 0.0f :
-            (float)in->pitch_stick / 660.0f * c->gimbal.pitch_rate_dps;
-        if (elapsed != 0u)
-            next.pitch_rate_dps = GimbalManualRateStep(next.pitch_rate_dps, pitch_rate, c->gimbal.pitch_accel_dps2, dt);
-        const float pitch = next.output.pitch_deg + next.pitch_rate_dps * dt;
-        next.output.pitch_deg = Bound(pitch, c->pitch_min_deg, c->pitch_max_deg);
-        if (next.output.pitch_deg != pitch)
-            next.pitch_rate_dps = 0.0f; // 到界后清除朝外的目标速度，反向无需先消耗它。
+        if (in->hold_pitch_at_center || next.pitch_centering)
+        {
+            next.output.pitch_deg = 0.0f; // 回中期间及完成的第一拍都保持中位，不累积摇杆输入。
+            next.pitch_rate_dps = 0.0f;
+            next.pitch_centering = in->hold_pitch_at_center;
+        }
+        else
+        {
+            const float pitch_rate = abs(in->pitch_stick) < c->gimbal.stick_deadband ? 0.0f :
+                (float)in->pitch_stick / 660.0f * c->gimbal.pitch_rate_dps;
+            if (elapsed != 0u)
+                next.pitch_rate_dps = GimbalManualRateStep(next.pitch_rate_dps, pitch_rate, c->gimbal.pitch_accel_dps2, dt);
+            const float pitch = next.output.pitch_deg + next.pitch_rate_dps * dt;
+            next.output.pitch_deg = Bound(pitch, c->pitch_min_deg, c->pitch_max_deg);
+            if (next.output.pitch_deg != pitch)
+                next.pitch_rate_dps = 0.0f; // 到界后清除朝外的目标速度，反向无需先消耗它。
+        }
         next.last_ms = in->now_ms;
     }
     if (!OutputFinite(&next.output)) return 0u; // 数值失败也不提交旧状态的副作用。

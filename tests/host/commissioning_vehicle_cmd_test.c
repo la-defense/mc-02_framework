@@ -71,7 +71,7 @@ MessageSubscriber_t *MessageSubscriberRegister(MessageTopicId_t topic,MessageEnd
 {REQUIRE(topic==ROBOT_TOPIC_GIMBAL_FEEDBACK && e==ROBOT_TOPIC_ENDPOINT_COMMAND);return PS;}
 MessageStatus_t MessageReadSnapshot(MessageSubscriber_t *p,void *data,size_t size,uint32_t now,MessageFreshness_t *f)
 {(void)now;REQUIRE(p==PS && size==sizeof(Gimbal_Upload_Data_s));memset(data,0,size);
- ((Gimbal_Upload_Data_s*)data)->yaw_motor_single_round_angle=big_angle;*f=pose;return MESSAGE_OK;}
+ ((Gimbal_Upload_Data_s*)data)->yaw_motor_single_round_angle=big_angle;((Gimbal_Upload_Data_s*)data)->startup_complete=1u;*f=pose;return MESSAGE_OK;}
 uint8_t MessageSnapshotSourceIsCurrent(MessageTopicId_t t,uint32_t seq,uint32_t now)
 {(void)now;REQUIRE(t==ROBOT_TOPIC_GIMBAL_FEEDBACK);return seq==pose.sequence;}
 MessageStatus_t MessagePublisherInvalidate(MessagePublisher_t *p)
