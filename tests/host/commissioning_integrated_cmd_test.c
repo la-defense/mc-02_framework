@@ -237,6 +237,12 @@ int main(void)
  Switch(2u,3u);Cycle(tick+10u,tick+10u);
  REQUIRE(!queued[0] && queued[1] && !shooter_on &&
    selected_functions==ROBOT_CONTROL_GIMBAL); // 左下右中仅使能人工云台，不给底盘或发射许可。
+ const float aim_start=last_aim.yaw;
+ big_angle=188u;radio.input.rc.rocker_l_=-660;radio.input.rc.rocker_l1=-158;
+ for(unsigned i=0u;i<10u;++i)Cycle(tick+10u,tick+10u);
+ REQUIRE(!queued[0] && queued[1] && last_aim.yaw>aim_start+10.0f &&
+   fabsf(last_aim.pitch)<0.1f); // 无底盘追随时仍可双向转过旧门限；水平杆串扰不拖走pitch。
+ radio.input.rc.rocker_l_=radio.input.rc.rocker_l1=0;big_angle=88u;
  radio.remote_online=0u;Cycle(tick+10u,tick+10u);REQUIRE(latched && !requested_enable && !shooter_running);
  radio.remote_online=1u;Cycle(tick+10u,tick+10u);REQUIRE(!latched && !requested_enable);
  vision_live=1u;wire.mode=1u;Cycle(tick+10u,tick+10u);REQUIRE(requested_enable && queued[1]); // 重连后新帧重新接管。
@@ -258,6 +264,12 @@ int main(void)
  REQUIRE(!queued[0] && queued[1] && selected_functions==ROBOT_CONTROL_GIMBAL &&
    fabsf(last_aim.pitch)<0.01f); // 从下止点使能人工云台，发布中位而非旧的 -35° 目标。
  ins.pitch_rad=0.0f;gimbal_centered=1u;
+ const float manual_start=last_aim.yaw;
+ big_angle=188u;radio.input.rc.rocker_l_=-660;radio.input.rc.rocker_l1=-158;
+ for(unsigned i=0u;i<10u;++i)Cycle(tick+10u,tick+10u);
+ REQUIRE(!queued[0] && queued[1] && last_aim.yaw>manual_start+10.0f &&
+   fabsf(last_aim.pitch)<0.1f); // 左下右中不继承底盘跟随的外转限速，pitch不受水平杆串扰。
+ radio.input.rc.rocker_l_=radio.input.rc.rocker_l1=0;big_angle=88u;
  Switch(3u,2u);radio.input.rc.rocker_l_=-330;radio.input.rc.rocker_r1=330;
  Cycle(tick+10u,tick+10u);Cycle(tick+10u,tick+10u); // 第一拍建目标，下一拍必须采用车型给出的角加速度。
  REQUIRE(fabsf(last_chassis.wz-manual.commissioning_angular_accel_rad_s2*0.01f*57.2957795f)<0.001f);

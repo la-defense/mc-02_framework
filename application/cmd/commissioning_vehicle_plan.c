@@ -47,7 +47,7 @@ uint8_t VehicleManualPlanStep(VehicleManualState_s *state, const VehicleManualCo
         !isfinite(in->pitch_deg) || !isfinite(in->big_raw_deg) || in->big_raw_deg < 0.0f ||
         in->big_raw_deg >= 360.0f || in->yaw_stick < -660 || in->yaw_stick > 660 ||
         in->pitch_stick < -660 || in->pitch_stick > 660 ||
-        (unsigned)in->mode>VEHICLE_PLAN_SPIN || !isfinite(in->requested_wz_rad_s) ||
+        (unsigned)in->mode>VEHICLE_PLAN_GIMBAL_ONLY || !isfinite(in->requested_wz_rad_s) ||
         fabsf(in->requested_wz_rad_s)>10.0f || !isfinite(in->heading_relative_deg) ||
         in->hold_pitch_at_center > 1u)
         return 0u; // 不让非法输入留下半拍规划结果。
@@ -71,12 +71,15 @@ uint8_t VehicleManualPlanStep(VehicleManualState_s *state, const VehicleManualCo
         const float follow_error = fmaxf(magnitude - c->follow_deadband_deg, 0.0f);
         const float follow_dps = fminf(c->follow_kp * follow_error, c->follow_max_dps);
         const float requested_wz = in->mode==VEHICLE_PLAN_FOLLOW ?
-            copysignf(follow_dps * VEHICLE_DEG_TO_RAD, relative) : in->requested_wz_rad_s; // 小陀螺不叠加跟随角速度。
+            copysignf(follow_dps * VEHICLE_DEG_TO_RAD, relative) :
+            in->mode==VEHICLE_PLAN_GIMBAL_ONLY ? 0.0f : in->requested_wz_rad_s; // 独立云台不等底盘追随。
         const float angular_step = c->angular_accel_rad_s2 * dt;
         next.output.wz_rad_s += Bound(requested_wz - next.output.wz_rad_s, -angular_step, angular_step);
         const float angle=in->mode==VEHICLE_PLAN_SPIN ? in->heading_relative_deg*VEHICLE_DEG_TO_RAD : 0.0f;
-        const float vx=in->vx_m_s*cosf(angle)-in->vy_m_s*sinf(angle); // 云台前／左换算为底盘前／左。
-        const float vy=in->vx_m_s*sinf(angle)+in->vy_m_s*cosf(angle); // 正90度时云台前进对应底盘左移。
+        const float vx=in->mode==VEHICLE_PLAN_GIMBAL_ONLY ? 0.0f :
+            in->vx_m_s*cosf(angle)-in->vy_m_s*sinf(angle); // 独立云台档没有底盘平移目标。
+        const float vy=in->mode==VEHICLE_PLAN_GIMBAL_ONLY ? 0.0f :
+            in->vx_m_s*sinf(angle)+in->vy_m_s*cosf(angle); // 其他档仍按枪口方向换算。
         const float dx = vx - next.output.vx_m_s;
         const float dy = vy - next.output.vy_m_s;
         const float distance = hypotf(dx, dy); // 平移两个方向共用一个加速度上限。
@@ -99,8 +102,11 @@ uint8_t VehicleManualPlanStep(VehicleManualState_s *state, const VehicleManualCo
         }
         else
         {
-            const float pitch_rate = abs(in->pitch_stick) < c->gimbal.stick_deadband ? 0.0f :
-                (float)in->pitch_stick / 660.0f * c->gimbal.pitch_rate_dps;
+            const int16_t pitch_stick=abs(in->yaw_stick)>=300 &&
+                abs(in->pitch_stick)*3<abs(in->yaw_stick) ? 0 : in->pitch_stick;
+            // 水平杆占主导时，忽略小于其三分之一的竖直串扰；明确的斜向输入仍可抬头。
+            const float pitch_rate = abs(pitch_stick) < c->gimbal.stick_deadband ? 0.0f :
+                (float)pitch_stick / 660.0f * c->gimbal.pitch_rate_dps;
             if (elapsed != 0u)
                 next.pitch_rate_dps = GimbalManualRateStep(next.pitch_rate_dps, pitch_rate, c->gimbal.pitch_accel_dps2, dt);
             const float pitch = next.output.pitch_deg + next.pitch_rate_dps * dt;

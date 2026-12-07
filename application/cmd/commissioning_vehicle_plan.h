@@ -18,7 +18,8 @@ typedef struct {
 } VehicleManualConfig_s;
 
 /** @brief 运动规划类型；0保留既有底盘跟随行为。 */
-typedef enum {VEHICLE_PLAN_FOLLOW=0,VEHICLE_PLAN_CHASSIS,VEHICLE_PLAN_SPIN} VehiclePlanMode_e;
+typedef enum {VEHICLE_PLAN_FOLLOW=0,VEHICLE_PLAN_CHASSIS,VEHICLE_PLAN_SPIN,
+    VEHICLE_PLAN_GIMBAL_ONLY} VehiclePlanMode_e; ///< 最后一档不请求底盘追随或车头偏角减速。
 /** @brief 一拍已经校验来源的输入；摇杆范围−660～660。 */
 typedef struct {
     float vx_m_s, vy_m_s; ///< 已按车型映射的底盘本体平移，前／左为正。

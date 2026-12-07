@@ -78,6 +78,20 @@ int main(void)
     CHECK(VehicleManualPlanStep(&modes,&c,&mi,&mo));start=mo.yaw_deg;
     for(unsigned i=0u;i<100u;++i){mi.now_ms+=10u;CHECK(VehicleManualPlanStep(&modes,&c,&mi,&mo));}
     CHECK(fabsf(mo.wz_rad_s+1.0f)<0.001f && mo.yaw_deg==start && mo.vx_m_s>0.999f && fabsf(mo.vy_m_s)<0.001f);
+    modes=(VehicleManualState_s){0};mi.mode=VEHICLE_PLAN_GIMBAL_ONLY;mi.big_raw_deg=188.24f;
+    mi.vx_m_s=1.0f;mi.vy_m_s=1.0f;mi.yaw_stick=660;mi.pitch_stick=-158;
+    mi.pitch_deg=0.0f;mi.generation++;
+    CHECK(VehicleManualPlanStep(&modes,&c,&mi,&mo));start=mo.yaw_deg;
+    for(unsigned i=0u;i<100u;++i){mi.now_ms+=10u;CHECK(VehicleManualPlanStep(&modes,&c,&mi,&mo));}
+    CHECK(mo.yaw_deg>start+100.0f && mo.pitch_deg==0.0f); // 左下右中不因底盘不追随而锁住yaw，水平推杆串扰不累计pitch。
+    CHECK(mo.vx_m_s==0.0f && mo.vy_m_s==0.0f && mo.wz_rad_s==0.0f); // 独立云台规划不留下底盘速度。
+    mi.pitch_stick=300;mi.now_ms+=10u;
+    CHECK(VehicleManualPlanStep(&modes,&c,&mi,&mo) && mo.pitch_deg>0.0f); // 明确的斜向输入仍可调pitch。
+    modes=(VehicleManualState_s){0};mi.big_raw_deg=348.24f;mi.yaw_stick=-660;
+    mi.pitch_stick=114;mi.pitch_deg=0.0f;mi.generation++;
+    CHECK(VehicleManualPlanStep(&modes,&c,&mi,&mo));start=mo.yaw_deg;
+    for(unsigned i=0u;i<100u;++i){mi.now_ms+=10u;CHECK(VehicleManualPlanStep(&modes,&c,&mi,&mo));}
+    CHECK(mo.yaw_deg<start-100.0f && mo.pitch_deg==0.0f); // 另一侧偏角也不停住，正向竖直串扰同样被忽略。
     puts("vehicle manual plan checks passed");
     return 0;
 }

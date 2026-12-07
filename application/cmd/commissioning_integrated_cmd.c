@@ -331,7 +331,9 @@ void CommissioningIntegratedCmdTask(void)
             .yaw_stick=manual_gimbal ? -remote.input.rc.rocker_l_ : 0,.pitch_stick=manual_gimbal ? remote.input.rc.rocker_l1 : 0,
             .yaw_deg=gimbal->yaw_sign*ins.yaw_total_rad*RAD_TO_DEG,.pitch_deg=gimbal->pitch_sign*ins.pitch_rad*RAD_TO_DEG,
             .big_raw_deg=pose_ok ? (float)feedback.yaw_motor_single_round_angle : 0.0f,.now_ms=now,.generation=safety.control_generation,
-            .mode=mode.motion==INTEGRATED_CHASSIS ? VEHICLE_PLAN_CHASSIS : mode.motion==INTEGRATED_SPIN ? VEHICLE_PLAN_SPIN : VEHICLE_PLAN_FOLLOW,
+            .mode=mode.motion==INTEGRATED_CHASSIS ? VEHICLE_PLAN_CHASSIS :
+                mode.motion==INTEGRATED_SPIN ? VEHICLE_PLAN_SPIN :
+                mode.motion==INTEGRATED_GIMBAL_ONLY ? VEHICLE_PLAN_GIMBAL_ONLY : VEHICLE_PLAN_FOLLOW,
             .requested_wz_rad_s=mode.motion==INTEGRATED_SPIN ? 3.14159265f : intent.axis[STD_CMD_WZ],
             .heading_relative_deg=feedback.heading_relative_deg,
             .hold_pitch_at_center=(uint8_t)(manual_gimbal && !feedback.startup_complete)};
