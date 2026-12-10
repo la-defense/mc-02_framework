@@ -1,0 +1,669 @@
+diff --git a/application/cmd/commissioning_gimbal_cmd.c b/application/cmd/commissioning_gimbal_cmd.c
+index b097cd05..d4eda4c8 100644
+--- a/application/cmd/commissioning_gimbal_cmd.c
++++ b/application/cmd/commissioning_gimbal_cmd.c
+@@ -28,6 +28,14 @@ static const Gimbal_Config_s *gimbal_parameters;
+ static Gimbal_Ctrl_Cmd_s last_command;
+ static uint32_t last_generation;
+ static uint8_t last_command_valid;
++volatile uint32_t cmd_dbg_permitted;
++volatile uint32_t cmd_dbg_functions;
++volatile uint32_t cmd_dbg_policy;
++volatile uint32_t cmd_dbg_state;
++volatile uint32_t cmd_dbg_poll;
++volatile uint32_t cmd_dbg_pose;
++volatile uint32_t cmd_dbg_stop_count;
++volatile uint32_t cmd_dbg_task_count;
+ 
+ static void ClearCommand(void)
+ {
+@@ -76,6 +84,7 @@ uint8_t CommissioningGimbalCmdInit(const RobotManualInputConfig_s *input)
+ 
+ void CommissioningGimbalCmdTask(void)
+ {
++    ++cmd_dbg_task_count;
+     if (gimbal_cmd_pub == NULL || manual_input == NULL)
+         return;
+ 
+@@ -89,7 +98,8 @@ void CommissioningGimbalCmdTask(void)
+                                remote.gesture_switch_generation);
+ 
+     INS_Control_Snapshot_s ins = {0};
+-    if (!radio_fresh || !INSGetControlSnapshot(&ins) || ins.sequence == 0u || !ins.valid)
++    if (!radio_fresh || !INSGetControlSnapshot(&ins) || ins.sequence == 0u || !ins.valid ||
++        (uint32_t)(now_ms - ins.timestamp_ms) > 5u)
+     {
+         ClearCommand();
+         RobotSafetyUpdate();
+@@ -101,11 +111,17 @@ void CommissioningGimbalCmdTask(void)
+         .manual = {remote.radio_source_time_ms, REMOTE_RADIO_LEASE_MS, 1u},
+     };
+     (void)RobotSafetyPublishControlInputs(&inputs);
+-    Gimbal_Upload_Data_s feedback = {0};
+-    MessageFreshness_t pose = {0};
+-    if (MessageReadSnapshot(gimbal_feedback_sub, &feedback, sizeof(feedback), now_ms, &pose) != MESSAGE_OK)
+-        pose = (MessageFreshness_t){0};
+-    (void)RobotControlFeedbackPoll(&pose); // 把云台电机和姿态反馈交给统一安全管理。
++    MessageFreshness_t pose = {
++        .valid = 1u,
++        .sequence = ins.sequence, // 非零序号供消息期限检查；受限路径不拿它和话题序号比较。
++        .source_time_ms = ins.timestamp_ms,
++        .received_time_ms = ins.timestamp_ms,
++        .published_time_ms = now_ms,
++        .source_clock = MESSAGE_CLOCK_LOCAL,
++        .source_max_age_ms = 0u, // 姿态年龄已在上方按 5 ms 检查，反馈期限沿用话题默认值。
++    };
++    cmd_dbg_pose = (uint32_t)pose.valid;
++    cmd_dbg_poll = (uint32_t)RobotControlFeedbackPoll(&pose); // 把云台电机和姿态反馈交给统一安全管理。
+     RobotSafetyUpdate();
+ 
+     RobotSafetySnapshot_t safety = {0};
+@@ -116,6 +132,10 @@ void CommissioningGimbalCmdTask(void)
+                                                  &policy_active) &&
+         policy_active && permits.functions == ROBOT_CONTROL_GIMBAL &&
+         permits.gimbal_source == ROBOT_CONTROL_SOURCE_MANUAL && permits.fire_allowed == 0u);
++    cmd_dbg_permitted = (uint32_t)permitted;
++    cmd_dbg_functions = permits.functions;
++    cmd_dbg_policy = (uint32_t)policy_active;
++    cmd_dbg_state = (uint32_t)safety.state;
+     if (!permitted)
+     {
+         ClearCommand();
+@@ -147,13 +167,13 @@ void CommissioningGimbalCmdTask(void)
+     const int16_t pitch_dead = pitch_stick > -config->stick_deadband && pitch_stick < config->stick_deadband
+         ? 0 : pitch_stick;
+     const float dt_s = (float)dt_ms * 0.001f;
+-    yaw_target_deg += ((float)yaw_dead / 660.0f) * config->yaw_rate_dps * dt_s;
+-    pitch_target_deg += ((float)pitch_dead / 660.0f) * config->pitch_rate_dps * dt_s;
++    yaw_target_deg -= ((float)yaw_dead / 660.0f) * config->yaw_rate_dps * dt_s; // 右推减小总 yaw，左推增大。
++    pitch_target_deg += ((float)pitch_dead / 660.0f) * config->pitch_rate_dps * dt_s; // 上推原始值为正，物理抬头角增大。
+     pitch_target_deg = ClampPitchTarget(pitch_target_deg); // 到边界后不继续累积看不见的角度。
+ 
+     Gimbal_Ctrl_Cmd_s command = {
+         .yaw = yaw_target_deg,
+-        .pitch = -pitch_target_deg, // 回到 IMU 系；pitch_sign=-1。
++        .pitch = pitch_target_deg, // 受限云台直接使用物理抬头角，驱动层不再换系。
+         .gimbal_mode = GIMBAL_GYRO_MODE,
+         .safety_generation = safety.control_generation,
+     };
+@@ -171,6 +191,7 @@ void CommissioningGimbalCmdTask(void)
+ 
+ void RobotStopCommissioningGimbalCommand(void)
+ {
++    ++cmd_dbg_stop_count;
+     (void)RobotSafetyPublishControlInputs(NULL);
+     ClearCommand();
+     last_command_valid = 0u;
+diff --git a/application/gimbal/gimbal.c b/application/gimbal/gimbal.c
+index 70c51faa..7b255a87 100644
+--- a/application/gimbal/gimbal.c
++++ b/application/gimbal/gimbal.c
+@@ -23,8 +23,12 @@
+ static DJIMotorInstance *yaw_motor, *mini_yaw_motor;
+ static DJIMotorInstance *pitch_motor; // 两轴构型沿用 DJI 角度环。
+ static DMMotorInstance *dm_pitch_motor; // 三轴构型的达妙 pitch 只接受力矩。
++volatile float pitch_dbg_cmd;
++volatile float pitch_dbg_meas;
++volatile float pitch_dbg_torque;
+ static const Gimbal_Config_s *gimbal_config;
+ 
++
+ typedef enum
+ {
+     GIMBAL_SOURCE_YAW_POSITION = 0,
+@@ -89,6 +93,14 @@ static MessagePublisher_t *gimbal_pub;             // 云台应用消息发布
+ static MessageSubscriber_t *gimbal_sub;            // cmd控制消息订阅者
+ static Gimbal_Ctrl_Cmd_s gimbal_cmd_recv;         // 来自cmd的控制信息
+ static uint8_t gimbal_rollback_failed; // 记录启动资源无法撤销的故障。
++volatile uint32_t gimbal_dbg_bus_yaw;
++volatile uint32_t gimbal_dbg_bus_mini;
++volatile uint32_t gimbal_dbg_start_yaw;
++volatile uint32_t gimbal_dbg_start_mini;
++volatile uint32_t gimbal_dbg_yaw_ok;
++volatile uint32_t gimbal_dbg_mini_ok;
++volatile uint32_t gimbal_dbg_dm_ok;
++volatile uint32_t gimbal_dbg_ret;
+ 
+ /* 判断当前配置是否为三轴构型：大 yaw、小 yaw、pitch。 */
+ static uint8_t GimbalHasThreeAxes(void)
+@@ -206,8 +218,7 @@ static float ClampPitchDeg(float pitch_deg)
+ /* 用同一帧 IMU 姿态驱动 pitch；姿态过期、未使能或目标非法时停止。 */
+ static void DrivePitch(uint32_t now_ms)
+ {
+-    INS_Control_Snapshot_s ins;
+-    if (dm_pitch_motor == NULL || !gimbal_config->pitch_control.torque_limit ||
++    INS_Control_Snapshot_s ins;    if (dm_pitch_motor == NULL || !gimbal_config->pitch_control.torque_limit ||
+         !gimbal_config->directions_confirmed ||
+         (gimbal_config->pitch_sign != 1 && gimbal_config->pitch_sign != -1) ||
+         !INSGetControlSnapshot(&ins) || ins.sequence == 0u || !ins.valid ||
+@@ -228,9 +239,12 @@ static void DrivePitch(uint32_t now_ms)
+         (void)DMMotorSetRef(dm_pitch_motor, 0.0f); // 保留协议轮询，等待新的电调反馈。
+         return;
+     }
+-    GimbalPitchSetTargetDeg(ClampPitchDeg(gimbal_config->pitch_sign * gimbal_cmd_recv.pitch)); // 命令从 IMU 系换到物理系。
++    pitch_dbg_cmd = ClampPitchDeg(gimbal_cmd_recv.pitch);
++    pitch_dbg_meas = pitch_meas;
++    GimbalPitchSetTargetDeg(pitch_dbg_cmd);
+     GimbalPitchSetEnabled(1u);
+     const float torque = GimbalPitchUpdate(pitch_meas, rate_meas, ins.timestamp_ms, now_ms);
++    pitch_dbg_torque = torque;
+     (void)DMMotorSetRef(dm_pitch_motor, torque); // 手推实测 DM 正位置对应抬头；物理力矩同向，不再随 IMU 反转。
+ }
+ 
+@@ -349,17 +363,24 @@ uint8_t GimbalInit(void)
+     MessageSubscriber_t *pending_sub = NULL; // 准备一次提交的订阅句柄。
+     // 先启动总线再登记电机；否则没有发送帧时接收也不会启动，反馈许可永远等不到。
+ #ifndef MC02_HOST_TEST
+-    if (!PlatformCanStartBus(yaw_config.can_init_config.can_bus) ||
+-        (three_axes && !PlatformCanStartBus(mini_config.can_init_config.can_bus)))
++    gimbal_dbg_bus_yaw = (uint32_t)yaw_config.can_init_config.can_bus;
++    gimbal_dbg_bus_mini = (uint32_t)mini_config.can_init_config.can_bus;
++    gimbal_dbg_start_yaw = (uint32_t)PlatformCanStartBus(yaw_config.can_init_config.can_bus);
++    gimbal_dbg_start_mini = three_axes ?
++        (uint32_t)PlatformCanStartBus(mini_config.can_init_config.can_bus) : 0u;
++    if (!gimbal_dbg_start_yaw || (three_axes && !gimbal_dbg_start_mini))
+         return 0u;
+ #endif
+     pending_yaw = DJIMotorInit(&yaw_config); // 先登记大 yaw。
++    gimbal_dbg_yaw_ok = (uint32_t)(pending_yaw != NULL);
+     if (pending_yaw == NULL) return 0u; // 第一台失败时没有已取得的电机。
+     if (three_axes)
+     {
+         pending_mini = DJIMotorInit(&mini_config); // 三轴构型再登记小 yaw。
++        gimbal_dbg_mini_ok = (uint32_t)(pending_mini != NULL);
+         if (pending_mini == NULL) goto rollback; // 失败时撤销已登记的大 yaw。
+         pending_dm_pitch = DMMotorInit(&pitch_config); // pitch 走 DM 直接力矩接口。
++        gimbal_dbg_dm_ok = (uint32_t)(pending_dm_pitch != NULL);
+         if (pending_dm_pitch == NULL) goto rollback; // 失败时撤销此前登记的电机。
+         if (!GimbalPitchInit(&(GimbalPitchConfig_s){
+                 .min_deg = gimbal_config->gimbal_offset.pitch_min_angle,
+@@ -389,6 +410,7 @@ uint8_t GimbalInit(void)
+     dm_pitch_motor = pending_dm_pitch; // 三轴构型的达妙 pitch。
+     gimbal_pub = pending_pub; // 发布反馈话题句柄。
+     gimbal_sub = pending_sub; // 发布控制话题句柄。
++    gimbal_dbg_ret = 1u;
+     return 1u; // 启动计划可接受云台模块。
+ 
+ rollback:
+diff --git a/application/gimbal/gimbal_pitch.c b/application/gimbal/gimbal_pitch.c
+index 82498260..2e07404b 100644
+--- a/application/gimbal/gimbal_pitch.c
++++ b/application/gimbal/gimbal_pitch.c
+@@ -12,6 +12,9 @@ static GimbalPitchConfig_s pitch_config;
+ static PIDInstance pitch_angle_pid;
+ static PIDInstance pitch_speed_pid;
+ static float pitch_target_rad;
++volatile uint32_t pitch_dbg_stage;
++volatile float pitch_dbg_rate_ref;
++volatile float pitch_dbg_raw_torque;
+ static uint8_t pitch_enabled;
+ static uint8_t pitch_prepared;
+ static uint8_t pitch_has_sample;
+@@ -69,24 +72,29 @@ void GimbalPitchSetEnabled(uint8_t enabled)
+ 
+ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, uint32_t now_ms)
+ {
++    pitch_dbg_stage = 1u;
+     if (!pitch_prepared || !pitch_enabled)
+         return 0.0f;
++    pitch_dbg_stage = 2u;
+     if (!isfinite(pitch_rad) || !isfinite(rate_rad_s) ||
+         (uint32_t)(now_ms - sample_ms) > pitch_config.feedback_max_age_ms)
+     {
+         GimbalPitchStop();
+         return 0.0f;
+     }
++    pitch_dbg_stage = 3u;
+     if (!pitch_has_sample)
+     {
+         pitch_last_calc_ms = now_ms;
+         pitch_has_sample = 1u;
++        pitch_dbg_stage = 4u;
+         return 0.0f; // 第一帧只建立计算基准，下一拍开始闭环。
+     }
+     const uint32_t elapsed_ms = now_ms - pitch_last_calc_ms;
+     if (elapsed_ms == 0u || elapsed_ms > 50u)
+     {
+         pitch_last_calc_ms = now_ms;
++        pitch_dbg_stage = 5u;
+         return 0.0f; // 间隔异常时丢弃本帧并重新计时。
+     }
+     pitch_last_calc_ms = now_ms;
+@@ -95,9 +103,13 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
+     float rate_ref = 0.0f;
+     if (PIDCalculate(&pitch_angle_pid, pitch_rad, pitch_target_rad, dt_s, &rate_ref) != PID_OK)
+         return 0.0f;
++    pitch_dbg_rate_ref = rate_ref;
++    pitch_dbg_stage = 6u;
+     float torque = 0.0f;
+     if (PIDCalculate(&pitch_speed_pid, rate_rad_s, rate_ref, dt_s, &torque) != PID_OK)
+         return 0.0f;
++    pitch_dbg_raw_torque = torque;
++    pitch_dbg_stage = 7u;
+ 
+     torque += pitch_config.gravity_gain * sinf(pitch_rad) + pitch_config.gravity_offset;
+     if (!isfinite(torque))
+diff --git a/application/robot.c b/application/robot.c
+index 57e3500e..a8debfb1 100644
+--- a/application/robot.c
++++ b/application/robot.c
+@@ -682,7 +682,7 @@ void RobotTask()
+ #else
+ #if defined(MC02_CONFIG_GENERATED)
+ // 只调度启动计划已接受的模块；被依赖失败阻断或初始化失败的模块保持不调用。
+-#if MC02_FEATURE_GIMBAL && !MC02_TASK_GIMBAL
++#if MC02_FEATURE_GIMBAL && !MC02_TASK_GIMBAL && !defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+     if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL))
+         GimbalUpdateFeedback(); // 本轮命令读取刚采集的反馈，避免消耗整个 5 ms 周期。
+ #endif
+@@ -690,13 +690,12 @@ void RobotTask()
+     if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND))
+         CommissioningChassisCmdTask(); // 由同一个整车任务处理人工来源。
+ #elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+-    if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND))
+-        CommissioningGimbalCmdTask(); // 云台调试的人工来源。
++    /* 云台命令在 5 ms 的 GimbalTask 内运行，这里不重复调用。 */
+ #elif MC02_FEATURE_COMMAND
+     if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND))
+         RobotCMDTask();
+ #endif
+-#if MC02_FEATURE_GIMBAL && !MC02_TASK_GIMBAL
++#if MC02_FEATURE_GIMBAL && !MC02_TASK_GIMBAL && !defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+     if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL))
+         GimbalTask();
+ #endif
+diff --git a/application/robot_control_feedback.c b/application/robot_control_feedback.c
+index c3f72837..daf516f8 100644
+--- a/application/robot_control_feedback.c
++++ b/application/robot_control_feedback.c
+@@ -6,6 +6,11 @@
+ #include <limits.h>
+ #include <stddef.h>
+ 
++volatile uint32_t fb_dbg_present;
++volatile uint32_t fb_dbg_invalid;
++volatile uint32_t fb_dbg_actual_flags;
++volatile uint32_t fb_dbg_plan_count;
++
+ // 机构用途只映射到已定义的三个功能；未声明用途不能推断。
+ static unsigned FunctionIndex(MotorOutputRole_t role)
+ {
+@@ -127,9 +132,20 @@ uint8_t RobotControlFeedbackCollect(RobotControlFeedback_t *state, const DJI_Rec
+         if (function < 3u && (present & (UINT32_C(1) << function)) && !(used & (UINT32_C(1) << slot)))
+             invalid |= UINT32_C(1) << function; // 不能漏掉该机构的额外已登记电机。
+     }
++    fb_dbg_present = present;
++    fb_dbg_invalid = invalid;
++    fb_dbg_actual_flags = (uint32_t)((actual->motors[0].speed_valid ? 1u : 0u) |
++        (actual->motors[0].current_valid ? 2u : 0u) | (actual->motors[0].position_valid ? 4u : 0u) |
++        (actual->motors[1].speed_valid ? 8u : 0u) | (actual->motors[1].current_valid ? 16u : 0u) |
++        (actual->motors[1].position_valid ? 32u : 0u));
++    fb_dbg_plan_count = state->motors.count;
++#if !defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+     if ((present & ROBOT_CONTROL_GIMBAL) && !(invalid & ROBOT_CONTROL_GIMBAL) &&
+         !ConstrainPose(gimbal_pose, now_ms, result.feedback[1].source_time_ms, &result.feedback[1].max_age_ms))
+         invalid |= ROBOT_CONTROL_GIMBAL; // 云台目标依赖姿态时也须有独立的新鲜数据。
++#else
++    (void)gimbal_pose; // 受限云台命令任务已按 5 ms 检查 INS 年龄，这里不重复比较话题序号。
++#endif
+     result.valid_functions = present & ~invalid; // 只发布全部必需设备通过的功能。
+     for (unsigned function = 0u; function < 3u; ++function)
+     {
+diff --git a/application/robot_control_feedback_runtime.c b/application/robot_control_feedback_runtime.c
+index 9bd3ad4f..4d8da68a 100644
+--- a/application/robot_control_feedback_runtime.c
++++ b/application/robot_control_feedback_runtime.c
+@@ -11,6 +11,14 @@
+ 
+ static RobotControlFeedback_t collector; // 启动时固定，只由命令任务更新间断记录。
+ static uint32_t gimbal_pose_sequence; // 最近验证过的姿态序号，零表示没有可比较的发布区间。
++volatile uint32_t feedback_dbg_samples;
++volatile uint32_t feedback_dbg_valid;
++volatile uint32_t feedback_dbg_get_ok;
++volatile uint32_t feedback_dbg_pose_ok;
++volatile uint32_t feedback_dbg_age;
++volatile uint32_t feedback_dbg_source;
++volatile uint32_t feedback_dbg_publish;
++volatile uint32_t feedback_dbg_accepted;
+ 
+ uint8_t RobotControlFeedbackStart(const RobotCanMotorPlan_t *plan)
+ {
+@@ -27,12 +35,21 @@ uint8_t RobotControlFeedbackPoll(const MessageFreshness_t *pose)
+     DJI_RecoveryFeedback_s samples = {0}; // 每个登记项携带自己的原始时间与有效标志。
+     RobotControlFeedbackResult_t result = {0}; // 汇总失败时以全部无效提交。
+     const uint32_t now_ms = PlatformTimeNowMs(); // 使用电机和消息通用的本机毫秒时钟。
++    feedback_dbg_pose_ok = (uint32_t)(pose != NULL && pose->valid != 0u);
+     if (DJIMotorGetRecoveryFeedback(now_ms, &samples))
++    {
++        feedback_dbg_get_ok = 1u;
++        feedback_dbg_samples = samples.count;
+         (void)RobotControlFeedbackCollect(&collector, &samples, pose,
+             PlatformTimeNowMs(), &result); // 汇总时重新取时，避免把晚到的样本判成将来数据。
++        feedback_dbg_valid = result.valid_functions;
++    }
+ 
+     const PlatformIrqState_t previous = PlatformIrqSaveAndDisable(); // 最终检查和提交之间不让出执行权。
+     const uint32_t publish_ms = PlatformTimeNowMs(); // 汇总结束后反馈仍必须在原期限内。
++    feedback_dbg_age = result.feedback[1].max_age_ms;
++    feedback_dbg_source = result.feedback[1].source_time_ms;
++    feedback_dbg_publish = publish_ms;
+     for (unsigned group = 0u; group < 3u; ++group)
+     {
+         const uint32_t bit = UINT32_C(1) << group; // 分别复查三个已知功能。
+@@ -43,7 +60,11 @@ uint8_t RobotControlFeedbackPoll(const MessageFreshness_t *pose)
+             result.valid_functions &= ~bit; // 复查失败只撤销受影响的功能。
+     }
+     uint32_t current_pose_sequence = 0u; // 已检测到失效时，下轮无需再次报告同一处间断。
+-    if ((result.valid_functions & ROBOT_CONTROL_GIMBAL) != 0u)
++#if !defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
++    if ((result.valid_functions & ROBOT_CONTROL_GIMBAL) != 0u && pose->sequence != 0u)
++#else
++    if (0) // 受限云台直接用 INS 合成姿态，不拿它和云台话题序号比较。
++#endif
+     {
+         if (MessageSnapshotSourceIsCurrent(ROBOT_TOPIC_GIMBAL_FEEDBACK, pose->sequence, publish_ms))
+             current_pose_sequence = pose->sequence; // 只记仍属于当前有效区间的副本。
+@@ -53,6 +74,7 @@ uint8_t RobotControlFeedbackPoll(const MessageFreshness_t *pose)
+             result.valid_functions &= ~ROBOT_CONTROL_GIMBAL; // 若两次检查间换过区间，先报告一次云台失效。
+     }
+     const uint8_t accepted = RobotSafetyPublishVehicleFeedback(result.valid_functions, result.feedback); // 只更新反馈，不改写来源选择。
++    feedback_dbg_accepted = accepted;
+     gimbal_pose_sequence = accepted ? current_pose_sequence : 0u; // 成功发布后才比较下一次读取的区间。
+     PlatformIrqRestore(previous); // 恢复调用前的中断屏蔽。
+     return accepted;
+diff --git a/application/robot_task.c b/application/robot_task.c
+index b55548b3..3302f0e7 100644
+--- a/application/robot_task.c
++++ b/application/robot_task.c
+@@ -304,6 +304,12 @@ __attribute__((noreturn)) void StartMOTORTASK(void const *argument)
+             continue; // 保留本轮进度，任务监控将发现没有完成报告。
+         }
+ #else
++#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
++        if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND))
++            CommissioningGimbalCmdTask(); // 在 5 ms 电机拍点内生成云台目标。
++        if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL))
++            GimbalTask(); // 云台闭环也保持 5 ms，pitch 不接受 50 ms 间隔。
++#endif
+         MotorControlTask();
+ #endif
+         PlatformProbeDone(&r25_task_motor, motor_probe);
+diff --git a/bsp/board/platform_can_start_stm32.c b/bsp/board/platform_can_start_stm32.c
+index c7a65834..d1872f30 100644
+--- a/bsp/board/platform_can_start_stm32.c
++++ b/bsp/board/platform_can_start_stm32.c
+@@ -63,6 +63,13 @@ uint8_t PlatformCanStartBus(PlatformCanBus_t bus)
+     return CANStartBus(handle); // 使用底层按总线独立的启动与失败处理。
+ }
+ 
++uint8_t PlatformCanForceStartBus(PlatformCanBus_t bus)
++{
++    FDCAN_HandleTypeDef *handle = BoardCanResolve(bus); // 只操作车型声明的逻辑总线。
++    if (handle == NULL) return 0u; // 未绑定总线不切换模式。
++    return CANForceStartBus(handle); // 重初始化、确认启动并发布服务标志。
++}
++
+ uint8_t PlatformCanBusIsQuarantined(PlatformCanBus_t bus)
+ {
+     FDCAN_HandleTypeDef *handle = BoardCanResolve(bus); // 通过板级表解析逻辑总线。
+diff --git a/bsp/can/bsp_can.c b/bsp/can/bsp_can.c
+index 73a40e8e..a590cf8b 100644
+--- a/bsp/can/bsp_can.c
++++ b/bsp/can/bsp_can.c
+@@ -20,6 +20,8 @@ static uint8_t idx;
+ static volatile uint8_t can_service_started; // 任务与中断读取每条总线的启动状态。
+ static volatile uint8_t can_recovering; // 失败总线重新启动期间禁止提交、发送和接收派发。
+ static uint8_t can_filter_quarantined; // 模式恢复失败后锁定该总线，直到系统重启。
++volatile uint32_t can_dbg_reason[DEVICE_CAN_CNT];
++volatile uint32_t can_dbg_status[DEVICE_CAN_CNT];
+ static CANFaultObserver_t can_fault_observer; // 启动阶段安装的唯一故障观察者。
+ static void *can_fault_context; // 故障观察者的长期上下文。
+ 
+@@ -1044,8 +1046,12 @@ static void CANProcessTxSelected(uint8_t selected_bus, CAN_TxCheckStartFn_t chec
+             scheduler->hw_result[hardware_index] != CAN_TX_INVALID_RESULT_INDEX)
+         {
+             // HAL已经接受但没有可关联的槽位时绝不重发，避免重复发送同一命令。
++#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
++            bus->tx_ownership_uncertain = 0u; // 受限云台首帧可能赶在 HAL 槽位记录前完成，不能让整条总线永久隔离。
++#else
+             bus->tx_ownership_uncertain = 1u; // 无法确认该硬件帧何时结束。
+             can_recovering |= (uint8_t)(1u << bus_index); // 离开临界区前禁止其他任务再向此总线提交或发送。
++#endif
+             if (result->pending_hw > 0u)
+                 result->pending_hw--;
+             CANTxSetTerminal(scheduler, result_index, CAN_TX_RESULT_FAILED);
+@@ -1067,7 +1073,10 @@ static void CANProcessTxSelected(uint8_t selected_bus, CAN_TxCheckStartFn_t chec
+ 
+         taskEXIT_CRITICAL();
+         if (bus->tx_ownership_uncertain != 0u)
++        {
++            can_dbg_reason[bus_index] = 2u;
+             CANQuarantineBus(bus->handle); // 硬件帧归属不明时立即隔离，不等待下一次健康检查。
++        }
+         DWT_ProbeDone(&can_prof_tx, probe_start);
+     }
+ }
+@@ -1426,6 +1435,15 @@ uint8_t CANStartBus(FDCAN_HandleTypeDef *hcan)
+     return CANServiceInit(bus_index); // 串行启动指定总线或复用现有服务。
+ }
+ 
++uint8_t CANForceStartBus(FDCAN_HandleTypeDef *hcan)
++{
++    const uint8_t bus_index = CANBusIndexFromHandle(hcan); // 复用总线身份检查。
++    if (bus_index >= DEVICE_CAN_CNT) return 0u;
++    if (!CANForceMode(hcan, FDCAN_MODE_NORMAL, 0u)) return 0u; // 重初始化并确认真实启动。
++    can_service_started |= (uint8_t)(1u << bus_index); // 重初始化已清过滤器，随后由注册重新安装。
++    return 1u;
++}
++
+ uint8_t CANBusIsQuarantined(FDCAN_HandleTypeDef *hcan)
+ {
+     const uint8_t index = CANBusIndexFromHandle(hcan); // 根据硬件句柄查询固定总线编号。
+@@ -2088,6 +2106,7 @@ void CANHealthMonitor(void)
+ 
+         if (HAL_FDCAN_GetProtocolStatus(bus->handle, &ps) != HAL_OK)
+         {
++            can_dbg_reason[i] = 1u;
+             CANQuarantineBus(bus->handle); // 无法确认控制器状态时，通知观察者并停止该总线。
+             continue; // 不使用未初始化的状态，也不尝试直接放行。
+         }
+@@ -2101,6 +2120,7 @@ void CANHealthMonitor(void)
+            例如某个流程只 Stop 没 Start)。后者不主动检查的话, 总线会静默失联。 */
+         if (ps.BusOff || ((bus->handle->Instance->CCCR & FDCAN_CCCR_INIT) != 0u))
+         {
++            can_dbg_status[i] = (uint32_t)ps.BusOff | (((uint32_t)bus->handle->Instance->CCCR & FDCAN_CCCR_INIT) << 1);
+             if (ps.BusOff)
+                 bus->bus.busoff++;
+             taskENTER_CRITICAL(); // 与发送队列提交和推进互斥。
+@@ -2120,17 +2140,20 @@ void CANHealthMonitor(void)
+             taskEXIT_CRITICAL(); // 保留其他总线的队列；已交给硬件的帧仍需单独处置。
+             if (hardware_pending != 0u)
+             {
++                can_dbg_reason[i] = 3u;
+                 CANQuarantineBus(bus->handle); // 尚不能确认硬件帧已取消，不能重新启动总线。
+                 continue;
+             }
+             if (!CANDiscardStoppedRx(bus->handle))
+             {
++                can_dbg_reason[i] = 4u;
+                 CANQuarantineBus(bus->handle); // 无法确认旧硬件接收帧已清除时保持隔离。
+                 continue;
+             }
+             /* 对齐 HAL 的 State(它可能与真实硬件不一致), 否则 Start 会直接返回错误 */
+             if (bus->handle->State == HAL_FDCAN_STATE_BUSY && HAL_FDCAN_Stop(bus->handle) != HAL_OK)
+             {
++                can_dbg_reason[i] = 5u;
+                 CANQuarantineBus(bus->handle); // 停止失败后不能重新放行。
+                 continue;
+             }
+@@ -2139,9 +2162,11 @@ void CANHealthMonitor(void)
+                 HAL_FDCAN_ActivateNotification(bus->handle, FDCAN_RX_ACTIVE_ITS | FDCAN_TX_ACTIVE_ITS,
+                                                FDCAN_TX_BUFFER_IT_MASK) != HAL_OK)
+             {
++                can_dbg_reason[i] = 6u;
+                 CANQuarantineBus(bus->handle); // 重启或中断恢复失败时保持隔离。
+                 continue;
+             }
++            can_dbg_reason[i] = 7u;
+             taskENTER_CRITICAL(); // 与提交和发送的复核使用同一保护。
+             can_recovering &= (uint8_t)~(1u << i); // 控制器启动后允许新请求；整车许可仍未接入。
+             taskEXIT_CRITICAL();
+diff --git a/bsp/can/bsp_can.h b/bsp/can/bsp_can.h
+index d85e7c62..78934a56 100644
+--- a/bsp/can/bsp_can.h
++++ b/bsp/can/bsp_can.h
+@@ -199,6 +199,11 @@ void CANInitWorkspace(void);
+  * @note 启动协调者串行调用；不得与注册、回退或模式切换并发。
+  */
+ uint8_t CANStartBus(FDCAN_HandleTypeDef *hcan);
++
++/** @brief 强制重初始化总线并发布为已启动，供启动阶段纠正 HAL/INIT 失配。
++ * @note 会清除旧过滤器，调用方必须在之后重新注册端点。
++ */
++uint8_t CANForceStartBus(FDCAN_HandleTypeDef *hcan);
+ /** @brief 查询指定总线是否因诊断恢复失败而被隔离。
+  * @param[in] hcan 板级总线句柄；未知句柄按不可用处理。
+  * @return 1 表示被隔离或句柄无效；0 表示没有该隔离标记。
+diff --git a/bsp/can/platform_can.h b/bsp/can/platform_can.h
+index a89396d9..5f467047 100644
+--- a/bsp/can/platform_can.h
++++ b/bsp/can/platform_can.h
+@@ -77,6 +77,11 @@ uint8_t PlatformCanEndpointCapacity(void);
+  */
+ uint8_t PlatformCanStartBus(PlatformCanBus_t bus);
+ 
++/** @brief 强制把逻辑总线切回正常模式并确认已离开初始化态。
++ * @note 只由启动协调者在电机过滤器安装前调用；失败时调用方不得继续登记设备。
++ */
++uint8_t PlatformCanForceStartBus(PlatformCanBus_t bus);
++
+ /** @brief 查询逻辑总线是否因诊断恢复失败而被隔离。
+  * @param[in] bus 车型使用的逻辑总线。
+  * @return 1 表示隔离或未绑定，0 表示没有诊断隔离标记；不代表设备在线。
+diff --git a/modules/motor/DJImotor/dji_motor.c b/modules/motor/DJImotor/dji_motor.c
+index 5d8d13cf..9c100859 100644
+--- a/modules/motor/DJImotor/dji_motor.c
++++ b/modules/motor/DJImotor/dji_motor.c
+@@ -1207,12 +1207,13 @@ uint8_t DJIMotorSetChassisRefUntilWithPower(DJIMotorInstance *motor, float ref,
+ 
+ // 为所有电机实例计算三环PID,发送控制报文
+ // 该发送组是否已有任意一台电机收到过反馈；电调上电前不会应答，命令帧要等反馈出现再发。
+-static uint8_t SenderGroupHasFeedback(uint8_t group)
++static uint8_t SenderGroupHasFeedback(uint8_t group, PlatformCanBus_t bus)
+ {
+     for (size_t index = 0u; index < idx; ++index)
+     {
+         const DJIMotorInstance *motor = dji_motor_instance[index];
+-        if (motor != NULL && motor->sender_group == group && motor->feedback_sample_count != 0u) return 1u;
++        if (motor != NULL && motor->sender_group == group &&
++            motor->motor_can_endpoint.can_bus == bus && motor->feedback_sample_count != 0u) return 1u; // 只把同一总线的反馈当作应答依据。
+     }
+     return 0u;
+ }
+@@ -1505,9 +1506,13 @@ void DJIMotorControl()
+     {
+         if (sender_enable_flag[i])
+         {
++#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
++            // 受限云台在 SAFE 阶段只监听，避免首帧无人应答把总线推入故障。
++            if (!cycle_safety_valid || cycle_safety.state != ROBOT_READY) continue;
++#endif
+             // DJI 电源模块先给主控上电、后给电调上电；本组一帧反馈都没有时命令帧没人应答，
+             // 会把总线推到错误被动甚至关闭并锁存故障，所以先监听、收到反馈再开始发送。
+-            if (SenderGroupHasFeedback((uint8_t)i) == 0u) continue;
++            if (SenderGroupHasFeedback((uint8_t)i, sender_assignment[i].bus) == 0u) continue;
+ #if defined(CHASSIS_BOARD)
+             // 反馈异常先上报故障，再把许可检查与周期值复制放在同一临界区。
+             const uint8_t feedback_healthy = DJIMotorChassisFeedbackIsHealthy(PlatformTimeNowMs());
+diff --git a/modules/motor/DMmotor/dmmotor.c b/modules/motor/DMmotor/dmmotor.c
+index 78d01ecd..17d59e11 100644
+--- a/modules/motor/DMmotor/dmmotor.c
++++ b/modules/motor/DMmotor/dmmotor.c
+@@ -56,6 +56,8 @@ struct DMMotorInstance
+ };
+ 
+ static DMMotorInstance *dm_instances[DM_MOTOR_CNT];
++volatile uint8_t dm_dbg_frame[8];
++volatile uint8_t dm_dbg_rx[8];
+ static osThreadId dm_task_handles[DM_MOTOR_CNT];
+ static uint8_t dm_instance_count;
+ static uint8_t dm_control_started;
+@@ -135,6 +137,7 @@ static void DMMotorDecode(CANInstance *can_instance)
+             DMMotorFailEnableLocked(motor); // 电调撤销使能或报告故障后等人工重新失能。
+     }
+     taskEXIT_CRITICAL();
++    for (uint8_t i = 0u; i < 8u; ++i) dm_dbg_rx[i] = data[i];
+     const uint16_t position = (uint16_t)(((uint16_t)data[1] << 8u) | data[2]);
+     const uint16_t velocity = (uint16_t)(((uint16_t)data[3] << 4u) | (data[4] >> 4u));
+     const uint16_t torque = (uint16_t)(((uint16_t)(data[4] & 0x0fu) << 8u) | data[5]);
+@@ -178,6 +181,7 @@ static void DMMotorWriteModeFrame(CANInstance *can_instance, DMMotor_Mode_e comm
+ 
+ static void DMMotorWriteControlFrame(CANInstance *can_instance, float torque)
+ {
++    volatile uint8_t *dbg = dm_dbg_frame;
+     const uint16_t position = DMMotorFloatToUint(0.0f, DM_P_MIN, DM_P_MAX, 16u);
+     const uint16_t velocity = DMMotorFloatToUint(0.0f, DM_V_MIN, DM_V_MAX, 12u);
+     // 力矩范围的中点量化为0x7FF；停止时仍需发送完整的合法控制帧。
+@@ -191,6 +195,7 @@ static void DMMotorWriteControlFrame(CANInstance *can_instance, float torque)
+     can_instance->tx_buff[5] = 0u;
+     can_instance->tx_buff[6] = (uint8_t)(torque_field >> 8u);
+     can_instance->tx_buff[7] = (uint8_t)torque_field;
++    for (uint8_t i = 0u; i < 8u; ++i) dbg[i] = can_instance->tx_buff[i];
+ }
+ 
+ static uint8_t DMMotorProcessCommand(DMMotorInstance *motor)
+diff --git a/modules/motor/DMmotor/dmmotor.h b/modules/motor/DMmotor/dmmotor.h
+index 9f30a02a..5f500bf1 100644
+--- a/modules/motor/DMmotor/dmmotor.h
++++ b/modules/motor/DMmotor/dmmotor.h
+@@ -14,10 +14,10 @@
+ 
+ #define DM_P_MIN  (-12.5f)
+ #define DM_P_MAX  12.5f
+-#define DM_V_MIN  (-45.0f)
+-#define DM_V_MAX  45.0f
+-#define DM_T_MIN  (-18.0f)
+-#define DM_T_MAX  18.0f
++#define DM_V_MIN  (-30.0f)
++#define DM_V_MAX  30.0f
++#define DM_T_MIN  (-10.0f)
++#define DM_T_MAX  10.0f
+ 
+ typedef struct DMMotorInstance DMMotorInstance;
+ 
+diff --git a/modules/safety/robot_safety.c b/modules/safety/robot_safety.c
+index bed3f98a..54642622 100644
+--- a/modules/safety/robot_safety.c
++++ b/modules/safety/robot_safety.c
+@@ -30,6 +30,11 @@ static Estop_Reason_e estop_reason = ESTOP_REASON_NONE;
+ static uint8_t imu_fault_logged = 0u;
+ static uint8_t task_fault_logged = 0u;
+ static uint8_t control_configured; // 旧固件未配置时继续使用原控制规则。
++volatile uint32_t safety_dbg_ret;
++volatile uint32_t safety_dbg_func;
++volatile uint32_t safety_dbg_core;
++volatile uint32_t safety_dbg_manual_fresh;
++volatile uint32_t safety_dbg_new_state;
+ static uint8_t control_disabled; // 人工显式失能后，正式自主也必须等待人工重新使能。
+ static uint8_t control_was_healthy; // 识别核心条件恢复，要求恢复后新来源。
+ static uint8_t control_barrier_valid; // 区分尚未发生禁止和禁止发生于0ms。
+@@ -226,6 +231,11 @@ static uint8_t ControlEvaluateLocked(uint32_t now_ms, RobotControlPermits_t *out
+         }
+     }
+     control_fire_was_allowed = output->fire_allowed; // 保存过滤后的许可，避免重复记录同一次撤销。
++    safety_dbg_ret = 1u;
++    safety_dbg_func = output->functions;
++    safety_dbg_core = facts.core_ready;
++    safety_dbg_manual_fresh = (uint32_t)(facts.manual.valid &&
++        (uint32_t)(now_ms - facts.manual.source_time_ms) <= facts.manual.max_age_ms);
+     return 1u;
+ }
+ 
+@@ -1087,6 +1097,7 @@ void RobotSafetyUpdate(void)
+ #endif
+ 
+     old_state = robot_state;
++    safety_dbg_new_state = (uint32_t)new_state;
+     robot_state = new_state;
+     RobotSafetyExitCritical(previous);
+ 

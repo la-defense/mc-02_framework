@@ -77,6 +77,11 @@ uint8_t PlatformCanEndpointCapacity(void);
  */
 uint8_t PlatformCanStartBus(PlatformCanBus_t bus);
 
+/** @brief 强制把逻辑总线切回正常模式并确认已离开初始化态。
+ * @note 只由启动协调者在电机过滤器安装前调用；失败时调用方不得继续登记设备。
+ */
+uint8_t PlatformCanForceStartBus(PlatformCanBus_t bus);
+
 /** @brief 查询逻辑总线是否因诊断恢复失败而被隔离。
  * @param[in] bus 车型使用的逻辑总线。
  * @return 1 表示隔离或未绑定，0 表示没有诊断隔离标记；不代表设备在线。

@@ -199,6 +199,11 @@ void CANInitWorkspace(void);
  * @note 启动协调者串行调用；不得与注册、回退或模式切换并发。
  */
 uint8_t CANStartBus(FDCAN_HandleTypeDef *hcan);
+
+/** @brief 强制重初始化总线并发布为已启动，供启动阶段纠正 HAL/INIT 失配。
+ * @note 会清除旧过滤器，调用方必须在之后重新注册端点。
+ */
+uint8_t CANForceStartBus(FDCAN_HandleTypeDef *hcan);
 /** @brief 查询指定总线是否因诊断恢复失败而被隔离。
  * @param[in] hcan 板级总线句柄；未知句柄按不可用处理。
  * @return 1 表示被隔离或句柄无效；0 表示没有该隔离标记。

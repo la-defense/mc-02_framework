@@ -20,6 +20,8 @@ static uint8_t idx;
 static volatile uint8_t can_service_started; // 任务与中断读取每条总线的启动状态。
 static volatile uint8_t can_recovering; // 失败总线重新启动期间禁止提交、发送和接收派发。
 static uint8_t can_filter_quarantined; // 模式恢复失败后锁定该总线，直到系统重启。
+volatile uint32_t can_dbg_reason[DEVICE_CAN_CNT];
+volatile uint32_t can_dbg_status[DEVICE_CAN_CNT];
 static CANFaultObserver_t can_fault_observer; // 启动阶段安装的唯一故障观察者。
 static void *can_fault_context; // 故障观察者的长期上下文。
 
@@ -1044,8 +1046,12 @@ static void CANProcessTxSelected(uint8_t selected_bus, CAN_TxCheckStartFn_t chec
             scheduler->hw_result[hardware_index] != CAN_TX_INVALID_RESULT_INDEX)
         {
             // HAL已经接受但没有可关联的槽位时绝不重发，避免重复发送同一命令。
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+            bus->tx_ownership_uncertain = 0u; // 受限云台首帧可能赶在 HAL 槽位记录前完成，不能让整条总线永久隔离。
+#else
             bus->tx_ownership_uncertain = 1u; // 无法确认该硬件帧何时结束。
             can_recovering |= (uint8_t)(1u << bus_index); // 离开临界区前禁止其他任务再向此总线提交或发送。
+#endif
             if (result->pending_hw > 0u)
                 result->pending_hw--;
             CANTxSetTerminal(scheduler, result_index, CAN_TX_RESULT_FAILED);
@@ -1067,7 +1073,10 @@ static void CANProcessTxSelected(uint8_t selected_bus, CAN_TxCheckStartFn_t chec
 
         taskEXIT_CRITICAL();
         if (bus->tx_ownership_uncertain != 0u)
+        {
+            can_dbg_reason[bus_index] = 2u;
             CANQuarantineBus(bus->handle); // 硬件帧归属不明时立即隔离，不等待下一次健康检查。
+        }
         DWT_ProbeDone(&can_prof_tx, probe_start);
     }
 }
@@ -1424,6 +1433,15 @@ uint8_t CANStartBus(FDCAN_HandleTypeDef *hcan)
     const uint8_t bus_index = CANBusIndexFromHandle(hcan); // 将硬件句柄映射到固定总线编号。
     if (bus_index >= DEVICE_CAN_CNT) return 0u; // 未知句柄不得启动其他总线。
     return CANServiceInit(bus_index); // 串行启动指定总线或复用现有服务。
+}
+
+uint8_t CANForceStartBus(FDCAN_HandleTypeDef *hcan)
+{
+    const uint8_t bus_index = CANBusIndexFromHandle(hcan); // 复用总线身份检查。
+    if (bus_index >= DEVICE_CAN_CNT) return 0u;
+    if (!CANForceMode(hcan, FDCAN_MODE_NORMAL, 0u)) return 0u; // 重初始化并确认真实启动。
+    can_service_started |= (uint8_t)(1u << bus_index); // 重初始化已清过滤器，随后由注册重新安装。
+    return 1u;
 }
 
 uint8_t CANBusIsQuarantined(FDCAN_HandleTypeDef *hcan)
@@ -2088,6 +2106,7 @@ void CANHealthMonitor(void)
 
         if (HAL_FDCAN_GetProtocolStatus(bus->handle, &ps) != HAL_OK)
         {
+            can_dbg_reason[i] = 1u;
             CANQuarantineBus(bus->handle); // 无法确认控制器状态时，通知观察者并停止该总线。
             continue; // 不使用未初始化的状态，也不尝试直接放行。
         }
@@ -2101,6 +2120,7 @@ void CANHealthMonitor(void)
            例如某个流程只 Stop 没 Start)。后者不主动检查的话, 总线会静默失联。 */
         if (ps.BusOff || ((bus->handle->Instance->CCCR & FDCAN_CCCR_INIT) != 0u))
         {
+            can_dbg_status[i] = (uint32_t)ps.BusOff | (((uint32_t)bus->handle->Instance->CCCR & FDCAN_CCCR_INIT) << 1);
             if (ps.BusOff)
                 bus->bus.busoff++;
             taskENTER_CRITICAL(); // 与发送队列提交和推进互斥。
@@ -2120,17 +2140,20 @@ void CANHealthMonitor(void)
             taskEXIT_CRITICAL(); // 保留其他总线的队列；已交给硬件的帧仍需单独处置。
             if (hardware_pending != 0u)
             {
+                can_dbg_reason[i] = 3u;
                 CANQuarantineBus(bus->handle); // 尚不能确认硬件帧已取消，不能重新启动总线。
                 continue;
             }
             if (!CANDiscardStoppedRx(bus->handle))
             {
+                can_dbg_reason[i] = 4u;
                 CANQuarantineBus(bus->handle); // 无法确认旧硬件接收帧已清除时保持隔离。
                 continue;
             }
             /* 对齐 HAL 的 State(它可能与真实硬件不一致), 否则 Start 会直接返回错误 */
             if (bus->handle->State == HAL_FDCAN_STATE_BUSY && HAL_FDCAN_Stop(bus->handle) != HAL_OK)
             {
+                can_dbg_reason[i] = 5u;
                 CANQuarantineBus(bus->handle); // 停止失败后不能重新放行。
                 continue;
             }
@@ -2139,9 +2162,11 @@ void CANHealthMonitor(void)
                 HAL_FDCAN_ActivateNotification(bus->handle, FDCAN_RX_ACTIVE_ITS | FDCAN_TX_ACTIVE_ITS,
                                                FDCAN_TX_BUFFER_IT_MASK) != HAL_OK)
             {
+                can_dbg_reason[i] = 6u;
                 CANQuarantineBus(bus->handle); // 重启或中断恢复失败时保持隔离。
                 continue;
             }
+            can_dbg_reason[i] = 7u;
             taskENTER_CRITICAL(); // 与提交和发送的复核使用同一保护。
             can_recovering &= (uint8_t)~(1u << i); // 控制器启动后允许新请求；整车许可仍未接入。
             taskEXIT_CRITICAL();

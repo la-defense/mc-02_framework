@@ -1207,12 +1207,13 @@ uint8_t DJIMotorSetChassisRefUntilWithPower(DJIMotorInstance *motor, float ref, 
 
 // 为所有电机实例计算三环PID,发送控制报文
 // 该发送组是否已有任意一台电机收到过反馈；电调上电前不会应答，命令帧要等反馈出现再发。
-static uint8_t SenderGroupHasFeedback(uint8_t group)
+static uint8_t SenderGroupHasFeedback(uint8_t group, PlatformCanBus_t bus)
 {
     for (size_t index = 0u; index < idx; ++index)
     {
         const DJIMotorInstance *motor = dji_motor_instance[index];
-        if (motor != NULL && motor->sender_group == group && motor->feedback_sample_count != 0u) return 1u;
+        if (motor != NULL && motor->sender_group == group &&
+            motor->motor_can_endpoint.can_bus == bus && motor->feedback_sample_count != 0u) return 1u; // 只把同一总线的反馈当作应答依据。
     }
     return 0u;
 }
@@ -1505,9 +1506,13 @@ void DJIMotorControl()
     {
         if (sender_enable_flag[i])
         {
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+            // 受限云台在 SAFE 阶段只监听，避免首帧无人应答把总线推入故障。
+            if (!cycle_safety_valid || cycle_safety.state != ROBOT_READY) continue;
+#endif
             // DJI 电源模块先给主控上电、后给电调上电；本组一帧反馈都没有时命令帧没人应答，
             // 会把总线推到错误被动甚至关闭并锁存故障，所以先监听、收到反馈再开始发送。
-            if (SenderGroupHasFeedback((uint8_t)i) == 0u) continue;
+            if (SenderGroupHasFeedback((uint8_t)i, sender_assignment[i].bus) == 0u) continue;
 #if defined(CHASSIS_BOARD)
             // 反馈异常先上报故障，再把许可检查与周期值复制放在同一临界区。
             const uint8_t feedback_healthy = DJIMotorChassisFeedbackIsHealthy(PlatformTimeNowMs());

@@ -12,6 +12,9 @@ static GimbalPitchConfig_s pitch_config;
 static PIDInstance pitch_angle_pid;
 static PIDInstance pitch_speed_pid;
 static float pitch_target_rad;
+volatile uint32_t pitch_dbg_stage;
+volatile float pitch_dbg_rate_ref;
+volatile float pitch_dbg_raw_torque;
 static uint8_t pitch_enabled;
 static uint8_t pitch_prepared;
 static uint8_t pitch_has_sample;
@@ -69,24 +72,29 @@ void GimbalPitchSetEnabled(uint8_t enabled)
 
 float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, uint32_t now_ms)
 {
+    pitch_dbg_stage = 1u;
     if (!pitch_prepared || !pitch_enabled)
         return 0.0f;
+    pitch_dbg_stage = 2u;
     if (!isfinite(pitch_rad) || !isfinite(rate_rad_s) ||
         (uint32_t)(now_ms - sample_ms) > pitch_config.feedback_max_age_ms)
     {
         GimbalPitchStop();
         return 0.0f;
     }
+    pitch_dbg_stage = 3u;
     if (!pitch_has_sample)
     {
         pitch_last_calc_ms = now_ms;
         pitch_has_sample = 1u;
+        pitch_dbg_stage = 4u;
         return 0.0f; // 第一帧只建立计算基准，下一拍开始闭环。
     }
     const uint32_t elapsed_ms = now_ms - pitch_last_calc_ms;
     if (elapsed_ms == 0u || elapsed_ms > 50u)
     {
         pitch_last_calc_ms = now_ms;
+        pitch_dbg_stage = 5u;
         return 0.0f; // 间隔异常时丢弃本帧并重新计时。
     }
     pitch_last_calc_ms = now_ms;
@@ -95,9 +103,13 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
     float rate_ref = 0.0f;
     if (PIDCalculate(&pitch_angle_pid, pitch_rad, pitch_target_rad, dt_s, &rate_ref) != PID_OK)
         return 0.0f;
+    pitch_dbg_rate_ref = rate_ref;
+    pitch_dbg_stage = 6u;
     float torque = 0.0f;
     if (PIDCalculate(&pitch_speed_pid, rate_rad_s, rate_ref, dt_s, &torque) != PID_OK)
         return 0.0f;
+    pitch_dbg_raw_torque = torque;
+    pitch_dbg_stage = 7u;
 
     torque += pitch_config.gravity_gain * sinf(pitch_rad) + pitch_config.gravity_offset;
     if (!isfinite(torque))

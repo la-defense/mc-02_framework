@@ -682,7 +682,7 @@ void RobotTask()
 #else
 #if defined(MC02_CONFIG_GENERATED)
 // 只调度启动计划已接受的模块；被依赖失败阻断或初始化失败的模块保持不调用。
-#if MC02_FEATURE_GIMBAL && !MC02_TASK_GIMBAL
+#if MC02_FEATURE_GIMBAL && !MC02_TASK_GIMBAL && !defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
     if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL))
         GimbalUpdateFeedback(); // 本轮命令读取刚采集的反馈，避免消耗整个 5 ms 周期。
 #endif
@@ -690,13 +690,12 @@ void RobotTask()
     if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND))
         CommissioningChassisCmdTask(); // 由同一个整车任务处理人工来源。
 #elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
-    if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND))
-        CommissioningGimbalCmdTask(); // 云台调试的人工来源。
+    /* 云台命令在 5 ms 的 GimbalTask 内运行，这里不重复调用。 */
 #elif MC02_FEATURE_COMMAND
     if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND))
         RobotCMDTask();
 #endif
-#if MC02_FEATURE_GIMBAL && !MC02_TASK_GIMBAL
+#if MC02_FEATURE_GIMBAL && !MC02_TASK_GIMBAL && !defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
     if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL))
         GimbalTask();
 #endif

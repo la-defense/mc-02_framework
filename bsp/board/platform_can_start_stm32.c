@@ -63,6 +63,13 @@ uint8_t PlatformCanStartBus(PlatformCanBus_t bus)
     return CANStartBus(handle); // 使用底层按总线独立的启动与失败处理。
 }
 
+uint8_t PlatformCanForceStartBus(PlatformCanBus_t bus)
+{
+    FDCAN_HandleTypeDef *handle = BoardCanResolve(bus); // 只操作车型声明的逻辑总线。
+    if (handle == NULL) return 0u; // 未绑定总线不切换模式。
+    return CANForceStartBus(handle); // 重初始化、确认启动并发布服务标志。
+}
+
 uint8_t PlatformCanBusIsQuarantined(PlatformCanBus_t bus)
 {
     FDCAN_HandleTypeDef *handle = BoardCanResolve(bus); // 通过板级表解析逻辑总线。

@@ -30,6 +30,11 @@ static Estop_Reason_e estop_reason = ESTOP_REASON_NONE;
 static uint8_t imu_fault_logged = 0u;
 static uint8_t task_fault_logged = 0u;
 static uint8_t control_configured; // 旧固件未配置时继续使用原控制规则。
+volatile uint32_t safety_dbg_ret;
+volatile uint32_t safety_dbg_func;
+volatile uint32_t safety_dbg_core;
+volatile uint32_t safety_dbg_manual_fresh;
+volatile uint32_t safety_dbg_new_state;
 static uint8_t control_disabled; // 人工显式失能后，正式自主也必须等待人工重新使能。
 static uint8_t control_was_healthy; // 识别核心条件恢复，要求恢复后新来源。
 static uint8_t control_barrier_valid; // 区分尚未发生禁止和禁止发生于0ms。
@@ -226,6 +231,11 @@ static uint8_t ControlEvaluateLocked(uint32_t now_ms, RobotControlPermits_t *out
         }
     }
     control_fire_was_allowed = output->fire_allowed; // 保存过滤后的许可，避免重复记录同一次撤销。
+    safety_dbg_ret = 1u;
+    safety_dbg_func = output->functions;
+    safety_dbg_core = facts.core_ready;
+    safety_dbg_manual_fresh = (uint32_t)(facts.manual.valid &&
+        (uint32_t)(now_ms - facts.manual.source_time_ms) <= facts.manual.max_age_ms);
     return 1u;
 }
 
@@ -1087,6 +1097,7 @@ void RobotSafetyUpdate(void)
 #endif
 
     old_state = robot_state;
+    safety_dbg_new_state = (uint32_t)new_state;
     robot_state = new_state;
     RobotSafetyExitCritical(previous);
 

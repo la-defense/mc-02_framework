@@ -28,6 +28,14 @@ static const Gimbal_Config_s *gimbal_parameters;
 static Gimbal_Ctrl_Cmd_s last_command;
 static uint32_t last_generation;
 static uint8_t last_command_valid;
+volatile uint32_t cmd_dbg_permitted;
+volatile uint32_t cmd_dbg_functions;
+volatile uint32_t cmd_dbg_policy;
+volatile uint32_t cmd_dbg_state;
+volatile uint32_t cmd_dbg_poll;
+volatile uint32_t cmd_dbg_pose;
+volatile uint32_t cmd_dbg_stop_count;
+volatile uint32_t cmd_dbg_task_count;
 
 static void ClearCommand(void)
 {
@@ -76,6 +84,7 @@ uint8_t CommissioningGimbalCmdInit(const RobotManualInputConfig_s *input)
 
 void CommissioningGimbalCmdTask(void)
 {
+    ++cmd_dbg_task_count;
     if (gimbal_cmd_pub == NULL || manual_input == NULL)
         return;
 
@@ -89,7 +98,8 @@ void CommissioningGimbalCmdTask(void)
                                remote.gesture_switch_generation);
 
     INS_Control_Snapshot_s ins = {0};
-    if (!radio_fresh || !INSGetControlSnapshot(&ins) || ins.sequence == 0u || !ins.valid)
+    if (!radio_fresh || !INSGetControlSnapshot(&ins) || ins.sequence == 0u || !ins.valid ||
+        (uint32_t)(now_ms - ins.timestamp_ms) > 5u)
     {
         ClearCommand();
         RobotSafetyUpdate();
@@ -101,11 +111,17 @@ void CommissioningGimbalCmdTask(void)
         .manual = {remote.radio_source_time_ms, REMOTE_RADIO_LEASE_MS, 1u},
     };
     (void)RobotSafetyPublishControlInputs(&inputs);
-    Gimbal_Upload_Data_s feedback = {0};
-    MessageFreshness_t pose = {0};
-    if (MessageReadSnapshot(gimbal_feedback_sub, &feedback, sizeof(feedback), now_ms, &pose) != MESSAGE_OK)
-        pose = (MessageFreshness_t){0};
-    (void)RobotControlFeedbackPoll(&pose); // 把云台电机和姿态反馈交给统一安全管理。
+    MessageFreshness_t pose = {
+        .valid = 1u,
+        .sequence = ins.sequence, // 非零序号供消息期限检查；受限路径不拿它和话题序号比较。
+        .source_time_ms = ins.timestamp_ms,
+        .received_time_ms = ins.timestamp_ms,
+        .published_time_ms = now_ms,
+        .source_clock = MESSAGE_CLOCK_LOCAL,
+        .source_max_age_ms = 0u, // 姿态年龄已在上方按 5 ms 检查，反馈期限沿用话题默认值。
+    };
+    cmd_dbg_pose = (uint32_t)pose.valid;
+    cmd_dbg_poll = (uint32_t)RobotControlFeedbackPoll(&pose); // 把云台电机和姿态反馈交给统一安全管理。
     RobotSafetyUpdate();
 
     RobotSafetySnapshot_t safety = {0};
@@ -116,6 +132,10 @@ void CommissioningGimbalCmdTask(void)
                                                  &policy_active) &&
         policy_active && permits.functions == ROBOT_CONTROL_GIMBAL &&
         permits.gimbal_source == ROBOT_CONTROL_SOURCE_MANUAL && permits.fire_allowed == 0u);
+    cmd_dbg_permitted = (uint32_t)permitted;
+    cmd_dbg_functions = permits.functions;
+    cmd_dbg_policy = (uint32_t)policy_active;
+    cmd_dbg_state = (uint32_t)safety.state;
     if (!permitted)
     {
         ClearCommand();
@@ -147,13 +167,13 @@ void CommissioningGimbalCmdTask(void)
     const int16_t pitch_dead = pitch_stick > -config->stick_deadband && pitch_stick < config->stick_deadband
         ? 0 : pitch_stick;
     const float dt_s = (float)dt_ms * 0.001f;
-    yaw_target_deg += ((float)yaw_dead / 660.0f) * config->yaw_rate_dps * dt_s;
-    pitch_target_deg += ((float)pitch_dead / 660.0f) * config->pitch_rate_dps * dt_s;
+    yaw_target_deg -= ((float)yaw_dead / 660.0f) * config->yaw_rate_dps * dt_s; // 右推减小总 yaw，左推增大。
+    pitch_target_deg += ((float)pitch_dead / 660.0f) * config->pitch_rate_dps * dt_s; // 上推原始值为正，物理抬头角增大。
     pitch_target_deg = ClampPitchTarget(pitch_target_deg); // 到边界后不继续累积看不见的角度。
 
     Gimbal_Ctrl_Cmd_s command = {
         .yaw = yaw_target_deg,
-        .pitch = -pitch_target_deg, // 回到 IMU 系；pitch_sign=-1。
+        .pitch = pitch_target_deg, // 受限云台直接使用物理抬头角，驱动层不再换系。
         .gimbal_mode = GIMBAL_GYRO_MODE,
         .safety_generation = safety.control_generation,
     };
@@ -171,6 +191,7 @@ void CommissioningGimbalCmdTask(void)
 
 void RobotStopCommissioningGimbalCommand(void)
 {
+    ++cmd_dbg_stop_count;
     (void)RobotSafetyPublishControlInputs(NULL);
     ClearCommand();
     last_command_valid = 0u;

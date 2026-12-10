@@ -304,6 +304,12 @@ __attribute__((noreturn)) void StartMOTORTASK(void const *argument)
             continue; // 保留本轮进度，任务监控将发现没有完成报告。
         }
 #else
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+        if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND))
+            CommissioningGimbalCmdTask(); // 在 5 ms 电机拍点内生成云台目标。
+        if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL))
+            GimbalTask(); // 云台闭环也保持 5 ms，pitch 不接受 50 ms 间隔。
+#endif
         MotorControlTask();
 #endif
         PlatformProbeDone(&r25_task_motor, motor_probe);

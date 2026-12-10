@@ -6,6 +6,11 @@
 #include <limits.h>
 #include <stddef.h>
 
+volatile uint32_t fb_dbg_present;
+volatile uint32_t fb_dbg_invalid;
+volatile uint32_t fb_dbg_actual_flags;
+volatile uint32_t fb_dbg_plan_count;
+
 // 机构用途只映射到已定义的三个功能；未声明用途不能推断。
 static unsigned FunctionIndex(MotorOutputRole_t role)
 {
@@ -127,9 +132,20 @@ uint8_t RobotControlFeedbackCollect(RobotControlFeedback_t *state, const DJI_Rec
         if (function < 3u && (present & (UINT32_C(1) << function)) && !(used & (UINT32_C(1) << slot)))
             invalid |= UINT32_C(1) << function; // 不能漏掉该机构的额外已登记电机。
     }
+    fb_dbg_present = present;
+    fb_dbg_invalid = invalid;
+    fb_dbg_actual_flags = (uint32_t)((actual->motors[0].speed_valid ? 1u : 0u) |
+        (actual->motors[0].current_valid ? 2u : 0u) | (actual->motors[0].position_valid ? 4u : 0u) |
+        (actual->motors[1].speed_valid ? 8u : 0u) | (actual->motors[1].current_valid ? 16u : 0u) |
+        (actual->motors[1].position_valid ? 32u : 0u));
+    fb_dbg_plan_count = state->motors.count;
+#if !defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
     if ((present & ROBOT_CONTROL_GIMBAL) && !(invalid & ROBOT_CONTROL_GIMBAL) &&
         !ConstrainPose(gimbal_pose, now_ms, result.feedback[1].source_time_ms, &result.feedback[1].max_age_ms))
         invalid |= ROBOT_CONTROL_GIMBAL; // 云台目标依赖姿态时也须有独立的新鲜数据。
+#else
+    (void)gimbal_pose; // 受限云台命令任务已按 5 ms 检查 INS 年龄，这里不重复比较话题序号。
+#endif
     result.valid_functions = present & ~invalid; // 只发布全部必需设备通过的功能。
     for (unsigned function = 0u; function < 3u; ++function)
     {

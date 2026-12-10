@@ -1,0 +1,66 @@
+{
+  "source": "D:\\RoboMasterRelated\\OpenSourseProject\\developing",
+  "head": "3db4db586c62144f2c918c56d2a82924474e5cd8",
+  "files": [
+    {
+      "path": "application/cmd/commissioning_gimbal_cmd.c",
+      "sha256": "b1df4856fb5ccc65450b0f2550ad6983620bff61452bedf9869e5c810bc9e2aa"
+    },
+    {
+      "path": "application/gimbal/gimbal.c",
+      "sha256": "1acf43bd98886beab97299ddd8db39a64b90a46d1df6d5d70e874c862f18a3d8"
+    },
+    {
+      "path": "application/gimbal/gimbal_pitch.c",
+      "sha256": "f2434cb53a82bad35485b6b690e92e05fe4c07e85e64cb5b073248161c2770b8"
+    },
+    {
+      "path": "application/robot.c",
+      "sha256": "6f80ee6859eab66e9d55e805598045839305ebb6ab4d41deb7fbdfa9e4a8e62e"
+    },
+    {
+      "path": "application/robot_control_feedback.c",
+      "sha256": "c9f2e0aba342c5710ce246f9690fb07414ae4039c14951ae2dae8f8928f72dce"
+    },
+    {
+      "path": "application/robot_control_feedback_runtime.c",
+      "sha256": "01ca73aed3d8ed2566c67c41a05d4c04a8c553c3aea3883f521587ef578af265"
+    },
+    {
+      "path": "application/robot_task.c",
+      "sha256": "3221412eeac3229037171a4690f2c12517c4f6fbbe15fb61b86b31e78fb0a36c"
+    },
+    {
+      "path": "bsp/board/platform_can_start_stm32.c",
+      "sha256": "8436d7c3b0777e97bdbd5c7c918b4b14bc32b1c167c191b70d1957098c14cba6"
+    },
+    {
+      "path": "bsp/can/bsp_can.c",
+      "sha256": "afa2f5a29d24f717d37a563ffb59c5c8f0539eaafe79f19debc60313fa01f3ac"
+    },
+    {
+      "path": "bsp/can/bsp_can.h",
+      "sha256": "8466c0c75feda0207e36cce5707af76caa93ce8e046e7e9ff34e1e8b78c425d3"
+    },
+    {
+      "path": "bsp/can/platform_can.h",
+      "sha256": "f559b221a283fba6362ccb60578514a66ffd9f9da5f84874d58aae069c615025"
+    },
+    {
+      "path": "modules/motor/DJImotor/dji_motor.c",
+      "sha256": "6291770480144f061640965b6eba2e80983664d738300d2cca899020f958d268"
+    },
+    {
+      "path": "modules/motor/DMmotor/dmmotor.c",
+      "sha256": "01ac75f779f3b298899dd861d5fec44f270c620f632d41bca72f10b2254ca482"
+    },
+    {
+      "path": "modules/motor/DMmotor/dmmotor.h",
+      "sha256": "8f52ca64f6025b6f3145f15f4c1e65d4bf2edcd4c69c62f2b64a8b49b32aeaac"
+    },
+    {
+      "path": "modules/safety/robot_safety.c",
+      "sha256": "8462f3caa891ef203909f05c8846b0cbb7ac3d354434bd17810bebafeedd6eda"
+    }
+  ]
+}

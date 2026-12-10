@@ -56,6 +56,8 @@ struct DMMotorInstance
 };
 
 static DMMotorInstance *dm_instances[DM_MOTOR_CNT];
+volatile uint8_t dm_dbg_frame[8];
+volatile uint8_t dm_dbg_rx[8];
 static osThreadId dm_task_handles[DM_MOTOR_CNT];
 static uint8_t dm_instance_count;
 static uint8_t dm_control_started;
@@ -135,6 +137,7 @@ static void DMMotorDecode(CANInstance *can_instance)
             DMMotorFailEnableLocked(motor); // 电调撤销使能或报告故障后等人工重新失能。
     }
     taskEXIT_CRITICAL();
+    for (uint8_t i = 0u; i < 8u; ++i) dm_dbg_rx[i] = data[i];
     const uint16_t position = (uint16_t)(((uint16_t)data[1] << 8u) | data[2]);
     const uint16_t velocity = (uint16_t)(((uint16_t)data[3] << 4u) | (data[4] >> 4u));
     const uint16_t torque = (uint16_t)(((uint16_t)(data[4] & 0x0fu) << 8u) | data[5]);
@@ -178,6 +181,7 @@ static void DMMotorWriteModeFrame(CANInstance *can_instance, DMMotor_Mode_e comm
 
 static void DMMotorWriteControlFrame(CANInstance *can_instance, float torque)
 {
+    volatile uint8_t *dbg = dm_dbg_frame;
     const uint16_t position = DMMotorFloatToUint(0.0f, DM_P_MIN, DM_P_MAX, 16u);
     const uint16_t velocity = DMMotorFloatToUint(0.0f, DM_V_MIN, DM_V_MAX, 12u);
     // 力矩范围的中点量化为0x7FF；停止时仍需发送完整的合法控制帧。
@@ -191,6 +195,7 @@ static void DMMotorWriteControlFrame(CANInstance *can_instance, float torque)
     can_instance->tx_buff[5] = 0u;
     can_instance->tx_buff[6] = (uint8_t)(torque_field >> 8u);
     can_instance->tx_buff[7] = (uint8_t)torque_field;
+    for (uint8_t i = 0u; i < 8u; ++i) dbg[i] = can_instance->tx_buff[i];
 }
 
 static uint8_t DMMotorProcessCommand(DMMotorInstance *motor)
