@@ -1,0 +1,404 @@
+[
+  {
+    "file": "CMSIS/Include/stm32f407xx.h",
+    "sha256": "caa27bcf154eb9472464bb7d998a5242ae5b933cbd1b20deaff9e3d1b058b808",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\CMSIS\\Device\\ST\\STM32F4xx\\Include\\stm32f407xx.h",
+    "same_as_local": true
+  },
+  {
+    "file": "CMSIS/Include/stm32f4xx.h",
+    "sha256": "b6ec6184ed8efe67d5edd9402011ebfcc30b2d981c7f4eb69086113369bbe264",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\CMSIS\\Device\\ST\\STM32F4xx\\Include\\stm32f4xx.h",
+    "same_as_local": true
+  },
+  {
+    "file": "CMSIS/Include/system_stm32f4xx.h",
+    "sha256": "e04284cef14b716e766f42534fdeb0548182049aad6e68450fbf9eb6d6678ab4",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\CMSIS\\Device\\ST\\STM32F4xx\\Include\\system_stm32f4xx.h",
+    "same_as_local": true
+  },
+  {
+    "file": "CMSIS/LICENSE.txt",
+    "sha256": "d65cad1327eb8dae95d0aeab71fb22505f99a3d7cd1ce2530d7d40c52aece002",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\CMSIS\\Device\\ST\\STM32F4xx\\LICENSE.txt",
+    "same_as_local": true
+  },
+  {
+    "file": "CMSIS/Source/system_stm32f4xx.c",
+    "sha256": "cdec0a2a4f0cfde6eae5bc16fce9466367fb3e2986bdfaa673822b64548958fe",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Src\\system_stm32f4xx.c",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/Legacy/stm32_hal_legacy.h",
+    "sha256": "5f5f90bf2d65d2c2785e5fbfe2c565387340a8fd075a3c74e9cdd629a967ca1e",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\Legacy\\stm32_hal_legacy.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal.h",
+    "sha256": "78f46c52267d3bb7a68349fbf02ecd9f6e2e375e3feb80ac0829a870bddcd514",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_adc.h",
+    "sha256": "66dbe0e5c9ad54f11f12ab16cc2d2512940a16e79371e2198f80b4c5ab814b63",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_adc.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_adc_ex.h",
+    "sha256": "c059fa8b81033fc920d6c8a9626c8431f29cafd292c29b995b7579151346d98d",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_adc_ex.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_can.h",
+    "sha256": "054f3b0e985451b804a550bcefc1c502b9dc4f314a925ef47811892d96c97e16",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_can.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_cortex.h",
+    "sha256": "d1d2bbdbd7fc036e35aba501959567c7c9d98ebecd7bd1e8e9e251757a0b4680",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_cortex.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_crc.h",
+    "sha256": "164bbb66af7518b9f36854d5b1db63c3e34efc09e44da6892081fb824a73cf85",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_crc.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_dac.h",
+    "sha256": "e722340af8d2a7835f012425db47af687d2430ed08db1807b71fb21feb39666c",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_dac.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_dac_ex.h",
+    "sha256": "024babc25ed7dff7f2c651ff75e82d7cb7e038e81b05402ed7f53757d684afc9",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_dac_ex.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_def.h",
+    "sha256": "61c2562068aaf5959025c75f686a5a0017c95d46902bc7f5f49be15ba3122061",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_def.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_dma.h",
+    "sha256": "4dc4d29c8930a5ec06b6f4b13480bed13c238d2674b3afac47e6f71b2ae25b98",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_dma.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_dma_ex.h",
+    "sha256": "8aa0a347b502d924077675ad9bb446cf40b3a6dab47cf8a6b5a9f9e21dbfcf20",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_dma_ex.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_exti.h",
+    "sha256": "e786fc8c276267ec0650ab0fc5853b2ca63697131947321a4e7e7175554c3b04",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_exti.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_flash.h",
+    "sha256": "734543040b2e25b165c9087c36af91fda8efdcfa8834440696384cd48f831e20",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_flash.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_flash_ex.h",
+    "sha256": "f34511eec786510d75c096e33324648fc47d5f325666ac4cb724caccfc5bc271",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_flash_ex.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_flash_ramfunc.h",
+    "sha256": "cd2d5ab9f93e7ac34846468450fee989d47280d97af99231d6e600e254f6c9cd",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_flash_ramfunc.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_gpio.h",
+    "sha256": "5829d91f2e060d30f5798dc71e4fef5d7ffa7d99da21e751ee03d527d664307f",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_gpio.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_gpio_ex.h",
+    "sha256": "5963c4ea366cfd6de3a91792a382de6327d86542a6278592cc2b79e594c8ad91",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_gpio_ex.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_i2c.h",
+    "sha256": "80d2996918dc151f7d0c17a025f13571cb60916ac560996471872dc3dfa58342",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_i2c.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_i2c_ex.h",
+    "sha256": "d46fb65afdc6181b0cea8f80db433d102099734183b1dbcffee4c0682f4ee112",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_i2c_ex.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_pcd.h",
+    "sha256": "54be7d953dd4ad4810150a6b213feab663ccdb63c7e82100eb20c72e02e09625",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_pcd.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_pcd_ex.h",
+    "sha256": "a14b947ef00e365d54a31e0d53dcfa6c51c6cf9dfa62eecabe87594880902035",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_pcd_ex.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_pwr.h",
+    "sha256": "5b4b4a1f271ce31583cb6cbe2a4c79a9360880e65de624d2687bd216b4c0d1cb",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_pwr.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_pwr_ex.h",
+    "sha256": "3f0cac843abd6c0ae3ef9a4edc6353b6f96052f8d297bf8a474f23bdd9a1576b",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_pwr_ex.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_rcc.h",
+    "sha256": "a1ef3c6da1d51495fb762d94dfc9dd68fbe5e56e91e2cba2bc3acfb46df9feff",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_rcc.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_rcc_ex.h",
+    "sha256": "0d58608e44e82538c3d245102bbe77d187b8ab9399d09ff48801e1c9b5df7b06",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_rcc_ex.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_rng.h",
+    "sha256": "68c00f0beeeafbd64d3e4c54549c9ad58fc7ce7eef6286f5c8f91c4006cd195d",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_rng.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_rtc.h",
+    "sha256": "2e249af5e24f9c75a9f8d04c7495cc6a2f84450b2e1a5b690ad84c84cf30d5af",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_rtc.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_rtc_ex.h",
+    "sha256": "04b0180d6131e59f1a9d49be70566345e46a5137e9d676c2e8e20fd4af7bdecd",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_rtc_ex.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_spi.h",
+    "sha256": "92405f4477eaa49332dff81c33a60a061a483e47b5465a19170c81df752c4ef2",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_spi.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_tim.h",
+    "sha256": "dfd0ea2257e307ab1b4fd0389d119209b80e66d1f97301f36e26fc5904a2755e",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_tim.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_tim_ex.h",
+    "sha256": "dbc24536210d6683b8100dc05ac8d67eee4c89f52cb35ef8bbd1f080bbf39ba9",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_tim_ex.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_hal_uart.h",
+    "sha256": "45fae2a06a9fc176fd0a55fd28db11e602500a2b7bba450dd1b1d711016184fd",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_hal_uart.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_ll_adc.h",
+    "sha256": "6fa3b71167dfd5595702a8062bd09c02712e829c6381cac1d4e1d5791b00b200",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_ll_adc.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_ll_bus.h",
+    "sha256": "d237f4a55ff8221babef14237cea628055f2e5e227abf308b2df56a4c6aa167a",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_ll_bus.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_ll_cortex.h",
+    "sha256": "9adce1cae0612efb22b9467f673c76cd4f526aaf2bc9d5fd0b1b4b155bb611a2",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_ll_cortex.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_ll_crc.h",
+    "sha256": "830ba1a427eee4f6cc62573619896c18e705076bbb69762cf4ac12cb818013ae",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_ll_crc.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_ll_dac.h",
+    "sha256": "ee5aa4e02ef42d5c4f7cce0e8bc615c08c735cfac2cf408f06d1b300c10d16c1",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_ll_dac.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_ll_dma.h",
+    "sha256": "f086ba919dbf5c98fba89317bcbd239fe1b647167cbaa810ce2dd02302ae8eb3",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_ll_dma.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_ll_exti.h",
+    "sha256": "96329e1fc07ea1d7db3a7970af4d97a5172e29cf9be5e7a45b7a011c960a33b9",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_ll_exti.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_ll_gpio.h",
+    "sha256": "b874a353f6075b18a7b352f8eac77497c32eff162ec0005be4c75346fdff3908",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_ll_gpio.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_ll_i2c.h",
+    "sha256": "25e38efc821dafcafcf219e7d9d5545f86ed888daff906fb0aada28952acd72c",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_ll_i2c.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_ll_pwr.h",
+    "sha256": "187dec9842b95cf7f2a448bbb7a2c1b98ac8c8d0ea69d68cbcd5b05c4eaeb6b9",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_ll_pwr.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_ll_rcc.h",
+    "sha256": "ece5ba9aa627b04045437232bb332d1777d92f361de9609c5d65290a425a9e41",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_ll_rcc.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_ll_rng.h",
+    "sha256": "19fcf91e5db2dae8fa62b4478ebdc634e13a9efc776ae2a465518869be5c2c51",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_ll_rng.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_ll_rtc.h",
+    "sha256": "0f0cc94bdd0004b4fa1f6730d70bf7338d541ba82e49bb613ff5614a442e9170",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_ll_rtc.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_ll_system.h",
+    "sha256": "fef5ea5a5bfb7f2c4059fb2c1262d884f0f25b379a3a982ddefd81c50ed5cd89",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_ll_system.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_ll_tim.h",
+    "sha256": "5c3219003d80c287046e29d68591753f91457339ecec85f21ee5947a9b8e9b84",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_ll_tim.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_ll_usart.h",
+    "sha256": "91f942ae1991e496a78ec257c7c2add426060ed02d3541db92402ce9efc6518b",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_ll_usart.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_ll_usb.h",
+    "sha256": "5c000bd4f498fb957c6a16ca0d9d5a2a13fca2ae31d6ecb7fe18babc40402d4f",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_ll_usb.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Inc/stm32f4xx_ll_utils.h",
+    "sha256": "541da4ac68d22e174ca4a038240f8da3024b29cdf33ed0f9c9af82159239facc",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Inc\\stm32f4xx_ll_utils.h",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/LICENSE.txt",
+    "sha256": "bdc7b0f98db4846279336431024c49a01d578a2ea1d19ec68797bbe33e718d2d",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\LICENSE.txt",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Src/stm32f4xx_hal.c",
+    "sha256": "2e4e55ecd6b1bc29f8eb4f42f6395a82684babc6cc5e1240bc2e8e5fb9412144",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Src\\stm32f4xx_hal.c",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Src/stm32f4xx_hal_can.c",
+    "sha256": "0847b76eff36f60c2a1bff8278a604fb46a10a90c81aa5bd2a0b28b21bc94982",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Src\\stm32f4xx_hal_can.c",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Src/stm32f4xx_hal_cortex.c",
+    "sha256": "b6bcb607cf50b37e88aea6e4a9ce87de0688de067042f7747f61bbf34bbbf1fc",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Src\\stm32f4xx_hal_cortex.c",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Src/stm32f4xx_hal_flash.c",
+    "sha256": "05de175a6754ebf6caf91651de750ee8cf05fe0549adc5e0573050b0f855d4ea",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Src\\stm32f4xx_hal_flash.c",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Src/stm32f4xx_hal_flash_ex.c",
+    "sha256": "ec7f19883964d7fed5005e24611db97d5ad2dbdc5b63851e2587533e72cb632a",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Src\\stm32f4xx_hal_flash_ex.c",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Src/stm32f4xx_hal_gpio.c",
+    "sha256": "72d8f3cb23a396cdbf9183c5cea2a0c00cfa0336def3736652480c4491f38788",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Src\\stm32f4xx_hal_gpio.c",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Src/stm32f4xx_hal_pwr.c",
+    "sha256": "c0a1e24c147e87f678d693a94040ef5f9c4da4d38773ee26836911d87bf3c5a9",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Src\\stm32f4xx_hal_pwr.c",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Src/stm32f4xx_hal_rcc.c",
+    "sha256": "afd19b590332cba54d72fe33ff37b6bf316d43ea03f95cf949d01b65cd559ce4",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Src\\stm32f4xx_hal_rcc.c",
+    "same_as_local": true
+  },
+  {
+    "file": "HAL/Src/stm32f4xx_hal_rcc_ex.c",
+    "sha256": "9b9910941d52d206cd29f8661b5d531cb4abcdc94a6401f7aeeb29fb402ea8bf",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\Drivers\\STM32F4xx_HAL_Driver\\Src\\stm32f4xx_hal_rcc_ex.c",
+    "same_as_local": true
+  },
+  {
+    "file": "startup_stm32f407xx.s",
+    "sha256": "0abe9efe526c913bf00f92227d6c5f2e1c6d81c9ffae2e2e03213aadd9f3b8cb",
+    "local_source": "D:\\RoboMasterRelated\\OpenSourseProject\\basic_framework\\startup_stm32f407xx.s",
+    "same_as_local": true
+  }
+]

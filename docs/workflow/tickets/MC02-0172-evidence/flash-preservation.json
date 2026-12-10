@@ -1,0 +1,32 @@
+[
+  {
+    "board": "dji-c-f407",
+    "command": "dump_image {C:/Users/Administrator/Documents/Codex/2026-12-10/xian/outputs/dual-can/backups/post-bench-dji-c-f407.bin} 0x08000000 0x100000",
+    "response": "dumped 1048576 bytes in 35.892380s (28.530 KiB/s)",
+    "readback_sha256": "3206e0b72fb142416ca8255618f9da1e619cbb6b6814bdaefec5b36112d9d934",
+    "original_sha256": "ba790f5624fdbee12b533a66eea0c4c7a77978c77214d21a35fd9db6d5e1ec0b",
+    "outside_application_same": true,
+    "tail_256KiB_same": true,
+    "application_binary_prefix_same": true
+  },
+  {
+    "board": "mc02-h723",
+    "command": "dump_image {C:/Users/Administrator/Documents/Codex/2026-12-10/xian/outputs/dual-can/backups/post-bench-mc02-h723.bin} 0x08000000 0x100000",
+    "response": "dumped 1048576 bytes in 25.962128s (39.442 KiB/s)",
+    "readback_sha256": "66b3c50d877df16c779f3ef3ff56a642062f927650a627886e82c47c60c8dcd9",
+    "original_sha256": "6160903981781ecb9e0506c76a9588be1426089164471de692dfdeef8ed7e895",
+    "outside_application_same": true,
+    "tail_256KiB_same": true,
+    "application_binary_prefix_same": true
+  },
+  {
+    "board": "dji-c-f407",
+    "command": "reset run",
+    "response": ""
+  },
+  {
+    "board": "mc02-h723",
+    "command": "reset run",
+    "response": ""
+  }
+]

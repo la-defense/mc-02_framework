@@ -1,0 +1,98 @@
+/** @file bench_board_stm32h723.c
+ * @brief MC-02：只初始化CAN2 PB5/PB6；三路受控电源保持关闭。
+ */
+#include "bench_board.h"
+#include "stm32h7xx_hal.h"
+static FDCAN_HandleTypeDef bus;
+static uint32_t was_busoff,last_recover,pending_since;
+void SysTick_Handler(void) { HAL_IncTick(); }
+uint32_t BenchBoardNow(void) { return HAL_GetTick(); }
+uint32_t BenchBoardInit(DualBenchDiagnostics *d)
+{
+    d->reset_flags=RCC->RSR;
+    __HAL_RCC_GPIOC_CLK_ENABLE();
+    GPIOC->BSRR=(GPIO_PIN_13|GPIO_PIN_14|GPIO_PIN_15)<<16u; // 先置低，再转为输出，避免开启受控电源。
+    GPIO_InitTypeDef safe={.Pin=GPIO_PIN_13|GPIO_PIN_14|GPIO_PIN_15,.Mode=GPIO_MODE_OUTPUT_PP,.Pull=GPIO_NOPULL,.Speed=GPIO_SPEED_FREQ_LOW};
+    HAL_GPIO_Init(GPIOC,&safe);
+    if (HAL_Init()!=HAL_OK) return 1u;
+    if (HAL_PWREx_ConfigSupply(PWR_LDO_SUPPLY)!=HAL_OK) return 2u;
+    __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE0);
+    uint32_t start=HAL_GetTick();
+    while (!__HAL_PWR_GET_FLAG(PWR_FLAG_VOSRDY)) if (HAL_GetTick()-start>100u) return 3u;
+    RCC_OscInitTypeDef oscillator={0};
+    oscillator.OscillatorType=RCC_OSCILLATORTYPE_HSE|RCC_OSCILLATORTYPE_HSI;
+    oscillator.HSEState=RCC_HSE_ON; oscillator.HSIState=RCC_HSI_DIV1; oscillator.HSICalibrationValue=64u;
+    oscillator.PLL.PLLState=RCC_PLL_ON; oscillator.PLL.PLLSource=RCC_PLLSOURCE_HSE;
+    oscillator.PLL.PLLM=2u; oscillator.PLL.PLLN=40u; oscillator.PLL.PLLP=1u; oscillator.PLL.PLLQ=4u; oscillator.PLL.PLLR=2u;
+    oscillator.PLL.PLLRGE=RCC_PLL1VCIRANGE_3; oscillator.PLL.PLLVCOSEL=RCC_PLL1VCOWIDE;
+    if (HAL_RCC_OscConfig(&oscillator)!=HAL_OK) return 4u;
+    RCC_ClkInitTypeDef clock={0};
+    clock.ClockType=RCC_CLOCKTYPE_HCLK|RCC_CLOCKTYPE_SYSCLK|RCC_CLOCKTYPE_PCLK1|RCC_CLOCKTYPE_PCLK2|RCC_CLOCKTYPE_D3PCLK1|RCC_CLOCKTYPE_D1PCLK1;
+    clock.SYSCLKSource=RCC_SYSCLKSOURCE_PLLCLK; clock.SYSCLKDivider=RCC_SYSCLK_DIV1; clock.AHBCLKDivider=RCC_HCLK_DIV2;
+    clock.APB1CLKDivider=RCC_APB1_DIV2; clock.APB2CLKDivider=RCC_APB2_DIV2; clock.APB3CLKDivider=RCC_APB3_DIV2; clock.APB4CLKDivider=RCC_APB4_DIV2;
+    if (HAL_RCC_ClockConfig(&clock,FLASH_LATENCY_3)!=HAL_OK) return 5u;
+    RCC_PeriphCLKInitTypeDef peripheral={.PeriphClockSelection=RCC_PERIPHCLK_FDCAN,.FdcanClockSelection=RCC_FDCANCLKSOURCE_PLL};
+    if (HAL_RCCEx_PeriphCLKConfig(&peripheral)!=HAL_OK) return 6u;
+    d->system_clock_hz=SystemCoreClock; d->can_clock_hz=HAL_RCCEx_GetPeriphCLKFreq(RCC_PERIPHCLK_FDCAN);
+    if (d->can_clock_hz!=120000000u) return 7u;
+    __HAL_RCC_GPIOB_CLK_ENABLE(); __HAL_RCC_FDCAN_CLK_ENABLE();
+    GPIO_InitTypeDef gpio={.Pin=GPIO_PIN_5|GPIO_PIN_6,.Mode=GPIO_MODE_AF_PP,.Pull=GPIO_NOPULL,.Speed=GPIO_SPEED_FREQ_VERY_HIGH,.Alternate=GPIO_AF9_FDCAN2};
+    HAL_GPIO_Init(GPIOB,&gpio);
+    bus.Instance=FDCAN2;
+    bus.Init=(FDCAN_InitTypeDef){.FrameFormat=FDCAN_FRAME_CLASSIC,.Mode=FDCAN_MODE_NORMAL,.AutoRetransmission=ENABLE,
+        .TransmitPause=DISABLE,.ProtocolException=ENABLE,.NominalPrescaler=3u,.NominalSyncJumpWidth=1u,.NominalTimeSeg1=29u,.NominalTimeSeg2=10u,
+        .DataPrescaler=3u,.DataSyncJumpWidth=1u,.DataTimeSeg1=29u,.DataTimeSeg2=10u,.MessageRAMOffset=0u,
+        .StdFiltersNbr=1u,.RxFifo0ElmtsNbr=16u,.RxFifo0ElmtSize=FDCAN_DATA_BYTES_8,.RxBufferSize=FDCAN_DATA_BYTES_8,
+        .RxFifo1ElmtSize=FDCAN_DATA_BYTES_8,.TxFifoQueueElmtsNbr=16u,.TxFifoQueueMode=FDCAN_TX_FIFO_OPERATION,.TxElmtSize=FDCAN_DATA_BYTES_8};
+    if (HAL_FDCAN_Init(&bus)!=HAL_OK) return 8u;
+    FDCAN_FilterTypeDef filter={.IdType=FDCAN_STANDARD_ID,.FilterIndex=0u,.FilterType=FDCAN_FILTER_MASK,
+        .FilterConfig=FDCAN_FILTER_TO_RXFIFO0,.FilterID1=0x5a1u,.FilterID2=0x7ffu};
+    if (HAL_FDCAN_ConfigFilter(&bus,&filter)!=HAL_OK) return 9u;
+    if (HAL_FDCAN_ConfigGlobalFilter(&bus,FDCAN_REJECT,FDCAN_REJECT,FDCAN_REJECT_REMOTE,FDCAN_REJECT_REMOTE)!=HAL_OK) return 10u;
+    if (HAL_FDCAN_Start(&bus)!=HAL_OK) return 11u;
+    return 0u;
+}
+int BenchBoardReceive(DualBenchFrame *f)
+{
+    if (!HAL_FDCAN_GetRxFifoFillLevel(&bus,FDCAN_RX_FIFO0)) return 0;
+    FDCAN_RxHeaderTypeDef h={0}; uint8_t bytes[64]; // 异常DLC也不能越过8字节业务缓冲区。
+    if (HAL_FDCAN_GetRxMessage(&bus,FDCAN_RX_FIFO0,&h,bytes)!=HAL_OK) return -1;
+    uint32_t n=h.DataLength>>16u;
+    if (h.IdType!=FDCAN_STANDARD_ID || h.RxFrameType!=FDCAN_DATA_FRAME || h.FDFormat!=FDCAN_CLASSIC_CAN || n>8u) return -1;
+    f->id=(uint16_t)h.Identifier; f->length=(uint8_t)n;
+    for (uint32_t i=0u;i<n;++i) f->data[i]=bytes[i];
+    return 1;
+}
+int BenchBoardSend(const DualBenchFrame *f)
+{
+    // 单个在途帧保留发送顺序；仲裁失败继续重试，但受50ms等待限制。
+    if (FDCAN2->TXBRP) return 0;
+    FDCAN_TxHeaderTypeDef h={.Identifier=f->id,.IdType=FDCAN_STANDARD_ID,.TxFrameType=FDCAN_DATA_FRAME,
+        .DataLength=(uint32_t)f->length<<16u,.ErrorStateIndicator=FDCAN_ESI_ACTIVE,.BitRateSwitch=FDCAN_BRS_OFF,
+        .FDFormat=FDCAN_CLASSIC_CAN,.TxEventFifoControl=FDCAN_NO_TX_EVENTS};
+    uint8_t bytes[8];
+    for (unsigned i=0u;i<8u;++i) bytes[i]=f->data[i]; // HAL旧接口没有const，保持调用方副本不变。
+    if (HAL_FDCAN_AddMessageToTxFifoQ(&bus,&h,bytes)!=HAL_OK) return -1;
+    pending_since=HAL_GetTick();
+    return 1;
+}
+void BenchBoardPoll(DualBenchDiagnostics *d)
+{
+    if (FDCAN2->TXBRP && HAL_GetTick()-pending_since>50u) {
+        (void)HAL_FDCAN_AbortTxRequest(&bus,FDCAN2->TXBRP); // 取消等不到确认的旧帧。
+        d->tx_expired++;
+        pending_since=HAL_GetTick();
+    }
+    FDCAN_ProtocolStatusTypeDef status={0}; FDCAN_ErrorCountersTypeDef errors={0};
+    if (HAL_FDCAN_GetProtocolStatus(&bus,&status)!=HAL_OK || HAL_FDCAN_GetErrorCounters(&bus,&errors)!=HAL_OK) return;
+    if (errors.TxErrorCnt>d->max_tec) d->max_tec=errors.TxErrorCnt;
+    if (errors.RxErrorCnt>d->max_rec) d->max_rec=errors.RxErrorCnt;
+    if (status.BusOff && !was_busoff) d->busoff_count++;
+    was_busoff=status.BusOff; d->last_lec=status.LastErrorCode;
+    if (FDCAN2->IR&FDCAN_IR_RF0L) { d->hardware_rx_lost++; FDCAN2->IR=FDCAN_IR_RF0L; }
+    if (status.BusOff && HAL_GetTick()-last_recover>=100u) {
+        last_recover=HAL_GetTick(); // 有界重试；接收/发送仍由主循环推进。
+        (void)HAL_FDCAN_Stop(&bus);
+        (void)HAL_FDCAN_Start(&bus); // 重新进入协议恢复，不能把Start成功当作链路在线。
+    }
+}

@@ -1,0 +1,39 @@
+{
+  "boards": [
+    {
+      "board": "dji-c-f407",
+      "serial": "507211307360",
+      "uid": "0053003e4d31500c20323235",
+      "cpuid": "410fc241",
+      "base_address": "0x08000000",
+      "size_bytes": 1048576,
+      "file": "dji-c-f407-original.bin",
+      "verification_file": "dji-c-f407-verify-read.bin",
+      "sha256": "ba790f5624fdbee12b533a66eea0c4c7a77978c77214d21a35fd9db6d5e1ec0b",
+      "tail_file": "dji-c-f407-tail-256KiB.bin",
+      "tail_sha256": "3b874d3ba46c638fc3094f8e92fb744ca974893873f8885f54e23760f9b6311b",
+      "time_utc": "2026-12-10T12:58:15.590748+00:00",
+      "verified_independent_reads": true
+    },
+    {
+      "board": "mc02-h723",
+      "serial": "5626382032",
+      "uid": "002a000a3233511132373837",
+      "cpuid": "411fc272",
+      "base_address": "0x08000000",
+      "size_bytes": 1048576,
+      "file": "mc02-h723-original.bin",
+      "verification_file": "mc02-h723-verify-read.bin",
+      "sha256": "6160903981781ecb9e0506c76a9588be1426089164471de692dfdeef8ed7e895",
+      "tail_file": "mc02-h723-tail-256KiB.bin",
+      "tail_sha256": "3b874d3ba46c638fc3094f8e92fb744ca974893873f8885f54e23760f9b6311b",
+      "time_utc": "2026-12-10T12:58:15.590894+00:00",
+      "verified_independent_reads": true
+    }
+  ],
+  "notes": [
+    "Both device flash-size registers reported 1024 KiB.",
+    "H723 tail 256KiB is existing parameter A/B; F407 parameter layout unknown, full Flash preserved.",
+    "No erase, flash write, reset or halt issued during backup."
+  ]
+}

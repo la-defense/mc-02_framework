@@ -1,0 +1,312 @@
+[
+  {
+    "phase": "paused",
+    "role": 2,
+    "utc": "2026-12-10T13:32:17.173727+00:00",
+    "boards": {
+      "dji-c-f407": {
+        "boot_id": 4101035634,
+        "peer_boot_id": 3688984044,
+        "online": 0,
+        "permission": 0,
+        "bridge_valid": 0,
+        "permission_revoked": 1
+      },
+      "mc02-h723": {
+        "boot_id": 3688984044,
+        "peer_boot_id": 4101035634,
+        "online": 0,
+        "permission": 0,
+        "bridge_valid": 0,
+        "permission_revoked": 1
+      }
+    }
+  },
+  {
+    "phase": "pause_recovered_without_rearm",
+    "role": null,
+    "utc": "2026-12-10T13:32:18.623505+00:00",
+    "boards": {
+      "dji-c-f407": {
+        "boot_id": 4101035634,
+        "peer_boot_id": 3688984044,
+        "online": 1,
+        "permission": 0,
+        "bridge_valid": 1,
+        "permission_revoked": 1
+      },
+      "mc02-h723": {
+        "boot_id": 3688984044,
+        "peer_boot_id": 4101035634,
+        "online": 1,
+        "permission": 0,
+        "bridge_valid": 1,
+        "permission_revoked": 1
+      }
+    }
+  },
+  {
+    "phase": "paused",
+    "role": 1,
+    "utc": "2026-12-10T13:32:20.446403+00:00",
+    "boards": {
+      "dji-c-f407": {
+        "boot_id": 4101035634,
+        "peer_boot_id": 3688984044,
+        "online": 0,
+        "permission": 0,
+        "bridge_valid": 0,
+        "permission_revoked": 2
+      },
+      "mc02-h723": {
+        "boot_id": 3688984044,
+        "peer_boot_id": 4101035634,
+        "online": 0,
+        "permission": 0,
+        "bridge_valid": 0,
+        "permission_revoked": 2
+      }
+    }
+  },
+  {
+    "phase": "pause_recovered_without_rearm",
+    "role": null,
+    "utc": "2026-12-10T13:32:22.002517+00:00",
+    "boards": {
+      "dji-c-f407": {
+        "boot_id": 4101035634,
+        "peer_boot_id": 3688984044,
+        "online": 1,
+        "permission": 0,
+        "bridge_valid": 1,
+        "permission_revoked": 2
+      },
+      "mc02-h723": {
+        "boot_id": 3688984044,
+        "peer_boot_id": 4101035634,
+        "online": 1,
+        "permission": 0,
+        "bridge_valid": 1,
+        "permission_revoked": 2
+      }
+    }
+  },
+  {
+    "sender": "dji-c-f407",
+    "receiver": "mc02-h723",
+    "injection": 1,
+    "counter": "topic_stale",
+    "delta": 1,
+    "online_after": 1
+  },
+  {
+    "sender": "dji-c-f407",
+    "receiver": "mc02-h723",
+    "injection": 2,
+    "counter": "topic_order",
+    "delta": 6,
+    "online_after": 1
+  },
+  {
+    "sender": "dji-c-f407",
+    "receiver": "mc02-h723",
+    "injection": 3,
+    "counter": "topic_order",
+    "delta": 11,
+    "online_after": 1
+  },
+  {
+    "sender": "dji-c-f407",
+    "receiver": "mc02-h723",
+    "injection": 4,
+    "counter": "topic_crc",
+    "delta": 1,
+    "online_after": 1
+  },
+  {
+    "sender": "dji-c-f407",
+    "receiver": "mc02-h723",
+    "injection": 5,
+    "counter": "topic_order",
+    "delta": 4,
+    "online_after": 1
+  },
+  {
+    "sender": "mc02-h723",
+    "receiver": "dji-c-f407",
+    "injection": 1,
+    "counter": "topic_stale",
+    "delta": 1,
+    "online_after": 1
+  },
+  {
+    "sender": "mc02-h723",
+    "receiver": "dji-c-f407",
+    "injection": 2,
+    "counter": "topic_order",
+    "delta": 6,
+    "online_after": 1
+  },
+  {
+    "sender": "mc02-h723",
+    "receiver": "dji-c-f407",
+    "injection": 3,
+    "counter": "topic_order",
+    "delta": 11,
+    "online_after": 1
+  },
+  {
+    "sender": "mc02-h723",
+    "receiver": "dji-c-f407",
+    "injection": 4,
+    "counter": "topic_crc",
+    "delta": 1,
+    "online_after": 1
+  },
+  {
+    "sender": "mc02-h723",
+    "receiver": "dji-c-f407",
+    "injection": 5,
+    "counter": "topic_order",
+    "delta": 4,
+    "online_after": 1
+  },
+  {
+    "phase": "reset_waiting",
+    "role": null,
+    "utc": "2026-12-10T13:32:31.208313+00:00",
+    "boards": {
+      "dji-c-f407": {
+        "boot_id": 4101035633,
+        "peer_boot_id": 3688984044,
+        "online": 0,
+        "permission": 0,
+        "bridge_valid": 0,
+        "permission_revoked": 0
+      },
+      "mc02-h723": {
+        "boot_id": 3688984044,
+        "peer_boot_id": 4101035634,
+        "online": 0,
+        "permission": 0,
+        "bridge_valid": 0,
+        "permission_revoked": 3
+      }
+    }
+  },
+  {
+    "phase": "reset_recovered_without_rearm",
+    "role": null,
+    "utc": "2026-12-10T13:32:35.294483+00:00",
+    "boards": {
+      "dji-c-f407": {
+        "boot_id": 4101035633,
+        "peer_boot_id": 3688984044,
+        "online": 1,
+        "permission": 0,
+        "bridge_valid": 1,
+        "permission_revoked": 0
+      },
+      "mc02-h723": {
+        "boot_id": 3688984044,
+        "peer_boot_id": 4101035633,
+        "online": 1,
+        "permission": 0,
+        "bridge_valid": 1,
+        "permission_revoked": 3
+      }
+    }
+  },
+  {
+    "phase": "reset_waiting",
+    "role": null,
+    "utc": "2026-12-10T13:32:36.982561+00:00",
+    "boards": {
+      "dji-c-f407": {
+        "boot_id": 4101035633,
+        "peer_boot_id": 3688984044,
+        "online": 0,
+        "permission": 0,
+        "bridge_valid": 0,
+        "permission_revoked": 1
+      },
+      "mc02-h723": {
+        "boot_id": 3688984047,
+        "peer_boot_id": 4101035633,
+        "online": 0,
+        "permission": 0,
+        "bridge_valid": 0,
+        "permission_revoked": 0
+      }
+    }
+  },
+  {
+    "phase": "reset_recovered_without_rearm",
+    "role": null,
+    "utc": "2026-12-10T13:32:41.083211+00:00",
+    "boards": {
+      "dji-c-f407": {
+        "boot_id": 4101035633,
+        "peer_boot_id": 3688984047,
+        "online": 1,
+        "permission": 0,
+        "bridge_valid": 1,
+        "permission_revoked": 1
+      },
+      "mc02-h723": {
+        "boot_id": 3688984047,
+        "peer_boot_id": 4101035633,
+        "online": 1,
+        "permission": 0,
+        "bridge_valid": 1,
+        "permission_revoked": 0
+      }
+    }
+  },
+  {
+    "phase": "halt_recovered_without_rearm",
+    "role": null,
+    "utc": "2026-12-10T13:32:44.112317+00:00",
+    "boards": {
+      "dji-c-f407": {
+        "boot_id": 4101035633,
+        "peer_boot_id": 3688984047,
+        "online": 1,
+        "permission": 0,
+        "bridge_valid": 1,
+        "permission_revoked": 2
+      },
+      "mc02-h723": {
+        "boot_id": 3688984047,
+        "peer_boot_id": 4101035633,
+        "online": 1,
+        "permission": 0,
+        "bridge_valid": 1,
+        "permission_revoked": 1
+      }
+    }
+  },
+  {
+    "phase": "halt_recovered_without_rearm",
+    "role": null,
+    "utc": "2026-12-10T13:32:47.423284+00:00",
+    "boards": {
+      "dji-c-f407": {
+        "boot_id": 4101035633,
+        "peer_boot_id": 3688984047,
+        "online": 1,
+        "permission": 0,
+        "bridge_valid": 1,
+        "permission_revoked": 3
+      },
+      "mc02-h723": {
+        "boot_id": 3688984047,
+        "peer_boot_id": 4101035633,
+        "online": 1,
+        "permission": 0,
+        "bridge_valid": 1,
+        "permission_revoked": 2
+      }
+    }
+  }
+]

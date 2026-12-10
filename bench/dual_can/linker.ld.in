@@ -1,0 +1,23 @@
+/* 仅擦写应用的前128KiB；不声明参数段为可加载段。 */
+ENTRY(Reset_Handler)
+MEMORY {
+ FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 128K
+ RAM (rwx) : ORIGIN = @BENCH_RAM_ORIGIN@, LENGTH = 128K
+}
+_estack = ORIGIN(RAM) + LENGTH(RAM);
+SECTIONS {
+ .isr_vector : { KEEP(*(.isr_vector)) } > FLASH
+ .text : { *(.text*) *(.rodata*) KEEP(*(.bench_identity)) KEEP(*(.init)) KEEP(*(.fini)) } > FLASH
+ .ARM.extab : { *(.ARM.extab*) } > FLASH
+ .ARM.exidx : { __exidx_start = .; *(.ARM.exidx*) __exidx_end = .; } > FLASH
+ .preinit_array : { PROVIDE_HIDDEN(__preinit_array_start = .); KEEP(*(.preinit_array*)) PROVIDE_HIDDEN(__preinit_array_end = .); } > FLASH
+ .init_array : { PROVIDE_HIDDEN(__init_array_start = .); KEEP(*(.init_array*)) PROVIDE_HIDDEN(__init_array_end = .); } > FLASH
+ .fini_array : { PROVIDE_HIDDEN(__fini_array_start = .); KEEP(*(.fini_array*)) PROVIDE_HIDDEN(__fini_array_end = .); } > FLASH
+ _sidata = LOADADDR(.data);
+ .data : { . = ALIGN(4); _sdata = .; *(.data*) . = ALIGN(4); _edata = .; } > RAM AT> FLASH
+ .bss (NOLOAD) : { . = ALIGN(4); _sbss = .; *(.bss*) *(COMMON) . = ALIGN(4); _ebss = .; } > RAM
+ .noinit (NOLOAD) : { . = ALIGN(4); *(.noinit*) . = ALIGN(4); } > RAM
+ .heap_stack (NOLOAD) : { . = ALIGN(8); _end = .; end = .; . += 1024; . += 8192; } > RAM
+ /DISCARD/ : { *(.note.GNU-stack) }
+}
+ASSERT(SIZEOF(.data)+SIZEOF(.bss)+SIZEOF(.noinit)+9216 < LENGTH(RAM), "bench RAM overflow")

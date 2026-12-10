@@ -1,0 +1,52 @@
+{
+  "duration_s": 605.8921186999978,
+  "samples": 513,
+  "deltas": {
+    "dji-c-f407": {
+      "raw_gaps": 0,
+      "raw_order": 0,
+      "topic_crc": 0,
+      "topic_order": 0,
+      "topic_stale": 0,
+      "topic_invalid": 0,
+      "topic_unsynced": 0,
+      "tx_expired": 0,
+      "tx_errors": 0,
+      "rx_invalid": 0,
+      "busoff_count": 0,
+      "hardware_rx_lost": 0,
+      "sync_rejected": 0,
+      "raw_tx": 60590,
+      "raw_rx": 60587,
+      "echo_tx": 60587,
+      "echo_rx": 60590,
+      "topic_tx": 60590,
+      "topic_rx": 30293,
+      "tx_accepted": 508951
+    },
+    "mc02-h723": {
+      "raw_gaps": 0,
+      "raw_order": 0,
+      "topic_crc": 0,
+      "topic_order": 0,
+      "topic_stale": 0,
+      "topic_invalid": 0,
+      "topic_unsynced": 0,
+      "tx_expired": 0,
+      "tx_errors": 0,
+      "rx_invalid": 0,
+      "busoff_count": 0,
+      "hardware_rx_lost": 0,
+      "sync_rejected": 0,
+      "raw_tx": 60590,
+      "raw_rx": 60594,
+      "echo_tx": 60594,
+      "echo_rx": 60590,
+      "topic_tx": 30295,
+      "topic_rx": 60594,
+      "tx_accepted": 327192
+    }
+  },
+  "problems": [],
+  "passed": true
+}

@@ -1,0 +1,9 @@
+{
+  "host_debug": "902/902",
+  "host_release": "902/902",
+  "tools": "202 tests; 4 skipped",
+  "arm_original": "bench-debug built and profile checked",
+  "arm_dual_can": "H723 and F407 built; flashed and verified",
+  "sanitizers": "ASan/UBSan core passed",
+  "restore": "both additional current-image copies restored and hashed; no hardware restore"
+}

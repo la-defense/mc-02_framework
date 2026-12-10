@@ -3293,3 +3293,26 @@ foreach(target IN ITEMS uart_stream_test uart_tx_callers_test)
   target_include_directories(${target} PRIVATE ../../bsp/os)
   mc02_apply_format_diagnostics(${target}) # 后追加的适配源码也执行格式检查。
 endforeach()
+
+# 两端都运行真实纯 C 核心；TEST_CHECK 在 Release 下也会执行全部检查。
+add_executable(dual_can_bench_test dual_can_bench_test.c
+  ../../modules/can_comm/dual_can_bench.c ../../modules/can_comm/can_topic_wire.c
+  ../../modules/time_sync/time_mapping.c ../../modules/algorithm/crc.c)
+target_include_directories(dual_can_bench_test PRIVATE . ../../modules/can_comm
+  ../../modules/time_sync ../../modules/algorithm)
+mc02_apply_format_diagnostics(dual_can_bench_test)
+add_test(NAME dual_can_bench_transport_and_faults COMMAND dual_can_bench_test)
+
+# 此入口接收并发布，未使用的发送服务由链接器移除，不伪造生产 CAN 发送函数。
+add_executable(dual_can_production_bridge_test dual_can_production_bridge_test.c
+  ../../application/dual_can_bench/topic_bridge.c ../../modules/can_comm/dual_can_bench.c
+  ../../modules/can_comm/can_topic_bridge.c ../../modules/can_comm/can_topic_transport.c
+  ../../modules/can_comm/can_topic_wire.c ../../modules/time_sync/time_mapping.c
+  ../../modules/algorithm/crc.c ../../modules/message_center/message_center.c)
+target_include_directories(dual_can_production_bridge_test PRIVATE . ../../application/dual_can_bench
+  ../../bsp/dual_can_bench ../../modules/can_comm ../../modules/time_sync
+  ../../modules/algorithm ../../modules/message_center ../../bsp/os)
+target_compile_options(dual_can_production_bridge_test PRIVATE -ffunction-sections -fdata-sections -Wall -Wextra -Werror)
+target_link_options(dual_can_production_bridge_test PRIVATE -Wl,--gc-sections)
+mc02_apply_format_diagnostics(dual_can_production_bridge_test)
+add_test(NAME dual_can_bench_production_bridge COMMAND dual_can_production_bridge_test)

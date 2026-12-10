@@ -1,0 +1,6 @@
+{
+  "recorded_utc": "2026-12-10T13:36:38.472882+00:00",
+  "user_confirmation": "已断开并恢复",
+  "scope": "User instructed to unplug CAN only; board supply, SWD and GND unchanged",
+  "observation": "physical-disconnect-v3.jsonl"
+}

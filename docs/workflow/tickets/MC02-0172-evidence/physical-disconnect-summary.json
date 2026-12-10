@@ -1,0 +1,7 @@
+{
+  "link_loss_observed": true,
+  "both_permissions_revoked": true,
+  "recovered_without_rearm": true,
+  "errors": [],
+  "requires_human_confirmation": true
+}
