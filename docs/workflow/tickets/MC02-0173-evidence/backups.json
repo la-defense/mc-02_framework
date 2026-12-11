@@ -1,0 +1,12 @@
+[
+  {
+    "board": "dji-c-f407",
+    "file": "dji-c-f407-before.bin",
+    "sha256": "3206e0b72fb142416ca8255618f9da1e619cbb6b6814bdaefec5b36112d9d934"
+  },
+  {
+    "board": "mc02-h723",
+    "file": "mc02-h723-before.bin",
+    "sha256": "66b3c50d877df16c779f3ef3ff56a642062f927650a627886e82c47c60c8dcd9"
+  }
+]

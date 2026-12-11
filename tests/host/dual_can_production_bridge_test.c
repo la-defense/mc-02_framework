@@ -27,9 +27,13 @@ int main(void)
     TEST_CHECK(b.diagnostics.bridge_read_sequence==7u);
     TEST_CHECK(!b.topic_observer(&b,&message,203u)); // 相同来源时刻不能覆盖已发布值。
     TEST_CHECK(b.diagnostics.bridge_rejected==1u);
+    b.peer_generation++; // 启动编号没有变化，但输入已被通信核心判为失效。
+    BenchTopicBridgeService(204u);
+    TEST_CHECK(!b.diagnostics.bridge_valid); // 原值还未过期，也必须立即撤销。
     BenchTopicBridgeService(260u);
     TEST_CHECK(!b.diagnostics.bridge_valid); // 消息中心不允许读取旧值。
-    b.diagnostics.peer_boot_id=12u;
+    b.peer_generation++; // 模拟同编号冷启动，来源毫秒数重新从1开始。
+    TEST_CHECK(b.diagnostics.peer_boot_id==11u);
     Synchronize(&b,400u,1u);
     message.source_ms=1u;
     message.first_rx_ms=402u;

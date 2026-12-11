@@ -1,0 +1,36 @@
+{
+  "abi": 2,
+  "actuators": false,
+  "boards": [
+    {
+      "board": "dji-c-f407",
+      "role": 2,
+      "tcl_port": 6667,
+      "diag_addr": 536872040,
+      "command_addr": 536872028,
+      "elf": "C:\\Users\\Administrator\\Documents\\Codex\\2026-12-10\\xian\\outputs\\dual-can-session\\dual_can_dji-c-f407.elf",
+      "sha256": "329d5576c52dc30419ddadb59896f5bfa3cc3cbb7668186bef6d84193d491169",
+      "identity": {
+        "board": "dji-c-f407",
+        "source_hash": "b7527d55f6d8575c9e97cd1031e72c133387171c5419ccc45342ca0807f3843b",
+        "firmware_tag": "b7527d55",
+        "actuators": false
+      }
+    },
+    {
+      "board": "mc02-h723",
+      "role": 1,
+      "tcl_port": 6666,
+      "diag_addr": 603980908,
+      "command_addr": 603980896,
+      "elf": "C:\\Users\\Administrator\\Documents\\Codex\\2026-12-10\\xian\\outputs\\dual-can-session\\dual_can_mc02-h723.elf",
+      "sha256": "2cde7a0c89137c0a626513512af5655f6cb6e7e3abef436a67dbda7a323e164f",
+      "identity": {
+        "board": "mc02-h723",
+        "source_hash": "0cd88797823191cf96fd50eb066a887d58a83e7c67108cf08836c57515becbec",
+        "firmware_tag": "0cd88797",
+        "actuators": false
+      }
+    }
+  ]
+}

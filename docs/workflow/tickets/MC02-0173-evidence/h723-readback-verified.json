@@ -1,0 +1,7 @@
+{
+  "file": "mc02-h723-after-retry.bin",
+  "sha256": "b09b121e7a3723b0b3bfd699363a246775b90f36060dd490c2767bfc33e08139",
+  "outside_128KiB_unchanged": true,
+  "binary_matches": true,
+  "adapter_khz": 500
+}

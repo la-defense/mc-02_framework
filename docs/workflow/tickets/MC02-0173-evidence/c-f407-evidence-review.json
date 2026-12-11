@@ -1,0 +1,11 @@
+{
+  "automatic_two_cycle_passed": false,
+  "target_events_captured": 1,
+  "captured_event_has_por": true,
+  "captured_event_reused_id": true,
+  "survivor_recoveries": 2,
+  "survivor_boot_constant": true,
+  "after_both_online": true,
+  "after_both_disarmed": true,
+  "limitation": "Only one direct target POR event captured; two recovery intervals observed by survivor; automatic two-cycle report remains failed."
+}

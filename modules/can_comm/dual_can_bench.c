@@ -79,6 +79,23 @@ static void SendTopic(DualBench *b, uint32_t now)
     b->injection=0u; // 故障只注入一次，正常流量随后恢复。
     b->diagnostics.topic_tx++;
 }
+// 收帧超时或对端启动变化时清除整条输入链，保留累计诊断供主机核对。
+static void InvalidatePeer(DualBench *b)
+{
+    Revoke(b); // 先撤销模拟许可，避免后续重连沿用旧许可。
+    b->diagnostics.online=0u; // 本轮立即报告离线，不等待新消息。
+    b->diagnostics.sync_ok=0u; // 原时钟映射不再供业务使用。
+    b->peer_generation++; // 通知生产话题桥撤销旧值，即使boot_id没有变化。
+    b->have_peer_boot=0u; // 等待对端下一次启动声明，不能只凭原编号继续接收话题。
+    b->have_peer_arm=0u; // 重连后的第一条使能编号仅建立基线。
+    b->have_topic=0u; // 新消息可以从较小的逻辑序号开始。
+    b->have_raw=0u; // 避免离线期间每轮重复清理。
+    b->sync_parts=0u; // 未完整的旧对时响应不得跨失效继续拼接。
+    b->count=0u; // 丢弃尚未交给硬件的旧帧，不在重连后补发。
+    b->diagnostics.queue_used=0u;
+    memset(&b->receiver,0,sizeof(b->receiver)); // 丢弃旧分片及其完成序号。
+    (void)TimeMappingReset(&b->time); // 重新收集三个样本后才开放换算。
+}
 void DualBenchTick(DualBench *b, uint32_t now, const DualBenchCommand *command)
 {
     if (b==NULL) return;
@@ -90,6 +107,8 @@ void DualBenchTick(DualBench *b, uint32_t now, const DualBenchCommand *command)
         if (command->opcode==3u && command->argument>=1u && command->argument<=5u) b->injection=command->argument;
         b->diagnostics.command_ack=command->request; // 处理完才确认，主机可据此发送下一条。
     }
+    if (b->have_raw && (uint32_t)(now-b->last_raw_ms)>DUAL_BENCH_LINK_AGE_MS)
+        InvalidatePeer(b); // 长时间停收后重建输入，不依赖掉电后可能重复的boot_id。
     TimeMappingState_t state={0};
     (void)TimeMappingGetState(&b->time,now,&state);
     b->diagnostics.sync_ok=state.synchronized;
@@ -125,15 +144,9 @@ void DualBenchTick(DualBench *b, uint32_t now, const DualBenchCommand *command)
 static void PeerBoot(DualBench *b, uint32_t boot)
 {
     if (b->have_peer_boot && b->diagnostics.peer_boot_id==boot) return;
-    Revoke(b); // 对端重启，旧许可不能跨启动延续。
-    b->diagnostics.peer_boot_id=boot;
-    b->have_peer_boot=1u;
-    b->have_peer_arm=0u; // 第一条新会话消息只建立使能编号基线。
-    b->have_topic=0u;
-    b->have_raw=0u;
-    b->sync_parts=0u;
-    memset(&b->receiver,0,sizeof(b->receiver));
-    (void)TimeMappingReset(&b->time); // 旧时钟偏差不用于新的启动段。
+    InvalidatePeer(b); // 启动编号变化与收帧超时使用同一清理顺序。
+    b->diagnostics.peer_boot_id=boot; // 编号仅用于识别声明，不充当认证密钥。
+    b->have_peer_boot=1u; // 收到声明后允许重新收集完整话题。
 }
 void DualBenchReceive(DualBench *b, const DualBenchFrame *f, uint32_t now)
 {
@@ -203,7 +216,7 @@ void DualBenchReceive(DualBench *b, const DualBenchFrame *f, uint32_t now)
         if (!b->tx_paused && Queue(b,echo,8u,now)) b->diagnostics.echo_tx++;
         return;
     }
-    if (f->data[6]==b->diagnostics.role) { b->diagnostics.rx_invalid++; return; }
+    if (f->data[6]!=(b->diagnostics.role==1u ? 2u:1u)) { b->diagnostics.rx_invalid++; return; }
     if (kind==0x30u) { PeerBoot(b,Read32(f->data+2u)); return; }
     if (kind==0x20u) {
         if (!b->tx_paused) { Small(b,0x21u,f->data[1],now,now); Small(b,0x22u,f->data[1],now,now); }

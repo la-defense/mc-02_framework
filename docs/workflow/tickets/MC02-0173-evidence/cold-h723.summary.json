@@ -1,0 +1,19 @@
+{
+  "role": 1,
+  "events": [
+    {
+      "utc": "2026-12-11T11:26:10.921158+00:00",
+      "before_boot": 215517078,
+      "after_boot": 215517078,
+      "reset_flags": 16384000,
+      "permission": 0
+    }
+  ],
+  "power_on_reset_observed": true,
+  "repeated_boot_id_observed": true,
+  "survivor_restarted": false,
+  "survivor_revoked": true,
+  "recovered_without_rearm": true,
+  "errors": [],
+  "passed": true
+}

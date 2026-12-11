@@ -10,6 +10,7 @@ uint32_t BenchBoardNow(void) { return HAL_GetTick(); }
 uint32_t BenchBoardInit(DualBenchDiagnostics *d)
 {
     d->reset_flags=RCC->RSR;
+    __HAL_RCC_CLEAR_RESET_FLAGS(); // 不把上一次上电的POR位误作新的冷启动证据。
     __HAL_RCC_GPIOC_CLK_ENABLE();
     GPIOC->BSRR=(GPIO_PIN_13|GPIO_PIN_14|GPIO_PIN_15)<<16u; // 先置低，再转为输出，避免开启受控电源。
     GPIO_InitTypeDef safe={.Pin=GPIO_PIN_13|GPIO_PIN_14|GPIO_PIN_15,.Mode=GPIO_MODE_OUTPUT_PP,.Pull=GPIO_NOPULL,.Speed=GPIO_SPEED_FREQ_LOW};

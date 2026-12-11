@@ -10,6 +10,7 @@ uint32_t BenchBoardNow(void) { return HAL_GetTick(); }
 uint32_t BenchBoardInit(DualBenchDiagnostics *d)
 {
     d->reset_flags=RCC->CSR;
+    __HAL_RCC_CLEAR_RESET_FLAGS(); // 保存后清除历史位，下次启动才能区分本轮复位原因。
     if (HAL_Init()!=HAL_OK) return 1u;
     __HAL_RCC_PWR_CLK_ENABLE();
     __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE1);

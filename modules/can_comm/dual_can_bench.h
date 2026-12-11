@@ -47,6 +47,7 @@ typedef struct {
     uint32_t sync_t1, sync_t2, sync_t3, sync_parts, sync_sequence;
     uint32_t arm_nonce, peer_arm_nonce, have_peer_arm, have_raw, have_topic, have_peer_boot;
     uint32_t tx_paused, injection, last_announce_ms;
+    uint32_t peer_generation; // 本地累计的输入失效次数；不要求对端启动编号唯一。
     uint8_t wire_sequence;
     uint8_t (*topic_observer)(void *context, const CanTopicMessage_t *message, uint32_t now_ms); // 可选生产话题发布；返回0时不接受。
     void *topic_observer_context;

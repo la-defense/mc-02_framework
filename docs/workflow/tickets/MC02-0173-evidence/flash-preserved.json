@@ -1,0 +1,14 @@
+[
+  {
+    "board": "dji-c-f407",
+    "after_file": "dji-c-f407-after.bin",
+    "after_sha256": "86b22de8228da85447ce846a17bcf2981951208a70bb7fd727d9bdd3a8d88752",
+    "outside_128KiB_unchanged": true
+  },
+  {
+    "board": "mc02-h723",
+    "after_file": "mc02-h723-after-retry.bin",
+    "after_sha256": "b09b121e7a3723b0b3bfd699363a246775b90f36060dd490c2767bfc33e08139",
+    "outside_128KiB_unchanged": true
+  }
+]

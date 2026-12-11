@@ -12,7 +12,7 @@ static DualBench *owner;
 static CanTopicBridge_t bridge;
 static CanTopicTransport_t transport;
 static MessageSubscriber_t *subscriber;
-static uint32_t peer_boot;
+static uint32_t peer_boot,peer_generation;
 
 // 单主循环版本不能用于多任务工程；将来接 RTOS 时应链接真正的同步后端。
 void PlatformTaskCriticalEnter(void) { PlatformMemoryBarrier(); }
@@ -35,9 +35,10 @@ static uint8_t MapTime(void *context,uint32_t remote,uint32_t now,uint32_t *loca
 }
 static void ResetPeerIfChanged(void)
 {
-    if (owner->diagnostics.peer_boot_id!=peer_boot) {
+    if (owner->diagnostics.peer_boot_id!=peer_boot || owner->peer_generation!=peer_generation) {
         (void)CanTopicBridgeResetPeer(&bridge); // 先撤销旧来源记录，允许对端复位后从小毫秒数重新发布。
         peer_boot=owner->diagnostics.peer_boot_id;
+        peer_generation=owner->peer_generation; // 同编号冷启动也必须撤销旧来源时刻。
     }
 }
 static uint8_t Publish(void *context,const CanTopicMessage_t *message,uint32_t now)

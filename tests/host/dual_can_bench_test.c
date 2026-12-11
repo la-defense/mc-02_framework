@@ -8,7 +8,7 @@
 
 static DualBench a,b;
 static DualBenchCommand ca,cb;
-static uint32_t clock_ms;
+static uint32_t clock_ms, a_offset, b_offset=123u;
 static void Transfer(DualBench *from, DualBench *to, uint32_t from_now, uint32_t to_now)
 {
     DualBenchFrame frame;
@@ -20,11 +20,11 @@ static void Transfer(DualBench *from, DualBench *to, uint32_t from_now, uint32_t
 static void Run(unsigned duration)
 {
     for (unsigned i=0;i<duration;++i,++clock_ms) {
-        DualBenchTick(&a,clock_ms,&ca);
-        DualBenchTick(&b,clock_ms+123u,&cb); // 两板时钟故意相差123ms。
-        Transfer(&a,&b,clock_ms,clock_ms+123u);
-        Transfer(&b,&a,clock_ms+123u,clock_ms);
-        Transfer(&a,&b,clock_ms,clock_ms+123u); // 派发本轮新产生的响应。
+        DualBenchTick(&a,clock_ms+a_offset,&ca);
+        DualBenchTick(&b,clock_ms+b_offset,&cb); // 两板时钟故意相差123ms。
+        Transfer(&a,&b,clock_ms+a_offset,clock_ms+b_offset);
+        Transfer(&b,&a,clock_ms+b_offset,clock_ms+a_offset);
+        Transfer(&a,&b,clock_ms+a_offset,clock_ms+b_offset); // 派发本轮新产生的响应。
     }
 }
 static void Command(DualBenchCommand *c, uint32_t opcode, uint32_t argument)
@@ -65,12 +65,45 @@ int main(void)
     TEST_CHECK(b.diagnostics.topic_crc>crcs);
     Command(&ca,3u,5u); Run(100u);
     TEST_CHECK(b.diagnostics.online); // 丢片后正常消息仍能重新开始拼接。
-    TEST_CHECK(DualBenchInit(&b,2u,23u,clock_ms+123u)); // 模拟对端重启且时钟重新起步。
+    TEST_CHECK(DualBenchInit(&b,2u,23u,clock_ms+b_offset)); // 模拟对端重启且时钟重新起步。
     memset(&cb,0,sizeof(cb));
     Run(4000u);
     TEST_CHECK(a.diagnostics.online && b.diagnostics.online);
     TEST_CHECK(!a.diagnostics.permission && !b.diagnostics.permission);
     TEST_CHECK(a.diagnostics.peer_boot_id==23u);
+    // 冷启动可能重复相同boot_id；两端分别归零时钟，不能靠新的编号恢复。
+    for (unsigned role=1u;role<=2u;++role) {
+        Command(&ca,2u,100u+role); Command(&cb,2u,100u+role); Run(100u);
+        TEST_CHECK(a.diagnostics.permission && b.diagnostics.permission);
+        DualBench *restarted=role==1u ? &a:&b;
+        CanTopicFrame_t old_packet[CAN_TOPIC_MAX_FRAMES];
+        uint32_t old_count=restarted->last_packet_count;
+        memcpy(old_packet,restarted->last_packet,sizeof(old_packet)); // 保存掉电前的真实编码包。
+        if (role==1u) {
+            a_offset=0u-clock_ms; // 模拟掉电后本机时钟从0重新开始。
+            TEST_CHECK(DualBenchInit(&a,1u,11u,0u)); // 故意复用旧启动编号。
+            memset(&ca,0,sizeof(ca));
+        } else {
+            b_offset=0u-clock_ms;
+            TEST_CHECK(DualBenchInit(&b,2u,23u,0u));
+            memset(&cb,0,sizeof(cb));
+        }
+        Run(4500u); // 包含3秒启动等待及重新对时过程。
+        TEST_CHECK(a.diagnostics.online && b.diagnostics.online);
+        TEST_CHECK(!a.diagnostics.permission && !b.diagnostics.permission);
+        TEST_CHECK(a.diagnostics.topic_rx && b.diagnostics.topic_rx);
+        DualBench *receiver=role==1u ? &b:&a;
+        uint32_t accepted=receiver->diagnostics.topic_rx;
+        for (uint32_t i=0u;i<old_count;++i) {
+            DualBenchFrame replay={.id=role==1u ? 0x5a0u:0x5a1u,.length=old_packet[i].length};
+            memcpy(replay.data,old_packet[i].bytes,replay.length);
+            DualBenchReceive(receiver,&replay,clock_ms+(role==1u ? b_offset:a_offset));
+        }
+        TEST_CHECK(receiver->diagnostics.topic_rx==accepted); // 旧包不得覆盖新启动段的数据。
+        TEST_CHECK(!receiver->diagnostics.permission);
+    }
+    Command(&ca,2u,200u); Command(&cb,2u,200u); Run(100u);
+    TEST_CHECK(a.diagnostics.permission && b.diagnostics.permission); // 重连后仍可凭新的编号取得模拟许可。
     DualBench isolated;
     TEST_CHECK(DualBenchInit(&isolated,1u,1u,0xfffff800u));
     DualBenchTick(&isolated,0xfffff800u+3000u,NULL);

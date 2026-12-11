@@ -1,0 +1,42 @@
+[
+  {
+    "utc": "2026-12-11T11:22:30.477055+00:00",
+    "online": 1,
+    "permission": 1,
+    "boot": 215517078,
+    "peer_boot": 3075636564,
+    "topic_sequence": 5737
+  },
+  {
+    "utc": "2026-12-11T11:23:05.360737+00:00",
+    "online": 0,
+    "permission": 0,
+    "boot": 215517078,
+    "peer_boot": 3075636564,
+    "topic_sequence": 9225
+  },
+  {
+    "utc": "2026-12-11T11:23:15.642525+00:00",
+    "online": 1,
+    "permission": 0,
+    "boot": 215517078,
+    "peer_boot": 3075636564,
+    "topic_sequence": 190
+  },
+  {
+    "utc": "2026-12-11T11:23:26.546469+00:00",
+    "online": 0,
+    "permission": 0,
+    "boot": 215517078,
+    "peer_boot": 3075636564,
+    "topic_sequence": 958
+  },
+  {
+    "utc": "2026-12-11T11:23:31.842631+00:00",
+    "online": 1,
+    "permission": 0,
+    "boot": 215517078,
+    "peer_boot": 3075636564,
+    "topic_sequence": 247
+  }
+]
