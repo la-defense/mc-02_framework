@@ -6,12 +6,15 @@
 #include "bench_board.h"
 #include "can_topic_bridge.h"
 #include "platform_sync.h"
+#include "bench_can_service.h"
 #include <string.h>
 
 static DualBench *owner;
 static CanTopicBridge_t bridge;
 static CanTopicTransport_t transport;
 static MessageSubscriber_t *subscriber;
+static MessagePublisher_t *outgoing_publisher;
+static uint32_t tracked_request;
 static uint32_t peer_boot,peer_generation;
 
 // 单主循环版本不能用于多任务工程；将来接 RTOS 时应链接真正的同步后端。
@@ -53,37 +56,81 @@ static uint8_t Publish(void *context,const CanTopicMessage_t *message,uint32_t n
     owner->diagnostics.bridge_published++;
     return 1u;
 }
+// 终态且无硬件引用后只累计一次；未找到记录也不能当作发送成功。
+static void TrackResult(void)
+{
+    if (!tracked_request) return;
+    CAN_TxResult_t result;
+    if (!PlatformCanGetRequest(tracked_request,&result)) {
+        owner->diagnostics.bridge_tx_failed++;
+        tracked_request=0u;
+        return;
+    }
+    owner->diagnostics.bridge_request_state=result.state;
+    owner->diagnostics.bridge_request_accepted=result.accepted_frames;
+    owner->diagnostics.bridge_request_completed=result.completed_frames;
+    owner->diagnostics.bridge_request_pending=result.pending_frames;
+    if (!result.pending_frames && result.state>=CAN_TX_RESULT_COMPLETE) {
+        if (result.state==CAN_TX_RESULT_COMPLETE) {
+            owner->diagnostics.bridge_tx_completed++;
+            owner->diagnostics.bridge_last_complete_id=result.request_id;
+            owner->diagnostics.bridge_last_complete_frames=result.completed_frames;
+        } else owner->diagnostics.bridge_tx_failed++;
+        tracked_request=0u;
+    }
+}
+static uint8_t Send(void *context,const CanTopicMessage_t *message,uint32_t now)
+{
+    (void)context;
+    BenchCanCheckSession(); // 原代次的未发组先取消，再发布当前来源。
+    ResetPeerIfChanged();
+    TrackResult();
+    if (MessagePublishAt(outgoing_publisher,message->payload,message->source_ms,now,now,MESSAGE_CLOCK_LOCAL)!=MESSAGE_OK)
+        return 0u;
+    uint32_t id;
+    transport.next_sequence=owner->wire_sequence; // 正常发送与故障包共用线上序号，避免正常恢复时重复编号。
+    CanTopicBridgeStatus_t status=CanTopicBridgeSend(&bridge,now,&id);
+    TrackResult(); // Send可能取消旧组，必须在记录新编号前收集旧终态。
+    if (status!=CAN_BRIDGE_OK) return 0u;
+    owner->wire_sequence=transport.next_sequence;
+    tracked_request=id;
+    owner->diagnostics.bridge_request_id=id;
+    owner->diagnostics.bridge_tx_submitted++;
+    size_t n=0u;
+    if (CanTopicEncode(message,(uint8_t)(transport.next_sequence-1u),owner->last_packet,CAN_TOPIC_MAX_FRAMES,&n)==CAN_TOPIC_OK)
+        owner->last_packet_count=(uint32_t)n; // 故障重放保留的是真实发送桥的编码包。
+    return 1u;
+}
 uint8_t BenchTopicBridgeInit(DualBench *bench)
 {
     if (!bench) return 0u;
     uint32_t peer=bench->diagnostics.role==1u ? 2u:1u;
-    const MessageTopicDescriptor_t descriptor={
-        .topic_id=(uint16_t)(0x7200u+peer), // 两个方向有不同话题编号。
-        .payload_size=24u, // 与线上测试内容严格一致。
-        .max_age_ms=50u, // 订阅者仍按来源期限读取。
-        .capacity=1u, // 仅保存最新一条完整消息。
-        .delivery=MESSAGE_DELIVERY_SNAPSHOT,
-        .overflow=MESSAGE_OVERFLOW_REPLACE_OLDEST,
-        .source_clock=MESSAGE_CLOCK_LOCAL_MAPPED, // 保留远端映射后的来源时刻。
-        .publisher_mask=1u, // 端点1：唯一桥接发布者。
-        .subscriber_mask=2u, // 端点2：诊断订阅者。
-        .diagnostics_enabled=1u
+    const MessageTopicDescriptor_t descriptors[2]={
+        {(uint16_t)(0x7200u+peer),24u,50u,1u,MESSAGE_DELIVERY_SNAPSHOT,
+         MESSAGE_OVERFLOW_REPLACE_OLDEST,MESSAGE_CLOCK_LOCAL_MAPPED,1u,2u,1u}, // 端点1发布，端点2实际读回入站。
+        {(uint16_t)(0x7200u+bench->diagnostics.role),24u,50u,1u,MESSAGE_DELIVERY_SNAPSHOT,
+         MESSAGE_OVERFLOW_REPLACE_OLDEST,MESSAGE_CLOCK_LOCAL,4u,8u,1u} // 端点3产生，端点4交给真实发送桥。
     };
-    if (MessageCenterInit(&descriptor,1u)!=MESSAGE_OK) return 0u;
-    MessagePublisher_t *publisher=MessagePublisherRegister(descriptor.topic_id,1u);
-    subscriber=MessageSubscriberRegister(descriptor.topic_id,2u);
-    if (!publisher || !subscriber) return 0u;
+    if (MessageCenterInit(descriptors,2u)!=MESSAGE_OK) return 0u;
+    MessagePublisher_t *publisher=MessagePublisherRegister(descriptors[0].topic_id,1u);
+    subscriber=MessageSubscriberRegister(descriptors[0].topic_id,2u);
+    outgoing_publisher=MessagePublisherRegister(descriptors[1].topic_id,3u);
+    MessageSubscriber_t *outgoing=MessageSubscriberRegister(descriptors[1].topic_id,4u);
+    if (!publisher || !subscriber || !outgoing_publisher || !outgoing) return 0u;
     PlatformCanBus_t bus=bench->diagnostics.role==1u ? PLATFORM_CAN_BUS_2:PLATFORM_CAN_BUS_1;
     if (!CanTopicTransportInit(&transport,bus,0x5a0u+bench->diagnostics.role-1u,bench)) return 0u;
     const CanTopicCodec_t codec={CopyPayload,NULL,24u};
-    if (CanTopicBridgeInit(&bridge,&transport,NULL,publisher,NULL,&codec,MapTime,bench)!=CAN_BRIDGE_OK) return 0u;
+    if (CanTopicBridgeInit(&bridge,&transport,outgoing,publisher,&codec,&codec,MapTime,bench)!=CAN_BRIDGE_OK) return 0u;
     owner=bench;
     bench->topic_observer=Publish; // 两板共用同一套实际话题发布路径。
     bench->topic_observer_context=bench;
+    bench->topic_sender=Send;
+    bench->topic_sender_context=bench;
     return 1u;
 }
 void BenchTopicBridgeService(uint32_t now)
 {
+    TrackResult();
     ResetPeerIfChanged();
     (void)CanTopicBridgeCheckSync(&bridge,now); // 失同步或旧来源过期时撤销已发布值。
     uint8_t payload[24];

@@ -4,7 +4,7 @@
 #include "bench_board.h"
 #include "stm32f4xx_hal.h"
 static CAN_HandleTypeDef bus;
-static uint32_t was_busoff, pending_since;
+static uint32_t was_busoff, pending_deadline,pending_mask,abort_requested;
 void SysTick_Handler(void) { HAL_IncTick(); }
 uint32_t BenchBoardNow(void) { return HAL_GetTick(); }
 uint32_t BenchBoardInit(DualBenchDiagnostics *d)
@@ -58,23 +58,30 @@ int BenchBoardReceive(DualBenchFrame *f)
 }
 int BenchBoardSend(const DualBenchFrame *f)
 {
+    uint8_t slot;
+    return BenchBoardSendUntil(f,HAL_GetTick()+50u,&slot);
+}
+int BenchBoardSendUntil(const DualBenchFrame *f,uint32_t expiry,uint8_t *slot)
+{
+    if (!f || !slot || f->length>8u || f->id>0x7ffu || (int32_t)(expiry-HAL_GetTick())<=0) return -1;
+    if (pending_mask) return 0; // 完成通知尚未消费前不能复用位置。
     // 仅允许一个在途帧；仲裁失败由硬件重试，避免无错误计数的分片丢失。
     if (HAL_CAN_GetTxMailboxesFreeLevel(&bus)!=3u) return 0;
     CAN_TxHeaderTypeDef h={.StdId=f->id,.IDE=CAN_ID_STD,.RTR=CAN_RTR_DATA,.DLC=f->length,.TransmitGlobalTime=DISABLE};
+    CAN1->TSR=CAN_TSR_RQCP0|CAN_TSR_RQCP1|CAN_TSR_RQCP2; // 清除上一帧的完成证据，避免把旧TXOK当新完成。
     uint32_t mailbox=0u;
     uint8_t bytes[8];
     for (unsigned i=0u;i<8u;++i) bytes[i]=f->data[i]; // HAL旧接口没有const，交给它独立副本。
     if (HAL_CAN_AddTxMessage(&bus,&h,bytes,&mailbox)!=HAL_OK) return -1;
-    pending_since=HAL_GetTick();
+    pending_deadline=expiry; pending_mask=mailbox; abort_requested=0u;
+    *slot=mailbox==CAN_TX_MAILBOX0 ? 0u:mailbox==CAN_TX_MAILBOX1 ? 1u:2u;
     return 1;
 }
 void BenchBoardPoll(DualBenchDiagnostics *d)
 {
-    // 无对端时不能无限重发；来源期限仍由接收核心独立检查。
-    if (HAL_CAN_GetTxMailboxesFreeLevel(&bus)!=3u && HAL_GetTick()-pending_since>50u) {
-        (void)HAL_CAN_AbortTxRequest(&bus,CAN_TX_MAILBOX0|CAN_TX_MAILBOX1|CAN_TX_MAILBOX2);
+    if (pending_mask && !abort_requested && (int32_t)(HAL_GetTick()-pending_deadline)>=0) {
+        BenchBoardAbortPending(); // 用来源期限取消，不从硬件接受时重新增加50ms。
         d->tx_expired++;
-        pending_since=HAL_GetTick();
     }
     uint32_t esr=CAN1->ESR;
     uint32_t tec=(esr>>16u)&255u, rec=(esr>>24u)&255u, off=(esr&CAN_ESR_BOFF)!=0u;
@@ -84,3 +91,25 @@ void BenchBoardPoll(DualBenchDiagnostics *d)
     was_busoff=off; d->last_lec=(esr>>4u)&7u;
     if (CAN1->RF0R&CAN_RF0R_FOVR0) { d->hardware_rx_lost++; __HAL_CAN_CLEAR_FLAG(&bus,CAN_FLAG_FOV0); }
 }
+
+uint8_t BenchBoardTxBusy(void) { return pending_mask!=0u; }
+void BenchBoardAbortPending(void)
+{
+    if (pending_mask && !abort_requested) {
+        (void)HAL_CAN_AbortTxRequest(&bus,pending_mask);
+        abort_requested=1u; // 请求中止不等于位置已经归还。
+    }
+}
+int BenchBoardTxOutcome(uint8_t *slot,uint32_t *error)
+{
+    if (!pending_mask || !slot || !error) return 0;
+    uint8_t index=pending_mask==CAN_TX_MAILBOX0 ? 0u:pending_mask==CAN_TX_MAILBOX1 ? 1u:2u;
+    uint32_t status=CAN1->TSR>>(8u*index); // 每个邮箱有独立RQCP/TXOK/ALST/TERR四个位。
+    if (!(status&1u)) return 0; // 空闲邮箱数不能替代完成证据。
+    *slot=index; *error=(status&2u) ? 0u:status;
+    CAN1->TSR=1u<<(8u*index); // W1C归还本次证据，重复轮询不得再次报告。
+    pending_mask=0u;
+    return (status&2u) ? 1:-1;
+}
+
+uint8_t BenchBoardIsTask(void) { return __get_IPSR()==0u; }

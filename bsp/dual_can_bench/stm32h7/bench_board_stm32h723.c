@@ -4,7 +4,7 @@
 #include "bench_board.h"
 #include "stm32h7xx_hal.h"
 static FDCAN_HandleTypeDef bus;
-static uint32_t was_busoff,last_recover,pending_since;
+static uint32_t was_busoff,last_recover,pending_deadline,pending_mask,abort_requested;
 void SysTick_Handler(void) { HAL_IncTick(); }
 uint32_t BenchBoardNow(void) { return HAL_GetTick(); }
 uint32_t BenchBoardInit(DualBenchDiagnostics *d)
@@ -66,6 +66,13 @@ int BenchBoardReceive(DualBenchFrame *f)
 }
 int BenchBoardSend(const DualBenchFrame *f)
 {
+    uint8_t slot;
+    return BenchBoardSendUntil(f,HAL_GetTick()+50u,&slot);
+}
+int BenchBoardSendUntil(const DualBenchFrame *f,uint32_t expiry,uint8_t *slot)
+{
+    if (!f || !slot || f->length>8u || f->id>0x7ffu || (int32_t)(expiry-HAL_GetTick())<=0) return -1;
+    if (pending_mask) return 0; // 完成通知尚未消费前不能复用位置。
     // 单个在途帧保留发送顺序；仲裁失败继续重试，但受50ms等待限制。
     if (FDCAN2->TXBRP) return 0;
     FDCAN_TxHeaderTypeDef h={.Identifier=f->id,.IdType=FDCAN_STANDARD_ID,.TxFrameType=FDCAN_DATA_FRAME,
@@ -74,15 +81,18 @@ int BenchBoardSend(const DualBenchFrame *f)
     uint8_t bytes[8];
     for (unsigned i=0u;i<8u;++i) bytes[i]=f->data[i]; // HAL旧接口没有const，保持调用方副本不变。
     if (HAL_FDCAN_AddMessageToTxFifoQ(&bus,&h,bytes)!=HAL_OK) return -1;
-    pending_since=HAL_GetTick();
+    pending_deadline=expiry;
+    pending_mask=HAL_FDCAN_GetLatestTxFifoQRequestBuffer(&bus); // HAL保存的真实位置，不能依赖当前FIFO put index。
+    abort_requested=0u;
+    *slot=0u;
+    while (*slot<16u && pending_mask!=(1u<<*slot)) (*slot)++;
     return 1;
 }
 void BenchBoardPoll(DualBenchDiagnostics *d)
 {
-    if (FDCAN2->TXBRP && HAL_GetTick()-pending_since>50u) {
-        (void)HAL_FDCAN_AbortTxRequest(&bus,FDCAN2->TXBRP); // 取消等不到确认的旧帧。
+    if (pending_mask && !abort_requested && (int32_t)(HAL_GetTick()-pending_deadline)>=0) {
+        BenchBoardAbortPending();
         d->tx_expired++;
-        pending_since=HAL_GetTick();
     }
     FDCAN_ProtocolStatusTypeDef status={0}; FDCAN_ErrorCountersTypeDef errors={0};
     if (HAL_FDCAN_GetProtocolStatus(&bus,&status)!=HAL_OK || HAL_FDCAN_GetErrorCounters(&bus,&errors)!=HAL_OK) return;
@@ -97,3 +107,24 @@ void BenchBoardPoll(DualBenchDiagnostics *d)
         (void)HAL_FDCAN_Start(&bus); // 重新进入协议恢复，不能把Start成功当作链路在线。
     }
 }
+
+uint8_t BenchBoardTxBusy(void) { return pending_mask!=0u; }
+void BenchBoardAbortPending(void)
+{
+    if (pending_mask && !abort_requested) {
+        (void)HAL_FDCAN_AbortTxRequest(&bus,pending_mask);
+        abort_requested=1u;
+    }
+}
+int BenchBoardTxOutcome(uint8_t *slot,uint32_t *error)
+{
+    if (!pending_mask || !slot || !error || (FDCAN2->TXBRP&pending_mask)) return 0;
+    *slot=0u;
+    while (*slot<16u && pending_mask!=(1u<<*slot)) (*slot)++;
+    uint8_t complete=(FDCAN2->TXBTO&pending_mask)!=0u; // 只有Transmission Occurred才报告真实完成。
+    *error=complete ? 0u:(FDCAN2->TXBCF&pending_mask ? 1u:2u);
+    pending_mask=0u; // 控制器已无此请求；未知结束原因也只报告失败，绝不补发该帧。
+    return complete ? 1:-1;
+}
+
+uint8_t BenchBoardIsTask(void) { return __get_IPSR()==0u; }

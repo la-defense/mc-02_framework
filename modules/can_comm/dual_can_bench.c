@@ -26,7 +26,8 @@ static uint8_t Queue(DualBench *b, const uint8_t *bytes, uint8_t length, uint32_
     DualBenchQueued *q=&b->queue[(b->head+b->count)%DUAL_BENCH_QUEUE_CAPACITY]; // 单任务写队尾。
     q->frame=(DualBenchFrame){.id=TxId(b),.length=length}; // 线上ID只由角色决定。
     memcpy(q->frame.data,bytes,length); // 保存副本，调用者可立即复用暂存区。
-    q->deadline_ms=now+DUAL_BENCH_COMMAND_AGE_MS; // 等待硬件不能延长来源期限。
+    q->deadline_ms=now+DUAL_BENCH_COMMAND_AGE_MS;
+    q->frame.expiry_ms=q->deadline_ms; // 转交生产队列时仍使用这一截止时刻。 // 等待硬件不能延长来源期限。
     b->count++; // 完整写入后才公开队尾。
     if (b->count>b->diagnostics.queue_peak) b->diagnostics.queue_peak=b->count;
     return 1u;
@@ -61,6 +62,11 @@ static void SendTopic(DualBench *b, uint32_t now)
     Write32(m.payload+12u,b->arm_nonce); // 编号只有变化时才可能重新取得模拟许可。
     Write32(m.payload+16u,b->diagnostics.online);
     Write32(m.payload+20u,b->topic_sequence^0x13579bdfu);
+    if (!b->injection && b->topic_sender) {
+        if (b->topic_sender(b->topic_sender_context,&m,now)) b->diagnostics.topic_tx++;
+        else b->diagnostics.tx_errors++;
+        return; // 正常话题必须经过真实消息中心、发送桥和生产队列，禁止再走测试帧捷径。
+    }
     if (b->injection==1u) m.source_ms=now-1000u; // 故意保留旧来源时刻，观察对端是否拒绝。
     CanTopicFrame_t frames[CAN_TOPIC_MAX_FRAMES];
     size_t n=0u;

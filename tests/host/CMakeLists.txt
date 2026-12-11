@@ -548,6 +548,7 @@ set(MC02_PLATFORM_PUBLIC_HEADERS
   bsp/board/platform_resources.h # 各类逻辑资源编号。
   bsp/board/platform_rgb.h # 板载 RGB 输出。
   bsp/can/platform_can.h # 逻辑 CAN 收发。
+  bsp/can/can_tx_queue.h # 共享生产队列不含HAL类型。
   bsp/dwt/platform_probe.h # 短时耗时测量。
   bsp/os/platform_can_diagnostic.h # CAN 诊断入口。
   bsp/os/platform_clock_guard.h # 主时钟启动的固定期限。
@@ -3305,6 +3306,7 @@ add_test(NAME dual_can_bench_transport_and_faults COMMAND dual_can_bench_test)
 
 # 此入口接收并发布，未使用的发送服务由链接器移除，不伪造生产 CAN 发送函数。
 add_executable(dual_can_production_bridge_test dual_can_production_bridge_test.c
+  ../../bsp/dual_can_bench/platform_can_bench.c ../../bsp/can/can_tx_queue.c
   ../../application/dual_can_bench/topic_bridge.c ../../modules/can_comm/dual_can_bench.c
   ../../modules/can_comm/can_topic_bridge.c ../../modules/can_comm/can_topic_transport.c
   ../../modules/can_comm/can_topic_wire.c ../../modules/time_sync/time_mapping.c
@@ -3316,3 +3318,10 @@ target_compile_options(dual_can_production_bridge_test PRIVATE -ffunction-sectio
 target_link_options(dual_can_production_bridge_test PRIVATE -Wl,--gc-sections)
 mc02_apply_format_diagnostics(dual_can_production_bridge_test)
 add_test(NAME dual_can_bench_production_bridge COMMAND dual_can_production_bridge_test)
+
+# 共享生产规则的无HAL入口，检查异步硬件完成与组期限。
+add_executable(can_tx_queue_portable_test can_tx_queue_portable_test.c ../../bsp/can/can_tx_queue.c)
+target_include_directories(can_tx_queue_portable_test PRIVATE . ../../bsp/can)
+target_compile_options(can_tx_queue_portable_test PRIVATE -Wall -Wextra -Werror)
+mc02_apply_format_diagnostics(can_tx_queue_portable_test)
+add_test(NAME production_can_portable_queue COMMAND can_tx_queue_portable_test)

@@ -8,7 +8,7 @@
 #include <stdint.h>
 
 #define DUAL_BENCH_MAGIC UINT32_C(0x42454e43)
-#define DUAL_BENCH_ABI 2u
+#define DUAL_BENCH_ABI 3u
 #define DUAL_BENCH_QUEUE_CAPACITY 32u
 #define DUAL_BENCH_MC02 1u
 #define DUAL_BENCH_C_BOARD 2u
@@ -16,7 +16,7 @@
 #define DUAL_BENCH_LINK_AGE_MS 100u
 
 /** @brief 共享核心和硬件实现之间的一帧；只接受标准数据帧。 */
-typedef struct { uint16_t id; uint8_t length; uint8_t data[8]; } DualBenchFrame;
+typedef struct { uint16_t id; uint8_t length; uint8_t data[8]; uint32_t expiry_ms; } DualBenchFrame;
 /** @brief 调试命令；先写 opcode/argument，最后递增 request，等 command_ack 后再发下一条。 */
 typedef struct { uint32_t request, opcode, argument; } DualBenchCommand;
 /** @brief 所有字段均为32位，方便运行态一致读取；permission 仅为测试值，永不驱动电机。 */
@@ -32,6 +32,12 @@ typedef struct {
     uint32_t init_error, system_clock_hz, can_clock_hz, reset_flags, firmware_tag;
     uint32_t last_raw_sequence, last_echo_sequence, last_topic_sequence; // 对照两端序号，不能只看发送次数。
     uint32_t bridge_published, bridge_rejected, bridge_read_sequence, bridge_valid; // 实际生产话题桥和订阅者结果。
+    uint32_t can_submitted,can_completed,can_failed,can_cancelled,can_expired;
+    uint32_t can_frames_accepted,can_frames_completed,can_frames_aborted,can_pending;
+    uint32_t bridge_tx_submitted,bridge_tx_completed,bridge_tx_failed;
+    uint32_t bridge_request_id,bridge_request_state,bridge_request_accepted,bridge_request_completed,bridge_request_pending;
+    uint32_t bridge_last_complete_id,bridge_last_complete_frames;
+    uint32_t publish_sequence; // 运行态统计发布号；奇数表示复制中，偶数表示完整。
 } DualBenchDiagnostics;
 /** @brief 队列只保存副本；deadline 是来源提交时的绝对毫秒期限。 */
 typedef struct { DualBenchFrame frame; uint32_t deadline_ms; } DualBenchQueued;
@@ -51,6 +57,8 @@ typedef struct {
     uint8_t wire_sequence;
     uint8_t (*topic_observer)(void *context, const CanTopicMessage_t *message, uint32_t now_ms); // 可选生产话题发布；返回0时不接受。
     void *topic_observer_context;
+    uint8_t (*topic_sender)(void *context,const CanTopicMessage_t *message,uint32_t now_ms);
+    void *topic_sender_context;
 } DualBench;
 
 /** @brief 初始化指定角色的测试核心，不读硬件，不发送报文。
@@ -81,9 +89,9 @@ void DualBenchReceive(DualBench *bench, const DualBenchFrame *frame, uint32_t rx
  * @return 1有帧，0没有可发帧。
  */
 uint8_t DualBenchPeek(DualBench *bench, uint32_t now_ms, DualBenchFrame *frame);
-/** @brief 硬件接受后才出队；busy传0，错误传负值，成功传正值。
+/** @brief 下游队列复制成功后才出队；busy传0，错误传负值，成功传正值。
  * @param[in,out] bench 已初始化对象。
- * @param[in] result 硬件提交结果，不代表对端已收到。
+ * @param[in] result 下游复制结果；ABI3的tx_accepted是协议交付数，实际硬件计数见can_frames_accepted。
  */
 void DualBenchTxResult(DualBench *bench, int result);
 #endif

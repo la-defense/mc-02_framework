@@ -130,24 +130,7 @@ typedef struct
     uint32_t tx_fifo_empty_events;/* TX FIFO 变空事件次数 */
 } CAN_TxStats_t;
 
-typedef struct
-{
-    uint32_t submitted;
-    uint32_t coalesced;
-    uint32_t rejected;
-    uint32_t bandwidth_rejected;
-    uint32_t retries;
-    uint32_t fifo_busy;
-    uint32_t hal_rejected;
-    uint32_t completed;
-    uint32_t failed;
-    uint32_t expired;
-    uint32_t cancelled;
-    uint32_t superseded;
-    uint16_t queue_peak;
-    uint16_t queued;
-    uint16_t periodic_reserved_permille;
-} CAN_TxSchedulerStats_t;
+
 
 /* CAN 总线健康统计 */
 typedef struct

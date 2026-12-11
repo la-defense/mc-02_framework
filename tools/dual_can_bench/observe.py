@@ -19,8 +19,13 @@ topic_unsynced tx_accepted tx_expired tx_errors rx_invalid queue_peak queue_used
 sync_samples sync_rejected sync_offset_ms last_peer_ms peer_boot_id online permission
 permission_revoked command_ack busoff_count max_tec max_rec last_lec hardware_rx_lost
 init_error system_clock_hz can_clock_hz reset_flags firmware_tag last_raw_sequence last_echo_sequence last_topic_sequence
-bridge_published bridge_rejected bridge_read_sequence bridge_valid""".split()
-ERRORS = "raw_gaps raw_order topic_crc topic_order topic_stale topic_invalid topic_unsynced tx_expired tx_errors rx_invalid busoff_count hardware_rx_lost sync_rejected max_tec max_rec bridge_rejected".split()
+bridge_published bridge_rejected bridge_read_sequence bridge_valid
+can_submitted can_completed can_failed can_cancelled can_expired
+can_frames_accepted can_frames_completed can_frames_aborted can_pending
+bridge_tx_submitted bridge_tx_completed bridge_tx_failed
+bridge_request_id bridge_request_state bridge_request_accepted bridge_request_completed bridge_request_pending
+bridge_last_complete_id bridge_last_complete_frames publish_sequence""".split()
+ERRORS = "raw_gaps raw_order topic_crc topic_order topic_stale topic_invalid topic_unsynced tx_expired tx_errors rx_invalid busoff_count hardware_rx_lost sync_rejected max_tec max_rec bridge_rejected can_failed can_cancelled can_expired can_frames_aborted bridge_tx_failed".split()
 
 
 class Board:
@@ -28,7 +33,7 @@ class Board:
 
     def __init__(self, config: dict):
         self.config = config
-        self.fields = FIELDS[:45] if config.get("abi", 2) == 1 else FIELDS
+        self.fields = FIELDS[:45] if config.get("abi", 3) == 1 else FIELDS[:52] if config.get("abi", 3) == 2 else FIELDS
         self.socket = socket.create_connection(("127.0.0.1", config["tcl_port"]), 5)
         self.socket.settimeout(5)
         self.last_commands: list[dict] = []
@@ -47,13 +52,23 @@ class Board:
         return result
 
     def read(self) -> dict:
-        """两次读取完全相同才采用；避免恰好跨过 10Hz 统计发布。"""
+        """ABI3核对复制前后偶数发布号；旧ABI仍连续读取两遍相同才采用。"""
         self.last_commands = []
         command = f'read_memory {self.config["diag_addr"]} 32 {len(self.fields)}'
         for _ in range(10):
-            first = self.rpc(command)
-            second = self.rpc(command)
-            if first == second:
+            if self.config.get("abi", 3) >= 3:
+                version_command = f'read_memory {self.config["diag_addr"] + (len(self.fields)-1)*4} 32 1'
+                before = int(self.rpc(version_command), 0)
+                if before & 1:
+                    continue
+                second = self.rpc(command)
+                after = int(self.rpc(version_command), 0)
+                matching = before == after and not after & 1 and int(second.split()[-1], 0) == after
+            else:
+                first = self.rpc(command)
+                second = self.rpc(command)
+                matching = first == second
+            if matching:
                 values = [int(v, 0) for v in second.split()]
                 if len(values) != len(self.fields):
                     raise RuntimeError(f"Invalid diagnostics: {second}")
@@ -125,6 +140,12 @@ def summary(records: list[dict]) -> dict:
             elif record["monotonic"] - last_progress > 2:
                 problems.append(f"{name}: diagnostics stopped advancing at {record['utc']}")
             previous_ms = now["now_ms"]
+            if "can_frames_accepted" in now:
+                outstanding = now["can_frames_accepted"] - now["can_frames_completed"] - now["can_frames_aborted"]
+                if outstanding != now["can_pending"] or now["bridge_request_completed"] > now["bridge_request_accepted"]:
+                    problems.append(f"{name}: hardware completion accounting inconsistent at {record['utc']}")
+                if now["bridge_tx_completed"] and now["bridge_last_complete_frames"] != 6:
+                    problems.append(f"{name}: completed topic does not contain six completed frames")
             if "bridge_valid" in now and (not now["bridge_valid"] or now["bridge_read_sequence"] != now["last_topic_sequence"]):
                 problems.append(f"{name}: production subscriber has no matching fresh topic at {record['utc']}")
         problems.extend(f"{name}: {key} +{delta[key]}" for key in ERRORS if delta[key])
@@ -137,8 +158,8 @@ def summary(records: list[dict]) -> dict:
         a, b = names
         for sender, receiver in ((a, b), (b, a)):
             for sent, received in (("raw_tx", "raw_rx"), ("echo_tx", "echo_rx"), ("topic_tx", "topic_rx")):
-                # 两个 100ms 发布点和主机顺序读取允许最多 25 个周期帧差。
-                if abs(changes[sender][sent] - changes[receiver][received]) > 25:
+                # 两个250ms发布点及主机顺序读取允许最多75个周期帧差；逐帧缺号仍独立检查。
+                if abs(changes[sender][sent] - changes[receiver][received]) > 75:
                     problems.append(f"{sender}->{receiver}: mismatched {sent}/{received}")
     return {"duration_s": last["monotonic"] - first["monotonic"], "samples": len(records), "deltas": changes, "problems": problems, "passed": not problems}
 

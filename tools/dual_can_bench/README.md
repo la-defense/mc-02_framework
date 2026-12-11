@@ -1,6 +1,6 @@
 # 双裸板通信工具
 
-只用于 MC02-0172 的 H723 MC-02 CAN2 ↔ F407 C 板 CAN1，1 Mbit/s 经典 CAN。禁止连接电机或发射机构。
+只用于 MC02-0172/MC02-0173 的 H723 MC-02 CAN2 ↔ F407 C 板 CAN1，1 Mbit/s 经典 CAN。禁止连接电机或发射机构。
 
 ## 构建与身份
 
@@ -25,7 +25,7 @@ python tools/dual_can_bench/observe.py --manifest <manifest.json> observe --seco
 python tools/dual_can_bench/faults.py --manifest <manifest.json> --output <faults.jsonl>
 ```
 
-正常观察不执行 halt、reset 或断点。每次连续读两遍 10Hz 发布的统计，完全一致才采用；JSONL 保留原始 Tcl 命令和响应。检查双向接收、回显、分包发布、错误增量和启动编号。两板统计发布时间不同，首尾计数允许少量边界差；逐帧丢失另由接收序号统计发现。
+正常观察不执行 halt、reset 或断点。ABI1/2连续读取两遍相同统计；ABI3核对复制前后偶数发布号并检查整块末尾版本一致，诊断发布降至4Hz；JSONL 保留原始 Tcl 命令和响应。检查双向接收、回显、分包发布、错误增量和启动编号。两板统计发布时间不同，首尾计数允许少量边界差；逐帧丢失另由接收序号统计发现。
 
 `faults.py` 会实际停发、复位及短暂停核，但只改变裸板测试程序。故障统计单独保存，不计入正常性能。物理 CAN 断开与恢复必须由现场人员完成，软件停发不等同于拔线。
 
@@ -39,6 +39,6 @@ python tools/dual_can_bench/faults.py --manifest <manifest.json> --output <fault
 
 ## 当前跨平台范围
 
-共享纯 C 测试队列、分派、线协议、CRC 和时间映射。有效入站消息再经过原 `CanTopicBridgePublish`、`CanTopicBridgeCheckSync` 和真实 `MessageReadSnapshot`，记录桥接发布与订阅序号。发送端测试消息仍由裸板核心生成，并非整车消息中心的发送链。
+共享纯 C 测试队列、分派、线协议、CRC 和时间映射。有效入站消息再经过原 `CanTopicBridgePublish`、`CanTopicBridgeCheckSync` 和真实 `MessageReadSnapshot`，记录桥接发布与订阅序号。正常发送内容由裸板核心生成，经真实消息中心、生产发送桥、PlatformCan及共享生产批量队列送出；故障注入包仍从诊断暂存路径产生。
 
-轮询单循环替代 RTOS。消息中心只在主循环访问，其临界区实现只提供内存顺序；不能把这份同步后端链接进多任务工程。生产 CAN 的优先级调度、批量请求结果、RTOS 资源注册和完整 `can_time_sync` 服务尚未整体迁移到 F407，后续应在现有平台接口下继续接入，不能据此声称整个框架已跨平台。
+轮询单循环替代 RTOS。消息中心只在主循环访问，其临界区实现只提供内存顺序；不能把这份同步后端链接进多任务工程。生产优先级、期限、结果回收和完成转换规则已从旧H723实现提取共用；F407与H723真实完成轮询分别读取TXOK/TXBTO，批量结果只在全部帧真实完成后成功。旧周期流预算保留在原服务，本轮没有启用电机周期发送。RTOS资源注册和完整 `can_time_sync` 服务仍待接入，不能据此声称整个框架已跨平台。

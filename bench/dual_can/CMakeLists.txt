@@ -10,6 +10,7 @@ set(BENCH_BOARD "" CACHE STRING "mc02-h723 或 dji-c-f407")
 set(COMMON "${ROOT}/application/dual_can_bench/main.c" "${ROOT}/modules/can_comm/dual_can_bench.c"
     "${ROOT}/modules/can_comm/can_topic_wire.c" "${ROOT}/modules/time_sync/time_mapping.c" "${ROOT}/modules/algorithm/crc.c"
     "${ROOT}/application/dual_can_bench/topic_bridge.c"
+    "${ROOT}/bsp/dual_can_bench/platform_can_bench.c" "${ROOT}/bsp/can/can_tx_queue.c"
     "${ROOT}/modules/can_comm/can_topic_bridge.c" "${ROOT}/modules/can_comm/can_topic_transport.c"
     "${ROOT}/modules/message_center/message_center.c")
 if(BENCH_BOARD STREQUAL "mc02-h723")
