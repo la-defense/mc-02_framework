@@ -144,6 +144,7 @@ OPTIONAL_PORTABLE_FRAMEWORK_SOURCES = {
     "modules/motor/HTmotor/HT04.c",  # HT 逻辑端点和控制。
     "modules/motor/motor_task.c",  # 通信派发顺序及电机周期调用。
     "modules/motor/motor_feedback.c",  # 电机能力及反馈换算。
+    "modules/motor/DMmotor/dm_protocol.c",  # 按实例量程换算的纯C协议。
     "modules/motor/motor_pid.c",  # 电机 PID 周期控制。
     "modules/task_monitor/task_monitor.c",  # 任务期限和故障处理策略。
     "modules/alarm/robot_alarm.c",  # 告警协调与状态发布。
@@ -386,6 +387,7 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
             "application/config/commissioning_gimbal_config.c",
             "modules/motor/DJImotor/dji_motor.c",
             "modules/motor/DMmotor/dmmotor.c",
+            "modules/motor/DMmotor/dm_protocol.c",
         }
         missing |= required_gimbal_sources - compiled
         unexpected |= (role_sources["gimbal"] | {"application/cmd/robot_cmd.c", "application/shoot/shoot.c",

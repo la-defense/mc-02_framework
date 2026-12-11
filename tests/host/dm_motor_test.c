@@ -8,6 +8,7 @@
 #include "bsp_dwt.h"
 #include "cmsis_os.h"
 #include "test_check.h"
+#include "hip_dm_config.h"
 #if defined(DM_TEST_GIMBAL_DISPATCH)
 #include "../../bsp/os/platform_dispatch.h"
 #endif
@@ -51,6 +52,8 @@ static uint8_t pending_dm_feedback;
 static uint8_t dm_feedback_state;
 static FDCAN_HandleTypeDef *dm_feedback_handle;
 static uint32_t dm_feedback_id;
+static uint8_t use_custom_feedback;
+static uint8_t custom_feedback[8]; // 逐实例量程测试的固定原始反馈，仍经过生产CAN派发。
 static uint8_t hold_tx_completion;
 static unsigned tx_calls;
 static unsigned tx_accepts;
@@ -171,6 +174,7 @@ uint32_t HAL_FDCAN_GetRxMessage(FDCAN_HandleTypeDef *handle, uint32_t fifo,
     const uint8_t feedback[8] = {(uint8_t)((dm_feedback_state << 4u) | 0x01u),
         0x7f,0xff,0x7f,0xf7,0xff,25,25};
     memcpy(data,feedback,sizeof(feedback));
+    if (use_custom_feedback) memcpy(data,custom_feedback,sizeof(custom_feedback));
     pending_dm_feedback=0u;
     return HAL_OK;
 }
@@ -289,12 +293,147 @@ static void expect_mode_frame(unsigned index, DMMotor_Mode_e command)
     TEST_CHECK(index < tx_accepts && memcmp(sent_frame[index], prefix, 7u) == 0);
     TEST_CHECK(sent_frame[index][7] == (uint8_t)command);
 }
+
 static void expect_zero_control_frame(unsigned index)
 {
     static const uint8_t expected[8] = {0x7fu, 0xffu, 0x7fu, 0xf0u, 0x00u, 0x00u, 0x07u, 0xffu};
     TEST_CHECK(index < tx_accepts && memcmp(sent_frame[index], expected, 8u) == 0);
 }
 
+// 用固定反馈字节经生产CAN接收队列核对实例解码，避免直接调用私有回调。
+static void inject_range_feedback(FDCAN_HandleTypeDef *handle, uint32_t id, const uint8_t frame[8])
+{
+    memcpy(custom_feedback,frame,sizeof(custom_feedback));
+    use_custom_feedback=1u;
+    inject_dm_feedback(handle,id,frame[0]>>4u);
+    use_custom_feedback=0u;
+}
+
+static void test_profile_config(void)
+{
+    Motor_Init_Config_s config=config_for(&hfdcan1,0x161u,0x261u);
+    DMMotorProfile_t profile={{12.5f,45.0f,54.0f},DMMOTOR_ACCESS_RX_ONLY};
+#if defined(DM_TEST_ALLOC_WRAP)
+    const unsigned allocations_before=allocation_calls;
+#endif
+    TEST_CHECK(DMMotorInitWithProfile(&config,NULL)==NULL);
+    TEST_CHECK(DMMotorInitWithProfile(NULL,&profile)==NULL);
+    const float invalid[]={0.0f,-1.0f,NAN,INFINITY,FLT_MAX};
+    for (unsigned i=0u;i<5u;++i) {
+        for (unsigned field=0u;field<3u;++field) {
+            DMMotorProfile_t bad=profile;
+            if (field==0u) bad.range.position_max=invalid[i];
+            else if (field==1u) bad.range.velocity_max=invalid[i];
+            else bad.range.torque_max=invalid[i];
+            TEST_CHECK(DMMotorInitWithProfile(&config,&bad)==NULL);
+        }
+    }
+    DMMotorProfile_t bad=profile;
+    bad.access=(DMMotorAccess_t)2;
+    TEST_CHECK(DMMotorInitWithProfile(&config,&bad)==NULL);
+    config.motor_type=DM8009;
+    TEST_CHECK(DMMotorInit(&config)==NULL); // 误走旧入口不能悄悄回退到±10力矩量程。
+#if defined(DM_TEST_ALLOC_WRAP)
+    TEST_CHECK(allocation_calls==allocations_before);
+#endif
+    const Motor_Init_Config_s old_config=config;
+    const DMMotorProfile_t old_profile=profile;
+    DMMotorInstance *motor=DMMotorInitWithProfile(&config,&profile);
+    TEST_CHECK(motor!=NULL && memcmp(&config,&old_config,sizeof(config))==0);
+    TEST_CHECK(memcmp(&profile,&old_profile,sizeof(profile))==0);
+    profile.range.torque_max=1.0f;
+    profile.access=DMMOTOR_ACCESS_CONTROL; // 改外部候选配置不能解除已登记实例的只读限制。
+    TEST_CHECK(DMMotorGetProfile(motor,&profile)==DMMOTOR_STATUS_OK);
+    TEST_CHECK(profile.range.torque_max==54.0f && profile.access==DMMOTOR_ACCESS_RX_ONLY);
+    const DMMotorProfile_t before=profile;
+    TEST_CHECK(DMMotorGetProfile(NULL,&profile)==DMMOTOR_STATUS_INVALID_PARAMETER);
+    TEST_CHECK(DMMotorGetProfile((DMMotorInstance *)(uintptr_t)1u,&profile)==DMMOTOR_STATUS_NOT_REGISTERED);
+    TEST_CHECK(DMMotorGetProfile(motor,NULL)==DMMOTOR_STATUS_INVALID_PARAMETER);
+    TEST_CHECK(memcmp(&profile,&before,sizeof(profile))==0);
+    TEST_CHECK(tx_calls==0u);
+}
+
+static void test_mixed_ranges(void)
+{
+    Motor_Init_Config_s config=config_for(&hfdcan1,0x152u,0x252u);
+    DMMotorProfile_t profile={{12.5f,45.0f,54.0f},DMMOTOR_ACCESS_CONTROL};
+    DMMotorInstance *motors[3];
+    motors[0]=register_motor(&hfdcan1,0x151u,0x251u);
+    motors[1]=DMMotorInitWithProfile(&config,&profile);
+    config=config_for(&hfdcan3,0x153u,0x253u);
+    profile.range=(DMProtocolRange_t){6.25f,20.0f,2.0f};
+    motors[2]=DMMotorInitWithProfile(&config,&profile);
+    profile.range.torque_max=100.0f; // 三个实例不能引用同一份可变候选变量。
+    const uint16_t words[]={0xbffu,0x8bdu,0xfffu}; // 相同5单位目标对应三套不同TMAX。
+    const uint8_t maximum[]={0x11,0xff,0xff,0xff,0xff,0xff,25,26};
+    const float pmax[]={12.5f,12.5f,6.25f}, vmax[]={30.0f,45.0f,20.0f}, tmax[]={10.0f,54.0f,2.0f};
+    TEST_CHECK(motors[0] && motors[1] && motors[2] && DMMotorControlInit()==DMMOTOR_STATUS_OK);
+    for (unsigned i=0u;i<3u;++i) {
+        TEST_CHECK(DMMotorEnable(motors[i])==DMMOTOR_STATUS_QUEUED);
+        run_task(i,2u);
+        inject_range_feedback(i==2u ? &hfdcan3:&hfdcan1,0x251u+i,maximum);
+        DMMotorMeasure_t measure;
+        TEST_CHECK(DMMotorGetMeasure(motors[i],&measure)==DMMOTOR_STATUS_OK);
+        TEST_CHECK(measure.position==pmax[i] && measure.velocity==vmax[i] && measure.torque==tmax[i]);
+        TEST_CHECK(DMMotorSetRef(motors[i],5.0f)==DMMOTOR_STATUS_OK);
+        const unsigned before=tx_accepts;
+        run_task(i,1u);
+        TEST_CHECK(tx_accepts==before+1u && sent_id[before]==0x151u+i);
+        TEST_CHECK(torque_field(sent_frame[before])==words[i]);
+    }
+    TEST_CHECK(DMMotorSetRef(motors[1],-27.0f)==DMMOTOR_STATUS_OK);
+    run_task(1u,1u); TEST_CHECK(torque_field(sent_frame[tx_accepts-1u])==0x3ffu);
+    TEST_CHECK(DMMotorSetRef(motors[1],FLT_MAX)==DMMOTOR_STATUS_OK);
+    run_task(1u,1u); TEST_CHECK(torque_field(sent_frame[tx_accepts-1u])==0xfffu);
+    TEST_CHECK(DMMotorSetRef(motors[1],NAN)==DMMOTOR_STATUS_INVALID_VALUE);
+    run_task(1u,1u); expect_zero_control_frame(tx_accepts-1u);
+    TEST_CHECK(DMMotorStop(motors[1])==DMMOTOR_STATUS_OK);
+    run_task(1u,1u); expect_zero_control_frame(tx_accepts-1u);
+}
+
+static void test_wheel_leg_rx_only(void)
+{
+    WheelLegHipDmConfig_t candidate;
+    memset(&candidate,0xa5,sizeof(candidate));
+    const WheelLegHipDmConfig_t before=candidate;
+    TEST_CHECK(WheelLegHipBuildDmConfig((WheelLegHipPosition_t)-1,&candidate)==DMMOTOR_STATUS_INVALID_PARAMETER);
+    TEST_CHECK(WheelLegHipBuildDmConfig(WHEEL_LEG_HIP_COUNT,&candidate)==DMMOTOR_STATUS_INVALID_PARAMETER);
+    TEST_CHECK(WheelLegHipBuildDmConfig(WHEEL_LEG_HIP_LF,NULL)==DMMOTOR_STATUS_INVALID_PARAMETER);
+    TEST_CHECK(memcmp(&candidate,&before,sizeof(candidate))==0);
+    DMMotorInstance *motors[4];
+    for (unsigned i=0u;i<4u;++i) {
+        TEST_CHECK(WheelLegHipBuildDmConfig((WheelLegHipPosition_t)i,&candidate)==DMMOTOR_STATUS_OK);
+        TEST_CHECK(candidate.motor.motor_type==DM8009 && candidate.motor.can_init_config.can_bus==PLATFORM_CAN_BUS_1);
+        TEST_CHECK(candidate.motor.can_init_config.tx_id==i+1u && candidate.motor.can_init_config.rx_id==i+1u);
+        TEST_CHECK(candidate.profile.access==DMMOTOR_ACCESS_RX_ONLY && candidate.profile.range.torque_max==54.0f);
+        TEST_CHECK(candidate.observed_can_bitrate_bps==(i==0u ? 1000000u:0u));
+        TEST_CHECK(DMMotorInit(&candidate.motor)==NULL);
+        motors[i]=DMMotorInitWithProfile(&candidate.motor,&candidate.profile);
+        TEST_CHECK(motors[i]!=NULL && DMMotorEnable(motors[i])==DMMOTOR_STATUS_OUTPUT_INHIBITED);
+    }
+    TEST_CHECK(DMMotorControlInit()==DMMOTOR_STATUS_OK);
+    tick_ms=10u;
+    const uint8_t maximum[]={0x11,0xff,0xff,0xff,0xff,0xff,25,26};
+    for (unsigned i=0u;i<4u;++i) {
+        inject_range_feedback(&hfdcan1,i+1u,maximum); // 外部回报已使能也不能让只读任务发帧。
+        TEST_CHECK(DMMotorEnable(motors[i])==DMMOTOR_STATUS_OUTPUT_INHIBITED);
+        TEST_CHECK(DMMotorSetRef(motors[i],27.0f)==DMMOTOR_STATUS_OUTPUT_INHIBITED);
+        TEST_CHECK(DMMotorCaliEncoder(motors[i])==DMMOTOR_STATUS_OUTPUT_INHIBITED);
+        TEST_CHECK(DMMotorDisable(motors[i])==DMMOTOR_STATUS_OUTPUT_INHIBITED);
+        TEST_CHECK(DMMotorStop(motors[i])==DMMOTOR_STATUS_OK);
+        run_task(i,160u); // 覆盖原驱动使能重试的100ms间隔，不能悄悄发使能或零力矩。
+        DMMotorState_t state;
+        DMMotorMeasure_t measure;
+        TEST_CHECK(DMMotorGetState(motors[i],&state)==DMMOTOR_STATUS_OK);
+        TEST_CHECK(!state.running && !state.protocol_enabled && !state.reference_available && state.command_sequence==0u);
+        TEST_CHECK(DMMotorGetMeasure(motors[i],&measure)==DMMOTOR_STATUS_OK);
+        TEST_CHECK(measure.position==12.5f && measure.velocity==45.0f && measure.torque==54.0f && measure.update_ms!=0u);
+    }
+    TEST_CHECK(tx_calls==0u && tx_accepts==0u);
+    CAN_TxSchedulerStats_t stats;
+    TEST_CHECK(CANGetTxSchedulerStats(&hfdcan1,&stats));
+    TEST_CHECK(stats.submitted==0u && stats.queued==0u && stats.completed==0u); // 不仅HAL没发送，生产队列也未接到命令。
+}
 static void test_init(void)
 {
     TEST_CHECK(DMMotorControlInit() == DMMOTOR_STATUS_NOT_REGISTERED);
@@ -754,6 +893,9 @@ int main(int argc, char **argv)
     else if (strcmp(argv[1], "disable") == 0) test_disable();
     else if (strcmp(argv[1], "mode-completion") == 0) test_mode_completion();
     else if (strcmp(argv[1], "enable-feedback") == 0) test_enable_waits_for_feedback();
+    else if (strcmp(argv[1], "range-config") == 0) test_profile_config();
+    else if (strcmp(argv[1], "range-mixed") == 0) test_mixed_ranges();
+    else if (strcmp(argv[1], "readback-rx-only") == 0) test_wheel_leg_rx_only();
 #if defined(DM_TEST_GIMBAL_DISPATCH)
     else if (strcmp(argv[1], "shared-bus") == 0) test_shared_bus_dispatch();
 #endif

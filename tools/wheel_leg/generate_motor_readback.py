@@ -84,7 +84,7 @@ def render(record: dict, digest: str) -> str:
     text = '''/** @file hip_motor_readback.h
  * @brief 由motor_readback.json生成的DM8009只读参数，不是运行电机配置。
  * @note 不得手改；运行tools/wheel_leg/generate_motor_readback.py更新。
- * 当前驱动固定量程不兼容此表，不能据此创建/使能电机；未知项见JSON。
+ * 逐实例只接收适配见hip_dm_config；实帧、方向和零点仍待验证，不能据此使能。
  */
 #ifndef WHEEL_LEG_HIP_MOTOR_READBACK_H
 #define WHEEL_LEG_HIP_MOTOR_READBACK_H

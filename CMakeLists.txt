@@ -400,6 +400,7 @@ set(MC02_OPTIONAL_PORTABLE_SOURCES
     modules/motor/HTmotor/HT04.c # HT 反馈、模式命令与周期控制。
     modules/motor/motor_task.c # 单一通信派发和电机周期任务。
     modules/motor/motor_feedback.c # 电机能力和输出轴换算。
+    modules/motor/DMmotor/dm_protocol.c # 按单台量程编解码，不依赖HAL或RTOS。
     modules/motor/motor_pid.c # 电机控制周期与 PID 状态。
     modules/task_monitor/task_monitor.c # 任务进度、期限及核心故障策略。
     modules/alarm/robot_alarm.c # 安全状态与灯声输出的告警协调。

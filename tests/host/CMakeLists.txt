@@ -418,7 +418,8 @@ set(MC02_HOST_DJI_SOURCES
   ../../bsp/board/platform_time_us_stm32.c) # 沿用测试的微秒时间来源。
 set(MC02_HOST_LK_SOURCES ../../modules/motor/LKmotor/LK9025.c ../../bsp/board/board_can_stm32.c) # LK 及逻辑 CAN 绑定。
 set(MC02_HOST_HT_SOURCES ../../modules/motor/HTmotor/HT04.c) # HT 使用逻辑 CAN 端点替身。
-set(MC02_HOST_DM_SOURCES ../../modules/motor/DMmotor/dmmotor.c ../../bsp/board/board_can_stm32.c) # DM 及逻辑 CAN 绑定。
+set(MC02_HOST_DM_SOURCES ../../modules/motor/DMmotor/dmmotor.c ../../modules/motor/DMmotor/dm_protocol.c
+  ../../bsp/board/board_can_stm32.c) # DM逐实例换算及逻辑CAN绑定。
 # 裁判裸板诊断使用框架时钟和任务锁替身，验证完成通知的竞争窗口。
 add_executable(referee_bench_platform_test referee_bench_platform_test.c
   ../../modules/referee/referee_bench.c) # 使用生产诊断状态机和主机时间替身。
@@ -1266,6 +1267,16 @@ target_compile_options(dm_gimbal_dispatch_test PRIVATE -Wall -Wextra -Werror -Wn
 target_link_options(dm_gimbal_dispatch_test PRIVATE -Wl,--gc-sections)
 add_test(NAME production_dm_gimbal_shared_bus COMMAND dm_gimbal_dispatch_test shared-bus)
 set_tests_properties(production_dm_gimbal_shared_bus PROPERTIES TIMEOUT 10)
+
+# 两个生产DM测试入口都编译同一只读车型适配，轮腿用例仅在dm_motor_test执行。
+foreach(dm_target IN ITEMS dm_motor_test dm_gimbal_dispatch_test)
+  target_sources(${dm_target} PRIVATE ../../application/config/wheel_leg_robot/hip_dm_config.c)
+  target_include_directories(${dm_target} PRIVATE ../../application/config/wheel_leg_robot)
+endforeach()
+foreach(scenario IN ITEMS range-config range-mixed readback-rx-only)
+  add_test(NAME production_dm_motor_${scenario} COMMAND dm_motor_test ${scenario})
+  set_tests_properties(production_dm_motor_${scenario} PROPERTIES TIMEOUT 10)
+endforeach()
 
 # PID 本身只依赖标准 C；Linux 用真实线程检查不同实例同时计算。
 add_executable(pid_test pid_test.c ../../modules/algorithm/controller.c ../../modules/motor/motor_pid.c)
@@ -3356,3 +3367,10 @@ target_include_directories(wheel_leg_motor_readback_test PRIVATE . ../../applica
 target_compile_options(wheel_leg_motor_readback_test PRIVATE -Wall -Wextra -Werror)
 mc02_apply_format_diagnostics(wheel_leg_motor_readback_test)
 add_test(NAME wheel_leg_motor_readback_units_and_disabled_output COMMAND wheel_leg_motor_readback_test)
+
+# 纯协议换算不依赖芯片或调度器，用固定报文字节检查各台量程。
+add_executable(dm_protocol_test dm_protocol_test.c ../../modules/motor/DMmotor/dm_protocol.c)
+target_include_directories(dm_protocol_test PRIVATE . ../../modules/motor/DMmotor)
+target_compile_options(dm_protocol_test PRIVATE -Wall -Wextra -Werror)
+mc02_apply_format_diagnostics(dm_protocol_test)
+add_test(NAME production_dm_protocol_per_motor_ranges COMMAND dm_protocol_test)

@@ -6,6 +6,7 @@
 
 - `motor_readback.json`：四张用户参数截图的完整抄录、空白项、图像SHA256、接线及未确认项。数值字符串保留界面显示精度。
 - `hip_motor_readback.h`：从JSON生成的只读C表，包含协议量程、ID和部分电机辨识值；不包含电机初始化、使能或写参入口。
+- `hip_dm_config.h/c`：把每项读值转成逻辑CAN1端点及显式DM量程，访问方式固定RX_ONLY；仅构造配置，不自动登记硬件。
 - 原图在仓库`.assets/wheel_leg_dm8009/`；未修改用户桌面原图。位置对应已由用户确认，以机器人前进方向为前。
 
 更新和核对：
@@ -52,7 +53,13 @@ python3 tools/wheel_leg/generate_motor_readback.py --check
 
 ## 与旧驱动的关系
 
-现有`modules/motor/DMmotor/dmmotor.h`实际宏值为P±12.5、V±30、T±10，收发转换直接使用这些全局宏。截图却为V±45、T±54，不能直接绑定；也不能为本车修改全局宏而影响其他车型的DM电机。后续须实现按实例量程，并用真实反馈和受限测试核对，再建立运行配置。本次不改旧驱动。
+原驱动用P±12.5、V±30、T±10全局宏收发，截图却为V±45、T±54。现在`DMMotorInitWithProfile`复制单台量程，由纯C模块`dm_protocol`统一编码和解码；旧`DMMotorInit`仍使用原有量程和控制流程。DM8009误走旧入口会返回NULL，避免悄悄用±10打包力矩。未修改这些兼容宏或任何电机存储参数。
+
+`WheelLegHipBuildDmConfig`按LF/RF/RB/LB构造CAN ID/Master ID=1/2/3/4的配置，每台P/V/T均来自自己的表项，当前是12.5/45/54。该配置只能传给`DMMotorInitWithProfile`，不会套用全局量程；工厂函数本身不调用初始化。`runtime_driver_binding_enabled=false`仍表示没有接入固件自动登记，`driver_profile_compatible=false`保留为“尚未完成实帧匹配验收”，不表示软件还缺逐实例换算。
+
+只接收实例的Enable、SetRef、CaliEncoder、Disable都返回`OUTPUT_INHIBITED`；Stop只清本地参考。即使接收到外部工具的已使能反馈，本地running仍为0，任务不发使能、置零、失能或零力矩周期帧。访问方式登记后不可更改，修改输入变量或查询副本不能解除限制。这里的RX_ONLY只限制应用报文，不等于CAN控制器物理静默模式，更不能证明电机实际失能或机构已卸力。
+
+协议适配只使用P/V/T，不读取空白KP_MAX/KD_MAX，不把截图的速度KP/KI变成主控PID，也不写入限速、超时、KT_OUT或电机零位。直接力矩报文仍是MIT的KP=KD=0子集，尚未实现MIT位置/速度闭环。CAN速率未知项不补值，构造配置不会设置总线波特率。
 
 内部减速比9和界面齿轮系数1分别记录；M3508/C620轮电机仍用用户给出的268/17，不套用哨兵的19。方向、机械零点、实际关节限位和安全输出限幅均未确认，保持null。
 
@@ -67,4 +74,4 @@ python3 tools/wheel_leg/generate_motor_readback.py --check
 
 较早的[DM-J8009-2EC厂商使用说明书V1.0（镜像）](https://daipom.github.io/OpenArm/assets/files/dm8009-90ee7f15d06666e15afd49e5d5417150.pdf)说明MIT量程可设、Master ID对应反馈标识符；但截图未给固件版本，不能把旧手册的其他默认值补成这四台的实测值。本次没有取得匹配版本的KT_OUT/超时零值说明。
 
-记录和验证依据见[MC02-0174截图证据](../../../docs/workflow/tickets/MC02-0174-evidence/README.md)。
+原始录入见[截图证据](../../../docs/workflow/tickets/MC02-0174-evidence/README.md)，本轮适配与验证见[逐实例量程证据](../../../docs/workflow/tickets/MC02-0174-dm-range-evidence/README.md)。

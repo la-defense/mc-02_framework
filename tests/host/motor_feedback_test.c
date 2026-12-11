@@ -64,6 +64,7 @@ static void Capabilities(void)
     TEST_CHECK(capabilities.voltage_unit == MOTOR_UNIT_UNSPECIFIED);
 
     TEST_CHECK(MotorFeedbackGetCapabilities(XMCY, &capabilities) == MOTOR_FEEDBACK_UNSUPPORTED);
+    TEST_CHECK(MotorFeedbackGetCapabilities(DM8009, &capabilities) == MOTOR_FEEDBACK_UNSUPPORTED); // 登记型号不等于确认输出轴SI能力。
     TEST_CHECK(capabilities.measurement_mask ==
         (MOTOR_CAPABILITY_POSITION | MOTOR_CAPABILITY_SPEED | MOTOR_CAPABILITY_TORQUE));
     TEST_CHECK(MotorFeedbackGetCapabilities(MOTOR_TYPE_NONE, NULL) == MOTOR_FEEDBACK_BAD_ARGUMENT);

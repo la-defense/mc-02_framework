@@ -209,7 +209,7 @@
     "KT_OUT=0: confirm firmware semantics, do not divide by zero or replace with an arbitrary torque constant",
     "PMAX/VMAX/TMAX are protocol mapping ranges, not joint travel or continuous safe output limits",
     "KP_MAX/KD_MAX and firmware revision blank; do not infer them from position KP=54",
-    "Existing dmmotor.h maps P +/-12.5, V +/-30, T +/-10; do not bind DM8009 before per-instance range adaptation and wire verification",
+    "Explicit per-instance P/V/T adaptation is implemented; screenshot adapter is RX-only. Wire verification is still required before any control binding",
     "Motor identified inertia is not a replacement for chassis/leg CAD inertia; reference axis unconfirmed"
   ],
   "motor_enabled_state_verified": false,

@@ -9,9 +9,11 @@
 
 #include <stdint.h>
 #include "motor_def.h"
+#include "dm_protocol.h"
 
 #define DM_MOTOR_CNT 4u
 
+// 仅供旧DMMotorInit调用的默认量程；新车型用显式逐实例配置，不修改这些兼容值。
 #define DM_P_MIN  (-12.5f)
 #define DM_P_MAX  12.5f
 #define DM_V_MIN  (-30.0f)
@@ -34,7 +36,20 @@ typedef enum
     DMMOTOR_STATUS_BUSY,
     DMMOTOR_STATUS_RESOURCE_ERROR,
     DMMOTOR_STATUS_INVALID_VALUE,
+    DMMOTOR_STATUS_OUTPUT_INHIBITED, /**< 只读实例拒绝所有发帧和参考请求。 */
 } DMMotorStatus_t;
+
+/** @brief 注册时固定的访问方式；没有运行期解除只读限制的接口。 */
+typedef enum {
+    DMMOTOR_ACCESS_RX_ONLY = 0, /**< 只解码反馈；使能、置零、失能和周期力矩均不发帧。 */
+    DMMOTOR_ACCESS_CONTROL = 1 /**< 保留旧显式控制流程；仍须等待使能反馈才能采用参考。 */
+} DMMotorAccess_t;
+
+/** @brief 逐实例协议配置；初始化复制后不可通过调用者变量改写。 */
+typedef struct {
+    DMProtocolRange_t range; /**< 与该电调实际P/V/T映射相同，不是运行安全限幅。 */
+    DMMotorAccess_t access; /**< 轮腿截图适配仅使用RX_ONLY，不开放控制。 */
+} DMMotorProfile_t;
 
 /** @brief DM 任务可提交的显式协议命令。 */
 typedef enum
@@ -87,9 +102,9 @@ typedef struct
 /** @brief 最近一帧反馈的只读测量值；位置、速度、力矩仍为协议量纲。 */
 typedef struct
 {
-    float position; /**< 协议位置量，范围约 −12.5～12.5。 */
-    float velocity; /**< 协议速度量，范围约 −45～45。 */
-    float torque; /**< 协议力矩量，范围约 −18～18；量纲未标定。 */
+    float position; /**< 按本实例PMAX解码的协议位置；不做机械零点和减速换算。 */
+    float velocity; /**< 按本实例VMAX解码的协议速度。 */
+    float torque; /**< 按本实例TMAX解码的协议力矩；不承诺输出轴SI标定。 */
     float mos_temperature; /**< MOS 温度，单位摄氏度。 */
     float rotor_temperature; /**< 转子温度，单位摄氏度。 */
     uint32_t update_ms; /**< 最近一帧的接收时刻，单位 ms；0 表示尚未收到。 */
@@ -101,15 +116,31 @@ typedef struct
  *            最多注册4个实例。方向只能为正向或反向，闭环须为 OPEN_LOOP 且前馈须关闭；PID 与反馈字段不使用，可为空。
  * @return 成功返回长期有效实例；配置错误、未知 CAN、重复 ID、容量或资源失败返回 NULL，配置不会被改写。
  * @note 限调度器启动前串行调用。成功后配置可释放，逻辑总线必须在板级绑定中存在。
- *       初始化不发送报文、不等待，也不使能电机。任务启动后禁止继续注册。
+ *       使用旧P±12.5/V±30/T±10及CONTROL；DM8009须走显式配置入口，否则拒绝。初始化不发帧、不使能。
  */
 DMMotorInstance *DMMotorInit(const Motor_Init_Config_s *config);
+
+/** @brief 按显式P/V/T量程和访问方式注册电机，其他资源规则与DMMotorInit相同。
+ * @param[in] config 普通任务、逻辑CAN及方向配置，不可为空。
+ * @param[in] profile 有效的对称量程及访问方式，不可为空；不允许未知访问值或默认量程回退。
+ * @return 成功返回长期有效实例，失败返回NULL；量程/访问错误在申请资源前拒绝，资源失败沿用原回退及隔离处理。
+ * @note 限调度器启动前串行调用。成功后两份输入可释放，RX_ONLY实例永不自行发帧。
+ *       CONTROL量程适配不等于已确认安全输出限值，调用方仍须完成型号和机构验收。
+ */
+DMMotorInstance *DMMotorInitWithProfile(const Motor_Init_Config_s *config, const DMMotorProfile_t *profile);
+
+/** @brief 复制登记时固定的协议量程及访问方式，不发送帧。
+ * @param[in] motor 已登记实例。
+ * @param[out] profile 不可为空；失败时保持原值，修改副本不影响实例。
+ * @return OK、INVALID_PARAMETER或NOT_REGISTERED。
+ */
+DMMotorStatus_t DMMotorGetProfile(const DMMotorInstance *motor, DMMotorProfile_t *profile);
 
 /**
  * @brief 保存有限力矩参考。
  * @param[in] motor 已注册实例；实例由模块长期保存。
- * @param[in] ref 有限的协议数值，单位尚未按具体型号／固件标定；超出−18～18时发送前限幅。
- * @return 成功返回 OK；电调未确认使能时返回 NOT_READY；非有限输入返回 INVALID_VALUE。
+ * @param[in] ref 有限协议力矩值，发送时限制到本实例±TMAX；不是运行安全限幅。
+ * @return 成功返回OK；只读实例返回OUTPUT_INHIBITED；未确认使能时NOT_READY；非有限输入INVALID_VALUE。
  * @note 非有限输入会清除旧参考。只有收到电调使能反馈后才能保存力矩目标；重新使能时先清除旧目标。
  */
 DMMotorStatus_t DMMotorSetRef(DMMotorInstance *motor, float ref);
@@ -125,7 +156,7 @@ DMMotorStatus_t DMMotorOuterLoop(DMMotorInstance *motor, Closeloop_Type_e type);
 /**
  * @brief 请求使能 DM 电机。
  * @param[in] motor 已注册且 DM 控制任务已就绪的实例。
- * @return 新命令返回 QUEUED；等待电调反馈时返回 BUSY；失败锁定或未就绪时返回 NOT_READY。
+ * @return 只读实例返回OUTPUT_INHIBITED；新命令QUEUED，等待反馈BUSY，失败锁定或未就绪NOT_READY。
  * @note CAN 完成后仍等待 DM 反馈确认实际使能，最多每100 ms重发，累计三次。确认前 SetRef 返回
  *       NOT_READY；三次仍未确认时须先请求失能，才能再次使能。已运行时返回 OK。
  */
@@ -135,7 +166,7 @@ DMMotorStatus_t DMMotorEnable(DMMotorInstance *motor);
  * @brief 停止采用参考并清除旧目标。
  * @param[in] motor 已注册实例。
  * @return 成功返回 OK；尚未提交的命令被取消时返回 CANCELLED；非法实例返回错误。
- * @note 已使能的协议状态继续每轮发送零力矩帧以保留反馈；不发送退出模式命令。
+ * @note CONTROL实例已使能时每轮发送零力矩帧；RX_ONLY只清本地状态，不发帧。
  *       已进入 CAN 提交的报文不能撤回，提交结束后也不会重新打开本地运行状态。
  */
 DMMotorStatus_t DMMotorStop(DMMotorInstance *motor);
@@ -143,7 +174,7 @@ DMMotorStatus_t DMMotorStop(DMMotorInstance *motor);
 /**
  * @brief 请求将当前位置设为编码器零位。
  * @param[in] motor 已注册、任务就绪且本地停止的实例。
- * @return 命令排队返回 QUEUED；运行中返回 NOT_READY；命令槽占用返回 BUSY。
+ * @return 只读实例返回OUTPUT_INHIBITED；命令排队QUEUED；运行中NOT_READY；命令槽占用BUSY。
  * @note 命令由任务发送一次，发送结果仅表示本机 CAN 接受状态。调用方负责确认机械静止。
  *       置零命令不等待、不使能电机，置零后仍保持停止。
  */
@@ -159,7 +190,7 @@ DMMotorStatus_t DMMotorControlInit(void);
 
 /** @brief 清除本地参考，撤销待发力矩并请求电调退出使能。
  * @param[in] motor 已登记且任务已创建的实例。
- * @return QUEUED 表示退出命令已排队，OK 表示本次退出已被 CAN 接受；BUSY 时下拍重试。
+ * @return 只读实例返回OUTPUT_INHIBITED；QUEUED表示退出已排队，OK表示CAN已接受；BUSY时下拍重试。
  * @note 即使主控刚复位、协议状态为零，也会发一次退出命令；CAN 接受不代替现场卸力确认。
  */
 DMMotorStatus_t DMMotorDisable(DMMotorInstance *motor);

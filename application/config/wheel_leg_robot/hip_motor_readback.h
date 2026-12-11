@@ -1,7 +1,7 @@
 /** @file hip_motor_readback.h
  * @brief 由motor_readback.json生成的DM8009只读参数，不是运行电机配置。
  * @note 不得手改；运行tools/wheel_leg/generate_motor_readback.py更新。
- * 当前驱动固定量程不兼容此表，不能据此创建/使能电机；未知项见JSON。
+ * 逐实例只接收适配见hip_dm_config；实帧、方向和零点仍待验证，不能据此使能。
  */
 #ifndef WHEEL_LEG_HIP_MOTOR_READBACK_H
 #define WHEEL_LEG_HIP_MOTOR_READBACK_H
@@ -12,7 +12,7 @@
 #define WHEEL_LEG_DRIVER_PROFILE_COMPATIBLE 0u
 #define WHEEL_LEG_HIP_DIRECTIONS_CONFIRMED 0u
 #define WHEEL_LEG_HIP_ZERO_OFFSETS_CONFIRMED 0u
-#define WHEEL_LEG_HIP_READBACK_JSON_SHA256 "5d9e87b0f3beb672d471665f6ed3dad0b79e185875a440955bb6bdb17d97fcc0"
+#define WHEEL_LEG_HIP_READBACK_JSON_SHA256 "98d43553c84fc8d53aea01784e3c6cbc4089ebe5c973c7ac622ac7d552304eb9"
 #define WHEEL_LEG_HIP_POSITION_MAPPING_CONFIRMED 1u
 #define WHEEL_LEG_HIP_REPORTED_CONTROL_MODE 1u
 #define WHEEL_LEG_HIP_REPORTED_POLE_PAIRS 21u

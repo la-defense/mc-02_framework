@@ -328,6 +328,7 @@ if(NOT MC02_SELECTED_DRIVER_DJI)
 endif()
 if(MC02_SELECTED_DRIVER_DM)
     list(APPEND MC02_COMMON_MODULE_C_SOURCES modules/motor/DMmotor/dmmotor.c) # 达妙力矩驱动与独立任务。
+    list(APPEND MC02_COMMON_MODULE_C_SOURCES modules/motor/DMmotor/dm_protocol.c) # 每台电调的独立P/V/T换算。
 endif()
 if(MC02_PLATFORM_TIM5_PERIODIC)
     list(APPEND MC02_BSP_C_SOURCES bsp/board/platform_periodic_tim5_stm32.c) # 底盘唤醒或独立定时自测使用 TIM5。
