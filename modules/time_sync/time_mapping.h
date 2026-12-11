@@ -90,6 +90,15 @@ TimeMappingStatus_t TimeMappingReset(TimeMapping_t *mapping);
 TimeMappingStatus_t TimeMappingObserveExchange(TimeMapping_t *mapping,
                                                uint32_t t1_ms, uint32_t t2_ms,
                                                uint32_t t3_ms, uint32_t t4_ms);
+/** @brief 处理两端独立1ms计数器量化的四时刻交换。
+ * @param[in,out] mapping 已初始化且串行访问的长期实例。
+ * @param[in] t1_ms,t2_ms,t3_ms,t4_ms 与严格交换入口相同的原始时刻，不改写时间戳。
+ * @return 与严格入口相同；仅允许表观RTT=-1ms作为量化边界，记录的RTT取0。
+ * @note 每段本地/远端时长仍须非负，-2ms及更小RTT仍拒绝。偏差用原始四时刻计算；
+ * 调用者必须在对外误差范围内计入至少两端毫秒量化误差。非量化来源仍用严格入口。
+ */
+TimeMappingStatus_t TimeMappingObserveMillisecondExchange(TimeMapping_t *mapping,
+    uint32_t t1_ms,uint32_t t2_ms,uint32_t t3_ms,uint32_t t4_ms);
 
 /** @brief 复制映射状态，不推进、续期或重置同步。
  * @param[in] mapping 已初始化实例。

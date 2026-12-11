@@ -54,14 +54,14 @@ class ObserveTests(unittest.TestCase):
         records[-1]["boards"]["a"].update(can_frames_accepted=1, can_frames_completed=1, can_pending=1)
         self.assertFalse(observer.summary(records)["passed"])
 
-    def board_with_replies(self, prefix):
+    def board_with_replies(self, prefix, abi=3):
         """不连接网络，构造真实解析器会读取的版本号和完整内存块。"""
         board = observer.Board.__new__(observer.Board)
-        board.config = dict(abi=3, role=1, diag_addr=0x20000000, identity=dict(firmware_tag="00000123"))
-        board.fields = observer.FIELDS
-        values = dict.fromkeys(observer.FIELDS, 0)
-        values.update(magic=0x42454e43, abi=3, role=1, firmware_tag=0x123, publish_sequence=4)
-        block = " ".join(hex(values[key]) for key in observer.FIELDS)
+        board.config = dict(abi=abi, role=1, diag_addr=0x20000000, identity=dict(firmware_tag="00000123"))
+        board.fields = observer.FIELDS[:72] if abi == 3 else observer.FIELDS
+        values = dict.fromkeys(board.fields, 0)
+        values.update(magic=0x42454e43, abi=abi, role=1, firmware_tag=0x123, publish_sequence=4, rtos_publish_sequence=4)
+        block = " ".join(hex(values[key]) for key in board.fields)
         replies = iter([item.replace("BLOCK", block) for item in prefix])
         board.rpc = lambda _: next(replies)
         return board
@@ -73,6 +73,23 @@ class ObserveTests(unittest.TestCase):
     def test_api3_rejects_odd_publish_version(self):
         board = self.board_with_replies(["3", "4", "BLOCK", "4"])
         self.assertEqual(board.read()["publish_sequence"], 4)
+
+    def test_api4_uses_extended_trailer(self):
+        board = self.board_with_replies(["4", "BLOCK", "4"], abi=4)
+        self.assertEqual(board.read()["rtos_publish_sequence"], 4)
+        self.assertEqual(len(board.fields), 97)
+
+    def test_failed_dap_memory_read_is_recorded_and_retried(self):
+        board = self.board_with_replies(["failed to read memory", "4", "BLOCK", "4"], abi=4)
+        self.assertEqual(board.read()["rtos_publish_sequence"], 4)
+        self.assertTrue(any(item.get("diagnostic_read_retry") for item in board.last_commands))
+
+    def test_rtos_resource_failure_rejected(self):
+        records = self.records()
+        for record in records:
+            for state in record["boards"].values():
+                state.update(abi=4, rx_registered=0)
+        self.assertFalse(observer.summary(records)["passed"])
 
 
 if __name__ == "__main__":

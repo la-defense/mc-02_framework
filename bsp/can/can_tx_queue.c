@@ -26,7 +26,7 @@ CAN_TxSubmitStatus_t CANTxQueueSubmit(CANTxQueue *q,const void *source,const CAN
     size_t count,CAN_TxPriority_t priority,uint32_t now,uint32_t expiry,uint32_t *id)
 {
     if (!q || !q->scheduler.initialized || !frames || !id || !count || count>CAN_TX_MAX_BATCH_FRAMES ||
-        priority<CAN_TX_PRIORITY_URGENT || priority>CAN_TX_PRIORITY_BACKGROUND || !CANTxRequestDeadlineValid(expiry-now))
+        (unsigned)priority>CAN_TX_PRIORITY_BACKGROUND || !CANTxRequestDeadlineValid(expiry-now))
         return CAN_TX_SUBMIT_INVALID;
     if (q->ownership_uncertain) return CAN_TX_SUBMIT_NOT_READY; // 已接受帧归属不明时，不能继续提交。
     for (size_t i=0u;i<count;++i)

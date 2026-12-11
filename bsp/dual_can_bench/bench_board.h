@@ -29,6 +29,16 @@ int BenchBoardTxOutcome(uint8_t *slot,uint32_t *error);
 uint8_t BenchBoardTxBusy(void);
 /** @brief 请求取消当前在途帧；仍须等待真实完成或中止通知，不能立即复用位置。 */
 void BenchBoardAbortPending(void);
-/** @brief 1为普通主循环，0为中断；平台队列提交拒绝中断上下文。 */
+/** @brief 1为普通任务，0为中断；平台队列提交拒绝中断上下文。 */
 uint8_t BenchBoardIsTask(void);
+/** @brief 启动阶段开启/关闭唯一接收过滤器，真实硬件操作成功返回1。
+ * @param[in] enable 1允许固定对端标准ID，0关闭该过滤器；中断及调度尚未启动时调用。
+ */
+uint8_t BenchBoardConfigureEndpoint(uint8_t enable);
+/** @brief 资源封闭、RTOS任务句柄有效后开启唯一CAN的RX和TX结束中断。 */
+void BenchBoardEnableInterrupts(void);
+/** @brief 读取32位CPU周期计数；仅短间隔相减使用，允许回绕。 */
+uint32_t BenchBoardCycles(void);
+/** @brief 当前已校验CPU频率对应的每微秒周期数。 */
+uint32_t BenchBoardCyclesPerUs(void);
 #endif

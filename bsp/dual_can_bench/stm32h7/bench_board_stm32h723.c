@@ -2,10 +2,14 @@
  * @brief MC-02：只初始化CAN2 PB5/PB6；三路受控电源保持关闭。
  */
 #include "bench_board.h"
+#include "bench_can_service.h"
+#include "bench_runtime.h"
 #include "stm32h7xx_hal.h"
 static FDCAN_HandleTypeDef bus;
 static uint32_t was_busoff,last_recover,pending_deadline,pending_mask,abort_requested;
-void SysTick_Handler(void) { HAL_IncTick(); }
+void SysTick_Handler(void) { HAL_IncTick(); BenchRuntimeTick(); }
+uint32_t BenchBoardCycles(void) { return DWT->CYCCNT; }
+uint32_t BenchBoardCyclesPerUs(void) { return SystemCoreClock/1000000u; }
 uint32_t BenchBoardNow(void) { return HAL_GetTick(); }
 uint32_t BenchBoardInit(DualBenchDiagnostics *d)
 {
@@ -34,6 +38,8 @@ uint32_t BenchBoardInit(DualBenchDiagnostics *d)
     if (HAL_RCC_ClockConfig(&clock,FLASH_LATENCY_3)!=HAL_OK) return 5u;
     RCC_PeriphCLKInitTypeDef peripheral={.PeriphClockSelection=RCC_PERIPHCLK_FDCAN,.FdcanClockSelection=RCC_FDCANCLKSOURCE_PLL};
     if (HAL_RCCEx_PeriphCLKConfig(&peripheral)!=HAL_OK) return 6u;
+    CoreDebug->DEMCR|=CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->CYCCNT=0u; DWT->CTRL|=DWT_CTRL_CYCCNTENA_Msk; // 只测相邻唤醒间隔，不用它作跨板时钟。
     d->system_clock_hz=SystemCoreClock; d->can_clock_hz=HAL_RCCEx_GetPeriphCLKFreq(RCC_PERIPHCLK_FDCAN);
     if (d->can_clock_hz!=120000000u) return 7u;
     __HAL_RCC_GPIOB_CLK_ENABLE(); __HAL_RCC_FDCAN_CLK_ENABLE();
@@ -47,7 +53,7 @@ uint32_t BenchBoardInit(DualBenchDiagnostics *d)
         .RxFifo1ElmtSize=FDCAN_DATA_BYTES_8,.TxFifoQueueElmtsNbr=16u,.TxFifoQueueMode=FDCAN_TX_FIFO_OPERATION,.TxElmtSize=FDCAN_DATA_BYTES_8};
     if (HAL_FDCAN_Init(&bus)!=HAL_OK) return 8u;
     FDCAN_FilterTypeDef filter={.IdType=FDCAN_STANDARD_ID,.FilterIndex=0u,.FilterType=FDCAN_FILTER_MASK,
-        .FilterConfig=FDCAN_FILTER_TO_RXFIFO0,.FilterID1=0x5a1u,.FilterID2=0x7ffu};
+        .FilterConfig=FDCAN_FILTER_DISABLE,.FilterID1=0x5a1u,.FilterID2=0x7ffu};
     if (HAL_FDCAN_ConfigFilter(&bus,&filter)!=HAL_OK) return 9u;
     if (HAL_FDCAN_ConfigGlobalFilter(&bus,FDCAN_REJECT,FDCAN_REJECT,FDCAN_REJECT_REMOTE,FDCAN_REJECT_REMOTE)!=HAL_OK) return 10u;
     if (HAL_FDCAN_Start(&bus)!=HAL_OK) return 11u;
@@ -86,6 +92,7 @@ int BenchBoardSendUntil(const DualBenchFrame *f,uint32_t expiry,uint8_t *slot)
     abort_requested=0u;
     *slot=0u;
     while (*slot<16u && pending_mask!=(1u<<*slot)) (*slot)++;
+    FDCAN2->TXBTIE=pending_mask; FDCAN2->TXBCIE=pending_mask; // 只为当前真实位置报告完成/中止。
     return 1;
 }
 void BenchBoardPoll(DualBenchDiagnostics *d)
@@ -100,7 +107,7 @@ void BenchBoardPoll(DualBenchDiagnostics *d)
     if (errors.RxErrorCnt>d->max_rec) d->max_rec=errors.RxErrorCnt;
     if (status.BusOff && !was_busoff) d->busoff_count++;
     was_busoff=status.BusOff; d->last_lec=status.LastErrorCode;
-    if (FDCAN2->IR&FDCAN_IR_RF0L) { d->hardware_rx_lost++; FDCAN2->IR=FDCAN_IR_RF0L; }
+    // FIFO丢失由接收ISR累计，避免在轮询与中断中重复消费。
     if (status.BusOff && HAL_GetTick()-last_recover>=100u) {
         last_recover=HAL_GetTick(); // 有界重试；接收/发送仍由主循环推进。
         (void)HAL_FDCAN_Stop(&bus);
@@ -128,3 +135,37 @@ int BenchBoardTxOutcome(uint8_t *slot,uint32_t *error)
 }
 
 uint8_t BenchBoardIsTask(void) { return __get_IPSR()==0u; }
+
+uint8_t BenchBoardConfigureEndpoint(uint8_t enable)
+{
+    if (HAL_FDCAN_Stop(&bus)!=HAL_OK) return 0u;
+    FDCAN_FilterTypeDef filter={.IdType=FDCAN_STANDARD_ID,.FilterIndex=0u,.FilterType=FDCAN_FILTER_MASK,
+        .FilterConfig=enable ? FDCAN_FILTER_TO_RXFIFO0:FDCAN_FILTER_DISABLE,.FilterID1=0x5a1u,.FilterID2=0x7ffu};
+    if (HAL_FDCAN_ConfigFilter(&bus,&filter)!=HAL_OK) return 0u;
+    return HAL_FDCAN_Start(&bus)==HAL_OK; // HAL要求在停止状态安装过滤器，成功再恢复唯一总线。
+}
+void BenchBoardEnableInterrupts(void)
+{
+    DualBenchFrame old;
+    for (unsigned i=0u;i<16u && BenchBoardReceive(&old)!=0;++i) { } // 没有ISR时刻的启动积留帧不能作为新帧派发。
+    const uint32_t flags=FDCAN_IR_RF0N|FDCAN_IR_RF0L|FDCAN_IR_TC|FDCAN_IR_TCF;
+    FDCAN2->IR=flags; FDCAN2->ILS&=~flags; FDCAN2->IE|=flags;
+    FDCAN2->ILE|=FDCAN_ILE_EINT0;
+    HAL_NVIC_SetPriority(FDCAN2_IT0_IRQn,6u,0u); // 可调用FromISR，并由任务临界区保护共享资源。
+    HAL_NVIC_EnableIRQ(FDCAN2_IT0_IRQn);
+}
+void FDCAN2_IT0_IRQHandler(void)
+{
+    uint32_t flags=FDCAN2->IR&(FDCAN_IR_RF0N|FDCAN_IR_RF0L|FDCAN_IR_TC|FDCAN_IR_TCF);
+    FDCAN2->IR=flags; // 先W1C，处理期间新到帧可以再次置位，不能在最后清掉新事件。
+    if (flags&FDCAN_IR_RF0L) BenchCanHardwareLossFromISR();
+    for (unsigned i=0u;i<16u;++i) {
+        DualBenchFrame frame;
+        int result=BenchBoardReceive(&frame);
+        if (!result) break;
+        if (result>0) BenchCanIngressFromISR(frame.id,frame.data,frame.length,HAL_GetTick(),DWT->CYCCNT);
+        else BenchCanHardwareLossFromISR();
+    }
+    if (flags&(FDCAN_IR_TC|FDCAN_IR_TCF)) { FDCAN2->TXBTIE=0u; FDCAN2->TXBCIE=0u; }
+    BenchRuntimeWakeFromISR(); // TXBTO/TXBCF证据由通信任务消费，不在ISR改队列结果。
+}

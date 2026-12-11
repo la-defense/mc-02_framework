@@ -3306,6 +3306,7 @@ add_test(NAME dual_can_bench_transport_and_faults COMMAND dual_can_bench_test)
 
 # 此入口接收并发布，未使用的发送服务由链接器移除，不伪造生产 CAN 发送函数。
 add_executable(dual_can_production_bridge_test dual_can_production_bridge_test.c
+  ../../bsp/dual_can_bench/bench_can_rx.c
   ../../bsp/dual_can_bench/platform_can_bench.c ../../bsp/can/can_tx_queue.c
   ../../application/dual_can_bench/topic_bridge.c ../../modules/can_comm/dual_can_bench.c
   ../../modules/can_comm/can_topic_bridge.c ../../modules/can_comm/can_topic_transport.c
@@ -3325,3 +3326,26 @@ target_include_directories(can_tx_queue_portable_test PRIVATE . ../../bsp/can)
 target_compile_options(can_tx_queue_portable_test PRIVATE -Wall -Wextra -Werror)
 mc02_apply_format_diagnostics(can_tx_queue_portable_test)
 add_test(NAME production_can_portable_queue COMMAND can_tx_queue_portable_test)
+
+# 两板实际使用的注册与ISR环，不模拟平台注册函数。
+add_executable(dual_can_rx_registry_test dual_can_rx_registry_test.c ../../bsp/dual_can_bench/bench_can_rx.c)
+target_include_directories(dual_can_rx_registry_test PRIVATE . ../../bsp/dual_can_bench ../../modules/can_comm ../../modules/time_sync ../../bsp/os)
+target_compile_options(dual_can_rx_registry_test PRIVATE -Wall -Wextra -Werror)
+mc02_apply_format_diagnostics(dual_can_rx_registry_test)
+add_test(NAME dual_can_rx_registration COMMAND dual_can_rx_registry_test)
+
+# 真实平台、本次注册器与生产对时/桥组合；只用第二个队列模拟对端线路。
+add_executable(dual_can_time_service_test dual_can_time_service_test.c
+  ../../bsp/dual_can_bench/bench_can_rx.c ../../bsp/dual_can_bench/platform_can_bench.c ../../bsp/can/can_tx_queue.c
+  ../../application/dual_can_bench/time_service.c ../../application/dual_can_bench/topic_bridge.c
+  ../../modules/can_comm/can_time_sync.c ../../modules/can_comm/dual_can_bench.c
+  ../../modules/can_comm/can_topic_bridge.c ../../modules/can_comm/can_topic_transport.c
+  ../../modules/can_comm/can_topic_wire.c ../../modules/time_sync/time_mapping.c
+  ../../modules/algorithm/crc.c ../../modules/message_center/message_center.c)
+target_include_directories(dual_can_time_service_test PRIVATE . ../../application/dual_can_bench
+  ../../bsp/dual_can_bench ../../bsp/can ../../modules/can_comm ../../modules/time_sync
+  ../../modules/algorithm ../../modules/message_center ../../bsp/os)
+target_compile_options(dual_can_time_service_test PRIVATE -Wall -Wextra -Werror)
+target_link_options(dual_can_time_service_test PRIVATE -Wl,--wrap=PlatformCanSubmitBatch -Wl,--wrap=PlatformCanGetRequest -Wl,--wrap=PlatformCanCancelRequest)
+mc02_apply_format_diagnostics(dual_can_time_service_test)
+add_test(NAME dual_can_registered_production_time COMMAND dual_can_time_service_test)

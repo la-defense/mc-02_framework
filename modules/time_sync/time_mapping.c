@@ -98,9 +98,9 @@ TimeMappingStatus_t TimeMappingReset(TimeMapping_t *mapping)
     return TIME_MAPPING_OK;
 }
 
-TimeMappingStatus_t TimeMappingObserveExchange(TimeMapping_t *mapping,
+static TimeMappingStatus_t ObserveExchange(TimeMapping_t *mapping,
                                                uint32_t t1_ms, uint32_t t2_ms,
-                                               uint32_t t3_ms, uint32_t t4_ms)
+                                               uint32_t t3_ms, uint32_t t4_ms,uint8_t millisecond_quantized)
 {
     if (mapping == NULL)
         return TIME_MAPPING_ERR_ARGUMENT;
@@ -124,7 +124,8 @@ TimeMappingStatus_t TimeMappingObserveExchange(TimeMapping_t *mapping,
     }
 
     const int64_t round_trip_ms = local_elapsed_ms - remote_elapsed_ms;
-    if (round_trip_ms < 0 || round_trip_ms > mapping->config.max_round_trip_ms)
+    // 两个独立1ms时基可能把亚毫秒交换记为-1ms；严格入口仍拒绝所有负RTT。
+    if (round_trip_ms < -(int64_t)millisecond_quantized || round_trip_ms > mapping->config.max_round_trip_ms)
     {
         CountSaturating(&mapping->rejected_samples);
         return TIME_MAPPING_ERR_ROUND_TRIP;
@@ -174,9 +175,18 @@ TimeMappingStatus_t TimeMappingObserveExchange(TimeMapping_t *mapping,
         MedianOfThree(mapping->offset_samples_ms) : (int32_t)offset_candidate_ms;
     mapping->last_local_sample_ms = t4_ms;
     mapping->last_remote_sample_ms = t3_ms;
-    mapping->last_round_trip_ms = (uint32_t)round_trip_ms;
+    mapping->last_round_trip_ms = round_trip_ms<0 ? 0u:(uint32_t)round_trip_ms; // 只修正RTT统计，不篡改四时刻或来源年龄。
     CountSaturating(&mapping->accepted_samples);
     return TIME_MAPPING_OK;
+}
+
+TimeMappingStatus_t TimeMappingObserveExchange(TimeMapping_t *mapping,uint32_t t1,uint32_t t2,uint32_t t3,uint32_t t4)
+{
+    return ObserveExchange(mapping,t1,t2,t3,t4,0u); // 原调用者继续使用严格非负RTT规则。
+}
+TimeMappingStatus_t TimeMappingObserveMillisecondExchange(TimeMapping_t *mapping,uint32_t t1,uint32_t t2,uint32_t t3,uint32_t t4)
+{
+    return ObserveExchange(mapping,t1,t2,t3,t4,1u); // 只有显式声明独立毫秒量化的协议才使用此入口。
 }
 
 TimeMappingStatus_t TimeMappingGetState(const TimeMapping_t *mapping,

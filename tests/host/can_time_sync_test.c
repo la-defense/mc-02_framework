@@ -11,6 +11,7 @@ static uint8_t sent[2][8];
 static size_t sent_count;
 static uint32_t next_request_id;
 static uint32_t send_attempts;
+static uint32_t held_request,cancel_count;
 static CAN_TxSubmitStatus_t next_send_result = CAN_TX_SUBMIT_ACCEPTED;
 
 // 模拟 CAN 队列在提交时复制完整帧；测试随后决定另一块板何时收到。
@@ -38,7 +39,8 @@ uint8_t CANGetTxRequestState(uint32_t request_id, CAN_TxResult_t *result)
     if (request_id == 0u || result == NULL)
         return 0u;
     memset(result, 0, sizeof(*result));
-    result->state = CAN_TX_RESULT_COMPLETE;
+    result->state = request_id==held_request ? CAN_TX_RESULT_CANCELLED:CAN_TX_RESULT_COMPLETE;
+    result->pending_frames=request_id==held_request ? 1u:0u;
     return 1u;
 }
 
@@ -52,6 +54,7 @@ CAN_TxSubmitStatus_t CANSubmitInterruptibleBatchUntil(FDCAN_HandleTypeDef *handl
 
 uint8_t CANCancelTxRequest(uint32_t request_id)
 {
+    if (request_id) cancel_count++;
     return request_id != 0u;
 }
 
@@ -194,5 +197,38 @@ int main(void)
     const uint32_t last = UINT32_MAX - 300u + 2u * 200u;
     TEST_CHECK(CanTimeSyncMap(&wrap_a, last + 1002u, last + 4u, &mapped, &uncertainty));
     TEST_CHECK(mapped == last + 2u && uncertainty < 50u);
+    // 失联清理不能抹掉仍在硬件中的旧响应，下一次请求也不能重用旧交换序号。
+    uint16_t sequence_after=wrap_a.next_sequence;
+    wrap_a.response_request_id=987u; held_request=987u;
+    TEST_CHECK(CanTimeSyncResetPeer(&wrap_a));
+    TEST_CHECK(cancel_count>0u && wrap_a.response_request_id==987u && wrap_a.next_sequence==sequence_after);
+    TEST_CHECK(!CanTimeSyncMap(&wrap_a,last+1002u,last+4u,&mapped,&uncertainty));
+    TEST_CHECK(CanTimeSyncService(&wrap_a,last+10u)==CAN_TIME_SYNC_BUSY);
+    held_request=0u;
+    TEST_CHECK(CanTimeSyncService(&wrap_a,last+11u)==CAN_TIME_SYNC_OK);
+    TEST_CHECK(wrap_a.pending_sequence==sequence_after);
+    TEST_CHECK(!CanTimeSyncResetPeer(NULL));
+    // 亚毫秒交换跨过对端tick：本端记录0ms，对端处理记录1ms，真实RTT仍可非负。
+    CanTimeSync_t quant_a={0},quant_b={0};
+    TEST_CHECK(CanTimeSyncInit(&quant_a,PLATFORM_CAN_BUS_1,can_a.tx_id,&can_a));
+    TEST_CHECK(CanTimeSyncInit(&quant_b,PLATFORM_CAN_BUS_2,can_b.tx_id,&can_b));
+    for (uint32_t i=0u;i<3u;++i) {
+        uint32_t t=30000u+i*200u;
+        TEST_CHECK(CanTimeSyncService(&quant_a,t)==CAN_TIME_SYNC_OK);
+        memcpy(probe,sent[0],8u);
+        TEST_CHECK(CanTimeSyncReceive(&quant_b,probe,8u,t+1000u,t+1001u)==CAN_TIME_SYNC_OK);
+        memcpy(replies,sent,sizeof(replies));
+        TEST_CHECK(CanTimeSyncReceive(&quant_a,replies[0],8u,t,t)==CAN_TIME_SYNC_WAITING);
+        TEST_CHECK(CanTimeSyncReceive(&quant_a,replies[1],8u,t,t)==CAN_TIME_SYNC_OK);
+    }
+    TEST_CHECK(CanTimeSyncMap(&quant_a,31401u,30401u,&mapped,&uncertainty));
+    TEST_CHECK(uncertainty>=14u); // 接受量化样本仍保留保守误差，不宣称零延迟精度。
+    TEST_CHECK(TimeMappingObserveExchange(&quant_a.mapping,40000u,41000u,41001u,40000u)==TIME_MAPPING_ERR_ROUND_TRIP);
+    TEST_CHECK(CanTimeSyncService(&quant_a,30600u)==CAN_TIME_SYNC_OK);
+    memcpy(probe,sent[0],8u);
+    TEST_CHECK(CanTimeSyncReceive(&quant_b,probe,8u,31600u,31602u)==CAN_TIME_SYNC_OK);
+    memcpy(replies,sent,sizeof(replies));
+    TEST_CHECK(CanTimeSyncReceive(&quant_a,replies[0],8u,30600u,30600u)==CAN_TIME_SYNC_WAITING);
+    TEST_CHECK(CanTimeSyncReceive(&quant_a,replies[1],8u,30600u,30600u)==CAN_TIME_SYNC_FRAME_ERROR);
     return 0;
 }

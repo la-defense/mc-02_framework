@@ -1,6 +1,6 @@
 /** @file topic_bridge.c
  * @brief 复用生产 can_topic_bridge、message_center；只发布诊断话题，没有底盘命令入口。
- * @note 只有主循环访问消息中心，SysTick 中断只计时，因此临界区不需要 RTOS 锁。
+ * @note 桥接状态只由通信任务访问；消息中心由真实RTOS临界区保护，应用任务也会发布数据。
  */
 #include "topic_bridge.h"
 #include "bench_board.h"
@@ -17,11 +17,6 @@ static MessagePublisher_t *outgoing_publisher;
 static uint32_t tracked_request;
 static uint32_t peer_boot,peer_generation;
 
-// 单主循环版本不能用于多任务工程；将来接 RTOS 时应链接真正的同步后端。
-void PlatformTaskCriticalEnter(void) { PlatformMemoryBarrier(); }
-void PlatformTaskCriticalExit(void) { PlatformMemoryBarrier(); }
-uint32_t PlatformTimeNowMs(void) { return BenchBoardNow(); }
-
 static uint8_t CopyPayload(void *context,const void *input,size_t input_size,void *output,size_t output_size)
 {
     (void)context;
@@ -32,6 +27,7 @@ static uint8_t CopyPayload(void *context,const void *input,size_t input_size,voi
 static uint8_t MapTime(void *context,uint32_t remote,uint32_t now,uint32_t *local,uint32_t *uncertainty)
 {
     DualBench *b=context;
+    if (b->external_time.map) return b->external_time.map(b->external_time.context,remote,now,local,uncertainty);
     if (TimeMappingRemoteToLocal(&b->time,remote,now,local)!=TIME_MAPPING_OK) return 0u; // 失同步时不能发布。
     *uncertainty=3u; // 本测试的1ms量化与低负载响应容差；不是任意网络的误差保证。
     return 1u;
@@ -105,13 +101,14 @@ uint8_t BenchTopicBridgeInit(DualBench *bench)
 {
     if (!bench) return 0u;
     uint32_t peer=bench->diagnostics.role==1u ? 2u:1u;
-    const MessageTopicDescriptor_t descriptors[2]={
+    const MessageTopicDescriptor_t descriptors[3]={
         {(uint16_t)(0x7200u+peer),24u,50u,1u,MESSAGE_DELIVERY_SNAPSHOT,
          MESSAGE_OVERFLOW_REPLACE_OLDEST,MESSAGE_CLOCK_LOCAL_MAPPED,1u,2u,1u}, // 端点1发布，端点2实际读回入站。
         {(uint16_t)(0x7200u+bench->diagnostics.role),24u,50u,1u,MESSAGE_DELIVERY_SNAPSHOT,
-         MESSAGE_OVERFLOW_REPLACE_OLDEST,MESSAGE_CLOCK_LOCAL,4u,8u,1u} // 端点3产生，端点4交给真实发送桥。
+         MESSAGE_OVERFLOW_REPLACE_OLDEST,MESSAGE_CLOCK_LOCAL,4u,8u,1u}, // 端点3产生，端点4交给真实发送桥。
+        {0x72f0u,16u,20u,1u,MESSAGE_DELIVERY_SNAPSHOT,MESSAGE_OVERFLOW_REPLACE_OLDEST,MESSAGE_CLOCK_LOCAL,16u,32u,1u} // 端点5/6只用于真实任务并发复制检查。
     };
-    if (MessageCenterInit(descriptors,2u)!=MESSAGE_OK) return 0u;
+    if (MessageCenterInit(descriptors,3u)!=MESSAGE_OK) return 0u;
     MessagePublisher_t *publisher=MessagePublisherRegister(descriptors[0].topic_id,1u);
     subscriber=MessageSubscriberRegister(descriptors[0].topic_id,2u);
     outgoing_publisher=MessagePublisherRegister(descriptors[1].topic_id,3u);

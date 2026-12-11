@@ -86,8 +86,9 @@ static void SendTopic(DualBench *b, uint32_t now)
     b->diagnostics.topic_tx++;
 }
 // 收帧超时或对端启动变化时清除整条输入链，保留累计诊断供主机核对。
-static void InvalidatePeer(DualBench *b)
+void DualBenchInvalidatePeer(DualBench *b)
 {
+    if (!b) return;
     Revoke(b); // 先撤销模拟许可，避免后续重连沿用旧许可。
     b->diagnostics.online=0u; // 本轮立即报告离线，不等待新消息。
     b->diagnostics.sync_ok=0u; // 原时钟映射不再供业务使用。
@@ -95,12 +96,14 @@ static void InvalidatePeer(DualBench *b)
     b->have_peer_boot=0u; // 等待对端下一次启动声明，不能只凭原编号继续接收话题。
     b->have_peer_arm=0u; // 重连后的第一条使能编号仅建立基线。
     b->have_topic=0u; // 新消息可以从较小的逻辑序号开始。
+    b->have_app_sequence=0u;
     b->have_raw=0u; // 避免离线期间每轮重复清理。
     b->sync_parts=0u; // 未完整的旧对时响应不得跨失效继续拼接。
     b->count=0u; // 丢弃尚未交给硬件的旧帧，不在重连后补发。
     b->diagnostics.queue_used=0u;
     memset(&b->receiver,0,sizeof(b->receiver)); // 丢弃旧分片及其完成序号。
-    (void)TimeMappingReset(&b->time); // 重新收集三个样本后才开放换算。
+    (void)TimeMappingReset(&b->time); // 纯C路径重新收集样本。
+    if (b->external_time.reset) b->external_time.reset(b->external_time.context); // 生产实例连同旧请求一起撤销。
 }
 void DualBenchTick(DualBench *b, uint32_t now, const DualBenchCommand *command)
 {
@@ -114,9 +117,10 @@ void DualBenchTick(DualBench *b, uint32_t now, const DualBenchCommand *command)
         b->diagnostics.command_ack=command->request; // 处理完才确认，主机可据此发送下一条。
     }
     if (b->have_raw && (uint32_t)(now-b->last_raw_ms)>DUAL_BENCH_LINK_AGE_MS)
-        InvalidatePeer(b); // 长时间停收后重建输入，不依赖掉电后可能重复的boot_id。
+        DualBenchInvalidatePeer(b); // 长时间停收后重建输入，不依赖掉电后可能重复的boot_id。
     TimeMappingState_t state={0};
-    (void)TimeMappingGetState(&b->time,now,&state);
+    if (b->external_time.state) (void)b->external_time.state(b->external_time.context,now,&state);
+    else (void)TimeMappingGetState(&b->time,now,&state);
     b->diagnostics.sync_ok=state.synchronized;
     b->diagnostics.sync_samples=state.accepted_samples;
     b->diagnostics.sync_rejected=state.rejected_samples;
@@ -137,8 +141,10 @@ void DualBenchTick(DualBench *b, uint32_t now, const DualBenchCommand *command)
     }
     if (Due(now,b->next_sync_ms)) {
         Small(b,0x30u,0u,b->diagnostics.boot_id,now); // 先声明启动编号，再发本轮对时。
-        b->sync_t1=now; b->sync_parts=0u; b->sync_sequence=(b->sync_sequence+1u)&255u;
-        Small(b,0x20u,(uint8_t)b->sync_sequence,now,now);
+        if (!b->external_time.state) { // 上板使用生产can_time_sync，不再并行发送测试对时帧。
+            b->sync_t1=now; b->sync_parts=0u; b->sync_sequence=(b->sync_sequence+1u)&255u;
+            Small(b,0x20u,(uint8_t)b->sync_sequence,now,now);
+        }
         b->next_sync_ms=now+100u;
     }
     if (Due(now,b->next_topic_ms)) {
@@ -150,11 +156,15 @@ void DualBenchTick(DualBench *b, uint32_t now, const DualBenchCommand *command)
 static void PeerBoot(DualBench *b, uint32_t boot)
 {
     if (b->have_peer_boot && b->diagnostics.peer_boot_id==boot) return;
-    InvalidatePeer(b); // 启动编号变化与收帧超时使用同一清理顺序。
+    DualBenchInvalidatePeer(b); // 启动编号变化与收帧超时使用同一清理顺序。
     b->diagnostics.peer_boot_id=boot; // 编号仅用于识别声明，不充当认证密钥。
     b->have_peer_boot=1u; // 收到声明后允许重新收集完整话题。
 }
-void DualBenchReceive(DualBench *b, const DualBenchFrame *f, uint32_t now)
+void DualBenchReceive(DualBench *b,const DualBenchFrame *f,uint32_t now)
+{
+    DualBenchReceiveAt(b,f,now,now); // 原纯C调用没有中断排队间隔。
+}
+void DualBenchReceiveAt(DualBench *b,const DualBenchFrame *f,uint32_t received,uint32_t now)
 {
     if (b==NULL || f==NULL) return;
     if (f->id!=(uint16_t)(TxId(b)^1u) || f->length<3u || f->length>8u) { b->diagnostics.rx_invalid++; return; }
@@ -162,7 +172,7 @@ void DualBenchReceive(DualBench *b, const DualBenchFrame *f, uint32_t now)
         CanTopicFrame_t fragment={.length=f->length};
         memcpy(fragment.bytes,f->data,f->length);
         CanTopicMessage_t m={0};
-        CanTopicWireStatus_t result=CanTopicReceive(&b->receiver,&fragment,now,now,30u,&m);
+        CanTopicWireStatus_t result=CanTopicReceive(&b->receiver,&fragment,received,now,30u,&m);
         if (result==CAN_TOPIC_INCOMPLETE) return;
         if (result==CAN_TOPIC_CRC) { b->diagnostics.topic_crc++; return; }
         if (result!=CAN_TOPIC_OK) { b->diagnostics.topic_order++; return; }
@@ -171,10 +181,11 @@ void DualBenchReceive(DualBench *b, const DualBenchFrame *f, uint32_t now)
             !b->have_peer_boot || Read32(m.payload+4u)!=b->diagnostics.peer_boot_id) {
             b->diagnostics.topic_invalid++; Revoke(b); return;
         }
-        uint32_t local_source=0u;
-        if (TimeMappingRemoteToLocal(&b->time,m.source_ms,now,&local_source)!=TIME_MAPPING_OK) { b->diagnostics.topic_unsynced++; return; }
-        if ((int32_t)(now-local_source)<-2 || (int32_t)(now-local_source)>(int32_t)DUAL_BENCH_COMMAND_AGE_MS) {
-            b->diagnostics.topic_stale++; Revoke(b); return; // 两毫秒容差只用于对时量化，不延长过去的期限。
+        uint32_t local_source=0u,uncertainty=2u;
+        uint8_t mapped=b->external_time.map ? b->external_time.map(b->external_time.context,m.source_ms,now,&local_source,&uncertainty) : TimeMappingRemoteToLocal(&b->time,m.source_ms,now,&local_source)==TIME_MAPPING_OK;
+        if (!mapped) { b->diagnostics.topic_unsynced++; return; }
+        if ((int32_t)(now-local_source)<-(int32_t)uncertainty || (int32_t)(now-local_source)>(int32_t)DUAL_BENCH_COMMAND_AGE_MS) {
+            b->diagnostics.topic_stale++; Revoke(b); return; // 未来时刻只允许映射误差范围，不延长过去的期限。
         }
         uint32_t seq=Read32(m.payload+8u);
         if (Read32(m.payload+20u)!=(seq^0x13579bdfu) || (b->have_topic && (int32_t)(seq-b->last_topic_sequence)<=0)) {
@@ -199,6 +210,13 @@ void DualBenchReceive(DualBench *b, const DualBenchFrame *f, uint32_t now)
     }
     if (f->length!=8u) { b->diagnostics.rx_invalid++; return; }
     uint8_t kind=f->data[0];
+    if (kind==0x40u) { // 第二任务只发送诊断序号，不能被解释为运动命令。
+        uint32_t seq=(uint32_t)f->data[2]|((uint32_t)f->data[3]<<8u);
+        if (f->data[1]==b->diagnostics.role || Read32(f->data+4u)!=(seq^0x6192a5c3u)) { b->diagnostics.app_can_order++; return; }
+        if (b->have_app_sequence && (uint16_t)(seq-b->last_app_sequence)>=0x8000u) b->diagnostics.app_can_order++;
+        b->last_app_sequence=seq; b->have_app_sequence=1u; b->diagnostics.app_can_rx++;
+        return;
+    }
     if (kind==0x10u || kind==0x11u) {
         if (f->data[1]==b->diagnostics.role || f->data[1]<1u || f->data[1]>2u) { b->diagnostics.rx_invalid++; return; }
         if (kind==0x11u) {
@@ -214,8 +232,8 @@ void DualBenchReceive(DualBench *b, const DualBenchFrame *f, uint32_t now)
         }
         b->last_raw_sequence=seq;
         b->diagnostics.last_raw_sequence=seq;
-        b->last_raw_ms=now;
-        b->diagnostics.last_peer_ms=now;
+        b->last_raw_ms=received;
+        b->diagnostics.last_peer_ms=received;
         b->have_raw=1u;
         b->diagnostics.raw_rx++;
         uint8_t echo[8]; memcpy(echo,f->data,8u); echo[0]=0x11u; echo[1]=(uint8_t)b->diagnostics.role;

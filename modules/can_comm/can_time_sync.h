@@ -55,6 +55,11 @@ typedef struct
  */
 uint8_t CanTimeSyncInit(CanTimeSync_t *sync, PlatformCanBus_t bus, uint32_t tx_id,
                         const void *endpoint_identity);
+/** @brief 失联时清除旧时间映射并取消旧请求，保留仍在途的请求编号及下一序号。
+ * @param[in,out] sync 已初始化长期实例；所有入口由通信任务串行调用。
+ * @return 1成功，0参数错误；不等待硬件，不把取消当作位置已归还。
+ */
+uint8_t CanTimeSyncResetPeer(CanTimeSync_t *sync);
 
 /** @brief 按本机时间检查上次请求，并在需要时提交新的探测帧。
  * @param[in,out] sync 已初始化的实例。

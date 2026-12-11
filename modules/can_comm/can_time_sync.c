@@ -88,6 +88,19 @@ uint8_t CanTimeSyncInit(CanTimeSync_t *sync, PlatformCanBus_t bus, uint32_t tx_i
     return 1u;
 }
 
+uint8_t CanTimeSyncResetPeer(CanTimeSync_t *sync)
+{
+    if (sync==NULL || !sync->initialized) return 0u;
+    (void)PlatformCanCancelRequest(sync->probe_request_id); // 只撤销软件余帧；硬件引用仍由结果记录保留。
+    (void)PlatformCanCancelRequest(sync->response_request_id);
+    (void)TimeMappingReset(&sync->mapping); // 重连后重新取得三个样本，不能继续使用旧偏差。
+    sync->waiting=0u;
+    sync->has_t2=0u;
+    sync->has_peer_time=0u;
+    sync->has_sent=0u; // 允许尽快探测，但下面仍须先等旧硬件请求结束。
+    return 1u; // 不重置next_sequence，避免迟到响应命中新交换。
+}
+
 CanTimeSyncStatus_t CanTimeSyncService(CanTimeSync_t *sync, uint32_t now_ms)
 {
     if (sync == NULL || !sync->initialized || sync->endpoint_identity == NULL)
@@ -103,6 +116,8 @@ CanTimeSyncStatus_t CanTimeSyncService(CanTimeSync_t *sync, uint32_t now_ms)
     }
     if (!RequestFinished(&sync->probe_request_id))
         return CAN_TIME_SYNC_BUSY;
+    if (!RequestFinished(&sync->response_request_id))
+        return CAN_TIME_SYNC_BUSY; // 重连不能覆盖尚未归还的旧响应请求。
     if (sync->has_sent && (uint32_t)(now_ms - sync->previous_probe_ms) < CAN_TIME_PERIOD_MS)
         return CAN_TIME_SYNC_WAITING;
 
@@ -183,7 +198,7 @@ CanTimeSyncStatus_t CanTimeSyncReceive(CanTimeSync_t *sync, const uint8_t *data,
                                           (elapsed == 0u || elapsed >= 0x80000000u));
     if (peer_reset)
         (void)TimeMappingReset(&sync->mapping);
-    if (TimeMappingObserveExchange(&sync->mapping, sync->probe_t1_ms, sync->peer_t2_ms,
+    if (TimeMappingObserveMillisecondExchange(&sync->mapping, sync->probe_t1_ms, sync->peer_t2_ms,
                                    timestamp, received_ms) != TIME_MAPPING_OK)
         return peer_reset ? CAN_TIME_SYNC_PEER_RESET : CAN_TIME_SYNC_FRAME_ERROR;
     sync->last_peer_ms = timestamp;

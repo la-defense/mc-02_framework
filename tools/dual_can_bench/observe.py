@@ -24,8 +24,14 @@ can_submitted can_completed can_failed can_cancelled can_expired
 can_frames_accepted can_frames_completed can_frames_aborted can_pending
 bridge_tx_submitted bridge_tx_completed bridge_tx_failed
 bridge_request_id bridge_request_state bridge_request_accepted bridge_request_completed bridge_request_pending
-bridge_last_complete_id bridge_last_complete_frames publish_sequence""".split()
-ERRORS = "raw_gaps raw_order topic_crc topic_order topic_stale topic_invalid topic_unsynced tx_expired tx_errors rx_invalid busoff_count hardware_rx_lost sync_rejected max_tec max_rec bridge_rejected can_failed can_cancelled can_expired can_frames_aborted bridge_tx_failed".split()
+bridge_last_complete_id bridge_last_complete_frames publish_sequence
+rtos_comm_runs rtos_app_runs rtos_switches rtos_idle_runs
+rtos_comm_gap_us rtos_app_jitter_us rtos_comm_stack_free rtos_app_stack_free
+rtos_min_heap rtos_fault rx_queue_peak rx_queue_overflow rx_dispatch_lag_ms rx_registered
+time_frames_rx time_errors time_uncertainty_ms
+app_can_submitted app_can_completed app_can_failed app_can_rx app_can_order
+app_message_checks app_message_corrupt rtos_publish_sequence""".split()
+ERRORS = "raw_gaps raw_order topic_crc topic_order topic_stale topic_invalid topic_unsynced tx_expired tx_errors rx_invalid busoff_count hardware_rx_lost sync_rejected max_tec max_rec bridge_rejected can_failed can_cancelled can_expired can_frames_aborted bridge_tx_failed rtos_fault rx_queue_overflow time_errors app_can_failed app_can_order app_message_corrupt".split()
 
 
 class Board:
@@ -33,7 +39,7 @@ class Board:
 
     def __init__(self, config: dict):
         self.config = config
-        self.fields = FIELDS[:45] if config.get("abi", 3) == 1 else FIELDS[:52] if config.get("abi", 3) == 2 else FIELDS
+        self.fields = FIELDS[:45] if config.get("abi", 3) == 1 else FIELDS[:52] if config.get("abi", 3) == 2 else FIELDS[:72] if config.get("abi", 3) == 3 else FIELDS
         self.socket = socket.create_connection(("127.0.0.1", config["tcl_port"]), 5)
         self.socket.settimeout(5)
         self.last_commands: list[dict] = []
@@ -56,18 +62,23 @@ class Board:
         self.last_commands = []
         command = f'read_memory {self.config["diag_addr"]} 32 {len(self.fields)}'
         for _ in range(10):
-            if self.config.get("abi", 3) >= 3:
-                version_command = f'read_memory {self.config["diag_addr"] + (len(self.fields)-1)*4} 32 1'
-                before = int(self.rpc(version_command), 0)
-                if before & 1:
-                    continue
-                second = self.rpc(command)
-                after = int(self.rpc(version_command), 0)
-                matching = before == after and not after & 1 and int(second.split()[-1], 0) == after
-            else:
-                first = self.rpc(command)
-                second = self.rpc(command)
-                matching = first == second
+            try:
+                if self.config.get("abi", 3) >= 3:
+                    version_command = f'read_memory {self.config["diag_addr"] + (len(self.fields)-1)*4} 32 1'
+                    before = int(self.rpc(version_command), 0)
+                    if before & 1:
+                        continue
+                    second = self.rpc(command)
+                    after = int(self.rpc(version_command), 0)
+                    matching = before == after and not after & 1 and int(second.split()[-1], 0) == after
+                else:
+                    first = self.rpc(command)
+                    second = self.rpc(command)
+                    matching = first == second
+            except (ValueError, IndexError) as error:
+                self.last_commands.append({"diagnostic_read_retry": True, "reason": str(error)})
+                time.sleep(0.02)  # 保留失败原始响应再重读；不复位目标、不把残缺数据当统计。
+                continue
             if matching:
                 values = [int(v, 0) for v in second.split()]
                 if len(values) != len(self.fields):
@@ -146,11 +157,23 @@ def summary(records: list[dict]) -> dict:
                     problems.append(f"{name}: hardware completion accounting inconsistent at {record['utc']}")
                 if now["bridge_tx_completed"] and now["bridge_last_complete_frames"] != 6:
                     problems.append(f"{name}: completed topic does not contain six completed frames")
+            if now.get("abi", 0) >= 4:
+                if not now["rx_registered"] or now["rtos_fault"] or min(now["rtos_comm_stack_free"], now["rtos_app_stack_free"]) < 64:
+                    problems.append(f"{name}: RTOS/resource failure or insufficient stack margin")
+                if not now["time_uncertainty_ms"] or not now["app_message_checks"]:
+                    problems.append(f"{name}: no production time or cross-task message evidence")
             if "bridge_valid" in now and (not now["bridge_valid"] or now["bridge_read_sequence"] != now["last_topic_sequence"]):
                 problems.append(f"{name}: production subscriber has no matching fresh topic at {record['utc']}")
         problems.extend(f"{name}: {key} +{delta[key]}" for key in ERRORS if delta[key])
         if "bridge_published" in end and not delta["bridge_published"]:
             problems.append(f"{name}: no production bridge publish evidence")
+        if end.get("abi", 0) >= 4:
+            duration = last["monotonic"]-first["monotonic"]
+            application_runs = end["rtos_app_runs"]-start["rtos_app_runs"]
+            if duration and not 980 <= application_runs/duration <= 1020:
+                problems.append(f"{name}: application task did not sustain its 1kHz average rate")
+            if end["app_can_completed"] <= start["app_can_completed"] or end["app_can_rx"] <= start["app_can_rx"]:
+                problems.append(f"{name}: no cross-task CAN completion/peer receive evidence")
         if not delta["topic_rx"] or not delta["raw_rx"] or not delta["echo_rx"]:
             problems.append(f"{name}: no peer receive evidence")
     names = list(changes)
@@ -161,7 +184,8 @@ def summary(records: list[dict]) -> dict:
                 # 两个250ms发布点及主机顺序读取允许最多75个周期帧差；逐帧缺号仍独立检查。
                 if abs(changes[sender][sent] - changes[receiver][received]) > 75:
                     problems.append(f"{sender}->{receiver}: mismatched {sent}/{received}")
-    return {"duration_s": last["monotonic"] - first["monotonic"], "samples": len(records), "deltas": changes, "problems": problems, "passed": not problems}
+    retries = sum(bool(command.get("diagnostic_read_retry")) for record in records for commands in record.get("rpc", {}).values() for command in commands)
+    return {"diagnostic_read_retries": retries, "duration_s": last["monotonic"] - first["monotonic"], "samples": len(records), "deltas": changes, "problems": problems, "passed": not problems}
 
 
 def main() -> int:
@@ -193,7 +217,13 @@ def main() -> int:
             with args.output.open("w", encoding="utf-8") as file:
                 start = time.monotonic()
                 while True:
-                    current = sample(boards)
+                    try:
+                        current = sample(boards)
+                    except Exception as error:
+                        failure = {"utc": dt.datetime.now(dt.timezone.utc).isoformat(), "error": repr(error),
+                                   "rpc": {b.config["board"]: b.last_commands for b in boards}}
+                        args.output.with_suffix(".failure.json").write_text(json.dumps(failure, indent=2), encoding="utf-8")
+                        raise
                     records.append(current)
                     file.write(json.dumps(current) + "\n")
                     file.flush()

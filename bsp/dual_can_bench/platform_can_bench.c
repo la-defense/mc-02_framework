@@ -1,8 +1,9 @@
 /** @file platform_can_bench.c
- * @brief PlatformCan批量接口的双平台后端；单主循环串行运行，不伪造硬件完成回调。
+ * @brief PlatformCan批量接口的双平台后端；任务临界区保护共享队列，不伪造硬件完成回调。
  */
 #include "bench_can_service.h"
 #include "../can/can_tx_queue.h"
+#include "platform_sync.h"
 static CANTxQueue queue;
 static DualBench *owner;
 static PlatformCanBus_t bound;
@@ -14,24 +15,30 @@ uint8_t BenchCanInit(DualBench *bench)
     bound=bench->diagnostics.role==1u ? PLATFORM_CAN_BUS_2:PLATFORM_CAN_BUS_1;
     const CAN_TxBusConfig_t config={16u,800u,1000000u};
     if (!CANTxQueueInit(&queue,(uint8_t)(bound-1u),&config)) return 0u;
+    BenchCanRxInit(bound); // 调度器启动前声明本板唯一总线及固定接收资源。
     owner=bench; generation=bench->peer_generation; paused=bench->tx_paused;
     return 1u;
 }
 void BenchCanCheckSession(void)
 {
+    PlatformTaskCriticalEnter();
     if (owner && (generation!=owner->peer_generation || paused!=owner->tx_paused)) {
         CANTxQueueCancelAll(&queue); // 只取消旧软件组，硬件pending仍保留到真实结束。
         BenchBoardAbortPending();
         generation=owner->peer_generation; paused=owner->tx_paused;
     }
+    PlatformTaskCriticalExit();
 }
 CAN_TxSubmitStatus_t PlatformCanSubmitBatchUntil(PlatformCanBus_t bus,const void *source,
     const CAN_TxFrame_t *frames,size_t count,CAN_TxPriority_t priority,uint32_t expiry,uint32_t *id)
 {
     if (!BenchBoardIsTask()) return CAN_TX_SUBMIT_CONTEXT;
-    if (!owner || bus!=bound || owner->tx_paused) return CAN_TX_SUBMIT_NOT_READY;
+    PlatformTaskCriticalEnter(); // 所有任务共用同一队列，检查与复制保持在同一短临界区。
+    if (!owner || bus!=bound || owner->tx_paused) { PlatformTaskCriticalExit(); return CAN_TX_SUBMIT_NOT_READY; }
     BenchCanCheckSession(); // 不能先加入新组，再清理上个会话的队列。
-    return CANTxQueueSubmit(&queue,source,frames,count,priority,BenchBoardNow(),expiry,id);
+    CAN_TxSubmitStatus_t result=CANTxQueueSubmit(&queue,source,frames,count,priority,BenchBoardNow(),expiry,id);
+    PlatformTaskCriticalExit();
+    return result;
 }
 CAN_TxSubmitStatus_t PlatformCanSubmitBatch(PlatformCanBus_t bus,const void *source,
     const CAN_TxFrame_t *frames,size_t count,CAN_TxPriority_t priority,uint32_t deadline,uint32_t *id)
@@ -47,12 +54,18 @@ CAN_TxSubmitStatus_t PlatformCanSubmitOneShot(PlatformCanBus_t bus,const void *s
 uint8_t PlatformCanGetRequest(uint32_t id,CAN_TxResult_t *out)
 {
     if (!BenchBoardIsTask() || !owner) return 0u;
-    return CANTxQueueGet(&queue,id,out);
+    PlatformTaskCriticalEnter();
+    uint8_t found=CANTxQueueGet(&queue,id,out);
+    PlatformTaskCriticalExit();
+    return found;
 }
 uint8_t PlatformCanCancelRequest(uint32_t id)
 {
     if (!BenchBoardIsTask() || !owner) return 0u;
-    return CANTxQueueCancel(&queue,id);
+    PlatformTaskCriticalEnter();
+    uint8_t cancelled=CANTxQueueCancel(&queue,id);
+    PlatformTaskCriticalExit();
+    return cancelled;
 }
 static int Start(void *context,const CAN_TxFrame_t *frame,uint32_t expiry,uint8_t *slot)
 {
@@ -67,15 +80,18 @@ static int Start(void *context,const CAN_TxFrame_t *frame,uint32_t expiry,uint8_
 uint8_t PlatformCanProcessTxBus(PlatformCanBus_t bus,CAN_TxCheckStartFn_t check,void *context)
 {
     if (!owner || bus!=bound || !BenchBoardIsTask()) return 0u;
+    PlatformTaskCriticalEnter();
     uint32_t now=BenchBoardNow();
     CANTxQueueExpire(&queue,now); // 已知硬件繁忙时也不能给排队来源续期。
     if (!owner->tx_paused && !BenchBoardTxBusy())
         CANTxQueueProcess(&queue,now,Start,NULL,check,context);
+    PlatformTaskCriticalExit();
     return 1u;
 }
 void BenchCanService(uint32_t now)
 {
-    if (!owner) return;
+    if (!owner || !BenchBoardIsTask()) return;
+    PlatformTaskCriticalEnter();
     BenchCanCheckSession();
     uint8_t slot; uint32_t error;
     int outcome=BenchBoardTxOutcome(&slot,&error);
@@ -95,4 +111,5 @@ void BenchCanService(uint32_t now)
     uint32_t pending=0u;
     for (unsigned i=0u;i<CAN_TX_RESULT_HISTORY;++i) pending+=queue.scheduler.results[i].pending_hw;
     owner->diagnostics.can_pending=pending;
+    PlatformTaskCriticalExit();
 }

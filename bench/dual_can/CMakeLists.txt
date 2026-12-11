@@ -9,9 +9,12 @@ get_filename_component(ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
 set(BENCH_BOARD "" CACHE STRING "mc02-h723 或 dji-c-f407")
 set(COMMON "${ROOT}/application/dual_can_bench/main.c" "${ROOT}/modules/can_comm/dual_can_bench.c"
     "${ROOT}/modules/can_comm/can_topic_wire.c" "${ROOT}/modules/time_sync/time_mapping.c" "${ROOT}/modules/algorithm/crc.c"
-    "${ROOT}/application/dual_can_bench/topic_bridge.c"
+    "${ROOT}/application/dual_can_bench/topic_bridge.c" "${ROOT}/application/dual_can_bench/time_service.c"
+    "${ROOT}/bsp/dual_can_bench/bench_can_rx.c" "${ROOT}/bsp/dual_can_bench/bench_runtime_freertos.c"
+    "${ROOT}/bsp/os/platform_os_freertos.c" "${ROOT}/bsp/os/platform_scheduler_freertos.c"
     "${ROOT}/bsp/dual_can_bench/platform_can_bench.c" "${ROOT}/bsp/can/can_tx_queue.c"
     "${ROOT}/modules/can_comm/can_topic_bridge.c" "${ROOT}/modules/can_comm/can_topic_transport.c"
+    "${ROOT}/modules/can_comm/can_time_sync.c"
     "${ROOT}/modules/message_center/message_center.c")
 if(BENCH_BOARD STREQUAL "mc02-h723")
     set(CPU -mcpu=cortex-m7 -mfpu=fpv5-d16)
@@ -47,6 +50,10 @@ foreach(name IN LISTS HAL_NAMES)
         list(APPEND VENDOR_SOURCES "${HAL}/Src/${PREFIX}${name}.c")
     endif()
 endforeach()
+# 复用仓库已使用的FreeRTOS 10.3.1内核与Cortex-M浮点端口，不修改第三方源码。
+set(RTOS "${ROOT}/Middlewares/Third_Party/FreeRTOS/Source")
+list(APPEND COMMON "${RTOS}/tasks.c" "${RTOS}/list.c" "${RTOS}/queue.c" "${RTOS}/event_groups.c"
+    "${RTOS}/portable/MemMang/heap_4.c" "${RTOS}/portable/GCC/ARM_CM4F/port.c" "${RTOS}/CMSIS_RTOS/cmsis_os.c")
 set(INPUTS ${COMMON} ${ADAPTER} ${STARTUP} ${VENDOR_SOURCES} "${CMAKE_CURRENT_LIST_FILE}" "${CMAKE_CURRENT_LIST_DIR}/linker.ld.in")
 file(GLOB CONF "${BOARD}/*.h" "${ROOT}/bsp/dual_can_bench/*.h" "${ROOT}/modules/can_comm/dual_can_bench.h")
 # 把公开协议、桥接和芯片头文件也计入身份，防止仅改头文件后沿用旧来源编号。
@@ -55,7 +62,8 @@ file(GLOB_RECURSE HEADER_INPUTS
     "${ROOT}/modules/time_sync/*.h" "${ROOT}/modules/message_center/*.h"
     "${ROOT}/modules/algorithm/*.h" "${ROOT}/bsp/can/*.h" "${ROOT}/bsp/os/*.h"
     "${ROOT}/bsp/board/*.h" "${HAL}/Inc/*.h" "${DEVICE}/*.h"
-    "${ROOT}/Drivers/CMSIS/Include/*.h")
+    "${ROOT}/Drivers/CMSIS/Include/*.h" "${RTOS}/include/*.h"
+    "${RTOS}/portable/GCC/ARM_CM4F/*.h" "${RTOS}/CMSIS_RTOS/*.h")
 list(APPEND INPUTS ${CONF} ${HEADER_INPUTS})
 set(HASH_INPUT "${BENCH_BOARD};${CMAKE_C_COMPILER_VERSION};${CPU};Og")
 foreach(source IN LISTS INPUTS)
@@ -71,7 +79,8 @@ set(TARGET dual_can_${BENCH_BOARD})
 set_target_properties(${TARGET} PROPERTIES SUFFIX .elf)
 target_include_directories(${TARGET} PRIVATE "${BOARD}" "${ROOT}/bsp/dual_can_bench" "${HAL}/Inc" "${DEVICE}"
     "${ROOT}/Drivers/CMSIS/Include" "${ROOT}/modules/can_comm" "${ROOT}/modules/time_sync" "${ROOT}/modules/algorithm"
-    "${ROOT}/modules/message_center" "${ROOT}/bsp/os")
+    "${ROOT}/modules/message_center" "${ROOT}/bsp/os" "${RTOS}/include"
+    "${RTOS}/portable/GCC/ARM_CM4F" "${RTOS}/CMSIS_RTOS")
 target_compile_definitions(${TARGET} PRIVATE USE_HAL_DRIVER ${CHIP} BENCH_ROLE=${ROLE}
     BENCH_BOARD_NAME="${BENCH_BOARD}" BENCH_SOURCE_HASH="${SOURCE_HASH}" BENCH_FIRMWARE_TAG=0x${FIRMWARE_TAG}u)
 target_compile_options(${TARGET} PRIVATE ${CPU} -mthumb -mfloat-abi=hard -Og -g3 -Wall -Wextra -Werror=implicit-function-declaration -ffunction-sections -fdata-sections -fno-common)

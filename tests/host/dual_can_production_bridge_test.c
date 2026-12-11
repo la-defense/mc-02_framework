@@ -6,6 +6,9 @@
 #include "test_check.h"
 #include <string.h>
 static uint32_t now_ms;
+void PlatformTaskCriticalEnter(void) { }
+void PlatformTaskCriticalExit(void) { }
+uint32_t PlatformTimeNowMs(void) { return now_ms; }
 static DualBenchFrame hardware_frame;
 static uint8_t hardware_pending,hardware_done,hardware_abort,in_isr;
 uint8_t BenchBoardIsTask(void) { return !in_isr; }
@@ -25,6 +28,7 @@ int BenchBoardTxOutcome(uint8_t *slot,uint32_t *error)
     hardware_pending=0u; *slot=0u; *error=hardware_abort;
     return hardware_abort ? -1:1;
 }
+uint8_t BenchBoardConfigureEndpoint(uint8_t enable) { (void)enable; return 1u; }
 uint32_t BenchBoardNow(void) { return now_ms; }
 static void Synchronize(DualBench *b,uint32_t local,uint32_t remote)
 {
