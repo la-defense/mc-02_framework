@@ -13,7 +13,8 @@ DMMotorStatus_t WheelLegHipBuildDmConfig(WheelLegHipPosition_t position, WheelLe
 {
     if (config == NULL || (unsigned)position >= WHEEL_LEG_HIP_COUNT) return DMMOTOR_STATUS_INVALID_PARAMETER;
     const WheelLegHipReadback_t *source = &WheelLegHipReadbackTable()[position]; // 逐项取值，不用全局DM默认量程。
-    if (source->mc02_can_bus != 1u || WHEEL_LEG_HIP_REPORTED_CONTROL_MODE != 1u ||
+    if (source->mc02_can_bus != 1u || source->configured_can_bitrate_bps != 1000000u ||
+        WHEEL_LEG_HIP_REPORTED_CONTROL_MODE != 1u ||
         source->can_id > 0x7ffu || source->reported_master_id > 0x7ffu)
         return DMMOTOR_STATUS_INVALID_CONFIG; // 位置仍须属于MC-02 CAN1的标准帧MIT电机。
     const WheelLegHipDmConfig_t candidate = {
@@ -38,7 +39,8 @@ DMMotorStatus_t WheelLegHipBuildDmConfig(WheelLegHipPosition_t position, WheelLe
             .range = {source->pmax_rad,source->vmax_rad_s,source->tmax_nm},
             .access = DMMOTOR_ACCESS_RX_ONLY // 即使误调用Enable/SetRef/置零，也不允许提交报文。
         },
-        .observed_can_bitrate_bps = source->observed_can_bitrate_bps
+        .observed_can_bitrate_bps = source->observed_can_bitrate_bps,
+        .configured_can_bitrate_bps = source->configured_can_bitrate_bps // 使用用户确认的1M，不受工具“未识别”影响。
     };
     if (!DMProtocolRangeIsValid(&candidate.profile.range)) return DMMOTOR_STATUS_INVALID_CONFIG;
     *config = candidate; // 不把限速600、速度环增益、KT_OUT或内部减速比写入运行控制。

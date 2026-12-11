@@ -18,7 +18,8 @@ typedef enum {
 typedef struct {
     Motor_Init_Config_s motor; /**< OPEN_LOOP、无前馈；方向NORMAL仅保留协议原方向，不表示机械转向已确认。 */
     DMMotorProfile_t profile; /**< P/V/T分别来自该项读值，访问方式固定RX_ONLY。 */
-    uint32_t observed_can_bitrate_bps; /**< LF为1000000，其他0表示未知，不可用于配置总线默认速率。 */
+    uint32_t observed_can_bitrate_bps; /**< 工具识别结果；0表示工具未识别，不替代下方配置速率。 */
+    uint32_t configured_can_bitrate_bps; /**< 用户确认四台均为1000000；构造函数不写CAN外设或电机参数。 */
 } WheelLegHipDmConfig_t;
 
 /** @brief 从截图表构造单台只接收配置，不分配资源、不访问硬件、不发帧。

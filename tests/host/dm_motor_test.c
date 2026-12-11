@@ -407,6 +407,7 @@ static void test_wheel_leg_rx_only(void)
         TEST_CHECK(candidate.motor.can_init_config.tx_id==i+1u && candidate.motor.can_init_config.rx_id==i+1u);
         TEST_CHECK(candidate.profile.access==DMMOTOR_ACCESS_RX_ONLY && candidate.profile.range.torque_max==54.0f);
         TEST_CHECK(candidate.observed_can_bitrate_bps==(i==0u ? 1000000u:0u));
+        TEST_CHECK(candidate.configured_can_bitrate_bps==1000000u); // 同时保留工具识别结果与可用于后续总线配置的1M。
         TEST_CHECK(DMMotorInit(&candidate.motor)==NULL);
         motors[i]=DMMotorInitWithProfile(&candidate.motor,&candidate.profile);
         TEST_CHECK(motors[i]!=NULL && DMMotorEnable(motors[i])==DMMOTOR_STATUS_OUTPUT_INHIBITED);

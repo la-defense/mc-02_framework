@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "record_kind": "user_supplied_parameter_screenshots_not_runtime_motor_config",
   "model": "DM8009",
   "model_source": "user_statement",
@@ -52,11 +52,7 @@
     "kd_max_raw": null,
     "ki_current_raw": null,
     "ki_velocity_raw": null,
-    "fbw_raw": null,
-    "can_baud_dropdown": null,
-    "firmware_revision": null,
-    "bootloader_revision": null,
-    "sub_version": null
+    "fbw_raw": null
   },
   "hips": [
     {
@@ -78,10 +74,53 @@
       "velocity_kp_raw": "0.0068",
       "velocity_ki_raw": "0.002",
       "source_image": {
-        "file": ".assets/wheel_leg_dm8009/Lf.png",
-        "original_path": "C:\\Users\\Administrator\\Desktop\\WL\\Lf.png",
-        "sha256": "63ba03abca854a763829e09aa6f1ae12fdebbeb848af6d9f69e80fbfe81699c4"
-      }
+        "file": ".assets/wheel_leg_dm8009/Lf_20261212.png",
+        "original_path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\codex-clipboard-4a9b3096-9ebd-4cf9-95a8-5b1f0c1120eb.png",
+        "sha256": "477a861bcec276f517bac08b5d7e026061e9e2f13a1320e969b0003ff5cd0780"
+      },
+      "firmware_revision": "6.4.1.5",
+      "bootloader_revision": "3.0.0.2",
+      "sub_version": null,
+      "can_baud_dropdown": "1M",
+      "reported_configured_can_bitrate_bps": 1000000,
+      "previous_readbacks": [
+        {
+          "label": "LF",
+          "physical_position": "left_front",
+          "controller": "MC-02",
+          "can_bus_number": 1,
+          "can_id": 1,
+          "reported_master_id": 1,
+          "wire_feedback_id_verified": false,
+          "observed_can_bitrate_bps": 1000000,
+          "can_bitrate_status_text": "电机波特率:1.00M",
+          "phase_resistance_mohm": "144.639",
+          "phase_inductance_uh": "59.8869",
+          "flux_linkage_wb": "0.0043017",
+          "viscous_coefficient_raw": "0.00126392",
+          "identified_inertia_kg_m2": "0.000254155",
+          "speed_limit_raw": "600",
+          "velocity_kp_raw": "0.0068",
+          "velocity_ki_raw": "0.002",
+          "source_image": {
+            "file": ".assets/wheel_leg_dm8009/Lf.png",
+            "original_path": "C:\\Users\\Administrator\\Desktop\\WL\\Lf.png",
+            "sha256": "63ba03abca854a763829e09aa6f1ae12fdebbeb848af6d9f69e80fbfe81699c4"
+          },
+          "firmware_revision": null,
+          "bootloader_revision": null,
+          "sub_version": null,
+          "can_baud_dropdown": null,
+          "reported_configured_can_bitrate_bps": null,
+          "source_record_commit": "6738cfa7fb0e455a6aed5a414dc1919acab28b06"
+        }
+      ],
+      "source_observation": {
+        "received_date": "2026-12-12",
+        "device_button_label": "关闭设备",
+        "live_wire_capture_by_assistant": false
+      },
+      "configured_bitrate_basis": "user explicitly confirms all four actual CAN bitrates are 1M on 2026-12-12"
     },
     {
       "label": "RF",
@@ -98,14 +137,57 @@
       "flux_linkage_wb": "0.00438342",
       "viscous_coefficient_raw": "0.000823049",
       "identified_inertia_kg_m2": "0.000232423",
-      "speed_limit_raw": "144.322",
+      "speed_limit_raw": "143.724",
       "velocity_kp_raw": "0.0091955",
       "velocity_ki_raw": "0.019635",
       "source_image": {
-        "file": ".assets/wheel_leg_dm8009/Rf.png",
-        "original_path": "C:\\Users\\Administrator\\Desktop\\WL\\Rf.png",
-        "sha256": "13109897322fc93dc46b137420ca35620f3dc328062f3d175d19e196efcca639"
-      }
+        "file": ".assets/wheel_leg_dm8009/Rf_20261212.png",
+        "original_path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\codex-clipboard-ba52f2a1-d9c7-4adf-9dcd-9b64ecf87ce7.png",
+        "sha256": "43a79b9f98c65100c835e5a26881c09256f5b109ebbb8d50c8ac040c90290bcf"
+      },
+      "firmware_revision": "3.4.0.4",
+      "bootloader_revision": "1.0.0.1",
+      "sub_version": null,
+      "can_baud_dropdown": "1M",
+      "reported_configured_can_bitrate_bps": 1000000,
+      "previous_readbacks": [
+        {
+          "label": "RF",
+          "physical_position": "right_front",
+          "controller": "MC-02",
+          "can_bus_number": 1,
+          "can_id": 2,
+          "reported_master_id": 2,
+          "wire_feedback_id_verified": false,
+          "observed_can_bitrate_bps": null,
+          "can_bitrate_status_text": "电机波特率未识别",
+          "phase_resistance_mohm": "157.094",
+          "phase_inductance_uh": "62.7402",
+          "flux_linkage_wb": "0.00438342",
+          "viscous_coefficient_raw": "0.000823049",
+          "identified_inertia_kg_m2": "0.000232423",
+          "speed_limit_raw": "144.322",
+          "velocity_kp_raw": "0.0091955",
+          "velocity_ki_raw": "0.019635",
+          "source_image": {
+            "file": ".assets/wheel_leg_dm8009/Rf.png",
+            "original_path": "C:\\Users\\Administrator\\Desktop\\WL\\Rf.png",
+            "sha256": "13109897322fc93dc46b137420ca35620f3dc328062f3d175d19e196efcca639"
+          },
+          "firmware_revision": null,
+          "bootloader_revision": null,
+          "sub_version": null,
+          "can_baud_dropdown": null,
+          "reported_configured_can_bitrate_bps": null,
+          "source_record_commit": "6738cfa7fb0e455a6aed5a414dc1919acab28b06"
+        }
+      ],
+      "source_observation": {
+        "received_date": "2026-12-12",
+        "device_button_label": "关闭设备",
+        "live_wire_capture_by_assistant": false
+      },
+      "configured_bitrate_basis": "user explicitly confirms all four actual CAN bitrates are 1M on 2026-12-12"
     },
     {
       "label": "RB",
@@ -122,14 +204,57 @@
       "flux_linkage_wb": "0.00450981",
       "viscous_coefficient_raw": "0.000787632",
       "identified_inertia_kg_m2": "0.00022797",
-      "speed_limit_raw": "140.54",
+      "speed_limit_raw": "140.172",
       "velocity_kp_raw": "0.00772583",
       "velocity_ki_raw": "0.019635",
       "source_image": {
-        "file": ".assets/wheel_leg_dm8009/Rb.png",
-        "original_path": "C:\\Users\\Administrator\\Desktop\\WL\\Rb.png",
-        "sha256": "b03dcad8939a80865cfd3b662268c7382a7931e8567bff73a946b4eedf1e692f"
-      }
+        "file": ".assets/wheel_leg_dm8009/Rb_20261212.png",
+        "original_path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\codex-clipboard-258c5a4f-057d-4919-b8b0-c992e57fd25c.png",
+        "sha256": "15b835f98b8c7b473593c2721e9ea67d0a5bc1ebdad19307947a4d13b3fe7293"
+      },
+      "firmware_revision": "3.4.0.4",
+      "bootloader_revision": "1.0.0.1",
+      "sub_version": null,
+      "can_baud_dropdown": "1M",
+      "reported_configured_can_bitrate_bps": 1000000,
+      "previous_readbacks": [
+        {
+          "label": "RB",
+          "physical_position": "right_back",
+          "controller": "MC-02",
+          "can_bus_number": 1,
+          "can_id": 3,
+          "reported_master_id": 3,
+          "wire_feedback_id_verified": false,
+          "observed_can_bitrate_bps": null,
+          "can_bitrate_status_text": "电机波特率未识别",
+          "phase_resistance_mohm": "157.382",
+          "phase_inductance_uh": "62.9705",
+          "flux_linkage_wb": "0.00450981",
+          "viscous_coefficient_raw": "0.000787632",
+          "identified_inertia_kg_m2": "0.00022797",
+          "speed_limit_raw": "140.54",
+          "velocity_kp_raw": "0.00772583",
+          "velocity_ki_raw": "0.019635",
+          "source_image": {
+            "file": ".assets/wheel_leg_dm8009/Rb.png",
+            "original_path": "C:\\Users\\Administrator\\Desktop\\WL\\Rb.png",
+            "sha256": "b03dcad8939a80865cfd3b662268c7382a7931e8567bff73a946b4eedf1e692f"
+          },
+          "firmware_revision": null,
+          "bootloader_revision": null,
+          "sub_version": null,
+          "can_baud_dropdown": null,
+          "reported_configured_can_bitrate_bps": null,
+          "source_record_commit": "6738cfa7fb0e455a6aed5a414dc1919acab28b06"
+        }
+      ],
+      "source_observation": {
+        "received_date": "2026-12-12",
+        "device_button_label": "关闭设备",
+        "live_wire_capture_by_assistant": false
+      },
+      "configured_bitrate_basis": "user explicitly confirms all four actual CAN bitrates are 1M on 2026-12-12"
     },
     {
       "label": "LB",
@@ -146,14 +271,69 @@
       "flux_linkage_wb": "0.0043441",
       "viscous_coefficient_raw": "0.000862523",
       "identified_inertia_kg_m2": "0.000237646",
-      "speed_limit_raw": "145.61",
+      "speed_limit_raw": "145.053",
       "velocity_kp_raw": "0.00828083",
       "velocity_ki_raw": "0.019635",
       "source_image": {
-        "file": ".assets/wheel_leg_dm8009/Lb.png",
-        "original_path": "C:\\Users\\Administrator\\Desktop\\WL\\Lb.png",
-        "sha256": "cff97eb0b4674d940857d3b0d654739b4988c3b3d69152e07f107deda6fb6f45"
-      }
+        "file": ".assets/wheel_leg_dm8009/Lb_20261212.png",
+        "original_path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\codex-clipboard-928219e5-58c0-4d0f-8a8b-0feea5bd1fbe.png",
+        "sha256": "0cd99f24f5d29b796de91a6bfa02d2bcb7e556770ad7d927621decb456d91e5c"
+      },
+      "firmware_revision": "3.4.0.4",
+      "bootloader_revision": "1.0.0.1",
+      "sub_version": null,
+      "can_baud_dropdown": "1M",
+      "reported_configured_can_bitrate_bps": 1000000,
+      "previous_readbacks": [
+        {
+          "label": "LB",
+          "physical_position": "left_back",
+          "controller": "MC-02",
+          "can_bus_number": 1,
+          "can_id": 4,
+          "reported_master_id": 4,
+          "wire_feedback_id_verified": false,
+          "observed_can_bitrate_bps": null,
+          "can_bitrate_status_text": "电机波特率未识别",
+          "phase_resistance_mohm": "158.201",
+          "phase_inductance_uh": "63.9847",
+          "flux_linkage_wb": "0.0043441",
+          "viscous_coefficient_raw": "0.000862523",
+          "identified_inertia_kg_m2": "0.000237646",
+          "speed_limit_raw": "145.61",
+          "velocity_kp_raw": "0.00828083",
+          "velocity_ki_raw": "0.019635",
+          "source_image": {
+            "file": ".assets/wheel_leg_dm8009/Lb.png",
+            "original_path": "C:\\Users\\Administrator\\Desktop\\WL\\Lb.png",
+            "sha256": "cff97eb0b4674d940857d3b0d654739b4988c3b3d69152e07f107deda6fb6f45"
+          },
+          "firmware_revision": null,
+          "bootloader_revision": null,
+          "sub_version": null,
+          "can_baud_dropdown": null,
+          "reported_configured_can_bitrate_bps": null,
+          "source_record_commit": "6738cfa7fb0e455a6aed5a414dc1919acab28b06"
+        }
+      ],
+      "source_observation": {
+        "received_date": "2026-12-12",
+        "device_button_label": "打开设备",
+        "live_wire_capture_by_assistant": false
+      },
+      "parameter_change_reports": [
+        {
+          "field": "can_bitrate_bps",
+          "reported_value": 1000000,
+          "previous_value": null,
+          "actor": "user",
+          "reported_date": "2026-12-12",
+          "basis": "user reports writing 1M; UI dropdown shows 1M",
+          "readback_verified": false,
+          "power_cycle_persistence_verified": false
+        }
+      ],
+      "configured_bitrate_basis": "user explicitly confirms all four actual CAN bitrates are 1M on 2026-12-12"
     }
   ],
   "known_hardware": {
@@ -203,15 +383,24 @@
     "operating_torque_limits_nm": null
   },
   "review_items": [
-    "RF/RB/LB CAN baud unknown in screenshots; do not copy host serial baud 921600 or assume all equal LF",
+    "User confirms all four actual CAN bitrates are 1M; use 1000000 in configuration. RF/RB/LB tool status remains unidentified and is stored independently. Firmware as cause is an unverified user hypothesis.",
     "LF speed limit 600 differs from RF/RB/LB; retain values, verify units and applicability before changing",
     "CAN Timeout=0: confirm firmware timeout unit and zero behavior before choosing a nonzero watchdog",
     "KT_OUT=0: confirm firmware semantics, do not divide by zero or replace with an arbitrary torque constant",
     "PMAX/VMAX/TMAX are protocol mapping ranges, not joint travel or continuous safe output limits",
-    "KP_MAX/KD_MAX and firmware revision blank; do not infer them from position KP=54",
+    "KP_MAX/KD_MAX remain blank. LF FW/BL=6.4.1.5/3.0.0.2; RF/RB/LB=3.4.0.4/1.0.0.1. Do not infer identical firmware semantics or upgrade to unify versions.",
     "Explicit per-instance P/V/T adaptation is implemented; screenshot adapter is RX-only. Wire verification is still required before any control binding",
     "Motor identified inertia is not a replacement for chassis/leg CAD inertia; reference axis unconfirmed"
   ],
   "motor_enabled_state_verified": false,
-  "parameter_write_policy": "No motor parameter changes without first notifying user; preserve screenshot values."
+  "parameter_write_policy": "No motor parameter changes without first notifying user; preserve screenshot values.",
+  "baud_identification_note": {
+    "user_confirmation": "All four motors actual CAN bitrate is 1M",
+    "configured_bitrate_bps": 1000000,
+    "reported_date": "2026-12-12",
+    "identification_failure_hypothesis": "different motor firmware versions",
+    "hypothesis_source": "user",
+    "hypothesis_verified": false,
+    "independent_wire_capture_by_assistant": false
+  }
 }

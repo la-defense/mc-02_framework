@@ -32,7 +32,7 @@ def number(value) -> Decimal:
 def load_record(path: Path) -> dict:
     """检查四个位置、独立ID、只读标记、量程及截图摘要，成功返回记录。"""
     record = json.loads(path.read_text(encoding="utf-8"))
-    if record["schema_version"] != 1 or record["model"] != "DM8009":
+    if record["schema_version"] != 2 or record["model"] != "DM8009":
         raise ValueError("Unsupported readback schema/model")
     for flag in ("runtime_outputs_enabled", "runtime_driver_binding_enabled", "driver_profile_compatible"):
         if record[flag] is not False:
@@ -64,11 +64,22 @@ def load_record(path: Path) -> dict:
         rate = motor["observed_can_bitrate_bps"]
         if rate is not None and (type(rate) is not int or rate <= 0):
             raise ValueError("Unknown bitrate must be null, not zero or serial baud")
-        image = (ROOT / motor["source_image"]["file"]).resolve()
-        if not image.is_relative_to(assets):
-            raise ValueError("Source image must remain inside the dedicated repository asset directory")
-        if hashlib.sha256(image.read_bytes()).hexdigest() != motor["source_image"]["sha256"]:
-            raise ValueError("Source image SHA256 mismatch")
+        configured_rate = motor["reported_configured_can_bitrate_bps"]
+        if type(configured_rate) is not int or not 0 < configured_rate <= 0xffffffff:
+            raise ValueError("User-confirmed configured bitrate must fit a positive uint32; it is separate from tool detection")
+        for key in ("firmware_revision", "bootloader_revision", "sub_version", "can_baud_dropdown"):
+            value = motor[key]
+            if value is not None and (not isinstance(value,str) or not value.strip()):
+                raise ValueError("Per-motor UI version/dropdown must be nonblank text or null")
+        # 新读数不抹去旧图；逐张核对该电机当前及历次来源，禁止跨位置混用。
+        for reading in [motor, *motor.get("previous_readbacks", [])]:
+            if reading["label"] != motor["label"]:
+                raise ValueError("Historical readback belongs to a different motor")
+            image = (ROOT / reading["source_image"]["file"]).resolve()
+            if not image.is_relative_to(assets):
+                raise ValueError("Source image must remain inside the dedicated repository asset directory")
+            if hashlib.sha256(image.read_bytes()).hexdigest() != reading["source_image"]["sha256"]:
+                raise ValueError("Source image SHA256 mismatch")
     return record
 
 
@@ -79,7 +90,7 @@ def literal(value) -> str:
 
 
 def render(record: dict, digest: str) -> str:
-    """只导出读值；未知波特率用0表示，不提供方向、零点或运行许可。"""
+    """分别导出用户确认配置与工具识别；不提供方向、零点或运行许可。"""
     shared = record["shared_ui_readback"]
     text = '''/** @file hip_motor_readback.h
  * @brief 由motor_readback.json生成的DM8009只读参数，不是运行电机配置。
@@ -104,7 +115,7 @@ def render(record: dict, digest: str) -> str:
     const char *position; /**< LF/RF/RB/LB，用户确认的物理位置，不含转向符号。 */
     uint16_t can_id,reported_master_id; /**< 截图读值；尚未用真实反馈帧核对。 */
     uint8_t mc02_can_bus; /**< 本车髋关节仅接MC-02 CAN1。 */
-    uint32_t observed_can_bitrate_bps; /**< 0为截图未识别；不能取串口921600代替。 */
+    uint32_t observed_can_bitrate_bps; /**< 0为工具未识别，不等于实际速率未知；配置速率另存。 */
     float pmax_rad,vmax_rad_s,tmax_nm; /**< MIT映射最大绝对值，不是机械限位或安全输出限幅。 */
     float internal_reduction_ratio; /**< 界面内部减速比，与JSON中的齿轮系数分开记录。 */
     float phase_resistance_ohm,phase_inductance_h,flux_linkage_wb; /**< 电阻/电感已由mΩ/µH换到SI单位。 */
@@ -112,6 +123,7 @@ def render(record: dict, digest: str) -> str:
     float identified_inertia_kg_m2; /**< 电机辨识惯量，参考轴待确认，不能替代整车/腿惯量。 */
     float speed_limit_raw; /**< 界面“限速”原值，单位待核实，不等于VMAX。 */
     float velocity_kp_raw,velocity_ki_raw; /**< 界面速度环参数，不是MIT报文KP/KD。 */
+    uint32_t configured_can_bitrate_bps; /**< 用户确认的实际速率；四台1M，不由识别状态回退。 */
 } WheelLegHipReadback_t;
 /** @brief 取得四台电机的只读截图参数，顺序为LF/RF/RB/LB。
  * @return 长期有效的4项常量表；没有初始化、写参数、发CAN或运动使能副作用。
@@ -128,6 +140,7 @@ static inline const WheelLegHipReadback_t *WheelLegHipReadbackTable(void)
         text += f'        {{"{motor["label"]}",{motor["can_id"]}u,{motor["reported_master_id"]}u,1u,{motor["observed_can_bitrate_bps"] or 0}u,\n'
         for group in (values, electrical, raw):
             text += '            ' + ','.join(literal(value) for value in group) + ',\n'
+        text += f'            {motor["reported_configured_can_bitrate_bps"]}u,\n'
         text += '        },\n'
     return text + '    };\n    return motors;\n}\n#endif\n'
 

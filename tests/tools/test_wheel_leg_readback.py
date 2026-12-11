@@ -29,15 +29,45 @@ class WheelLegReadbackTests(unittest.TestCase):
         self.assertEqual([m["can_id"] for m in self.record["hips"]], [1, 2, 3, 4])
         self.assertEqual([m["identified_inertia_kg_m2"] for m in self.record["hips"]],
                          ["0.000254155", "0.000232423", "0.00022797", "0.000237646"])
-        self.assertEqual([m["speed_limit_raw"] for m in self.record["hips"]], ["600", "144.322", "140.54", "145.61"])
+        self.assertEqual([m["speed_limit_raw"] for m in self.record["hips"]], ["600", "143.724", "140.172", "145.053"])
 
     def test_unknown_values_not_filled_with_defaults(self):
         shared = self.record["shared_ui_readback"]
-        for field in ("kp_max_raw", "kd_max_raw", "firmware_revision", "ki_current_raw", "ki_velocity_raw", "fbw_raw"):
+        for field in ("kp_max_raw", "kd_max_raw", "ki_current_raw", "ki_velocity_raw", "fbw_raw"):
             self.assertIsNone(shared[field])
         self.assertEqual(shared["kt_out_raw"], "0")
         self.assertEqual(shared["can_timeout_raw"], 0)
         self.assertEqual([m["observed_can_bitrate_bps"] for m in self.record["hips"]], [1000000, None, None, None])
+
+    def test_per_motor_versions_and_configured_rate_separate_from_detection(self):
+        self.assertEqual(self.record["schema_version"],2)
+        motors=self.record["hips"]
+        self.assertEqual([m["firmware_revision"] for m in motors],["6.4.1.5","3.4.0.4","3.4.0.4","3.4.0.4"])
+        self.assertEqual([m["bootloader_revision"] for m in motors],["3.0.0.2","1.0.0.1","1.0.0.1","1.0.0.1"])
+        self.assertEqual([m["reported_configured_can_bitrate_bps"] for m in motors],[1000000]*4)
+        self.assertEqual([m["can_baud_dropdown"] for m in motors],["1M","1M","1M","1M"])
+        lb=motors[3]
+        self.assertIsNone(lb["observed_can_bitrate_bps"])
+        self.assertFalse(lb["parameter_change_reports"][0]["readback_verified"])
+        self.assertFalse(lb["parameter_change_reports"][0]["power_cycle_persistence_verified"])
+        self.assertFalse(self.record["baud_identification_note"]["hypothesis_verified"])
+        self.assertTrue(all("parameter_change_reports" not in m for m in motors[:3]))
+        record=copy.deepcopy(self.record)
+        record["hips"][3]["reported_configured_can_bitrate_bps"]=0
+        with self.assertRaises(ValueError):
+            self.validate_mutated(record)
+
+    def test_new_screenshots_keep_original_sources_and_readings(self):
+        motors=self.record["hips"]
+        self.assertEqual([m["previous_readbacks"][0]["speed_limit_raw"] for m in motors],["600","144.322","140.54","145.61"])
+        self.assertEqual(motors[3]["previous_readbacks"][0]["speed_limit_raw"],"145.61")
+        self.assertEqual(motors[0]["previous_readbacks"][0]["source_image"]["file"],".assets/wheel_leg_dm8009/Lf.png")
+        self.assertEqual(motors[3]["previous_readbacks"][0]["source_image"]["file"],".assets/wheel_leg_dm8009/Lb.png")
+        self.assertIsNone(motors[0]["previous_readbacks"][0]["firmware_revision"])
+        record=copy.deepcopy(self.record)
+        record["hips"][3]["previous_readbacks"][0]["source_image"]["sha256"]="0"*64
+        with self.assertRaises(ValueError):
+            self.validate_mutated(record)
 
     def test_generated_header_matches_record(self):
         digest = hashlib.sha256(generator.DEFAULT_INPUT.read_text(encoding="utf-8").encode("utf-8")).hexdigest()
