@@ -3349,3 +3349,10 @@ target_compile_options(dual_can_time_service_test PRIVATE -Wall -Wextra -Werror)
 target_link_options(dual_can_time_service_test PRIVATE -Wl,--wrap=PlatformCanSubmitBatch -Wl,--wrap=PlatformCanGetRequest -Wl,--wrap=PlatformCanCancelRequest)
 mc02_apply_format_diagnostics(dual_can_time_service_test)
 add_test(NAME dual_can_registered_production_time COMMAND dual_can_time_service_test)
+
+# 轮腿截图参数只读表；没有链接任何电机驱动或总线实现。
+add_executable(wheel_leg_motor_readback_test wheel_leg_motor_readback_test.c)
+target_include_directories(wheel_leg_motor_readback_test PRIVATE . ../../application/config/wheel_leg_robot)
+target_compile_options(wheel_leg_motor_readback_test PRIVATE -Wall -Wextra -Werror)
+mc02_apply_format_diagnostics(wheel_leg_motor_readback_test)
+add_test(NAME wheel_leg_motor_readback_units_and_disabled_output COMMAND wheel_leg_motor_readback_test)

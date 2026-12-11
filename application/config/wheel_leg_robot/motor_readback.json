@@ -1,0 +1,217 @@
+{
+  "schema_version": 1,
+  "record_kind": "user_supplied_parameter_screenshots_not_runtime_motor_config",
+  "model": "DM8009",
+  "model_source": "user_statement",
+  "position_mapping_confirmed": true,
+  "position_mapping_basis": "user confirmed LF/RF/RB/LB = left front/right front/right back/left back, robot forward defines front",
+  "runtime_outputs_enabled": false,
+  "runtime_driver_binding_enabled": false,
+  "driver_profile_compatible": false,
+  "source_tool": {
+    "name": "DM调试工具",
+    "version": "v2.1.9.4",
+    "port_label": "COM4-USB2CAN",
+    "host_serial_baud_bps": 921600,
+    "usb_mode_label": "UART",
+    "calibration_ui_label": "电机侧编码器",
+    "calibration_ui_state_meaning_confirmed": false
+  },
+  "units": {
+    "phase_resistance_ui": "mR (interpreted as mOhm)",
+    "phase_inductance_ui": "uH",
+    "flux_linkage_ui": "Wb",
+    "viscous_coefficient_raw": null,
+    "identified_inertia_ui": "kg*m^2",
+    "identified_inertia_reference_axis": null,
+    "speed_limit_raw": null,
+    "protection_and_gain_raw_fields": "UI values only; units and firmware semantics not established here"
+  },
+  "shared_ui_readback": {
+    "control_mode_code": 1,
+    "control_mode_label": "MIT",
+    "pole_pairs": 21,
+    "internal_reduction_ratio": "9",
+    "acceleration_raw": "2",
+    "deceleration_raw": "-2",
+    "overcurrent_raw": "0.8",
+    "overtemperature_raw": "100",
+    "overvoltage_raw": "54",
+    "undervoltage_raw": "15",
+    "can_timeout_raw": 0,
+    "kt_out_raw": "0",
+    "gear_coefficient_raw": "1",
+    "damping_factor_raw": "4",
+    "pmax_rad": "12.5",
+    "vmax_rad_s": "45",
+    "tmax_nm": "54",
+    "current_bandwidth_raw": "1000",
+    "position_kp_raw": "54",
+    "position_ki_raw": "0",
+    "kp_max_raw": null,
+    "kd_max_raw": null,
+    "ki_current_raw": null,
+    "ki_velocity_raw": null,
+    "fbw_raw": null,
+    "can_baud_dropdown": null,
+    "firmware_revision": null,
+    "bootloader_revision": null,
+    "sub_version": null
+  },
+  "hips": [
+    {
+      "label": "LF",
+      "physical_position": "left_front",
+      "controller": "MC-02",
+      "can_bus_number": 1,
+      "can_id": 1,
+      "reported_master_id": 1,
+      "wire_feedback_id_verified": false,
+      "observed_can_bitrate_bps": 1000000,
+      "can_bitrate_status_text": "电机波特率:1.00M",
+      "phase_resistance_mohm": "144.639",
+      "phase_inductance_uh": "59.8869",
+      "flux_linkage_wb": "0.0043017",
+      "viscous_coefficient_raw": "0.00126392",
+      "identified_inertia_kg_m2": "0.000254155",
+      "speed_limit_raw": "600",
+      "velocity_kp_raw": "0.0068",
+      "velocity_ki_raw": "0.002",
+      "source_image": {
+        "file": ".assets/wheel_leg_dm8009/Lf.png",
+        "original_path": "C:\\Users\\Administrator\\Desktop\\WL\\Lf.png",
+        "sha256": "63ba03abca854a763829e09aa6f1ae12fdebbeb848af6d9f69e80fbfe81699c4"
+      }
+    },
+    {
+      "label": "RF",
+      "physical_position": "right_front",
+      "controller": "MC-02",
+      "can_bus_number": 1,
+      "can_id": 2,
+      "reported_master_id": 2,
+      "wire_feedback_id_verified": false,
+      "observed_can_bitrate_bps": null,
+      "can_bitrate_status_text": "电机波特率未识别",
+      "phase_resistance_mohm": "157.094",
+      "phase_inductance_uh": "62.7402",
+      "flux_linkage_wb": "0.00438342",
+      "viscous_coefficient_raw": "0.000823049",
+      "identified_inertia_kg_m2": "0.000232423",
+      "speed_limit_raw": "144.322",
+      "velocity_kp_raw": "0.0091955",
+      "velocity_ki_raw": "0.019635",
+      "source_image": {
+        "file": ".assets/wheel_leg_dm8009/Rf.png",
+        "original_path": "C:\\Users\\Administrator\\Desktop\\WL\\Rf.png",
+        "sha256": "13109897322fc93dc46b137420ca35620f3dc328062f3d175d19e196efcca639"
+      }
+    },
+    {
+      "label": "RB",
+      "physical_position": "right_back",
+      "controller": "MC-02",
+      "can_bus_number": 1,
+      "can_id": 3,
+      "reported_master_id": 3,
+      "wire_feedback_id_verified": false,
+      "observed_can_bitrate_bps": null,
+      "can_bitrate_status_text": "电机波特率未识别",
+      "phase_resistance_mohm": "157.382",
+      "phase_inductance_uh": "62.9705",
+      "flux_linkage_wb": "0.00450981",
+      "viscous_coefficient_raw": "0.000787632",
+      "identified_inertia_kg_m2": "0.00022797",
+      "speed_limit_raw": "140.54",
+      "velocity_kp_raw": "0.00772583",
+      "velocity_ki_raw": "0.019635",
+      "source_image": {
+        "file": ".assets/wheel_leg_dm8009/Rb.png",
+        "original_path": "C:\\Users\\Administrator\\Desktop\\WL\\Rb.png",
+        "sha256": "b03dcad8939a80865cfd3b662268c7382a7931e8567bff73a946b4eedf1e692f"
+      }
+    },
+    {
+      "label": "LB",
+      "physical_position": "left_back",
+      "controller": "MC-02",
+      "can_bus_number": 1,
+      "can_id": 4,
+      "reported_master_id": 4,
+      "wire_feedback_id_verified": false,
+      "observed_can_bitrate_bps": null,
+      "can_bitrate_status_text": "电机波特率未识别",
+      "phase_resistance_mohm": "158.201",
+      "phase_inductance_uh": "63.9847",
+      "flux_linkage_wb": "0.0043441",
+      "viscous_coefficient_raw": "0.000862523",
+      "identified_inertia_kg_m2": "0.000237646",
+      "speed_limit_raw": "145.61",
+      "velocity_kp_raw": "0.00828083",
+      "velocity_ki_raw": "0.019635",
+      "source_image": {
+        "file": ".assets/wheel_leg_dm8009/Lb.png",
+        "original_path": "C:\\Users\\Administrator\\Desktop\\WL\\Lb.png",
+        "sha256": "cff97eb0b4674d940857d3b0d654739b4988c3b3d69152e07f107deda6fb6f45"
+      }
+    }
+  ],
+  "known_hardware": {
+    "mc02": {
+      "CAN1": [
+        "LF",
+        "RF",
+        "RB",
+        "LB"
+      ],
+      "CAN2": [
+        "interboard_to_c_CAN1"
+      ],
+      "CAN3": [
+        "left_wheel_M3508_C620",
+        "right_wheel_M3508_C620",
+        "yaw_GM6020",
+        "feeder_M2006"
+      ]
+    },
+    "c_board": {
+      "CAN1": [
+        "interboard_to_mc02_CAN2"
+      ],
+      "CAN2": [
+        "pitch_model_not_confirmed",
+        "friction_left_M3508",
+        "friction_right_M3508"
+      ],
+      "remote_receiver": "DR16",
+      "remote_transmitter": "DT7",
+      "receiver_uart": null
+    },
+    "wheel_reduction": {
+      "numerator": 268,
+      "denominator": 17
+    },
+    "referee_system": null,
+    "supercapacitor": null,
+    "power_board": null,
+    "hardware_estop": "remote relay cuts whole vehicle supply"
+  },
+  "motion_calibration": {
+    "direction_signs": null,
+    "joint_zero_offsets_rad": null,
+    "mechanical_joint_limits_rad": null,
+    "operating_torque_limits_nm": null
+  },
+  "review_items": [
+    "RF/RB/LB CAN baud unknown in screenshots; do not copy host serial baud 921600 or assume all equal LF",
+    "LF speed limit 600 differs from RF/RB/LB; retain values, verify units and applicability before changing",
+    "CAN Timeout=0: confirm firmware timeout unit and zero behavior before choosing a nonzero watchdog",
+    "KT_OUT=0: confirm firmware semantics, do not divide by zero or replace with an arbitrary torque constant",
+    "PMAX/VMAX/TMAX are protocol mapping ranges, not joint travel or continuous safe output limits",
+    "KP_MAX/KD_MAX and firmware revision blank; do not infer them from position KP=54",
+    "Existing dmmotor.h maps P +/-12.5, V +/-30, T +/-10; do not bind DM8009 before per-instance range adaptation and wire verification",
+    "Motor identified inertia is not a replacement for chassis/leg CAD inertia; reference axis unconfirmed"
+  ],
+  "motor_enabled_state_verified": false,
+  "parameter_write_policy": "No motor parameter changes without first notifying user; preserve screenshot values."
+}
