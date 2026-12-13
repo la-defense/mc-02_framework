@@ -334,3 +334,17 @@ pitch 的物理角按安装符号 `pitch_sign=-1` 换算；现场只读范围约
 最终代码的定向 `commissioning_integrated_aim_test` 退出 0。`verify.py --host` 退出 0，Debug／Release 各 945/945 项通过，原始日志为 `build/MC02-0171-enable-chatter-20261213/verify-host-final.log`；`verify.py --firmware` 退出 0，日志为同目录 `verify-firmware-final.log`。目标 `Basic_Framework_MC02_commissioning_integrated_aim.elf` 的 ARM 构建与 profile 检查均退出 0，检查识别为 commissioning/single/integrated_aim/USB。保留候选 `build/MC02-0171-enable-chatter-20261213/firmware-gap-fix.elf`，SHA256 `0e24440a863b5fa943b2fd88a369bc82e636b42cc6d7ce0d6a66b25c23d54e5f`，Build ID `dfdf3de322ea011c155cea66402e1f0529d8e3f4`；原板上 ELF SHA256 `a27ecee74e10e5a0e53cb9a98b83b28b4256bd71cabfeab959f447d77b422ebb` 未覆盖。新 ELF **未烧录**，不能把离线测试算作现场动作验收。
 
 `PYTHONPATH=/mnt/d/RoboMasterRelated/OpenSourseProject/developing/tools/referee_sim python3 tools/workflow/verify.py --no-wsl --fast` 退出 0：241 项通过、4 项跳过；日志为同目录 `verify-fast-final.log`。未写入板上 Flash，也未做恢复烧录；若需要回到原板上版本，保留的原 ELF 可在重新确认执行器断电并备份当前 Flash 后按原烧录流程恢复，恢复操作本轮未验证。
+
+## 2026-12-13 整车自瞄修正版备份、烧录与静态检查
+
+现场确认云台、摩擦轮、拨弹、底盘执行器全部物理断电，主控板与 DAP 供电，遥控在线双下，`standard_mpc` 和其他串口发送程序关闭；授权完整备份、烧录和断电静态检查。候选仍是完整 `commissioning_integrated_aim` 整车 ELF，SHA256 `0e24440a863b5fa943b2fd88a369bc82e636b42cc6d7ce0d6a66b25c23d54e5f`，不是另一个仅云台构建。OpenOCD CMSIS-DAP 探测退出 0；这条命令的日志没有输出预期的 `mdw` 数值，因此不把它算作烧录前 Flash 读取证据。
+
+保持 MCU 运行，用 OpenOCD Telnet `dump_image` 从 `0x08000000` 分 16 块读出整片 1048576 字节 Flash；`backup_live_flash.py` 退出 0。独立重拼 16 块、逐块核对长度与 SHA256、再与合并文件比较，全部相同。备份 `build/MC02-0171-gap-flash-20261213/flash-before-gap-fix.bin` 的 SHA256 为 `45b586d8107aa4ff4890d55f6be142b1819812445a6cd0cefcfe0fa440c7f7da`；其前 306408 字节与上一版 `candidate-code.bin` 逐字节相同，旧 Build ID `3537862c8b43c4f96d03a974c862c13e8da50df8` 存在。另存参数区之前 786432 字节的 `flash-before-code.bin`，SHA256 `e56eee42756e90e06214443425299689ba5028d68eaaf8e25c8906ea5041f240`。参数区 SHA256 为 `413f4da1afa9483a6bf156cb7124f05276927eb843ce5d040c85725257120de4`。原始分块、控制台和核对结果分别见同目录 `flash-before-blocks/`、`flash-backup-console.log`、`backup-verify.json`。
+
+关闭备份会话后，运行 `openocd -f interface/cmsis-dap.cfg -f build/MC02-0171-ramp-flash/openocd_target.cfg -c "program <候选ELF> verify reset exit"`，退出 0，日志含 `Programming Finished`、`Verified OK`、`Resetting Target`，原始输出为 `flash-program-verify.log`。随后重新连接 DAP，只读回前 306456 字节：与候选 ELF 转出的 BIN 逐字节相同，SHA256 均为 `23f972e9d84ed3f09dec513ac65187f80f8ba2f337801eeeab8016d38e12bf86`。新 Build ID `dfdf3de322ea011c155cea66402e1f0529d8e3f4` 存在，旧 Build ID 不在。重读参数区 262144 字节与本轮烧录前备份逐字节相同；`readback_after.py` 退出 0，结果为 `postflash-readback-check.json`，原始文件为 `postflash-code.bin`、`postflash-parameters.bin`、`postflash-readback-console.log`。这两项独立比较确认板上代码与参数，不只依赖烧录程序的成功提示。
+
+按新 ELF 符号地址做三次断电静态读取，MCU tick 为 258950→259297→259647，READY 均为 1，视觉接收计数与云台、发射功能许可均为 0，两只摩擦轮及拨弹参考均为 0；急停、故障、视觉 CRC 错误及发送丢弃计数均为 0。`read_postflash_static.py`、`read_postflash_faults.py` 均退出 0，原始记录为 `postflash-static.jsonl`、`postflash-faults.json` 及相应 console 日志。`feedback_final=7` 只表示本轮采到反馈汇总，不代表执行器接电。检查后已关闭 OpenOCD；本轮没有启动相机、发送 SP 控制帧或进行带电动作。新固件是否消除左中右下的云台反复卸力，仍待另行确认现场条件后复测。
+
+若要恢复烧录前的代码，先再次确认四类执行器断电，并备份届时参数；用 `flash-before-code.bin` 从 `0x08000000` 烧回代码区，再独立读回核对，**不要直接整片覆盖现有参数区**。`flash-before-code.bin` 已重新打开，与本次完整备份的前 786432 字节逐字节相同，记录为 `restore-copy-verify.json`；恢复烧录本身没有执行。
+
+更新现场记录、TODO 和第 38 篇学习笔记后运行 `verify.py --fast`，退出 0：241 项通过、4 项跳过；原始输出为同目录 `verify-fast-postflash.log`。
