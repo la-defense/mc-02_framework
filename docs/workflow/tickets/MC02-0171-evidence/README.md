@@ -322,3 +322,15 @@ pitch 的物理角按安装符号 `pitch_sign=-1` 换算；现场只读范围约
 按新 ELF 的符号地址只读三次，MCU tick 343994→344351→344743，READY 均为 1、视觉接收计数 0、云台及发射功能许可 0、两只摩擦轮与拨弹参考均为 0；急停、故障、视觉 CRC 错误和发送丢弃计数均为 0。`read_postflash_static.py` 和 `read_postflash_faults.py` 均退出 0，原始数据为 `postflash-static.jsonl`、`postflash-faults.json`。这只证明板上版本、参数及静态运行状态，不能证明带电 yaw、pitch 已改善。已关闭 OpenOCD，会后继续保持执行器断电。
 
 如需恢复烧录前的第一版代码，先重新确认四类执行器断电，另行备份届时参数，再将本次 `flash-before-code.bin` 从 `0x08000000` 烧回并读回核对；**不要直接整片覆盖当前参数区**。恢复尚未实际执行。第二版的独立云台效果须在新的现场许可下从短时、小角度试验起步，同时记录大小 yaw 的参考与实测；没有这一步就不能把“目标不再被软件停住”写成“电机已经跟上”。
+
+## 2026-12-13 相机自瞄时云台许可反复切换
+
+用户报告相机自瞄期间云台反复使能、撤销，且左开关中、右开关下比双下更明显。提醒先停止 SP 发送并物理切断执行器电源；截至本段记录，尚未得到这次事故后的断电确认，因此本轮不再进行带电动作或烧录。
+
+只读 DAP 使用板上当前 ELF `a27ecee7…22ebb` 的符号地址，头部 4096 字节与该候选一致；约 7878 ms 的 30 组采样里，遥控序号增加 563，视觉合法接收计数增加 169，CRC 错误没有增加，云台反馈汇总均为 7，急停与故障为 0。采到的运动模式始终为 0（人工运动未选中），功能许可只有 2、6；**这次未读取遥控开关原始值，无法确认是双下，也没有直接采到左中右下档或在这些低频点看到许可归零**。`integrated_commit_last_failure_diag` 一直为 9，但停机计数没有增加，这个编号是历史值，不能认定当前仍在第 9 步失败。功能值 6 表示采样时发射功能也曾获得许可，故要求停止所有 SP 发送并切断执行器电源。原始记录为 `build/MC02-0171-enable-chatter-20261213/readonly-live.jsonl`、`readonly-summary.json`、`capture-console.log`，只读会话已关闭。
+
+代码层找到两处相邻问题。视觉 `ReadVision` 在最后一帧超过 50 ms 后不再选择目标；原间隙保持却同时要求接收器的 `has_valid_frame` 已清除、帧龄不超过 300 ms 且开关双下。生产接收器到 300 ms 才清标志，故 50～300 ms 的保持条件通常不成立；这一点**也影响双下**，不能单凭它解释用户感到的档位差异。左中右下还被原档位条件排除，并在有新视觉帧且底盘命令有效时，每拍先撤销云台话题再发布视觉云台目标；双下没有这一步。该撤销发生在关中断后的提交段，成功同拍重发时不一定能被云台任务读到，但它是不必要的状态变化，提交失败时会留下撤销。主机命令任务测试把接收器标志改为真实的 300 ms 时序：旧代码在 60 ms 保持断言失败；另一个测试在左中右下连续视觉帧时读到每拍重复撤销，修正前退出 1，报 `line 237: invalidations[1]==chassis_vision_gimbal_revokes`。候选按帧接收时刻保持云台至 300 ms，并在视觉仍接管时不做逐拍撤销；新鲜目标仍只用 50 ms，过期后停止发射，遥控掉线仍急停。此为离线候选；板上仍是上述 ELF，现场消抖效果尚未验证。
+
+最终代码的定向 `commissioning_integrated_aim_test` 退出 0。`verify.py --host` 退出 0，Debug／Release 各 945/945 项通过，原始日志为 `build/MC02-0171-enable-chatter-20261213/verify-host-final.log`；`verify.py --firmware` 退出 0，日志为同目录 `verify-firmware-final.log`。目标 `Basic_Framework_MC02_commissioning_integrated_aim.elf` 的 ARM 构建与 profile 检查均退出 0，检查识别为 commissioning/single/integrated_aim/USB。保留候选 `build/MC02-0171-enable-chatter-20261213/firmware-gap-fix.elf`，SHA256 `0e24440a863b5fa943b2fd88a369bc82e636b42cc6d7ce0d6a66b25c23d54e5f`，Build ID `dfdf3de322ea011c155cea66402e1f0529d8e3f4`；原板上 ELF SHA256 `a27ecee74e10e5a0e53cb9a98b83b28b4256bd71cabfeab959f447d77b422ebb` 未覆盖。新 ELF **未烧录**，不能把离线测试算作现场动作验收。
+
+`PYTHONPATH=/mnt/d/RoboMasterRelated/OpenSourseProject/developing/tools/referee_sim python3 tools/workflow/verify.py --no-wsl --fast` 退出 0：241 项通过、4 项跳过；日志为同目录 `verify-fast-final.log`。未写入板上 Flash，也未做恢复烧录；若需要回到原板上版本，保留的原 ELF 可在重新确认执行器断电并备份当前 Flash 后按原烧录流程恢复，恢复操作本轮未验证。

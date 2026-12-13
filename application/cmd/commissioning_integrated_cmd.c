@@ -227,10 +227,12 @@ void CommissioningIntegratedCmdTask(void)
     if (!vision_selected || vision_idle) VisionPitchSlewReset(&vision_pitch_slew);
     const uint8_t vision_mode=vision_selected ? vision_status.mode : 0u;
     if (vision_selected) vision_hold_blocked=0u; // 新鲜合法帧才清除上次保持失败的禁止。
-    const uint8_t vision_gap_hold=(uint8_t)(!vision_selected && !vision_status.has_valid_frame &&
+    const uint32_t vision_age_ms=now-vision_status.last_rx_ms;
+    const uint8_t vision_gap_hold=(uint8_t)(!vision_selected &&
         !vision_hold_blocked && vision_status.rx_count!=0u &&
-        now-vision_status.last_rx_ms<=VISION_GIMBAL_GAP_HOLD_MS &&
-        remote.input.rc.switch_left==2u && remote.input.rc.switch_right==2u); // 其他遥控档位立即回人工选择。
+        vision_age_ms>VISION_CONTROL_MAX_AGE_MS && vision_age_ms<=VISION_GIMBAL_GAP_HOLD_MS);
+    // 接收器到300 ms才清“有合法帧”；50～300 ms内按接收时刻保持，不等清标记才开始保持。
+    // 遥控在线时所有档位都保留这段云台保持，底盘仍按遥控运行；超过300 ms再回人工云台。
     const uint8_t vision_context=(uint8_t)(vision_selected || vision_gap_hold); // 间隙里不反复切换来源和回中起点。
     if (!vision_gap_hold) vision_hold_started=0u; // 新帧或人工档位结束上一段保持。
     if (!vision_context || (vision_selected && !vision_idle))
@@ -365,7 +367,12 @@ void CommissioningIntegratedCmdTask(void)
             ok=MessagePublishAtBounded(chassis_pub,&chassis,source,source,publish,MESSAGE_CLOCK_LOCAL,max_age)==MESSAGE_OK;
         else if (!(wanted&ROBOT_CONTROL_CHASSIS)) (void)MessagePublisherInvalidate(chassis_pub); // 仅云台档不保留旧底盘目标。
         if (ok && manual_gimbal) ok=MessagePublishAtBounded(gimbal_pub,&aim,source,source,publish,MESSAGE_CLOCK_LOCAL,max_age)==MESSAGE_OK;
-        else if (!manual_gimbal) (void)MessagePublisherInvalidate(gimbal_pub); // 自动目标在下方按视觉自己的期限发布。
+        // 视觉已接管时，下面会发布本拍云台目标；不能在底盘发布后先撤云台话题。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+        else if (!manual_gimbal && !vision_context) (void)MessagePublisherInvalidate(gimbal_pub);
+#else
+        else if (!manual_gimbal) (void)MessagePublisherInvalidate(gimbal_pub);
+#endif
         if (ok) planner=pending; // 成对成功后才保留积分状态。
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
         else if (!failure_stage) failure_stage=2u; // 2：手动运动期限、姿态或发布复核未过。

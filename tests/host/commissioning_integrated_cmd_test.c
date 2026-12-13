@@ -121,8 +121,8 @@ static void Cycle(uint32_t now,uint32_t pose_time)
  tick=now;radio.radio_source_time_ms=now;radio.radio_sequence++;
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
  if(vision_live){link.online=link.has_valid_frame=1u;link.mode=wire.mode;link.last_rx_ms=now;++link.rx_count;}
- else if(now-link.last_rx_ms>VISION_CONTROL_MAX_AGE_MS)
-     link.online=link.has_valid_frame=0u; // 生产接收器在 50 ms 后清除目标，但保留接收时刻供诊断。
+ else if(now-link.last_rx_ms>300u)
+     link.online=link.has_valid_frame=0u; // 生产接收器到300 ms才清标记；命令目标仍只允许使用50 ms。
 #endif
  ins.timestamp_ms=now;pose=(MessageFreshness_t){.valid=1u,.sequence=9u,.source_time_ms=pose_time,
  .published_time_ms=pose_time,.received_time_ms=pose_time,.source_clock=MESSAGE_CLOCK_LOCAL,.source_max_age_ms=5u};
@@ -230,10 +230,20 @@ int main(void)
  REQUIRE(queued[1] && !shooter_on && integrated_vision_mode_diag==1u); // 下止点附近的姿态不能阻止抬升接管。
  wire.mode=1u;wire.pitch=1.0f;Cycle(tick+10u,tick+10u);
  REQUIRE(!queued[1] && !shooter_on && integrated_vision_mode_diag==0u); // 超出物理pitch不能接管。
- wire.pitch=-0.1f;
- vision_live=0u;Switch(3u,3u);Cycle(tick+60u,tick+60u);
+ wire.pitch=-0.1f;wire.mode=0u;Switch(3u,2u);Cycle(tick+10u,tick+10u);
+ const unsigned chassis_vision_gimbal_revokes=invalidations[1];
+ for(unsigned i=0u;i<2u;++i)Cycle(tick+10u,tick+10u);
+ REQUIRE(queued[0] && queued[1] && (selected_functions&ROBOT_CONTROL_GIMBAL)); // 左中右下有新视觉帧时仍优先自瞄。
+ REQUIRE(invalidations[1]==chassis_vision_gimbal_revokes); // 同一视觉来源连续工作，不应每拍先撤云台再重发。
+ vision_live=0u;for(unsigned i=0u;i<6u;++i)Cycle(tick+10u,tick+10u);
+ REQUIRE(queued[0] && queued[1] && integrated_vision_gap_hold_diag &&
+   (selected_functions&ROBOT_CONTROL_GIMBAL)); // 该档位也须跨过50～300 ms视觉间隙，不反复撤云台。
+ vision_live=1u;Cycle(tick+10u,tick+10u);
+ vision_live=0u;Switch(3u,3u);for(unsigned i=0u;i<6u;++i)Cycle(tick+10u,tick+10u);
  REQUIRE(queued[0] && queued[1] && !shooter_on && integrated_vision_mode_diag==0u &&
-   !integrated_vision_gap_hold_diag); // 手动工作档位在视觉过期时立即接管。
+   integrated_vision_gap_hold_diag); // 其他遥控档位也不因一次超过50 ms的断帧撤云台。
+ for(unsigned i=0u;i<25u;++i)Cycle(tick+10u,tick+10u);
+ REQUIRE(queued[0] && queued[1] && !integrated_vision_gap_hold_diag); // 超过300 ms才回到底盘跟随的人工云台。
  Switch(2u,3u);Cycle(tick+10u,tick+10u);
  REQUIRE(!queued[0] && queued[1] && !shooter_on &&
    selected_functions==ROBOT_CONTROL_GIMBAL); // 左下右中仅使能人工云台，不给底盘或发射许可。
