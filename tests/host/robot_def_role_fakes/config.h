@@ -8,6 +8,7 @@
 #include "omni.h"
 #include "../../../application/config/shoot_config_types.h"
 #include "../../../modules/motor/motor_def.h" // 使用与生产相同的电机、控制环和 PID 配置。
+#include "../../../application/gimbal/gimbal_smc.h"
 
 typedef enum { MECANUM_WHEEL = 0, OMNI_WHEEL = 1 } Wheel_Type_e;
 typedef struct {
@@ -36,6 +37,8 @@ typedef struct {
     float torque_limit, gravity_gain, gravity_offset;
     PID_Init_Config_s angle_pid, speed_pid;
     uint32_t feedback_max_age_ms;
+    uint8_t smc_enabled;
+    GimbalSmcConfig_t smc;
 } Gimbal_Pitch_Control_s;
 typedef struct {
     Gimbal_Type_e gimbal_type;
@@ -48,6 +51,8 @@ typedef struct {
     float mini_yaw_min_deg; ///< 相对机械中位的小yaw软件下限，单位度。
     float mini_yaw_max_deg; ///< 相对机械中位的小yaw软件上限，单位度。
     uint8_t mini_yaw_smc_enabled; // 小yaw可选滑模控制。
+    uint8_t big_yaw_smc_enabled;
+    GimbalSmcConfig_t big_yaw_smc;
     float big_follow_max_dps, big_follow_start_deg, big_follow_stop_deg;
 } Gimbal_Config_s;
 

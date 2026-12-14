@@ -6,6 +6,7 @@
 
 #include "motor_def.h"
 #include "controller.h"
+#include "../../../application/gimbal/gimbal_smc.h"
 
 typedef enum
 {
@@ -30,6 +31,8 @@ typedef struct
     PID_Init_Config_s angle_pid;
     PID_Init_Config_s speed_pid;
     uint32_t feedback_max_age_ms;
+    uint8_t smc_enabled;
+    GimbalSmcConfig_t smc;
 } Gimbal_Pitch_Control_s;
 
 typedef struct
@@ -49,6 +52,8 @@ typedef struct
     int8_t mini_yaw_sign;
     int8_t big_yaw_sign;
     uint8_t mini_yaw_smc_enabled; ///< 1使用小yaw滑模，0保留既有双环PID。
+    uint8_t big_yaw_smc_enabled;
+    GimbalSmcConfig_t big_yaw_smc;
     float big_follow_max_dps;
     float big_follow_start_deg;
     float big_follow_stop_deg;

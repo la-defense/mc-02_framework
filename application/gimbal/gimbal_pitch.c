@@ -18,6 +18,9 @@ static uint8_t pitch_has_sample;
 static uint32_t pitch_last_calc_ms;
 static float pitch_last_torque; // 同一毫秒重复调用时保持最近一次成功计算的力矩。
 static uint8_t pitch_recovering; // 回中位时还要限制角速度环目标。
+static uint8_t pitch_smc_active; // 回中 PID 转入滑模后，只在切换当拍接续原力矩。
+static uint8_t pitch_pid_was_recovering; // 区分回中 PID 切换与直接从静止进入普通跟踪。
+static GimbalSmcState_t pitch_smc_state;
 #if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
 volatile uint32_t gimbal_pitch_same_ms_hold_diag; // 记录避免零力矩脉冲的次数，失能后保留便于只读核对。
 #endif
@@ -28,7 +31,9 @@ static uint8_t ConfigValid(const GimbalPitchConfig_s *config)
            config->min_deg < config->max_deg &&
            isfinite(config->torque_limit) && config->torque_limit > 0.0f &&
            isfinite(config->gravity_gain) && isfinite(config->gravity_offset) &&
-           config->feedback_max_age_ms > 0u;
+           config->feedback_max_age_ms > 0u && config->smc_enabled <= 1u &&
+           (!config->smc_enabled || (GimbalSmcConfigValid(&config->smc) &&
+               config->smc.output_max <= config->torque_limit));
 }
 
 uint8_t GimbalPitchInit(const GimbalPitchConfig_s *config)
@@ -40,6 +45,9 @@ uint8_t GimbalPitchInit(const GimbalPitchConfig_s *config)
     pitch_target_rad = 0.0f;
     pitch_last_torque = 0.0f;
     pitch_recovering = 0u;
+    pitch_smc_active = 0u;
+    pitch_pid_was_recovering = 0u;
+    GimbalSmcReset(&pitch_smc_state);
 #if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
     gimbal_pitch_same_ms_hold_diag = 0u;
 #endif
@@ -86,6 +94,9 @@ void GimbalPitchSetEnabled(uint8_t enabled)
     pitch_has_sample = 0u;
     pitch_last_calc_ms = 0u;
     pitch_last_torque = 0.0f;
+    pitch_smc_active = 0u;
+    pitch_pid_was_recovering = 0u;
+    GimbalSmcReset(&pitch_smc_state);
     (void)PIDReset(&pitch_angle_pid);
     (void)PIDReset(&pitch_speed_pid);
 }
@@ -115,15 +126,57 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
 #endif
         return pitch_last_torque; // 反馈已在前面检查；没有新的时间步时不制造零力矩脉冲。
     }
+    const float previous_torque = pitch_last_torque; // 切换控制器时沿用上一份有限力矩。
     pitch_last_calc_ms = now_ms;
     pitch_last_torque = 0.0f; // 本次后续计算若失败，同毫秒重入也不能重放更早的力矩。
     if (elapsed_ms > 50u)
     {
         (void)PIDReset(&pitch_angle_pid);
         (void)PIDReset(&pitch_speed_pid);
+        pitch_smc_active=0u;
+        pitch_pid_was_recovering=0u;
+        GimbalSmcReset(&pitch_smc_state);
         return 0.0f; // 长间隔属于异常，清除历史后从新反馈重新建立闭环。
     }
     const float dt_s = (float)elapsed_ms * 0.001f;
+
+    if (pitch_config.smc_enabled && !pitch_recovering)
+    {
+        const float gravity = pitch_config.gravity_gain*sinf(pitch_rad)+pitch_config.gravity_offset;
+        if (!isfinite(gravity)) {GimbalPitchStop();return 0.0f;}
+        if (!pitch_smc_active)
+        {
+            // 回中 PID 退出时，滑模从上一份修正力矩开始；不用旧 PID 积分。
+            float correction = pitch_pid_was_recovering ? previous_torque-gravity : 0.0f;
+            if (correction>pitch_config.smc.output_max) correction=pitch_config.smc.output_max;
+            if (correction< -pitch_config.smc.output_max) correction= -pitch_config.smc.output_max;
+            if (!GimbalSmcPrime(&pitch_smc_state,&pitch_config.smc,pitch_target_rad,
+                    rate_rad_s,correction,now_ms)) {GimbalPitchStop();return 0.0f;}
+            pitch_smc_active=1u;
+            pitch_pid_was_recovering=0u;
+        }
+        float correction=0.0f;
+        const float integral_before=pitch_smc_state.position_integral;
+        if (!GimbalSmcUpdate(&pitch_smc_state,&pitch_config.smc,pitch_target_rad,
+                pitch_rad,rate_rad_s,now_ms,&correction)) {GimbalPitchStop();return 0.0f;}
+        float torque=correction+gravity; // DM 接收总力矩，保留已有角度相关配平。
+        if (!isfinite(torque)) {GimbalPitchStop();return 0.0f;}
+        if ((torque>pitch_config.torque_limit && pitch_target_rad>pitch_rad) ||
+            (torque< -pitch_config.torque_limit && pitch_target_rad<pitch_rad))
+            pitch_smc_state.position_integral=integral_before; // 总力矩已到边界，不把同向误差继续存进积分。
+        if (torque>pitch_config.torque_limit) torque=pitch_config.torque_limit;
+        if (torque< -pitch_config.torque_limit) torque= -pitch_config.torque_limit;
+        pitch_last_torque=torque;
+        return torque;
+    }
+    if (pitch_smc_active)
+    {
+        // 只有重新进入回中阶段才从新反馈重建 PID 与滑模历史。
+        pitch_smc_active=0u;
+        GimbalSmcReset(&pitch_smc_state);
+        (void)PIDReset(&pitch_angle_pid);
+        (void)PIDReset(&pitch_speed_pid);
+    }
 
     float rate_ref = 0.0f;
     if (PIDCalculate(&pitch_angle_pid, pitch_rad, pitch_target_rad, dt_s, &rate_ref) != PID_OK)
@@ -146,6 +199,7 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
     if (torque < -pitch_config.torque_limit)
         torque = -pitch_config.torque_limit;
     pitch_last_torque = torque; // 只保存有限且已限制到允许范围的成功输出。
+    pitch_pid_was_recovering=pitch_recovering;
     return torque;
 }
 
@@ -156,6 +210,9 @@ void GimbalPitchStop(void)
     pitch_last_calc_ms = 0u;
     pitch_last_torque = 0.0f;
     pitch_recovering = 0u;
+    pitch_smc_active = 0u;
+    pitch_pid_was_recovering = 0u;
+    GimbalSmcReset(&pitch_smc_state);
     if (!pitch_prepared)
         return;
     (void)PIDReset(&pitch_angle_pid);

@@ -157,6 +157,40 @@ int main(void)
     GimbalPitchSetTargetDeg(0.0f);
     CHECK(GimbalPitchUpdate(low,0.0f,7206u,7206u)>limited); // 普通控制恢复既有 PID 上限。
 
+    // 自瞄候选的 pitch：回中仍由 PID 完成，接入滑模时不丢掉上一拍支撑力矩。
+    config.gravity_offset=1.8f;
+    config.smc_enabled=1u;
+    config.smc=(GimbalSmcConfig_t){.lambda=10.0f,.reach_gain=7.0f,
+        .switch_accel=1.5f,.boundary_rate=.35f,.drive_gain=.25f,
+        .angle_deadband_rad=.25f*0.01745329252f,.integral_gain=1.0f,
+        .integral_limit=.15f,.target_rate_max=2.0f,.target_accel_max=20.0f,
+        .rate_filter_s=.01f,.output_slew_raw_s=30.0f,.output_max=3.6f,.max_dt_ms=20u};
+    CHECK(GimbalPitchInit(&config)==1u);
+    CHECK(GimbalPitchSetRecoveryTargetDeg(-37.0f));
+    GimbalPitchSetEnabled(1u);
+    CHECK(GimbalPitchUpdate(low,0.0f,8000u,8000u)==0.0f);
+    const float recovery_torque=GimbalPitchUpdate(low,0.0f,8002u,8002u);
+    CHECK(recovery_torque>1.8f);
+    GimbalPitchSetTargetDeg(0.0f);
+    CHECK(fabsf(GimbalPitchUpdate(low,0.0f,8004u,8004u)-recovery_torque)<1e-5f);
+    const float follow_torque=GimbalPitchUpdate(low,0.0f,8006u,8006u);
+    CHECK(fabsf(follow_torque-recovery_torque)<=.061f); // 每2ms修正力矩至多改变0.06。
+    GimbalPitchStop();
+    GimbalPitchSetTargetDeg(0.0f);
+    GimbalPitchSetEnabled(1u);
+    CHECK(GimbalPitchUpdate(0.0f,0.0f,8100u,8100u)==0.0f);
+    CHECK(fabsf(GimbalPitchUpdate(0.0f,0.0f,8102u,8102u)-1.8f)<1e-5f);
+    GimbalPitchSetTargetDeg(10.0f);
+    const float up=GimbalPitchUpdate(0.0f,0.0f,8104u,8104u);
+    CHECK(up>1.8f && up<=1.861f);
+    GimbalPitchSetTargetDeg(-10.0f);
+    CHECK(GimbalPitchUpdate(0.0f,0.0f,8106u,8106u)<up); // 目标换向时修正力矩反向变化。
+    CHECK(GimbalPitchUpdate(0.0f,0.0f,8000u,8108u)==0.0f);
+    CHECK(GimbalPitchUpdate(0.0f,0.0f,8108u,8108u)==0.0f); // 过期之后不能重放力矩。
+    config.smc.integral_limit=0.0f;
+    CHECK(GimbalPitchInit(&config)==0u); // 含积分的滑模必须给积分范围。
+    config.smc_enabled=0u;
+
     /* 非法配置拒绝初始化。 */
     config.max_deg = config.min_deg;
     CHECK(GimbalPitchInit(&config) == 0u);

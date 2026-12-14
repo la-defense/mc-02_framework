@@ -422,6 +422,18 @@ const Robot_Config_s *SentinelConfigInit(void)
                     .MaxOut = SENTINEL_PITCH_TORQUE_LIMIT, // 与总输出上限一致。
                 },
                 .feedback_max_age_ms = 20u,
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+                .smc_enabled = 1u, // 仅自瞄离线候选改为回中后滑模；既有人工／整车预设仍用 PID。
+                .smc = {
+                    .lambda=10.0f, .reach_gain=7.0f, .switch_accel=1.5f,
+                    .boundary_rate=0.35f, .drive_gain=0.25f,
+                    .angle_deadband_rad=0.25f*DEGREE_2_RAD,
+                    .integral_gain=1.0f, .integral_limit=0.15f,
+                    .target_rate_max=2.0f, .target_accel_max=20.0f,
+                    .rate_filter_s=0.01f, .output_slew_raw_s=30.0f,
+                    .output_max=3.6f, .max_dt_ms=20u,
+                }, // 修正力矩用 DM 协议量；参数仅供离线验证，尚未由实物辨识。
+#endif
             },
             .yaw_sign = 1, // 实测：物理左转对应 IMU yaw 增大。
             .pitch_sign = -1, // 实测：抬头对应 IMU pitch 减小。
@@ -433,6 +445,17 @@ const Robot_Config_s *SentinelConfigInit(void)
             .big_yaw_sign = 1, // 实测：左转编码器增大。
 #if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
             .mini_yaw_smc_enabled = 1u, // MC02-0162用户要求更换小yaw控制，保留单独云台PID作比较。
+#endif
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+            .big_yaw_smc_enabled = 1u, // 仅自瞄候选让大 yaw 直接使用同轴反馈的滑模驱动。
+            .big_yaw_smc = {
+                .lambda=12.0f, .reach_gain=8.0f, .switch_accel=4.0f,
+                .boundary_rate=0.35f, .drive_gain=250.0f,
+                .angle_deadband_rad=0.25f*DEGREE_2_RAD,
+                .target_rate_max=3.0f, .target_accel_max=30.0f,
+                .rate_filter_s=0.008f, .output_slew_raw_s=120000.0f,
+                .output_max=10000.0f, .max_dt_ms=20u,
+            }, // 输出为 GM6020 原始驱动值，不能与 DM 力矩或小 yaw 参数混用。
 #endif
             .big_follow_max_dps = 120.0f, // 匹配人工yaw命令，避免持续转动时小yaw逐渐顶到限位。
             .big_follow_start_deg = 15.0f,

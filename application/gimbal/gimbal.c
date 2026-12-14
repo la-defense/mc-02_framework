@@ -215,6 +215,9 @@ static uint8_t big_yaw_rebase_waiting;
 static uint32_t big_yaw_rebase_since_ms;
 #endif
 static GimbalSmcState_t mini_smc_state;
+static GimbalSmcState_t big_smc_state;
+static uint32_t big_smc_feedback_generation;
+static uint8_t big_smc_feedback_known;
 static uint32_t mini_smc_feedback_generation; // 反馈间断后不沿用旧目标导数。
 static uint8_t mini_smc_feedback_known;
 // 只用于已选择滑模的小yaw；输出为GM6020原始驱动值，drive_gain不是实测惯量。
@@ -231,6 +234,8 @@ static void StopAllAxes(void)
     StopAxis(yaw_motor);
     StopAxis(mini_yaw_motor);
     GimbalSmcReset(&mini_smc_state);
+    GimbalSmcReset(&big_smc_state);
+    big_smc_feedback_known = 0u;
     mini_smc_feedback_known = 0u; // 停止后从下一份新反馈建立滑模历史。
     StopAxis(pitch_motor);
     StopPitch();
@@ -344,6 +349,21 @@ static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, 
     // 目标和测量使用同一编码器坐标；有界滑模坐标跨原始360度仍连续。
     *mini_ref_rad = mini_position_rad + gimbal_config->mini_yaw_sign *
         (small_cmd - small_rel) * DEGREE_2_RAD;
+    if (gimbal_config->big_yaw_smc_enabled)
+    {
+        if (!big_feedback.current.valid || !big_feedback.speed.valid ||
+            big_feedback.speed.unit != MOTOR_UNIT_RAD_S ||
+            big_feedback.speed.reference != MOTOR_REFERENCE_OUTPUT_AXIS ||
+            (uint32_t)(now_ms-big_feedback.speed.source_time_ms)>DJI_FEEDBACK_MAX_AGE_MS)
+            return 0u; // 大 yaw 滑模只用同轴且新鲜的编码器角速度与电流反馈。
+        if (!big_smc_feedback_known || big_smc_feedback_generation!=big_feedback.continuity_generation)
+            GimbalSmcReset(&big_smc_state); // CAN 间断后先重新计时，旧速度与目标导数不再沿用。
+        big_smc_feedback_generation=big_feedback.continuity_generation;
+        big_smc_feedback_known=1u;
+        if (!GimbalSmcUpdate(&big_smc_state,&gimbal_config->big_yaw_smc,*big_ref_rad,
+                big_feedback.position.value,big_feedback.speed.value,now_ms,big_ref_rad))
+            return 0u; // 原始驱动值仅在反馈与数值都有效时下发。
+    }
     if (gimbal_config->mini_yaw_smc_enabled)
     {
         if (!mini_feedback.current.valid || !mini_feedback.speed.valid || mini_feedback.speed.unit != MOTOR_UNIT_RAD_S ||
@@ -545,11 +565,15 @@ uint8_t GimbalInit(void)
     if (!RobotTopicsInit())
         return 0u;
     gimbal_config = GimbalConfigFeed();
-    if (gimbal_config == NULL || gimbal_config->mini_yaw_smc_enabled > 1u)
+    if (gimbal_config == NULL || gimbal_config->mini_yaw_smc_enabled > 1u ||
+        gimbal_config->big_yaw_smc_enabled > 1u ||
+        (gimbal_config->big_yaw_smc_enabled && !GimbalSmcConfigValid(&gimbal_config->big_yaw_smc)))
         return 0u;
     const uint8_t three_axes = (uint8_t)(gimbal_config->gimbal_type == MINI_GIMBAL); // 大 yaw、小 yaw、pitch。
     if (gimbal_config->gimbal_type != SINGLE_GIMBAL && !three_axes)
         return 0u; // 双云台等其他构型尚未接入。
+    if (!three_axes && gimbal_config->big_yaw_smc_enabled)
+        return 0u; // 两轴构型仍使用原外部 IMU 角度环。
     if (three_axes && !GimbalLimitsUsable(&gimbal_config->gimbal_offset))
         return 0u; // 限位或偏置不能用于换算时不登记电机。
     if (INS_GetStorage() == NULL) return 0u; // 先确认 INS 提供姿态存储，实际读数等采样完成。
@@ -557,7 +581,7 @@ uint8_t GimbalInit(void)
     Motor_Init_Config_s mini_config = gimbal_config->mini_yaw_motor_config;
     Motor_Init_Config_s pitch_config = gimbal_config->pitch_motor_config;
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
-    if (three_axes)
+    if (three_axes && !gimbal_config->big_yaw_smc_enabled)
     {
         yaw_config.controller_param_init_config.speed_feedforward=(Motor_Signal_Source_s){ReadChassisYawCompensation,gimbal_config,
             DJI_FEEDBACK_MAX_AGE_MS,MOTOR_UNIT_RAD_S,MOTOR_REFERENCE_OUTPUT_AXIS}; // 与编码器速度环使用同一输出轴单位。
@@ -566,6 +590,14 @@ uint8_t GimbalInit(void)
 #endif
     yaw_config.output_role = MOTOR_OUTPUT_GIMBAL; // 大 yaw 使用云台功能许可。
     mini_config.output_role = MOTOR_OUTPUT_GIMBAL; // 小 yaw 同样使用云台许可。
+    if (gimbal_config->big_yaw_smc_enabled)
+    {
+        yaw_config.controller_setting_init_config.outer_loop_type=OPEN_LOOP;
+        yaw_config.controller_setting_init_config.close_loop_type=OPEN_LOOP;
+        yaw_config.controller_setting_init_config.feedforward_flag=FEEDFORWARD_NONE;
+        yaw_config.controller_param_init_config.speed_feedforward=(Motor_Signal_Source_s){0};
+        // 应用层已给原始驱动值，驱动不能再按弧度运行 PID 或叠加底盘速度。
+    }
     if (gimbal_config->mini_yaw_smc_enabled)
     {
         mini_config.controller_setting_init_config.outer_loop_type = OPEN_LOOP;
@@ -622,6 +654,8 @@ uint8_t GimbalInit(void)
                 .angle_pid = gimbal_config->pitch_control.angle_pid,
                 .speed_pid = gimbal_config->pitch_control.speed_pid,
                 .feedback_max_age_ms = gimbal_config->pitch_control.feedback_max_age_ms,
+                .smc_enabled = gimbal_config->pitch_control.smc_enabled,
+                .smc = gimbal_config->pitch_control.smc,
             }))
             goto rollback; // 闭环参数非法时不登记后续资源。
         if (DMMotorControlInit() != DMMOTOR_STATUS_OK)

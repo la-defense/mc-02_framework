@@ -7,7 +7,10 @@
 #include <float.h>
 int main(void)
 {
-    const GimbalSmcConfig_t c={10,10,4,.25f,100,.004363323f,3,30,.008f,100000,6000,20u};
+    const GimbalSmcConfig_t c={.lambda=10,.reach_gain=10,.switch_accel=4,
+        .boundary_rate=.25f,.drive_gain=100,.angle_deadband_rad=.004363323f,
+        .target_rate_max=3,.target_accel_max=30,.rate_filter_s=.008f,
+        .output_slew_raw_s=100000,.output_max=6000,.max_dt_ms=20u};
     GimbalSmcState_t s={0};float out=99;
     TEST_CHECK(GimbalSmcConfigValid(&c));
     TEST_CHECK(GimbalSmcUpdate(&s,&c,0,0,0,100u,&out) && out==0);
@@ -38,5 +41,22 @@ int main(void)
     TEST_CHECK(!GimbalSmcUpdate(&s,&c,-FLT_MAX,0,0,12u,&out) && out==0 && !s.ready);
     TEST_CHECK(GimbalSmcUpdate(&s,&c,0,0,0,14u,&out));s.speed=NAN;
     TEST_CHECK(!GimbalSmcUpdate(&s,&c,0,0,0,16u,&out) && out==0 && !s.ready);
+    // pitch 的积分滑模只积累死区外误差；达到硬输出上限后不再同向积累。
+    GimbalSmcConfig_t pitch=c;
+    pitch.integral_gain=1.0f;pitch.integral_limit=.1f;
+    pitch.output_max=1.0f;pitch.output_slew_raw_s=1000.0f;
+    TEST_CHECK(GimbalSmcConfigValid(&pitch));
+    TEST_CHECK(GimbalSmcUpdate(&s,&pitch,0,0,0,100u,&out));
+    for (unsigned i=1u;i<=100u;++i)
+        TEST_CHECK(GimbalSmcUpdate(&s,&pitch,1.0f,0,0,100u+2u*i,&out));
+    TEST_CHECK(fabsf(out)<=1.0f && s.position_integral<.01f); // 饱和时没有积分饱和后的旧推力。
+    GimbalSmcReset(&s);
+    TEST_CHECK(GimbalSmcPrime(&s,&pitch,0.0f,0.0f,.5f,500u));
+    TEST_CHECK(GimbalSmcUpdate(&s,&pitch,0.0f,0.0f,0.0f,500u,&out) && out==.5f);
+    TEST_CHECK(GimbalSmcUpdate(&s,&pitch,0.0f,0.0f,0.0f,502u,&out) && out<.5f);
+    GimbalSmcReset(&s);
+    TEST_CHECK(s.position_integral==0.0f && !s.ready);
+    pitch.integral_limit=0.0f;
+    TEST_CHECK(!GimbalSmcConfigValid(&pitch));
     return 0;
 }

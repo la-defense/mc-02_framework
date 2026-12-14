@@ -14,6 +14,7 @@
 #include "topics/robot_can_bridge_config.h"
 #include "referee_ui_config.h"
 #include "shoot_config_types.h"
+#include "../gimbal/gimbal_smc.h"
 
 /*
  * 机器人配置框架. VISION_USE_VCP / VISION_USE_UART / ONE_BOARD 等板级宏
@@ -97,6 +98,8 @@ typedef struct
     PID_Init_Config_s angle_pid;   ///< 角度环，输入 rad，输出 rad/s。
     PID_Init_Config_s speed_pid;   ///< 角速度环，输入 rad/s，输出协议力矩。
     uint32_t feedback_max_age_ms;  ///< IMU 样本允许的最大年龄，单位 ms。
+    uint8_t smc_enabled;            ///< 1 在回中完成后使用滑模；回中仍由 PID 控制。
+    GimbalSmcConfig_t smc;         ///< 滑模修正力矩参数，输出单位为 DM 协议量。
 } Gimbal_Pitch_Control_s;
 
 typedef struct
@@ -116,6 +119,8 @@ typedef struct
     int8_t mini_yaw_sign;         ///< 左转对应编码器角增大为 +1，否则 -1。
     int8_t big_yaw_sign;          ///< 左转对应大 yaw 编码器角增大为 +1，否则 -1。
     uint8_t mini_yaw_smc_enabled; ///< 1使用小yaw有界单圈角滑模，0保留连续编码器双环PID。
+    uint8_t big_yaw_smc_enabled; ///< 1使用大yaw编码器滑模原始驱动，0保留双环PID。
+    GimbalSmcConfig_t big_yaw_smc; ///< 大yaw独立参数，输出为GM6020原始驱动量。
     float big_follow_max_dps;     ///< 大 yaw 追中最大角速度，单位度/秒。
     float big_follow_start_deg;   ///< 超过该误差才开始追中，单位度。
     float big_follow_stop_deg;    ///< 小于该误差停止追中，单位度。

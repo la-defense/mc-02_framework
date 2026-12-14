@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 #include "controller.h"
+#include "gimbal_smc.h"
 
 #define GIMBAL_PITCH_RECOVERY_MARGIN_DEG 5.0f /**< 仅回中位流程可低于普通软件下限的角度。 */
 
@@ -21,6 +22,8 @@ typedef struct
     PID_Init_Config_s angle_pid;   ///< 角度环，输入 rad，输出 rad/s。
     PID_Init_Config_s speed_pid;   ///< 角速度环，输入 rad/s，输出协议力矩。
     uint32_t feedback_max_age_ms;  ///< IMU 样本允许的最大年龄，单位 ms。
+    uint8_t smc_enabled;            ///< 1 在回中完成后用滑模，0 全程保留 PID。
+    GimbalSmcConfig_t smc;         ///< 滑模修正力矩配置，另加重力配平后仍受 torque_limit 限制。
 } GimbalPitchConfig_s;
 
 /** @brief 初始化 pitch 闭环；配置非法或 PID 初始化失败时返回 0。 */

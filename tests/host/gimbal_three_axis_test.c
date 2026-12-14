@@ -321,6 +321,7 @@ DMMotorStatus_t DMMotorControlInit(void)
 static uint8_t big_position_valid=1u, mini_position_valid=1u, mini_current_valid=1u, mini_single_valid=1u;
 static float big_speed_rad_s;
 static uint32_t mini_feedback_generation;
+static uint32_t big_feedback_generation;
 static unsigned mini_rebases, big_rebases;
 Motor_Feedback_Status_e DJIMotorRebaseReference(DJIMotorInstance *motor,uint32_t now_ms)
 {
@@ -342,7 +343,8 @@ Motor_Feedback_Status_e DJIMotorGetFeedbackSnapshot(const DJIMotorInstance *moto
             .source_time_ms=now_ms,.sequence=1u,.valid=1u},
         .current={.source_time_ms=now_ms,.valid=1u}};
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
-    if (motor==&motors[MOTOR_YAW]) {snapshot->position.valid=big_position_valid;snapshot->speed.value=big_speed_rad_s;}
+    if (motor==&motors[MOTOR_YAW]) {snapshot->position.valid=big_position_valid;
+        snapshot->speed.value=big_speed_rad_s;snapshot->continuity_generation=big_feedback_generation;}
     if (motor==&motors[MOTOR_MINI_YAW]) {snapshot->position.valid=mini_position_valid;snapshot->continuity_generation=mini_feedback_generation;}
     snapshot->current.valid=mini_current_valid;
 #endif
@@ -570,6 +572,63 @@ int main(int argc, char **argv)
         return 0;
     }
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+    if (argc==2 && strcmp(argv[1],"all-axis-smc")==0)
+    {
+        gimbal_configuration.big_yaw_smc_enabled=1u;
+        gimbal_configuration.big_yaw_smc=(GimbalSmcConfig_t){.lambda=12.0f,.reach_gain=8.0f,
+            .switch_accel=4.0f,.boundary_rate=.35f,.drive_gain=250.0f,
+            .angle_deadband_rad=.25f*DEGREE_2_RAD,.target_rate_max=3.0f,
+            .target_accel_max=30.0f,.rate_filter_s=.008f,
+            .output_slew_raw_s=120000.0f,.output_max=10000.0f,.max_dt_ms=20u};
+        gimbal_configuration.pitch_control.smc_enabled=1u;
+        gimbal_configuration.pitch_control.smc=(GimbalSmcConfig_t){.lambda=10.0f,.reach_gain=7.0f,
+            .switch_accel=1.5f,.boundary_rate=.35f,.drive_gain=.25f,
+            .angle_deadband_rad=.25f*DEGREE_2_RAD,.integral_gain=1.0f,.integral_limit=.15f,
+            .target_rate_max=2.0f,.target_accel_max=20.0f,.rate_filter_s=.01f,
+            .output_slew_raw_s=30.0f,.output_max=2.0f,.max_dt_ms=20u};
+        gimbal_configuration.big_yaw_smc.boundary_rate=0.0f;
+        TEST_CHECK(GimbalInit()==0u && motor_init_count==0u); // 无边界层时不登记电机。
+        gimbal_configuration.big_yaw_smc.boundary_rate=.35f;
+        TEST_CHECK(GimbalInit()==1u);
+        TEST_CHECK(motor_configs[MOTOR_YAW].controller_setting_init_config.outer_loop_type==OPEN_LOOP);
+        TEST_CHECK(motor_configs[MOTOR_YAW].controller_setting_init_config.close_loop_type==OPEN_LOOP);
+        TEST_CHECK(motor_configs[MOTOR_YAW].controller_setting_init_config.feedforward_flag==FEEDFORWARD_NONE);
+        current_time_ms=1234u;yaw_source_ms=current_time_ms;ins_snapshot.timestamp_ms=current_time_ms;
+        ins_snapshot.pitch_rad=0.0f; // 已在水平位，第一拍可直接进入普通跟踪。
+        ins_snapshot.gyro_rad_s[X]=0.0f; // 固定目标试验先排除原测试样本中的 1.25rad/s 转速。
+        motors[MOTOR_MINI_YAW].measure.angle_single_round=gimbal_configuration.mini_yaw_center_deg;
+        // 小 yaw 处于机械中位时，IMU 总 yaw 才等于本场景的大 yaw 物理角。
+        incoming_status=MESSAGE_OK;
+        incoming_command=(Gimbal_Ctrl_Cmd_s){.yaw=ins_snapshot.yaw_total_rad*RAD_2_DEGREE+12.0f,
+            .pitch=5.0f,.gimbal_mode=GIMBAL_GYRO_MODE,.vision_tracking=1u};
+        ResetActions();GimbalTask();
+        TEST_CHECK(FindAction(MOTOR_ACTION_SET_REF,MOTOR_YAW)->reference==0.0f);
+        current_time_ms+=2u;yaw_source_ms=current_time_ms;ins_snapshot.timestamp_ms=current_time_ms;
+        ResetActions();GimbalTask();
+        const MotorAction_s *big_ref=FindAction(MOTOR_ACTION_SET_REF,MOTOR_YAW);
+        TEST_CHECK(big_ref!=NULL && big_ref->reference>0.0f && big_ref->reference<=240.01f);
+        current_time_ms+=2u;yaw_source_ms=current_time_ms;ins_snapshot.timestamp_ms=current_time_ms;
+        ResetActions();GimbalTask();
+        TEST_CHECK(dm_pitch_ref>0.0f && dm_pitch_ref<=2.0f); // pitch 力矩仍由 DM 输出上限保护。
+        ++big_feedback_generation;current_time_ms+=2u;yaw_source_ms=current_time_ms;
+        ins_snapshot.timestamp_ms=current_time_ms;ResetActions();GimbalTask();
+        TEST_CHECK(FindAction(MOTOR_ACTION_SET_REF,MOTOR_YAW)->reference==0.0f); // 新反馈区间先清目标导数。
+        incoming_command.yaw=ins_snapshot.yaw_total_rad*RAD_2_DEGREE-12.0f;
+        uint8_t saw_negative=0u;
+        for (unsigned step=0u;step<80u;++step)
+        {
+            current_time_ms+=2u;yaw_source_ms=current_time_ms;ins_snapshot.timestamp_ms=current_time_ms;
+            ResetActions();GimbalTask();
+            const MotorAction_s *left_ref=FindAction(MOTOR_ACTION_SET_REF,MOTOR_YAW);
+            TEST_CHECK(left_ref!=NULL && fabsf(left_ref->reference)<=10000.0f);
+            if (left_ref->reference<0.0f) saw_negative=1u; // 负向目标最终产生反向原始驱动。
+        }
+        TEST_CHECK(saw_negative);
+        mini_current_valid=0u;current_time_ms+=2u;yaw_source_ms=current_time_ms;
+        ins_snapshot.timestamp_ms=current_time_ms;ResetActions();GimbalTask();
+        TEST_CHECK(FindAction(MOTOR_ACTION_STOP,MOTOR_YAW)!=NULL && dm_pitch_ref==0.0f);
+        return 0;
+    }
     if (argc==2 && strcmp(argv[1],"bounded-feedback")==0)
     {
         gimbal_configuration.mini_yaw_smc_enabled=1u;
