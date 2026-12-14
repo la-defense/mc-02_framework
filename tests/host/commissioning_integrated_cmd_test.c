@@ -185,7 +185,7 @@ int main(void)
      last_aim.pitch_vel==0.0f && last_aim.pitch_acc==0.0f); // 实际命令出口不能传递连续跳角和原始速度尖峰。
  }
  wire.mode=2u;Cycle(tick+10u,tick+10u);REQUIRE(queued[1] && shooter_on && auto_feed && integrated_vision_mode_diag==3u);
- wire.mode=1u;Cycle(tick+10u,tick+10u);REQUIRE(shooter_on && !auto_feed); // 2→1立即停止拨弹。
+ wire.mode=1u;Cycle(tick+10u,tick+10u);REQUIRE(shooter_on && !auto_feed); // 2→1保持发射许可；送料锁存由真实发射模块核对。
  wire.mode=0u;Cycle(tick+10u,tick+10u);REQUIRE(queued[1] && !shooter_on && requested_enable && (selected_functions&ROBOT_CONTROL_GIMBAL)); // mode0保持跟踪，只关闭发射。
  // 真实上位机的相邻合法帧可能超过 50 ms：旧目标到期后应保持当前姿态，不反复关断云台。
  vision_live=0u;Cycle(tick+60u,tick+60u);
@@ -203,9 +203,9 @@ int main(void)
  REQUIRE(queued[1] && (selected_functions&ROBOT_CONTROL_GIMBAL)); // 下一份合法帧接续跟踪。
  wire.mode=2u;Cycle(tick+10u,tick+10u);REQUIRE(shooter_on && auto_feed);
  vision_live=0u;Cycle(tick+60u,tick+60u);
- REQUIRE(queued[1] && !shooter_on && !auto_feed && (selected_functions&ROBOT_CONTROL_GIMBAL)); // 旧 mode2 不许在间隙送料。
+ REQUIRE(queued[1] && shooter_on && !auto_feed && (selected_functions&ROBOT_CONTROL_GIMBAL)); // 目标50ms到期只让云台保持，发射保留到视觉断线300ms。
  for(unsigned i=0u;i<25u;++i)Cycle(tick+10u,tick+10u); // 无线持续更新，单独考察视觉长间隙。
- REQUIRE(!queued[1] && !shooter_on && !(selected_functions&ROBOT_CONTROL_GIMBAL)); // 超过保持窗口就回双下失能。
+ REQUIRE(!queued[1] && !shooter_on && !(selected_functions&ROBOT_CONTROL_GIMBAL)); // 超过300ms后发射与云台保持都停止。
  REQUIRE(integrated_vision_gap_hold_diag==0u);
  vision_live=1u;wire.mode=0u;Cycle(tick+10u,tick+10u);
  REQUIRE(queued[1] && !shooter_on); // 长间隙后也只有新帧可重新接管。

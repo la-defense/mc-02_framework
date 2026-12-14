@@ -315,11 +315,16 @@ DMMotorStatus_t DMMotorControlInit(void)
 }
 
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
-static uint8_t mini_position_valid=1u, mini_current_valid=1u, mini_single_valid=1u;
+static uint8_t big_position_valid=1u, mini_position_valid=1u, mini_current_valid=1u, mini_single_valid=1u;
+static float big_speed_rad_s;
 static uint32_t mini_feedback_generation;
-static unsigned mini_rebases;
+static unsigned mini_rebases, big_rebases;
 Motor_Feedback_Status_e DJIMotorRebaseReference(DJIMotorInstance *motor,uint32_t now_ms)
-{(void)now_ms;TEST_CHECK(motor==&motors[MOTOR_MINI_YAW]);++mini_rebases;mini_position_valid=1u;return MOTOR_FEEDBACK_OK;}
+{
+    (void)now_ms;
+    if (motor==&motors[MOTOR_YAW]) {++big_rebases;big_position_valid=1u;return MOTOR_FEEDBACK_OK;}
+    TEST_CHECK(motor==&motors[MOTOR_MINI_YAW]);++mini_rebases;mini_position_valid=1u;return MOTOR_FEEDBACK_OK;
+}
 #endif
 Motor_Feedback_Status_e DJIMotorGetFeedbackSnapshot(const DJIMotorInstance *motor, uint32_t now_ms,
     Motor_Feedback_Snapshot_s *snapshot)
@@ -334,6 +339,7 @@ Motor_Feedback_Status_e DJIMotorGetFeedbackSnapshot(const DJIMotorInstance *moto
             .source_time_ms=now_ms,.sequence=1u,.valid=1u},
         .current={.source_time_ms=now_ms,.valid=1u}};
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+    if (motor==&motors[MOTOR_YAW]) {snapshot->position.valid=big_position_valid;snapshot->speed.value=big_speed_rad_s;}
     if (motor==&motors[MOTOR_MINI_YAW]) {snapshot->position.valid=mini_position_valid;snapshot->continuity_generation=mini_feedback_generation;}
     snapshot->current.valid=mini_current_valid;
 #endif
@@ -454,6 +460,27 @@ static void CheckStopped(void)
 
 int main(int argc, char **argv)
 {
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+    if (argc == 2 && strcmp(argv[1], "big-rebase") == 0)
+    {
+        TEST_CHECK(GimbalInit() == 1u);
+        incoming_status=MESSAGE_ERR_EMPTY;big_position_valid=0u;big_speed_rad_s=1.0f;
+        current_time_ms=1000u;
+        ResetActions();GimbalTask(); // 失能时仍在运动，不得重建大 yaw 的位置零点。
+        current_time_ms=1200u;ResetActions();GimbalTask();TEST_CHECK(big_rebases==0u);
+        big_speed_rad_s=0.0f;
+        current_time_ms=1300u;ResetActions();GimbalTask();TEST_CHECK(big_rebases==0u);
+        current_time_ms=1399u;ResetActions();GimbalTask();TEST_CHECK(big_rebases==0u);
+        current_time_ms=1400u;ResetActions();GimbalTask();TEST_CHECK(big_rebases==1u && big_position_valid);
+        incoming_status=MESSAGE_OK;ins_snapshot.timestamp_ms=current_time_ms;
+        yaw_source_ms=current_time_ms;incoming_command=(Gimbal_Ctrl_Cmd_s){.yaw=0.0f,.pitch=0.0f,
+            .gimbal_mode=GIMBAL_GYRO_MODE};
+        ResetActions();GimbalTask(); // 重建后下一次新命令才可重新交给大 yaw。
+        TEST_CHECK(FindAction(MOTOR_ACTION_SET_REF,MOTOR_YAW)!=NULL);
+        TEST_CHECK(mini_rebases==0u);
+        return 0;
+    }
+#endif
     if (argc == 2 && strcmp(argv[1], "vision-follow") == 0)
     {
         TEST_CHECK(GimbalInit() == 1u);

@@ -559,7 +559,7 @@ Vision_Recv_s *VisionInit(PlatformUartPort_t port)
         return NULL;
 #endif
 
-    // 自瞄调试版让链路离线回调等到 300 ms；视觉目标仍由 VisionExpireIfStale 在 50 ms 清除。
+    // 自瞄版把最近合法档位保留到300ms供发射断线判断；云台跟踪目标仍在命令层50ms到期。
     Daemon_Init_Config_s daemon_conf = {
         .transport_timeout_ms =
 #if defined(MC02_VISION_PROTOCOL_V2) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
@@ -621,7 +621,7 @@ Vision_Recv_s *VisionInit(PlatformUartPort_t port)
     return &recv_data;
 }
 
-// 即使没有离线回调，读取或发送时也检查 50 ms 时限，避免旧目标继续使用。
+// 即使没有离线回调，读取或发送时也检查本构型的链路时限，避免旧档位继续使用。
 static void VisionExpireIfStale(uint32_t now_ms)
 {
     PlatformTaskCriticalEnter();
@@ -629,7 +629,7 @@ static void VisionExpireIfStale(uint32_t now_ms)
     VisionProtocolObserverPoll(now_ms,
         USBTransportGenerationIsCurrent(vision_protocol_observer.generation), vision_crc_error_count);
 #endif
-#if defined(MC02_VISION_PROTOCOL_V2)
+#if defined(MC02_VISION_PROTOCOL_V2) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
     const uint32_t link_max_age_ms = 300u;
 #else
     const uint32_t link_max_age_ms = MESSAGE_DEFAULT_MAX_AGE_MS;

@@ -37,10 +37,10 @@ void CommissioningFrictionExternalSuspend(void);
  */
 uint8_t CommissioningFrictionExternalStep(const RemoteControlSnapshot_s *remote,uint8_t on,uint32_t generation);
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
-/** @brief 自瞄版沿用6000rpm双轮；mode 2在双轮稳定100ms后按已确认送料方向给6rad/s。
+/** @brief 自瞄版沿用6000rpm双轮；首份mode 2立即按已确认送料方向给6rad/s，后续mode 1/2持续。
  * @param[in] remote 当前有效无线帧，提交前重新核对原来源。
  * @param[in] on mode 1/2为1；mode 0由整车入口直接停止，不调用本函数。
- * @param[in] feed 仅新鲜合法mode 2为1；mode 1立即停止拨弹。
+ * @param[in] feed 仅新鲜合法mode 2为1；mode 1保留已开始的自动送料。
  * @param[in] generation 本轮安全代际。
  * @return 1为当前双轮参考已提交或正常停稳，0为失去反馈、许可或提交失败。
  */

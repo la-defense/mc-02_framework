@@ -374,3 +374,15 @@ DAP 三次样本的 MCU tick 从 1580283 增至 1580946，合法视觉接收计�
 若需恢复烧录前的代码，先再次确认四类执行器断电并备份届时参数，再把本次 `flash-before-code.bin` 从 `0x08000000` 烧回，独立读回比较；不要用整片备份覆盖当前参数区。恢复操作未执行，不能标作已验证恢复。
 
 文档、TODO 和教学笔记更新后，`verify.py --fast` 退出 0：241 项通过、4 项跳过，原始输出为 `build/MC02-0171-yaw-wrap-20261214/verify-fast-postflash.log`。
+
+## 2026-12-14 miniPC 发帧期间的云台失能与拨弹停顿
+
+操作者说明 MCU 虚拟串口已接到另一台 miniPC；本机只能通过 DAP 只读，不能把本机没有打开串口解释为视觉停止。用户确认空仓无弹、执行器可由现场人员立即断电，并明确 miniPC 仍在发帧；本轮没有从本机发 SP 帧、启动相机、烧录或让执行器动作，也没有得到四类执行器的准确供电清单。OpenOCD CMSIS-DAP 以 100 kHz 连接并在采样后关闭。只读脚本与原始数据在 `build/MC02-0171-loader-20261214/`：`read_rc_shooter.py`、`rc-shooter-initial.jsonl`、`rc-shooter-feedback.jsonl`、`rc-shooter-readonly.jsonl`、`read_feedback_plan.py`、`feedback-plan.json` 及控制台日志。解析地址使用当前板上跨圈 ELF `build/MC02-0171-yaw-wrap-20261214/firmware-yaw-wrap.elf`，本轮未改板上程序。
+
+最后一组连续样本中，视觉合法帧计数 8292→8357，无线帧序号 126490→126657；遥控左、右开关均为 3（中档），READY=1、运动档=2、故障=0、急停=0。曾读到视觉诊断 3（mode 2），但功能许可只为 0 或 1；云台反馈汇总及最终值均为 5，缺云台位 2。姿态话题年龄约 2～3 ms。电机表 index 4 是 CAN1 ID 5 的大 yaw，要求有效多圈位置，最后被采集器接纳的来源时刻 435111 ms，而该次 MCU tick 约 1846222 ms；其 CAN 反馈序号仍增长、速度和电流有效，但 `output_position_trusted=0`。index 5 小 yaw 为 CAN2 ID 6，不要求多圈位置，采集器接纳时刻约 1845779 ms。断点定位是大 yaw 多圈位置失信后云台反馈不满足许可，而非遥控中/中本身禁止云台或视觉帧没有解析；CAN 断续的现场根因尚未确认。DAP 一次顺序读取耗时约数百毫秒，因此同组脚本前后时间与单台电机反馈的表面年龄不可直接当成 CAN 延迟证据。
+
+旧 `LoaderReferenceAim()` 以双轮到速并稳定 100 ms 为拨弹条件，mode 2→1 立即停拨弹；最终提交又要求当拍 mode 与 `feed` 完全一致。旧接收器 `VisionExpireIfStale()` 在整车自瞄构型仍按 50 ms 清 `has_valid_frame`，所以只改命令任务的 300 ms 发射保持不能生效。候选针对三轴云台在停止命令已发、**大 yaw** 速度和电流反馈新鲜且速度连续低于 0.2 rad/s 100 ms 后才调用 `DJIMotorRebaseReference()`；它不在运动中重建或绕开反馈许可。发射候选将首次 mode 2 作为送料锁存起点，mode 1/2 继续，mode 0、USB 离线、遥控或反馈／许可失败清除；双轮到速只保留诊断。接收器仅对整车自瞄构型把合法档位保存至 300 ms，云台角度目标仍只用 50 ms。
+
+定向主机回归先观察旧实现失败：`integrated_gimbal_test big-rebase` 断言失败，`gimbal-red-test.log`；旧发射测试断言失败，`shooter-red-test.log`；旧命令任务 50～300 ms 保持测试失败，`cmd-red-test.log`；新增真实接收器边界测试在 51 ms 读到无效帧，`vision-expiry-red.log`。修正后对应测试均退出 0，见 `gimbal-green-test.log`、`shooter-green2-test.log`、`commissioning_integrated_aim_test.log`、`vision-expiry-green.log`。首次全量主机构建因单板测试替身缺 `DJIMotorRebaseReference` 链接失败；将重建逻辑限定在三轴整车构型后重跑通过。一次单独 ARM 构建通过，但 profile 检查误用了不存在的 `--integrated-aim` 参数，退出 2；改用 `--commissioning-target integrated_aim --vision-transport usb` 后退出 0，均保留 `build-aim.log` 和 `check-aim-profile.log`。
+
+最终 `verify.py --host --build-root /home/mc02/build/yaw-rc-candidate` 退出 0，Debug、Release 各 947/947 通过，原始日志 `verify-host.log`；`verify.py --firmware` 退出 0，日志 `verify-firmware.log`。单独 ARM 构建完整 `Basic_Framework_MC02_commissioning_integrated_aim.elf` 通过，profile 检查识别 commissioning/single/integrated_aim/USB。候选复制为 `build/MC02-0171-loader-20261214/firmware-loader-gimbal.elf`，3780636 字节，SHA256 `61dbd7cbd0764fffd8ffa8ebfa263d0b2dfe5bbcf09bcfccc475959e6eca1e44`，Build ID `cd91ee8edb9291477b5d7fe91dabb23a820b9ce6`。`verify.py --fast` 在 TODO 和本证据补充后复跑退出 0，241 项通过、4 项跳过；原始日志为 `verify-fast-final.log`。**此候选尚未烧录，300 ms 连续送料与大 yaw 重建均没有带电实测。**下一步须先确认全部执行器物理断电、miniPC 停止发送且主控/DAP 供电，再另获准备份、烧录和静态检查；带电云台与拨弹试验还需分别确认供电、空仓、限流及现场断电手段。

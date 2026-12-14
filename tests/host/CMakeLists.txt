@@ -3481,6 +3481,7 @@ add_test(NAME production_integrated_gimbal_base_compensation COMMAND integrated_
 add_test(NAME production_integrated_gimbal_bounded_feedback COMMAND integrated_gimbal_test bounded-feedback) # 间断后新鲜单圈反馈不依赖多圈标志。
 add_test(NAME production_integrated_gimbal_vision_follow COMMAND integrated_gimbal_test vision-follow) # 三轴整车构型也验证视觉大yaw提前分担。
 add_test(NAME production_integrated_gimbal_vision_wrap COMMAND integrated_gimbal_test vision-wrap) # ROI 角度过 ±180° 时选择离当前连续角最近的一圈。
+add_test(NAME production_integrated_gimbal_big_rebase COMMAND integrated_gimbal_test big-rebase) # 大 yaw 多圈位置丢失后，只在停机且反馈低速稳定时重建零点。
 
 get_target_property(integrated_dispatch_sources friction_pair_dispatch_test SOURCES)
 add_executable(integrated_quad_dispatch_test ${integrated_dispatch_sources})

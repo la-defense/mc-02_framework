@@ -11,7 +11,7 @@
 #include <string.h>
 static DJIMotorInstance motors[3];
 static float refs[3],speeds[2];
-static uint8_t enabled[3],vision_mode=1u,vision_fresh=1u,radio_valid=1u;
+static uint8_t enabled[3],vision_mode=1u,vision_fresh=1u,vision_online=1u,radio_valid=1u;
 static uint32_t now=1000u,vision_rx_ms=1000u;
 uint32_t PlatformTimeNowMs(void){return now;}
 PlatformIrqState_t PlatformIrqSaveAndDisable(void){return 0u;}
@@ -19,7 +19,7 @@ void PlatformIrqRestore(PlatformIrqState_t state){(void)state;}
 void VisionGetSnapshot(Vision_Recv_s *frame,Vision_Status_t *status)
 {
     *frame=(Vision_Recv_s){.mode=vision_mode};
-    *status=(Vision_Status_t){.online=1u,.has_valid_frame=1u,.last_rx_ms=vision_rx_ms};
+    *status=(Vision_Status_t){.online=vision_online,.has_valid_frame=1u,.last_rx_ms=vision_rx_ms};
 }
 DJIMotorInstance *DJIMotorInit(const Motor_Init_Config_s *config)
 {static unsigned next;TEST_CHECK(config && next<3u);return &motors[next++];}
@@ -65,14 +65,24 @@ int main(void)
         .can_init_config={.can_bus=PLATFORM_CAN_BUS_2,.tx_id=7u},
         .output_axis={19.0f,MOTOR_AXIS_DIRECTION_NORMAL}};
     TEST_CHECK(CommissioningFrictionInit(&config));
-    // mode 2先转摩擦轮；即使反馈已到目标，前100ms也不送料。
-    TEST_CHECK(Step(&remote,2u));TEST_CHECK(fabsf(refs[0]-628.318531f)<0.002f && refs[2]==0.0f);
-    for(unsigned i=0u;i<50u;++i)TEST_CHECK(Step(&remote,2u) && refs[2]==0.0f);
+    TEST_CHECK(Step(&remote,1u) && !enabled[2] && refs[2]==0.0f); // 首次 mode 2 前，mode 1 只转摩擦轮。
+    TEST_CHECK(Step(&remote,2u)); // 第一帧 mode 2 当拍开始送料，不等待摩擦轮到速。
+    TEST_CHECK(fabsf(refs[0]-628.318531f)<0.002f && enabled[2] && refs[2]==-6.0f);
+    speeds[0]=0.0f; // 双轮速度短时偏离目标，不再让已开始的拨弹盘间歇停转。
+    TEST_CHECK(Step(&remote,1u) && enabled[2] && refs[2]==-6.0f);
     TEST_CHECK(Step(&remote,2u) && enabled[2] && refs[2]==-6.0f);
-    TEST_CHECK(Step(&remote,1u) && !enabled[2] && refs[2]==0.0f); // 2→1立即停拨弹。
-    TEST_CHECK(Step(&remote,2u) && refs[2]==-6.0f); // 双轮持续就绪可直接恢复送料。
-    vision_fresh=0u;now+=51u;
+    TEST_CHECK(!Step(&remote,0u)); // 新 mode 0 即使在最终提交前到达，也停止全部发射参考。
+    for(unsigned i=0u;i<3u;++i)TEST_CHECK(!enabled[i] && refs[i]==0.0f);
+    TEST_CHECK(Step(&remote,1u) && !enabled[2] && refs[2]==0.0f); // mode 0 后重新等下一帧 mode 2。
+    TEST_CHECK(Step(&remote,2u) && enabled[2] && refs[2]==-6.0f);
+    vision_fresh=0u;
+    for(unsigned i=0u;i<150u;++i)TEST_CHECK(Step(&remote,1u) && enabled[2] && refs[2]==-6.0f);
+    now+=2u; // 控制任务继续每2ms执行；最后一帧超过300ms才判为断线。
     TEST_CHECK(!CommissioningFrictionExternalAimStep(&remote,1u,1u,9u));
     for(unsigned i=0u;i<3u;++i)TEST_CHECK(!enabled[i] && refs[i]==0.0f); // 最终提交处重新检查视觉期限。
+    vision_fresh=1u;TEST_CHECK(Step(&remote,2u) && refs[2]==-6.0f);
+    vision_online=0u;
+    TEST_CHECK(!CommissioningFrictionExternalAimStep(&remote,1u,0u,9u));
+    for(unsigned i=0u;i<3u;++i)TEST_CHECK(!enabled[i] && refs[i]==0.0f); // 物理断链不等待300ms。
     return 0;
 }

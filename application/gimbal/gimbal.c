@@ -30,6 +30,10 @@
 #define GIMBAL_STARTUP_PITCH_MEASURE_TOLERANCE_DEG 1.0f // 下止点读数略低于回中目标下限时，只允许向上恢复。
 #define GIMBAL_VISION_BIG_START_DEG 8.0f // 非空视觉目标偏离大yaw超过8°即开始追中，降低小yaw独自承担的角差。
 #define GIMBAL_VISION_BIG_STOP_DEG 4.0f // 比启动门限小4°，避免目标轻微跳动时大yaw频繁启停。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#define GIMBAL_BIG_REBASE_STABLE_MS 100u // 停止后连续低速反馈保持此时长，才重建大 yaw 多圈零点。
+#define GIMBAL_BIG_REBASE_MAX_SPEED_RAD_S 0.2f // 仍在转动的电机不能改变位置零点。
+#endif
 static DJIMotorInstance *yaw_motor, *mini_yaw_motor;
 static DJIMotorInstance *pitch_motor; // 两轴构型沿用 DJI 角度环。
 static DMMotorInstance *dm_pitch_motor; // 三轴构型的达妙 pitch 只接受力矩。
@@ -167,6 +171,10 @@ static GimbalFollowState_t gimbal_follow_state;
 static float big_yaw_target_deg;
 static uint8_t big_yaw_target_valid;
 static uint32_t big_yaw_last_ms;
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+static uint8_t big_yaw_rebase_waiting;
+static uint32_t big_yaw_rebase_since_ms;
+#endif
 static GimbalSmcState_t mini_smc_state;
 static uint32_t mini_smc_feedback_generation; // 反馈间断后不沿用旧目标导数。
 static uint8_t mini_smc_feedback_known;
@@ -195,6 +203,32 @@ static void StopAllAxes(void)
     startup_last_ms=0u;
     gimbal_startup_complete_diag=0u;
 }
+
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+/* 大 yaw 失去多圈位置后，只在整组轴已停止且新反馈持续低速时重建局部零点。 */
+static void RebaseStoppedBigYaw(uint32_t now_ms)
+{
+    if (!GimbalHasThreeAxes() || yaw_motor == NULL) return;
+    Motor_Feedback_Snapshot_s feedback={0};
+    if (DJIMotorGetFeedbackSnapshot(yaw_motor,now_ms,&feedback)!=MOTOR_FEEDBACK_OK ||
+        feedback.position.valid || !feedback.speed.valid || !feedback.current.valid ||
+        !isfinite(feedback.speed.value) ||
+        fabsf(feedback.speed.value)>GIMBAL_BIG_REBASE_MAX_SPEED_RAD_S)
+    {
+        big_yaw_rebase_waiting=0u; // 位置已恢复、反馈断流或仍在转动时重新计时。
+        return;
+    }
+    if (!big_yaw_rebase_waiting)
+    {
+        big_yaw_rebase_waiting=1u;
+        big_yaw_rebase_since_ms=now_ms; // 第一份有效低速样本只开始计时。
+        return;
+    }
+    if ((uint32_t)(now_ms-big_yaw_rebase_since_ms)<GIMBAL_BIG_REBASE_STABLE_MS) return;
+    big_yaw_rebase_waiting=0u; // 重建失败也要重新累计稳定时间，不能逐拍反复置零。
+    (void)DJIMotorRebaseReference(yaw_motor,now_ms); // 驱动内再次核对编码器新鲜度，并撤销旧反馈代次。
+}
+#endif
 
 /* 把编码器原始角换到以中心为 0 的相对角，范围 [-180, 180]。 */
 static float WrapRelativeDeg(float angle_deg, float center_deg)
@@ -454,6 +488,10 @@ uint8_t GimbalInitRollbackFailed(void)
 uint8_t GimbalInit(void)
 {
     gimbal_rollback_failed = 0u; // 每次初始化从无回退故障开始。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+    big_yaw_rebase_waiting=0u;
+    big_yaw_rebase_since_ms=0u;
+#endif
     if (!RobotTopicsInit())
         return 0u;
     gimbal_config = GimbalConfigFeed();
@@ -658,13 +696,22 @@ void GimbalTask()
     // 停止：当前构型的每台电机都停止并清零参考。
     case GIMBAL_ZERO_FORCE:
         StopAllAxes();
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+        RebaseStoppedBigYaw(PlatformTimeNowMs()); // 已清零参考后，才允许失去多圈位置的大 yaw 从静止点重新起算。
+#endif
         break;
     // yaw、pitch 命令以度接收，按电机配置的弧度参考转换后送入闭环。
     case GIMBAL_GYRO_MODE:
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+        big_yaw_rebase_waiting=0u;
+#endif
         DriveTrackingAxes();
         break;
     // FREE 目前与 GYRO 行为相同，尚未实现独立的底盘跟随控制。
     case GIMBAL_FREE_MODE:
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+        big_yaw_rebase_waiting=0u;
+#endif
         DriveTrackingAxes();
         break;
     default:

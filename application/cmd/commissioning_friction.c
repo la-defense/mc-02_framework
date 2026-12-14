@@ -11,6 +11,7 @@
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
 #include "master_process.h"
 #include "vision_control.h"
+#define VISION_SHOOTER_MAX_AGE_MS 300u // 与整车视觉断线窗口一致；最后提交仍重查在线和 mode。
 #endif
 #include <math.h>
 #include <stdlib.h>
@@ -28,6 +29,9 @@ volatile uint32_t friction_brake_elapsed_ms_diag, friction_brake_timeouts_diag;
 #if defined(MC02_PROFILE_COMMISSIONING_SHOOTER)
 static DJIMotorInstance *shooter_loader_motor;
 static uint8_t wheels_ready_seen, loader_neutral_seen, loader_armed;
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+static uint8_t aim_feed_latched; // 首份可用 mode 2 开始送料；mode 1 保持到 mode 0 或失联停止。
+#endif
 static uint32_t wheels_ready_since, loader_neutral_since;
 volatile float shooter_loader_ref_diag;
 volatile uint8_t shooter_wheels_ready_diag;
@@ -39,6 +43,9 @@ static void StopLoader(void)
 static void ResetLoader(void)
 {
     StopLoader();loader_armed=loader_neutral_seen=wheels_ready_seen=0u;shooter_wheels_ready_diag=0u; // 旧拨轮偏转不能在恢复后重放。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+    aim_feed_latched=0u; // mode 0、视觉断流或安全停止后，下一段需新的 mode 2 才送料。
+#endif
 }
 #endif
 volatile float friction_test_refs_diag[2]; // 转子协议rad/s；左正右负已在600rpm现场确认。
@@ -193,16 +200,19 @@ static float LoaderReference(const RemoteControlSnapshot_s *remote,uint32_t now,
     return abs(dial)<=40 ? 0.0f : fminf(fmaxf(-(float)dial/660.0f*6.0f,-6.0f),6.0f);
 }
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
-// 自动送料仍等待双轮同方向、同幅值稳定100ms；模式1只保持摩擦轮。
+// 自动送料从首次 mode 2 开始，mode 1/2 持续；双轮到速仅作为只读诊断。
 static float LoaderReferenceAim(uint8_t feed,uint32_t now,const float speeds[2],float target)
 {
     const uint8_t ready=fabsf(speeds[0]-pair_direction*target)<=0.05f*target &&
         fabsf(speeds[1]+pair_direction*target)<=0.05f*target;
-    if (!ready) {ResetLoader();return 0.0f;}
-    if (!wheels_ready_seen) {wheels_ready_seen=1u;wheels_ready_since=now;}
-    if (now-wheels_ready_since<100u) {StopLoader();return 0.0f;}
-    shooter_wheels_ready_diag=1u;
-    if (!feed) {StopLoader();return 0.0f;}
+    if (!ready) {wheels_ready_seen=0u;shooter_wheels_ready_diag=0u;}
+    else
+    {
+        if (!wheels_ready_seen) {wheels_ready_seen=1u;wheels_ready_since=now;}
+        shooter_wheels_ready_diag=(uint8_t)(now-wheels_ready_since>=100u);
+    }
+    if (feed) aim_feed_latched=1u; // 第一份 mode 2 当拍开始，后续 mode 1 不清除送料请求。
+    if (!aim_feed_latched) {StopLoader();return 0.0f;}
     return -6.0f; // 空仓已确认原始电机负转为送料；这里只用正向送料，不反转。
 }
 #endif
@@ -211,11 +221,12 @@ static float LoaderReferenceAim(uint8_t feed,uint32_t now,const float speeds[2],
 static uint8_t CommitReferences(const RemoteControlSnapshot_s *remote,const float refs[2],float loader_ref,
     uint32_t generation,uint8_t automatic,uint8_t feed)
 {
+    (void)feed; // mode 2 只用于更新送料锁存；最终提交接受仍有效的 mode 1 或 2。
 #if !defined(MC02_PROFILE_COMMISSIONING_SHOOTER)
     (void)loader_ref;
 #endif
 #if !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
-    (void)automatic;(void)feed;
+    (void)automatic;
 #endif
     const PlatformIrqState_t irq=PlatformIrqSaveAndDisable(); // 最后检查到双轮提交之间不允许插入新停止帧。
     const uint32_t now=PlatformTimeNowMs();
@@ -226,8 +237,8 @@ static uint8_t CommitReferences(const RemoteControlSnapshot_s *remote,const floa
         Vision_Recv_s frame={0};Vision_Status_t status={0};
         VisionGetSnapshot(&frame,&status);
         current=(uint8_t)(current && status.online && status.has_valid_frame &&
-            now-status.last_rx_ms<=VISION_CONTROL_MAX_AGE_MS &&
-            frame.mode==(feed ? 2u : 1u)); // 最终电机提交不能借用已经失效或换档的视觉帧。
+            now-status.last_rx_ms<=VISION_SHOOTER_MAX_AGE_MS &&
+            (frame.mode==1u || frame.mode==2u)); // mode 1/2 可延续已开始的送料；mode 0 或过期立即拒绝。
     }
 #endif
     if (!current) RobotStopCommissioningFriction();

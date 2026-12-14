@@ -183,6 +183,14 @@ int main(void)
     const uint32_t sends_before_expiry = usb_sends;
     now_ms=67u; VisionSend(); // 最近帧首字节为16ms，51ms后应停止回包。
     TEST_CHECK(usb_sends == sends_before_expiry && !vision_protocol_observer.fresh);
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
+    VisionGetStatus(&status);
+    TEST_CHECK(status.online && status.has_valid_frame && status.last_rx_ms==16u); // 控制目标已过50ms，发射档仍保留到300ms。
+    now_ms=316u;VisionGetStatus(&status);
+    TEST_CHECK(status.has_valid_frame); // 恰好300ms仍是有效链路。
+    now_ms=317u;VisionGetStatus(&status);
+    TEST_CHECK(!status.has_valid_frame && !status.online); // 超过300ms撤销旧mode，拨弹不能借旧帧继续。
+#endif
 
     UART_HandleTypeDef handle = {0}; TestRefereeUartBind(&handle);
     TEST_CHECK(RefereeInit(PLATFORM_UART_1, NULL) == REFEREE_OK);

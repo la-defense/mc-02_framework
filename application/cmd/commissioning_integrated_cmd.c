@@ -18,7 +18,8 @@
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
 #include "master_process.h"
 #include "vision_control.h"
-#define VISION_GIMBAL_GAP_HOLD_MS 300u // 短暂无帧时只保持当前姿态，发射仍按原 50 ms 期限停止。
+#define VISION_GIMBAL_GAP_HOLD_MS 300u // 50ms后目标不再跟踪，最多到300ms只保持云台姿态。
+#define VISION_SHOOTER_MAX_AGE_MS 300u // 发射沿用最近的 mode 1/2 到链路断线；新 mode 0 仍立即停止。
 #define VISION_PITCH_TRACK_SPEED_DPS 120.0f // 跟踪目标每秒最多改变 120°，比回中位的 40°/s 更快。
 #define VISION_PITCH_TRACK_ACCEL_DPS2 600.0f // 突变目标先增减速，不把单帧跳角直接交给 pitch 电机。
 #endif
@@ -234,6 +235,10 @@ void CommissioningIntegratedCmdTask(void)
     // 接收器到300 ms才清“有合法帧”；50～300 ms内按接收时刻保持，不等清标记才开始保持。
     // 遥控在线时所有档位都保留这段云台保持，底盘仍按遥控运行；超过300 ms再回人工云台。
     const uint8_t vision_context=(uint8_t)(vision_selected || vision_gap_hold); // 间隙里不反复切换来源和回中起点。
+    const uint8_t vision_shooter_hold=(uint8_t)(vision_selected ? vision_mode>=1u :
+        vision_gap_hold && vision_status.online && vision_status.has_valid_frame &&
+        (vision_status.mode==1u || vision_status.mode==2u) &&
+        vision_age_ms<=VISION_SHOOTER_MAX_AGE_MS); // 只保留最近有效的 mode 1/2；断线或新 mode 0 不送料。
     if (!vision_gap_hold) vision_hold_started=0u; // 新帧或人工档位结束上一段保持。
     if (!vision_context || (vision_selected && !vision_idle))
         vision_idle_yaw_started=0u; // 新目标或人工接管后，下次空目标要从新位置锁 yaw。
@@ -286,20 +291,20 @@ void CommissioningIntegratedCmdTask(void)
         wanted&=~(uint32_t)ROBOT_CONTROL_GIMBAL; // mode0/1/2都先覆盖人工云台来源。
         mode.shooter=0u; // 自动模式不沿用右上档位与拨轮的发射请求。
         wanted|=ROBOT_CONTROL_GIMBAL; // mode 0 收到合法帧就请求云台许可，并先执行抬升。
-        if (vision_mode>=1u) mode.shooter=1u; // mode 1/2 才允许摩擦轮。
+        if (vision_shooter_hold) mode.shooter=1u; // mode 1/2 才允许摩擦轮。
     }
     else if (vision_gap_hold)
     {
         wanted|=ROBOT_CONTROL_GIMBAL; // 只保留云台保持许可，不执行已过期的视觉目标。
-        mode.shooter=0u; // 间隙中无论上一帧是哪档，都立即停止摩擦轮和拨弹。
+        mode.shooter=vision_shooter_hold; // 50～300ms内维持 mode 1/2 的发射，断线或 mode 0 立即停止。
     }
 #endif
     const uint8_t idle=!wanted && !mode.shooter;
     if (idle
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
-        || (vision_context && vision_mode==0u)
+        || (vision_context && !vision_shooter_hold)
 #endif
-        ) RobotStopCommissioningFriction(); // 视觉mode0立即撤销发射，不能借旧摩擦轮许可继续制动。
+        ) RobotStopCommissioningFriction(); // mode 0 或视觉断线立即撤销自动发射，不借旧许可继续转。
     else if (CommissioningFrictionExternalNeedsPermit(mode.shooter)) wanted|=ROBOT_CONTROL_SHOOTER;
     const RobotSafetyControlInputs_t inputs={.mode=ROBOT_CONTROL_MANUAL,
         .manual={remote.radio_source_time_ms,REMOTE_RADIO_LEASE_MS,1u},.blocked_functions=ROBOT_CONTROL_ALL&~wanted};
@@ -476,8 +481,8 @@ void CommissioningIntegratedCmdTask(void)
     if (ok && (wanted&ROBOT_CONTROL_SHOOTER) && (permits.functions&ROBOT_CONTROL_SHOOTER))
     {
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
-        ok=vision_selected ? CommissioningFrictionExternalAimStep(&remote,vision_mode!=0u,
-            vision_mode==2u,safety.control_generation) :
+        ok=vision_context ? CommissioningFrictionExternalAimStep(&remote,vision_shooter_hold,
+            (uint8_t)(vision_selected && vision_mode==2u),safety.control_generation) :
             CommissioningFrictionExternalStep(&remote,mode.shooter,safety.control_generation);
 #else
         ok=CommissioningFrictionExternalStep(&remote,mode.shooter,safety.control_generation);
