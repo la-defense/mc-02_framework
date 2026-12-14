@@ -706,7 +706,7 @@ int main(int argc, char **argv)
     tick+=10; MessagePublishNow(feedback, &pose); RobotCMDTask(); // 只刷新姿态，不替视觉帧续期。
     MessageFreshness_t vision_time={0};
     CHECK(MessageReadSnapshot(gimbal, &command, sizeof(command), tick, &vision_time) == MESSAGE_OK);
-    CHECK(vision_time.source_time_ms==status.last_rx_ms && vision_time.source_max_age_ms==VISION_CONTROL_MAX_AGE_MS && vision_time.published_time_ms==tick);
+    CHECK(vision_time.source_time_ms==status.last_rx_ms && vision_time.source_max_age_ms==VISION_CONTROL_STANDARD_MAX_AGE_MS && vision_time.published_time_ms==tick);
     CHECK(MessageReadSnapshot(gimbal, &command, sizeof(command), status.last_rx_ms+51u, NULL) == MESSAGE_ERR_EXPIRED);
     wire.mode=1; tick+=5; status.last_rx_ms=tick;
     MessagePublishNow(feedback, &pose); RobotCMDTask();

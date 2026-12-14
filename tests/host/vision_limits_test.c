@@ -69,7 +69,9 @@ int main(void)
     CHECK(shoot.shoot_enabled==0 && shoot.friction_enabled==0 && shoot.load_mode==0 && shoot.shoot_rate==0);
     input.now_ms=0; input.last_rx_ms=0; CHECK(VisionControlInputIsUsable(&input));
     input.last_rx_ms=UINT32_MAX-15; input.now_ms=20; CHECK(VisionControlInputIsUsable(&input));
-    input.max_age_ms=51; CHECK(!VisionControlInputIsUsable(&input)); input.max_age_ms=50;
+    input.max_age_ms=VISION_CONTROL_AIM_MAX_AGE_MS; CHECK(VisionControlInputIsUsable(&input));
+    input.max_age_ms=VISION_CONTROL_MAX_AGE_MS+1u; CHECK(!VisionControlInputIsUsable(&input));
+    input.max_age_ms=VISION_CONTROL_STANDARD_MAX_AGE_MS;
     CHECK(!VisionControlBuildGimbalCommand(NULL,&command));
     CHECK(!VisionControlBuildGimbalCommand(&input,NULL));
     CHECK(!VisionControlInputIsUsable(NULL));

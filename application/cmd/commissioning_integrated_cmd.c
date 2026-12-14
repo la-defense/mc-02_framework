@@ -18,7 +18,7 @@
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
 #include "master_process.h"
 #include "vision_control.h"
-#define VISION_GIMBAL_GAP_HOLD_MS 300u // 50ms后目标不再跟踪，最多到300ms只保持云台姿态。
+#define VISION_GIMBAL_GAP_HOLD_MS 300u // 120 ms后目标不再跟踪，最多到300 ms只保持云台姿态。
 #define VISION_SHOOTER_MAX_AGE_MS 300u // 发射沿用最近的 mode 1/2 到链路断线；新 mode 0 仍立即停止。
 #define VISION_PITCH_TRACK_SPEED_DPS 120.0f // 跟踪目标每秒最多改变 120°，比回中位的 40°/s 更快。
 #define VISION_PITCH_TRACK_ACCEL_DPS2 600.0f // 突变目标先增减速，不把单帧跳角直接交给 pitch 电机。
@@ -43,12 +43,13 @@ static uint32_t vision_last_tx_ms;
 static uint8_t last_vision_selected;
 static uint8_t vision_hold_started;
 static uint8_t vision_hold_blocked; // 间隙保持提交失败后，必须等新合法帧才可再接管。
+static uint32_t vision_last_accepted_ms,vision_last_accepted_rx_count; // 非有限数值等无效帧不能延长保持和发射期限。
 static float vision_hold_yaw_deg,vision_hold_pitch_deg; // 第一拍的真实姿态，后续不随重力下落改写目标。
 static uint8_t vision_idle_yaw_started; // 上位机无目标的全零 mode0，yaw 与 pitch 只在首次接管时取一次。
 static float vision_idle_yaw_deg,vision_idle_pitch_deg;
 static VisionPitchSlew_s vision_pitch_slew; // 仅视觉非空目标使用；空目标或断流后重新从实测角度起步。
 volatile uint8_t integrated_vision_mode_diag;
-volatile uint8_t integrated_vision_gap_hold_diag; // 1 表示只保持当前姿态，视觉目标已过 50 ms。
+volatile uint8_t integrated_vision_gap_hold_diag; // 1 表示目标已过期或数值无效，云台只保持当前姿态。
 volatile uint32_t integrated_commit_park_count_diag; // DAP 只读累计本拍撤销目标、等待新输入的次数。
 volatile uint32_t integrated_precommit_functions_diag; // 最终复核前取得的功能许可位。
 volatile uint8_t integrated_commit_last_failure_diag; // 最后一次失败发生在本拍的哪一步。
@@ -75,13 +76,18 @@ static uint8_t ReadVision(uint32_t now,Vision_Status_t *status,VisionControlGimb
     Vision_Recv_s frame={0};
     *empty_target=0u;
     VisionGetSnapshot(&frame,status);
-    if (!status->online || !status->has_valid_frame || now-status->last_rx_ms>VISION_CONTROL_MAX_AGE_MS)
+    if (!status->online || !status->has_valid_frame || now-status->last_rx_ms>VISION_CONTROL_AIM_MAX_AGE_MS)
         return 0u;
+    const float requested_pitch_deg=frame.pitch*RAD_TO_DEG+vision_limits.pitch_zero_offset_deg;
+    if (!isfinite(requested_pitch_deg)) return 0u; // NaN 或换算溢出的角度不能交给电机。
+    const float limited_pitch_deg=fminf(vision_limits.pitch_max_deg,
+        fmaxf(vision_limits.pitch_min_deg,requested_pitch_deg)); // pitch 到机械边界后，yaw 仍跟随本帧目标。
     // 通用视觉换算器的 mode 1/2 表示可跟踪；这里把 mode 0 的云台部分按 mode 1 检查。
     const VisionControlInput_s input={.online=1u,.mode=frame.mode==0u ? 1u : frame.mode,.last_rx_ms=status->last_rx_ms,
-        .now_ms=now,.max_age_ms=VISION_CONTROL_MAX_AGE_MS,.limits=&vision_limits,
+        .now_ms=now,.max_age_ms=VISION_CONTROL_AIM_MAX_AGE_MS,.limits=&vision_limits,
         .yaw=frame.yaw,.yaw_vel=frame.yaw_vel,.yaw_acc=frame.yaw_acc,
-        .pitch=frame.pitch,.pitch_vel=frame.pitch_vel,.pitch_acc=frame.pitch_acc};
+        .pitch=(limited_pitch_deg-vision_limits.pitch_zero_offset_deg)/RAD_TO_DEG,
+        .pitch_vel=frame.pitch_vel,.pitch_acc=frame.pitch_acc};
     if (!VisionControlBuildGimbalCommand(&input,aim)) return 0u;
     *empty_target=VisionFrameIsEmptyTarget(&frame);
     return 1u;
@@ -91,7 +97,7 @@ static uint8_t VisionAimLease(const RemoteControlSnapshot_s *remote,const Vision
     const MessageFreshness_t *pose,uint32_t now,uint32_t *source,uint32_t *max_age)
 {
     const uint32_t ages[3]={now-remote->radio_source_time_ms,now-vision->last_rx_ms,now-pose->source_time_ms};
-    const uint32_t limits[3]={REMOTE_RADIO_LEASE_MS,VISION_CONTROL_MAX_AGE_MS,
+    const uint32_t limits[3]={REMOTE_RADIO_LEASE_MS,VISION_CONTROL_AIM_MAX_AGE_MS,
         pose->source_max_age_ms ? pose->source_max_age_ms : pose_max_age};
     if (ages[0]>limits[0] || ages[1]>limits[1] || ages[2]>limits[2] ||
         now-pose->published_time_ms>pose_max_age) return 0u;
@@ -123,6 +129,7 @@ static void DisableAll(uint8_t forget_ready)
     if (forget_ready) memset(&radio_state,0,sizeof(radio_state)); // 失联和故障后必须重新双下。
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_AIM)
     vision_hold_started=0u; // 再次接管要从新姿态建立短间隙保持目标。
+    vision_last_accepted_ms=vision_last_accepted_rx_count=0u; // 失能后不能用旧视觉帧重新取得保持资格。
     vision_idle_yaw_started=0u; // 失能后不能沿用旧的空目标 yaw。
     VisionPitchSlewReset(&vision_pitch_slew); // 失能后也不能沿用上次跟踪速度。
 #endif
@@ -188,9 +195,6 @@ uint8_t CommissioningIntegratedCmdInit(const RobotManualInputConfig_s *input)
         .yaw_min_deg=0.0f,.yaw_max_deg=0.0f,.pitch_zero_offset_deg=0.0f,
         .pitch_min_deg=g->pitch_sign>0 ? c.pitch_min_deg : -c.pitch_max_deg,
         .pitch_max_deg=g->pitch_sign>0 ? c.pitch_max_deg : -c.pitch_min_deg}; // 上位机沿用MCU原始pitch符号。
-    // 机械下止点约 -38°；接管时允许这一段输入，电机正常目标仍由云台闭环限制到 -35°。
-    if (g->pitch_sign<0) vision_limits.pitch_max_deg=40.0f;
-    else vision_limits.pitch_min_deg=-40.0f;
 #endif
     return 1u;
 }
@@ -227,16 +231,22 @@ void CommissioningIntegratedCmdTask(void)
     const uint8_t vision_selected=ReadVision(now,&vision_status,&vision_aim,&vision_idle);
     if (!vision_selected || vision_idle) VisionPitchSlewReset(&vision_pitch_slew);
     const uint8_t vision_mode=vision_selected ? vision_status.mode : 0u;
-    if (vision_selected) vision_hold_blocked=0u; // 新鲜合法帧才清除上次保持失败的禁止。
+    if (vision_selected)
+    {
+        vision_hold_blocked=0u; // 新鲜且字段有限的目标才清除上次保持失败的禁止。
+        vision_last_accepted_ms=vision_status.last_rx_ms; // 保持时限从这份可用目标算起。
+        vision_last_accepted_rx_count=vision_status.rx_count; // 比对帧序号，防止同一毫秒内的新无效帧续发射。
+    }
     const uint32_t vision_age_ms=now-vision_status.last_rx_ms;
     const uint8_t vision_gap_hold=(uint8_t)(!vision_selected &&
-        !vision_hold_blocked && vision_status.rx_count!=0u &&
-        vision_age_ms>VISION_CONTROL_MAX_AGE_MS && vision_age_ms<=VISION_GIMBAL_GAP_HOLD_MS);
-    // 接收器到300 ms才清“有合法帧”；50～300 ms内按接收时刻保持，不等清标记才开始保持。
+        !vision_hold_blocked && vision_last_accepted_rx_count!=0u &&
+        now-vision_last_accepted_ms<=VISION_GIMBAL_GAP_HOLD_MS);
+    // 没有新帧或新帧数值无效时，都从上一份可用目标开始计时，最多保持 300 ms。
     // 遥控在线时所有档位都保留这段云台保持，底盘仍按遥控运行；超过300 ms再回人工云台。
     const uint8_t vision_context=(uint8_t)(vision_selected || vision_gap_hold); // 间隙里不反复切换来源和回中起点。
     const uint8_t vision_shooter_hold=(uint8_t)(vision_selected ? vision_mode>=1u :
         vision_gap_hold && vision_status.online && vision_status.has_valid_frame &&
+        vision_status.rx_count==vision_last_accepted_rx_count &&
         (vision_status.mode==1u || vision_status.mode==2u) &&
         vision_age_ms<=VISION_SHOOTER_MAX_AGE_MS); // 只保留最近有效的 mode 1/2；断线或新 mode 0 不送料。
     if (!vision_gap_hold) vision_hold_started=0u; // 新帧或人工档位结束上一段保持。
@@ -296,7 +306,7 @@ void CommissioningIntegratedCmdTask(void)
     else if (vision_gap_hold)
     {
         wanted|=ROBOT_CONTROL_GIMBAL; // 只保留云台保持许可，不执行已过期的视觉目标。
-        mode.shooter=vision_shooter_hold; // 50～300ms内维持 mode 1/2 的发射，断线或 mode 0 立即停止。
+        mode.shooter=vision_shooter_hold; // 120～300 ms内维持 mode 1/2 的发射，断线或 mode 0 立即停止。
     }
 #endif
     const uint8_t idle=!wanted && !mode.shooter;
@@ -454,7 +464,7 @@ void CommissioningIntegratedCmdTask(void)
             publish-hold_ins.timestamp_ms<=pose_max_age &&
             isfinite(hold_ins.yaw_total_rad) && isfinite(hold_ins.pitch_rad));
         if (!pose_current || current.rx_count==0u ||
-            publish-current.last_rx_ms>VISION_GIMBAL_GAP_HOLD_MS)
+            publish-vision_last_accepted_ms>VISION_GIMBAL_GAP_HOLD_MS)
             {ok=0u;failure_stage=5u;} // 姿态或接收时刻不可用时不能靠旧目标保持。
         const StdCmdManualIntent_t radio_intent={.source_time_ms=remote.radio_source_time_ms,
             .max_age_ms=REMOTE_RADIO_LEASE_MS};

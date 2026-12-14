@@ -34,8 +34,10 @@ typedef struct
     float yaw_max_deg;
 } VisionControlLimits_s;
 
-/* 视觉数据最长可使用 50 毫秒，max_age_ms 可设得更短。 */
-#define VISION_CONTROL_MAX_AGE_MS 50u
+/* 普通视觉路径沿用 50 ms；整车自瞄按现场帧间隔使用 120 ms，转换器不得超过后者。 */
+#define VISION_CONTROL_STANDARD_MAX_AGE_MS 50u
+#define VISION_CONTROL_AIM_MAX_AGE_MS 120u
+#define VISION_CONTROL_MAX_AGE_MS VISION_CONTROL_AIM_MAX_AGE_MS
 
 /** @brief 保存视觉 pitch 目标和上一拍速度，供下一帧限制目标变化。 */
 typedef struct
@@ -73,7 +75,7 @@ typedef struct
     uint8_t mode;         /* 1=瞄准并让摩擦轮转动，2=再加上连续送弹；其他值不使用视觉目标。 */
     uint32_t last_rx_ms;  /* 最近一次收到合法视觉数据的时刻，ms。 */
     uint32_t now_ms;      /* 这次计算的当前时刻，ms。 */
-    uint32_t max_age_ms;  /* 数据可使用的时长，0～50 ms；等于时长仍允许，为 0 时仅接受同一毫秒的数据。 */
+    uint32_t max_age_ms;  /* 数据可使用 0～120 ms；等于期限仍允许，具体路径传自己的期限。 */
     float yaw;           /* 左右转动的目标角度，rad。 */
     float yaw_vel;       /* 左右转动的目标速度，rad/s（弧度/秒）。 */
     float yaw_acc;       /* yaw_vel 每秒变化多少，单位：rad/s^2。 */

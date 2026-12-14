@@ -380,7 +380,7 @@ static VisionControlInput_s GetVisionControlInput(void)
         .mode = vision_recv_snapshot.mode,
         .last_rx_ms = vision_status_snapshot.last_rx_ms,
         .now_ms = PlatformTimeNowMs(),
-        .max_age_ms = VISION_CONTROL_MAX_AGE_MS,
+        .max_age_ms = VISION_CONTROL_STANDARD_MAX_AGE_MS,
         .limits = &vision_limits,
         .yaw = vision_recv_snapshot.yaw,
         .yaw_vel = vision_recv_snapshot.yaw_vel,
@@ -987,7 +987,7 @@ void RobotCMDTask()
     RobotCmdLeaseIncludeGimbalFeedback(&local_hold, feedback_received, &gimbal_feedback_time, publish_ms);
 #else
     RobotCmdLeaseInclude(&vision, vision_active, vision_status_snapshot.last_rx_ms,
-                         VISION_CONTROL_MAX_AGE_MS, publish_ms);
+                         VISION_CONTROL_STANDARD_MAX_AGE_MS, publish_ms);
 #endif
     // 停止命令是本机新决定；运动目标需要保留实际来源期限。
 #if defined(ONE_BOARD) || defined(GIMBAL_BOARD)
