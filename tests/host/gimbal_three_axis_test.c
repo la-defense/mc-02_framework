@@ -14,10 +14,13 @@
 #include "general_def.h"
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
 #include "chassis_feedback.h"
+#include "../../modules/safety/robot_safety.h"
 static uint8_t base_valid=1u;
 static float base_wz=3.14159265f;
 uint8_t Chassis_GetVelocityFeedback(ChassisVelocityFeedback_t *p)
 {*p=(ChassisVelocityFeedback_t){.twist={.wz_rad_s=base_wz},.source_time_ms=1200u};return base_valid;}
+uint8_t RobotSafetyGetSnapshot(RobotSafetySnapshot_t *p)
+{*p=(RobotSafetySnapshot_t){.control_generation=7u};return 1u;} // 停机环读取安全代际，不改变控制许可。
 #endif
 
 #include <math.h>
@@ -522,6 +525,15 @@ int main(int argc, char **argv)
         mini_ref=FindAction(MOTOR_ACTION_SET_REF,MOTOR_MINI_YAW);
         TEST_CHECK(mini_ref!=NULL && mini_ref->reference>mini_center+4.9f*DEGREE_2_RAD &&
             mini_ref->reference<mini_center+5.1f*DEGREE_2_RAD);
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+        incoming_status=MESSAGE_ERR_EMPTY;current_time_ms+=2u;
+        ResetActions();GimbalTask();
+        TEST_CHECK(gimbal_stop_trace_head==1u && gimbal_stop_trace[0].reason==1u &&
+            (gimbal_stop_trace[0].flags & (1u<<8))!=0u &&
+            gimbal_stop_trace[0].safety_generation==7u); // 缺命令只记录一次，并保留视觉来源与安全代际。
+        current_time_ms+=2u;ResetActions();GimbalTask();
+        TEST_CHECK(gimbal_stop_trace_head==1u); // 持续失能不能挤掉第一次停机原因。
+#endif
         return 0;
     }
     if (argc == 2 && strcmp(argv[1], "recovery-edge") == 0)

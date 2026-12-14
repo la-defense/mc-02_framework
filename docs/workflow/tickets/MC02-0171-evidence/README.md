@@ -408,3 +408,19 @@ DM 环每条记录 40 字节，`event=1/7/4` 分别为使能命令排队、CAN �
 当前可确定的是**软件路径反复调用 DM 停止／失能**，这与现场看到的使能抖动相符；若停机经过 `StopAllAxes()`，还会清除 pitch 回中状态，并可能在下次使能时造成上下顿挫。尚未同步记录每次停机时的视觉帧龄、云台反馈位、IMU 新鲜度、命令话题状态和安全代际，不能在现有证据下把根因唯一归到上位机角度、CAN、IMU 或某个遥控档位。源码另有可复核的竞争窗口：mode 1/2 切到 mode 0 会撤销发射功能，`ControlPublishLocked()` 对失去的功能推进全局 `control_generation`；云台电机仍用旧代际参考，直到整车命令任务发布新云台目标。安全更新与新目标发布之间未由同一临界区覆盖，云台任务若恰好运行，可能按代际不符主动停止。它与 28～72 ms 的停用／重新使能间隔相容，但现有 DM 环没有 mode 与代际字段，不能证明实际每次都由此引起。下一步应先在全断电条件下添加或使用停机原因的内部短环记录，分别标记命令过期、三轴反馈／IMU 失效、许可代际变化及目标非法；离线验证后再按单独授权上板。不能以直接增大 PID 或放宽反馈有效期限代替定位。
 
 本轮只改诊断记录、TODO 与学习笔记，没有修改或烧录固件。文档更新后 `verify.py --fast` 退出 0，241 项通过、4 项跳过；原始输出为 `build/MC02-0171-pitch-jitter-20261214/verify-fast.log`。
+
+## 2026-12-14 低位目标抬头的代码复现与停机原因候选
+
+本轮继续按“先查代码、实际动作另行确认”的范围工作；没有启动 miniPC 相机、向 MCU 发帧、接通执行器或烧录。当前板上仍是 Build ID `cd91ee8edb9291477b5d7fe91dabb23a820b9ce6` 的整车自瞄固件。已保存的 `sp-pitch-slew-target30-down.csv` 有 593 个合法下行帧，其中 223 个为目标档、370 个为全零 mode 0；目标并不连续。代码 `CommissioningIntegratedCmdTask()` 对全零帧把 yaw 锁在接管位置，却用 `current_aim.pitch=0` 发布 pitch。ROI 无目标会发送该帧，因此低位目标一旦暂时丢失，下位机就会主动要求抬回水平。这是与用户约定不符的确定代码问题；旧抓包不能证明最近一次低位装甲板恰在每个抬头瞬间丢识别，也不能证明使能／失能全部由此导致。
+
+生产命令测试在旧实现上增加“实测原始 pitch 0.20 rad、从 mode 1 转为全零 mode 0”用例。运行 `cmake --build /home/mc02/build/joint-jitter-verify/host-debug --target commissioning_integrated_aim_test -j4 && .../commissioning_integrated_aim_test`，构建成功，执行在第 170 行 `fabsf(idle_pitch-0.20f*57.2957795f)<0.01f` 失败，退出 1。修正后同命令退出 0；测试还覆盖持续空帧时不跟着外力移动、50～300 ms 短间隙不回 0°，以及回中未完成时仍以 0° 为回中目标。实现仅在首次空目标取一次有效 IMU pitch；yaw 的既有锁定和非空目标限速不变。
+
+旧 DM 事件环能证明软件停机，却没有分支原因。`gimbal.c` 候选增加 32 项只读 `gimbal_stop_trace`，每次从跟踪转为停机才记录一次：1 命令话题缺失／过期、2 明确失能、3 非有限目标、4 回中准备失败、5 三轴 yaw 计算失败、6 电机参考拒绝、7 pitch IMU／目标无效、8 DM 反馈过期只清力矩、9 外部停机。每项也保留时间、上一拍原始 pitch 命令、停机时原始 pitch 实测、命令代际、IMU／DM 反馈年龄与视觉跟踪标志。`integrated_gimbal_test vision-wrap` 检查“缺命令只记一次且保留上一拍视觉标志”，通过；完整主机 Debug／Release 各 947/947 通过，日志 `build/MC02-0171-pitch-jitter-20261214/verify-host-final.log`。该短环尚未在板上，不能拿旧 DM 环直接按新原因码解释。
+
+下次实物判因需要先在四类执行器断电、miniPC 停发时备份并烧录候选，独立读回确认；之后仅云台接电，在空仓、限流和有人可立即断电条件下让现场人员启动短时相机试验。本机只用 DAP 读取新停机环、旧 DM 模式环和姿态／命令状态，不从本机发 SP。若再次抽动，应立即停发并断电，先读取已保存的事件，不靠持续带电等待故障。上板与带电步骤均未获本轮新授权，尚未执行。
+
+本轮也对**仍在板上的旧固件**做了断电只读复核。OpenOCD `init` 后只读 RAM，不 halt、reset 或写内存，随后 `shutdown`，退出 0。约 1 秒内 `uwTick` 从 `0x002a9b11` 到 `0x002a9f4c`，视觉合法帧计数两次均为 `0x3639`（13881），DM 事件 head 两次均为 231，遥控开关读到 2、2，云台功能许可、pitch 应用使能和力矩均为 0。另读 5120 字节 DM 环，读取前后 head/count 均为 231/128，最近记录仍呈应用停机、请求失能、再次请求使能的序列；末条停机时间 1697578 ms，早于本次静态采样。原始输出 `build/MC02-0171-pitch-jitter-20261214/dap-static-20261214-followup.log`、`dm-trace-followup-console.log`，原始环与解析分别为 `dm-mode-trace-followup.bin`、`dm-mode-trace-followup.json`。这确认当前停发后的静态状态，不能还原最近一次带电抽动的上层停机原因。
+
+最终整车自瞄候选为 `build/MC02-0171-pitch-jitter-20261214/firmware-idle-pitch-stop-trace.elf`，SHA256 `df4d13d935105e27c00325d513b445e2391d26be332f3c954d5ce182244e9afe`，Build ID `0df474b989610d5016fe6382216f1d71b07a9abb`。完整 `commissioning_integrated_aim` ARM 构建和 profile 核对均退出 0；链接报告 RAM 使用 126064/131072 字节（96.18%），32 项诊断环占用约 1280 字节。余量不大，现场仍要注意任务栈和日志负载；这一编译结果不能证明带电实时性。**该 ELF 只保存在本地，未写入 MCU。**
+
+最终 `verify.py --host` 的 Debug／Release 各 947/947 项通过，原始日志 `build/MC02-0171-pitch-jitter-20261214/verify-host-final.log`；默认 `verify.py --firmware` 退出 0，日志 `verify-firmware-final.log`；`verify.py --fast` 241 项通过、4 项跳过，日志 `verify-fast-final.log`。这些仍是离线结果。

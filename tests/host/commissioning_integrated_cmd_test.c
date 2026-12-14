@@ -162,6 +162,23 @@ int main(void)
    fabsf(last_aim.yaw-idle_yaw)<0.01f && fabsf(last_aim.pitch)<0.01f); // 短暂断帧也不重新取 yaw。
  vision_live=1u;Cycle(tick+10u,tick+10u);
  REQUIRE(queued[1] && fabsf(last_aim.yaw-idle_yaw)<0.01f); // 新的全零帧接续原空目标。
+ // 低位目标短暂丢失时，全零 mode 0 只维持当前角度，不能把 pitch 重新送到 0°。
+ ins.pitch_rad=0.20f;wire=(Vision_Recv_s){.mode=1u,.yaw=0.25f,.pitch=0.20f};
+ Cycle(tick+10u,tick+10u);
+ wire=(Vision_Recv_s){.mode=0u};Cycle(tick+10u,tick+10u);
+ const float idle_pitch=last_aim.pitch;
+ REQUIRE(queued[1] && !shooter_on && fabsf(idle_pitch-0.20f*57.2957795f)<0.01f);
+ ins.pitch_rad=0.25f;Cycle(tick+10u,tick+10u);
+ REQUIRE(queued[1] && fabsf(last_aim.pitch-idle_pitch)<0.01f); // 受到外力后仍保持接管时的目标。
+ vision_live=0u;Cycle(tick+60u,tick+60u);
+ REQUIRE(queued[1] && integrated_vision_gap_hold_diag &&
+   fabsf(last_aim.pitch-idle_pitch)<0.01f); // 全零帧之后短暂断流，也不能重新抬头。
+ vision_live=1u;
+ wire=(Vision_Recv_s){.mode=1u,.pitch=0.20f};Cycle(tick+10u,tick+10u);
+ gimbal_centered=0u;ins.pitch_rad=0.68f;wire=(Vision_Recv_s){.mode=0u};Cycle(tick+10u,tick+10u);
+ REQUIRE(queued[1] && fabsf(last_aim.pitch)<0.01f); // 尚未回中时，全零帧仍允许先抬到 0°。
+ gimbal_centered=1u;
+ ins.pitch_rad=0.0f;
  wire.mode=0u;wire.yaw=0.25f;Cycle(tick+10u,tick+10u);
  REQUIRE(queued[1] && fabsf(last_aim.yaw-0.25f*57.2957795f)<0.01f && last_aim.vision_tracking); // 非全零 mode0 跟踪时提前分配大yaw。
  wire=(Vision_Recv_s){.mode=0u,.yaw_vel=0.01f};Cycle(tick+10u,tick+10u);

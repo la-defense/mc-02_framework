@@ -18,6 +18,7 @@
 #include "platform_sync.h"
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
 #include "chassis_feedback.h"
+#include "../../modules/safety/robot_safety.h"
 #endif
 #include <math.h>
 #include <string.h>
@@ -125,6 +126,44 @@ static float startup_speed_dps;
 static uint32_t startup_last_ms;
 volatile float gimbal_startup_pitch_target_diag; // DAP 可只读核对斜坡目标，单位物理度。
 volatile uint8_t gimbal_startup_complete_diag;
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+// DAP 慢采样会漏掉几十毫秒的停机；这里仅在上一拍确实跟踪过时记一次原因。
+volatile GimbalStopTrace_s gimbal_stop_trace[GIMBAL_STOP_TRACE_CAPACITY];
+volatile uint32_t gimbal_stop_trace_head;
+static uint8_t gimbal_tracking_active;
+static Gimbal_Ctrl_Cmd_s gimbal_last_tracking_cmd;
+static void TraceGimbalStop(uint32_t reason)
+{
+    if (!gimbal_tracking_active) return; // 连续失能期间只记第一次，不挤掉真正的切换。
+    gimbal_tracking_active=0u;
+    const uint32_t now_ms=PlatformTimeNowMs();
+    INS_Control_Snapshot_s ins={0};
+    const uint8_t have_ins=(uint8_t)(INSGetControlSnapshot(&ins) && ins.valid && ins.sequence!=0u);
+    DMMotorMeasure_t dm={0};
+    const uint8_t have_dm=(uint8_t)(dm_pitch_motor != NULL &&
+        DMMotorGetMeasure(dm_pitch_motor,&dm)==DMMOTOR_STATUS_OK && dm.update_ms!=0u);
+    RobotSafetySnapshot_t safety={0};
+    const uint8_t have_safety=RobotSafetyGetSnapshot(&safety);
+    const uint32_t slot=gimbal_stop_trace_head%GIMBAL_STOP_TRACE_CAPACITY;
+    gimbal_stop_trace[slot].ms=now_ms;
+    gimbal_stop_trace[slot].reason=reason;
+    gimbal_stop_trace[slot].current_generation=gimbal_cmd_recv.safety_generation;
+    gimbal_stop_trace[slot].last_generation=gimbal_last_tracking_cmd.safety_generation;
+    gimbal_stop_trace[slot].safety_generation=have_safety ? safety.control_generation : 0u;
+    gimbal_stop_trace[slot].flags=(uint32_t)gimbal_last_tracking_cmd.gimbal_mode |
+        ((uint32_t)gimbal_last_tracking_cmd.vision_tracking<<8) |
+        ((uint32_t)startup_complete<<16) | ((uint32_t)have_ins<<24) |
+        ((uint32_t)have_safety<<25) | ((uint32_t)have_dm<<26);
+    gimbal_stop_trace[slot].imu_age_ms=have_ins ? now_ms-ins.timestamp_ms : UINT32_MAX;
+    gimbal_stop_trace[slot].dm_age_ms=have_dm ? now_ms-dm.update_ms : UINT32_MAX;
+    gimbal_stop_trace[slot].last_pitch_deg=gimbal_last_tracking_cmd.pitch;
+    gimbal_stop_trace[slot].measured_pitch_deg=have_ins ? ins.pitch_rad*RAD_2_DEGREE : NAN;
+    ++gimbal_stop_trace_head; // 最后更新序号，DAP 只读取序号之前的完整槽位。
+}
+#define GIMBAL_TRACE_STOP(reason) TraceGimbalStop(reason)
+#else
+#define GIMBAL_TRACE_STOP(reason) ((void)0)
+#endif
 
 /* 判断当前配置是否为三轴构型：大 yaw、小 yaw、pitch。 */
 static uint8_t GimbalHasThreeAxes(void)
@@ -337,7 +376,7 @@ static float ClampPitchDeg(float pitch_deg)
 }
 
 /* 用同一帧 IMU 姿态驱动 pitch；姿态过期、未使能或目标非法时停止。 */
-static void DrivePitch(uint32_t now_ms)
+static uint8_t DrivePitch(uint32_t now_ms)
 {
     INS_Control_Snapshot_s ins;
     if (dm_pitch_motor == NULL || !gimbal_config->pitch_control.torque_limit ||
@@ -346,8 +385,9 @@ static void DrivePitch(uint32_t now_ms)
         !INSGetControlSnapshot(&ins) || ins.sequence == 0u || !ins.valid ||
         (uint32_t)(now_ms - ins.timestamp_ms) > GIMBAL_INS_MAX_AGE_MS)
     {
+        GIMBAL_TRACE_STOP(7u); // IMU 姿态或配置失效，记录这次 pitch 停机。
         StopPitch();
-        return;
+        return 0u;
     }
     const float pitch_meas = gimbal_config->pitch_sign * ins.pitch_rad; // 换算成物理抬头为正。
     const float rate_meas = gimbal_config->pitch_sign * ins.gyro_rad_s[X];
@@ -357,18 +397,21 @@ static void DrivePitch(uint32_t now_ms)
         dm_measure.update_ms == 0u ||
         (uint32_t)(now_ms - dm_measure.update_ms) > gimbal_config->pitch_control.feedback_max_age_ms)
     {
+        GIMBAL_TRACE_STOP(8u); // DM 反馈暂时过期；本分支只清力矩，不请求电调失能。
         GimbalPitchStop(); // DM 反馈断流时清除闭环状态，IMU 有效也不能继续出力。
         (void)DMMotorSetRef(dm_pitch_motor, 0.0f); // 保留协议轮询，等待新的电调反馈。
-        return;
+        return 0u;
     }
     if (startup_started && !startup_complete)
     {
-        if (!GimbalPitchSetRecoveryTargetDeg(startup_pitch_deg)) {StopPitch();return;} // 限位外不送力矩。
+        if (!GimbalPitchSetRecoveryTargetDeg(startup_pitch_deg))
+        {GIMBAL_TRACE_STOP(7u);StopPitch();return 0u;} // 限位外不送力矩。
     }
     else GimbalPitchSetTargetDeg(ClampPitchDeg(gimbal_config->pitch_sign * gimbal_cmd_recv.pitch)); // 普通目标仍守软件限位。
     GimbalPitchSetEnabled(1u);
     const float torque = GimbalPitchUpdate(pitch_meas, rate_meas, ins.timestamp_ms, now_ms);
     (void)DMMotorSetRef(dm_pitch_motor, torque); // 手推实测 DM 正位置对应抬头；物理力矩同向，不再随 IMU 反转。
+    return 1u;
 }
 
 /* 首次使能从当前物理角起步，按加减速目标回中位；实际到中位前锁住 yaw 和外部目标。 */
@@ -422,6 +465,7 @@ static void DriveTrackingAxes(void)
 {
     if (!isfinite(gimbal_cmd_recv.yaw) || !isfinite(gimbal_cmd_recv.pitch))
     {
+        GIMBAL_TRACE_STOP(3u); // 非有限目标来自命令话题。
         StopAllAxes(); // 非有限目标不能进入控制环，直接停止。
         return;
     }
@@ -429,7 +473,8 @@ static void DriveTrackingAxes(void)
     if (mini_yaw_motor != NULL)
         DJIMotorEnable(mini_yaw_motor); // 小 yaw 与另外两轴一起使能。
     const uint32_t now_ms = PlatformTimeNowMs();
-    if (!PrepareStartupAim(now_ms)) {StopAllAxes();return;} // IMU 或起始角不可用时保持失能。
+    if (!PrepareStartupAim(now_ms))
+    {GIMBAL_TRACE_STOP(4u);StopAllAxes();return;} // IMU 或起始角不可用时保持失能。
     float yaw_ref = 0.0f;
     float mini_ref = 0.0f;
     float pitch_ref = 0.0f;
@@ -437,6 +482,7 @@ static void DriveTrackingAxes(void)
     {
         if (!ComputeThreeAxisYawRefs(&yaw_ref, &mini_ref, now_ms))
         {
+            GIMBAL_TRACE_STOP(5u); // 三轴姿态或小 yaw 反馈未通过。
             StopAllAxes(); // IMU 或小 yaw 反馈不可用时整组停止。
             return;
         }
@@ -466,6 +512,7 @@ static void DriveTrackingAxes(void)
         : DJIMotorSetRefForGeneration(mini_yaw_motor, mini_ref, gimbal_cmd_recv.safety_generation);
     if (!yaw_ok || !pitch_ok || !mini_ok)
     {
+        GIMBAL_TRACE_STOP(6u); // 电机参考因许可、代际或反馈被拒绝。
         StopAllAxes(); // 任一轴未获许可时整组停止，避免只执行部分目标。
         return;
     }
@@ -476,8 +523,11 @@ static void DriveTrackingAxes(void)
     if (mini_yaw_motor != NULL)
         DJIMotorSetRef(mini_yaw_motor, mini_ref);
 #endif
-    if (GimbalHasThreeAxes())
-        DrivePitch(now_ms); // 三轴构型的 pitch 由 DM 闭环出力。
+    if (GimbalHasThreeAxes() && !DrivePitch(now_ms)) return; // pitch 反馈未准备好时不标成正常跟踪。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+    gimbal_last_tracking_cmd=gimbal_cmd_recv;
+    gimbal_tracking_active=1u; // 下一次停机才有可以对照的上一拍目标。
+#endif
 }
 
 uint8_t GimbalInitRollbackFailed(void)
@@ -678,6 +728,7 @@ void GimbalUpdateFeedback(void)
 void GimbalStopAndClear(void)
 {
     (void)MessagePublisherInvalidate(gimbal_pub); // 底盘等其他任务不能继续使用停更的方向。
+    GIMBAL_TRACE_STOP(9u); // 外部紧急停机直接撤销整组轴。
     StopAllAxes(); // 当前构型的每台电机都停止并清零参考。
 }
 
@@ -685,9 +736,13 @@ void GimbalStopAndClear(void)
 void GimbalTask()
 {
     // 只采用不超过 50 ms 的控制消息；失败清零后进入停机分支。
-    if (MessageReadSnapshot(gimbal_sub, &gimbal_cmd_recv, sizeof(gimbal_cmd_recv),
-                            PlatformTimeNowMs(), NULL) != MESSAGE_OK)
+    const MessageStatus_t command_status=MessageReadSnapshot(gimbal_sub, &gimbal_cmd_recv,
+        sizeof(gimbal_cmd_recv),PlatformTimeNowMs(), NULL);
+    if (command_status != MESSAGE_OK)
+    {
+        GIMBAL_TRACE_STOP(1u); // 命令话题缺失或过期；与主动下发失能分开记录。
         memset(&gimbal_cmd_recv, 0, sizeof(gimbal_cmd_recv));
+    }
 
     // 闭环反馈使用外部 IMU；上传给上层的状态仍包含 yaw 电机单圈角度。
     // GYRO 与 FREE 当前使用同一套外部 IMU 反馈；ZERO_FORCE 和未知模式停止输出。
@@ -695,6 +750,7 @@ void GimbalTask()
     {
     // 停止：当前构型的每台电机都停止并清零参考。
     case GIMBAL_ZERO_FORCE:
+        if (command_status == MESSAGE_OK) GIMBAL_TRACE_STOP(2u); // 明确的零力矩命令。
         StopAllAxes();
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
         RebaseStoppedBigYaw(PlatformTimeNowMs()); // 已清零参考后，才允许失去多圈位置的大 yaw 从静止点重新起算。
@@ -715,6 +771,7 @@ void GimbalTask()
         DriveTrackingAxes();
         break;
     default:
+        GIMBAL_TRACE_STOP(2u); // 未知模式也按失能处理。
         StopAllAxes();
         break;
     }

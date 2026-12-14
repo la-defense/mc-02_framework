@@ -44,8 +44,8 @@ static uint8_t last_vision_selected;
 static uint8_t vision_hold_started;
 static uint8_t vision_hold_blocked; // 间隙保持提交失败后，必须等新合法帧才可再接管。
 static float vision_hold_yaw_deg,vision_hold_pitch_deg; // 第一拍的真实姿态，后续不随重力下落改写目标。
-static uint8_t vision_idle_yaw_started; // 上位机无目标的全零 mode0，yaw 只在首次接管时取一次。
-static float vision_idle_yaw_deg;
+static uint8_t vision_idle_yaw_started; // 上位机无目标的全零 mode0，yaw 与 pitch 只在首次接管时取一次。
+static float vision_idle_yaw_deg,vision_idle_pitch_deg;
 static VisionPitchSlew_s vision_pitch_slew; // 仅视觉非空目标使用；空目标或断流后重新从实测角度起步。
 volatile uint8_t integrated_vision_mode_diag;
 volatile uint8_t integrated_vision_gap_hold_diag; // 1 表示只保持当前姿态，视觉目标已过 50 ms。
@@ -406,17 +406,21 @@ void CommissioningIntegratedCmdTask(void)
         {
             INS_Control_Snapshot_s idle_ins={0};
             if (!INSGetControlSnapshot(&idle_ins) || !idle_ins.valid || idle_ins.sequence==0u ||
-                publish-idle_ins.timestamp_ms>pose_max_age || !isfinite(idle_ins.yaw_total_rad))
-                {ok=0u;failure_stage=5u;} // 不能取得新鲜实际 yaw 时，不把全零帧送成回绝对零位。
+                publish-idle_ins.timestamp_ms>pose_max_age || !isfinite(idle_ins.yaw_total_rad) ||
+                !isfinite(idle_ins.pitch_rad))
+                {ok=0u;failure_stage=5u;} // 不能取得新鲜姿态时，不把全零帧送成回绝对零位。
             else
             {
                 vision_idle_yaw_deg=gimbal->yaw_sign*idle_ins.yaw_total_rad*RAD_TO_DEG;
-                vision_idle_yaw_started=1u; // 后续全零帧及短间隙都保持同一 yaw 目标。
+                // 首次使能仍须从下止点抬到 0°；回中完成后，目标消失就锁住当前 pitch。
+                vision_idle_pitch_deg=feedback.startup_complete ? idle_ins.pitch_rad*RAD_TO_DEG : 0.0f;
+                vision_idle_yaw_started=1u; // 后续全零帧及短间隙都保持同一组姿态目标。
             }
         }
         Gimbal_Ctrl_Cmd_s aim={.yaw=vision_idle ? vision_idle_yaw_deg : current_aim.yaw,
             .yaw_vel=current_aim.yaw_vel,
-            .yaw_acc=current_aim.yaw_acc,.pitch=current_aim.pitch,.pitch_vel=current_aim.pitch_vel,
+            .yaw_acc=current_aim.yaw_acc,.pitch=vision_idle ? vision_idle_pitch_deg : current_aim.pitch,
+            .pitch_vel=current_aim.pitch_vel,
             .pitch_acc=current_aim.pitch_acc,.gimbal_mode=GIMBAL_GYRO_MODE,
             .vision_tracking=(uint8_t)!vision_idle,
             .safety_generation=safety.control_generation}; // 协议角度和前馈在此统一从rad换为deg。
@@ -463,7 +467,7 @@ void CommissioningIntegratedCmdTask(void)
         {
             vision_hold_yaw_deg=vision_idle_yaw_started ? vision_idle_yaw_deg :
                 gimbal->yaw_sign*hold_ins.yaw_total_rad*RAD_TO_DEG;
-            vision_hold_pitch_deg=vision_idle_yaw_started ? 0.0f : hold_ins.pitch_rad*RAD_TO_DEG;
+            vision_hold_pitch_deg=vision_idle_yaw_started ? vision_idle_pitch_deg : hold_ins.pitch_rad*RAD_TO_DEG;
             vision_hold_started=1u; // 只在进入间隙时取一次，阻止目标跟着掉落的轴移动。
         }
         const Gimbal_Ctrl_Cmd_s hold={.yaw=vision_hold_yaw_deg,
