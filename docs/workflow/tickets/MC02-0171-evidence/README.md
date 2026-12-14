@@ -424,3 +424,17 @@ DM 环每条记录 40 字节，`event=1/7/4` 分别为使能命令排队、CAN �
 最终整车自瞄候选为 `build/MC02-0171-pitch-jitter-20261214/firmware-idle-pitch-stop-trace.elf`，SHA256 `df4d13d935105e27c00325d513b445e2391d26be332f3c954d5ce182244e9afe`，Build ID `0df474b989610d5016fe6382216f1d71b07a9abb`。完整 `commissioning_integrated_aim` ARM 构建和 profile 核对均退出 0；链接报告 RAM 使用 126064/131072 字节（96.18%），32 项诊断环占用约 1280 字节。余量不大，现场仍要注意任务栈和日志负载；这一编译结果不能证明带电实时性。**该 ELF 只保存在本地，未写入 MCU。**
 
 最终 `verify.py --host` 的 Debug／Release 各 947/947 项通过，原始日志 `build/MC02-0171-pitch-jitter-20261214/verify-host-final.log`；默认 `verify.py --firmware` 退出 0，日志 `verify-firmware-final.log`；`verify.py --fast` 241 项通过、4 项跳过，日志 `verify-fast-final.log`。这些仍是离线结果。
+
+## 2026-12-14 空目标俯仰修正版备份、烧录与断电检查
+
+操作者确认四类执行器全部物理断电、主控板和 DAP 供电、遥控在线双下、miniPC 停发，并授权完整 Flash 备份、烧录及断电静态检查；带电动作未获本轮授权。烧录前 OpenOCD 只读两次：视觉接收计数均为 `0x3bde`（15326），功能许可 0，遥控开关 2、2；无 OpenOCD 遗留进程。执行代码与参数复核时均未启动相机或发送 SP 帧。
+
+`backup_live_flash.py` 从 `0x08000000` 分 16 块读出 1048576 字节，退出 0；`verify_backup.py` 逐块核对、重拼、确认旧代码前缀与旧 Build ID，退出 0。完整备份为 `build/MC02-0171-pitch-idle-flash-20261214/flash-before-pitch-idle.bin`，SHA256 `e10ba3383d662d5536acb48025c62fc40fc3678e9ef74091bb47a130ddc2151c`。参数区 SHA256 `413f4da1afa9483a6bf156cb7124f05276927eb843ce5d040c85725257120de4`；另存代码区恢复文件 `flash-before-code.bin`（786432 字节），SHA256 `b7aa6b4bf99c063f5840adb4561f60a3770e4e4179d86c16e44504e0f0c26c7e`，已确认与完整备份前缀逐字节一致。原始记录为同目录 `flash-backup-console.log`、`backup-verify.json` 和 `flash-before-blocks/`。
+
+候选 ELF SHA256 再次核对为 `df4d13d935105e27c00325d513b445e2391d26be332f3c954d5ce182244e9afe`。执行 `openocd -f interface/cmsis-dap.cfg -f build/MC02-0171-ramp-flash/openocd_target.cfg -c "program build/MC02-0171-pitch-jitter-20261214/firmware-idle-pitch-stop-trace.elf verify reset exit"`，退出 0，日志含 `Programming Finished`、`Verified OK` 与 `Resetting Target`。其后独立通过 DAP 读回前 307544 字节：与 ELF 转出的 `candidate-code.bin` 逐字节相同，SHA256 `eb031a59ac68580df666eea552f24a50e5aa4a6e21d6456a7f80ce31096fc074`；新 Build ID `0df474b989610d5016fe6382216f1d71b07a9abb` 存在，旧 ID 不在。再读 262144 字节参数区，与备份逐字节相同。`readback_after.py` 退出 0，`postflash-readback-check.json` 及原始 BIN、控制台日志均在同目录。
+
+按新 ELF 符号地址只读三次：MCU tick 324828→325738，视觉接收计数始终 0，遥控 2、2，功能许可 0，pitch 应用使能与力矩 0，两只摩擦轮及拨弹软件参考 0，故障及急停位 0；新增停机环 head 为 0。`postflash_static.py` 退出 0，原始输出为 `postflash-static-console.log`、`postflash-static.jsonl`。`feedback_final=7` 仅是反馈汇总读数，不能据此断言执行器已接电。检查后关闭 OpenOCD；没有进行任何带电动作。
+
+恢复时须重新确认四类执行器断电、备份届时参数，仅将 `flash-before-code.bin` 写回 `0x08000000` 的代码区，再独立读回核对；不要用整片备份覆盖当前参数。**恢复烧录未实际执行或验证。** 当前只能确认新版本正确写入且静态状态符合预期；pitch 失能的现场原因和低位目标跟踪效果，须另行确认仅云台接电的短时试验后用新旧事件环对照判断。
+
+文档与 TODO 更新后的首次 `python3 tools/workflow/verify.py --fast` 因 WSL 中缺少独立裁判模拟仓库的 `PYTHONPATH`，在 `test_referee_interaction_sim` 导入时报 `ModuleNotFoundError: referee_sim_app`，退出 1；原始日志为 `verify-fast-postflash.log`。改用 `PYTHONPATH=/mnt/d/RoboMasterRelated/OpenSourseProject/developing/tools/referee_sim python3 tools/workflow/verify.py --no-wsl --fast` 后退出 0，241 项通过、4 项跳过，日志为 `verify-fast-postflash-with-referee.log`。第一次失败是测试依赖路径问题，不是固件或文档检查通过的证据，也没有因此改动板上程序。
