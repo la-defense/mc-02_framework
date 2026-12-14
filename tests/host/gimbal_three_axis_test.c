@@ -472,6 +472,31 @@ int main(int argc, char **argv)
         TEST_CHECK(FindAction(MOTOR_ACTION_SET_REF,MOTOR_YAW)->reference>1.2501f); // 相同12°误差，视觉目标让大yaw提前分担。
         return 0;
     }
+    if (argc == 2 && strcmp(argv[1], "vision-wrap") == 0)
+    {
+        TEST_CHECK(GimbalInit() == 1u);
+        current_time_ms=1234u;yaw_source_ms=1230u;ins_snapshot.timestamp_ms=1234u;
+        ins_snapshot.yaw_total_rad=-197.0f*DEGREE_2_RAD;ins_snapshot.pitch_rad=0.0f;
+        motors[MOTOR_MINI_YAW].measure.angle_single_round=gimbal_configuration.mini_yaw_center_deg;
+        incoming_status=MESSAGE_OK;
+        incoming_command=(Gimbal_Ctrl_Cmd_s){.yaw=-197.0f,.pitch=0.0f,.gimbal_mode=GIMBAL_GYRO_MODE};
+        ResetActions();GimbalTask(); // 先以当前连续角建立两只 yaw 的保持参考。
+        TEST_CHECK(FindAction(MOTOR_ACTION_SET_REF,MOTOR_YAW)!=NULL);
+        current_time_ms+=2u;ins_snapshot.timestamp_ms=current_time_ms;yaw_source_ms=current_time_ms-4u;
+        incoming_command.yaw=163.0f;incoming_command.vision_tracking=1u;
+        ResetActions();GimbalTask(); // ROI 的 +163° 与当前 −197° 是同一物理方向。
+        const MotorAction_s *big_ref=FindAction(MOTOR_ACTION_SET_REF,MOTOR_YAW);
+        const MotorAction_s *mini_ref=FindAction(MOTOR_ACTION_SET_REF,MOTOR_MINI_YAW);
+        const float mini_center=(gimbal_configuration.mini_yaw_center_deg+360.0f)*DEGREE_2_RAD;
+        TEST_CHECK(big_ref!=NULL && fabsf(big_ref->reference-1.25f)<1e-4f);
+        TEST_CHECK(mini_ref!=NULL && fabsf(mini_ref->reference-mini_center)<1e-3f);
+        current_time_ms+=2u;ins_snapshot.timestamp_ms=current_time_ms;yaw_source_ms=current_time_ms-4u;
+        incoming_command.yaw=168.0f;ResetActions();GimbalTask(); // 朝一侧偏 5°，小 yaw 只应朝该侧微调。
+        mini_ref=FindAction(MOTOR_ACTION_SET_REF,MOTOR_MINI_YAW);
+        TEST_CHECK(mini_ref!=NULL && mini_ref->reference>mini_center+4.9f*DEGREE_2_RAD &&
+            mini_ref->reference<mini_center+5.1f*DEGREE_2_RAD);
+        return 0;
+    }
     if (argc == 2 && strcmp(argv[1], "recovery-edge") == 0)
     {
         // 现场下止点读到 -40.1°：允许从该角向上回中，目标仍不得低于 -40°。

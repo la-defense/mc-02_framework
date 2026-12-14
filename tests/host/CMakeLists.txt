@@ -3480,6 +3480,7 @@ target_link_libraries(integrated_gimbal_test PRIVATE m)
 add_test(NAME production_integrated_gimbal_base_compensation COMMAND integrated_gimbal_test base-compensation)
 add_test(NAME production_integrated_gimbal_bounded_feedback COMMAND integrated_gimbal_test bounded-feedback) # 间断后新鲜单圈反馈不依赖多圈标志。
 add_test(NAME production_integrated_gimbal_vision_follow COMMAND integrated_gimbal_test vision-follow) # 三轴整车构型也验证视觉大yaw提前分担。
+add_test(NAME production_integrated_gimbal_vision_wrap COMMAND integrated_gimbal_test vision-wrap) # ROI 角度过 ±180° 时选择离当前连续角最近的一圈。
 
 get_target_property(integrated_dispatch_sources friction_pair_dispatch_test SOURCES)
 add_executable(integrated_quad_dispatch_test ${integrated_dispatch_sources})

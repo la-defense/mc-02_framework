@@ -243,8 +243,12 @@ static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, 
     const float small_rel = gimbal_config->mini_yaw_sign *
         WrapRelativeDeg(mini_deg, gimbal_config->mini_yaw_center_deg);
     const float total_deg = ins.yaw_total_rad * RAD_2_DEGREE * gimbal_config->yaw_sign;
+    if (!isfinite(total_deg)) return 0u; // IMU 连续角无效时不计算两只 yaw 的电机参考。
     const float big_meas = total_deg - small_rel;
-    const float command_deg = gimbal_cmd_recv.yaw;
+    // ROI 把视觉 yaw 限在 ±180°，而 IMU 连续角可以超过一圈；视觉目标取离当前角最近的等价圈。
+    const float command_deg = gimbal_cmd_recv.vision_tracking ?
+        total_deg + remainderf(gimbal_cmd_recv.yaw - total_deg, 360.0f) : gimbal_cmd_recv.yaw;
+    if (!isfinite(command_deg)) return 0u; // 换算后仍须是有限角度，不能把异常值交给大、小 yaw。
     if (!big_yaw_target_valid)
     {
         big_yaw_target_deg = big_meas; // 使能时从当前大 yaw 起算，避免跳变。

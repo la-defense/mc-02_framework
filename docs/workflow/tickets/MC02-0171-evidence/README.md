@@ -348,3 +348,29 @@ pitch 的物理角按安装符号 `pitch_sign=-1` 换算；现场只读范围约
 若要恢复烧录前的代码，先再次确认四类执行器断电，并备份届时参数；用 `flash-before-code.bin` 从 `0x08000000` 烧回代码区，再独立读回核对，**不要直接整片覆盖现有参数区**。`flash-before-code.bin` 已重新打开，与本次完整备份的前 786432 字节逐字节相同，记录为 `restore-copy-verify.json`；恢复烧录本身没有执行。
 
 更新现场记录、TODO 和第 38 篇学习笔记后运行 `verify.py --fast`，退出 0：241 项通过、4 项跳过；原始输出为同目录 `verify-fast-postflash.log`。
+
+## 2026-12-14 正前方装甲板触发 yaw 大幅反向回转
+
+现场报告识别正前方装甲板后，云台从上往下看突然逆时针回转。操作者确认 `standard_mpc` 已停止，云台、摩擦轮、拨弹、底盘执行器已物理断电，主控板和 DAP 仍供电；未报告碰限位、线缆拉扯或异响。本轮仅连接 CMSIS-DAP 只读，不发送 SP 帧、不停止 MCU、不复位、不烧录，也不运行相机。板上仍是前一版整车自瞄 ELF，SHA256 `0e24440a863b5fa943b2fd88a369bc82e636b42cc6d7ce0d6a66b25c23d54e5f`；读回的 Flash 前 4096 字节与该 ELF 的代码前缀相符，前缀 SHA256 `715b815f8ec08f9f4d4175adbacdc9af83a7adefa15d9e622692a59af42f2e81`。
+
+DAP 三次样本的 MCU tick 从 1580283 增至 1580946，合法视觉接收计数均为 2501，yaw 连续角末值约 −196.997°，摩擦轮和拨弹参考均为 0。功能许可为 2，不能写成“软件完全失能”；它可能来自当前遥控档位，本轮没有读取开关原始值。旧静态脚本因预设功能许可必须为 0，在打印三次真实读数后以 `AssertionError` 退出 1；原始控制台及离线换算分别为 `build/MC02-0171-yaw-wrap-20261214/dap-static-console.log`、`dap-yaw-analysis.json`。计数未增长说明这些样本没有抓到事故下行，故无法证明那一瞬间上位机发送的具体 yaw。DAP 会话已关闭。
+
+源码核对发现 ROI `tasks/auto_aim/planner/planner.cpp` 用 `tools::limit_rad()` 将下行 yaw 放在 ±180°；MCU `application/gimbal/gimbal.c` 的 `ComputeThreeAxisYawRefs()` 却把它直接当成与 `ins.yaw_total_rad` 同一圈的连续角。若当前为 −197°，ROI 下发同朝向的 +163°，旧代码会把差值算成 +360° 并交给双 yaw 分配。这是与现象吻合、在代码中可复现的跨圈错误；相机外参、电机方向和实际闭环仍须在带电复测中分别核对。
+
+回归先在生产 `GimbalTask()` 路径构造“当前 −197°、视觉 +163°”输入，旧代码给出错误的大 yaw 电机参考，定向命令 `integrated_gimbal_test vision-wrap` 退出 1，失败断言在 `tests/host/gimbal_three_axis_test.c:491`，原始输出 `build/MC02-0171-yaw-wrap-20261214/red-test.log`。候选仅在 `vision_tracking` 为真时用 `remainderf` 选取距离当前连续 yaw 最近的等价角；人工和空目标路径保持原样，并拒绝非有限角度。相同定向命令修复后退出 0，+5° 目标使小 yaw 参考朝同一侧微调，见 `green-test.log`。`verify.py --host --build-root /home/mc02/build/yaw-rc-candidate` 退出 0，Debug／Release 各 946/946 项通过，`verify-host.log`；`verify.py --firmware` 退出 0，`verify-firmware.log`。单独 ARM 构建完整 `commissioning_integrated_aim` 目标退出 0，profile 检查识别为 commissioning/single/integrated_aim/USB，见 `build-aim.log` 与 `check-aim-profile.log`。
+
+保留原 ELF `build/MC02-0171-yaw-wrap-20261214/firmware-gap-fix.elf`；本次候选为同目录 `firmware-yaw-wrap.elf`，3780276 字节，SHA256 `ae2cddcf718096ed717382a9737202aacc4be0aee1c6e4d6b08e1c108134d4fd`，Build ID `5f5a29ec452642c523c693ec1b0e9d7fc1593a2e`。**截至此处的离线阶段，候选尚未烧录，也未做带电相机跟踪试验；后续烧录见下一节。** 上板前须重新核对四类执行器物理断电、遥控双下、上位机关闭，并获准完整备份 Flash；带电复测另行确认，仅给云台接电且同步记录下行 yaw、IMU 连续 yaw、大小 yaw 电机参考与反馈。已有离线回归不能宣称现场问题已消失。
+
+## 2026-12-14 跨圈修正版完整备份、烧录与异常静态输入
+
+上述离线候选完成后，现场另行确认四类执行器物理断电、主控板和 DAP 供电、遥控在线双下、视觉及串口程序关闭，并授权完整备份、烧录及断电静态检查。OpenOCD CMSIS-DAP 以 100 kHz 连接；`backup_live_flash.py` 从 `0x08000000` 起分 16 块只读整片 1048576 字节 Flash，退出 0。`verify_backup.py` 独立核对每块长度、重新拼接、旧代码前缀及旧 Build ID，均相符。备份 `build/MC02-0171-yaw-wrap-20261214/flash-before-yaw-wrap.bin` SHA256 `6f8812632dacefbb44b52c06fe3ed5e0f2a02f6334bfc58839c7513b91c9887e`；参数区 SHA256 `413f4da1afa9483a6bf156cb7124f05276927eb843ce5d040c85725257120de4`。另存只含参数区以前 786432 字节的 `flash-before-code.bin`，SHA256 `fe36502e4abcd2f99aa688e18ff2475aa2916dda285aa70a11cc6bb36f52e928`，与完整备份前缀逐字节相同。原始分块、控制台和独立检查在同目录 `flash-before-blocks/`、`flash-backup-console.log`、`backup-verify.json`。
+
+重新核对 ELF SHA256 后，执行 `openocd -f interface/cmsis-dap.cfg -f build/MC02-0171-ramp-flash/openocd_target.cfg -c "program build/MC02-0171-yaw-wrap-20261214/firmware-yaw-wrap.elf verify reset exit"`，退出 0，原始日志 `flash-program-verify.log` 包含 `Programming Finished`、`Verified OK`、`Resetting Target`。随后独立 DAP 只读回前 306552 字节：与新 ELF 转出的 `candidate-code.bin` 逐字节相同，双方 SHA256 均为 `ca7823f56e1ac498b7c66dc30ef5653f3a8d1c11bcf6265533fd76b55c99732c`；新 Build ID 存在、旧 ID 不在。参数区 262144 字节与烧录前逐字节相同。`readback_after.py` 退出 0，证据为 `postflash-readback-check.json`、`postflash-code.bin`、`postflash-parameters.bin` 及相应原始日志。
+
+首次静态检查**未符合预期**：`read_postflash_static.py` 在打印三组读数后因原定“功能许可和电机参考为零”的断言退出 1。样本里视觉接收计数 1494→1502，功能许可为 6、2、6，曾见非零摩擦轮目标 `±628.3185`，拨弹目标为 0；这些是 MCU 软件请求，不能当作电机已实际转动。立即提醒现场切断全部执行器电源并停止发送，暂停后续测试。操作者回复已全部断电、停止发送，现场无机构运动或异常；此后仅重做只读检查。保留首次原始记录 `postflash-static-before-stop.jsonl`、`postflash-static-console.log`，不以“烧录校验通过”掩盖这次异常输入。未证实发送源具体是哪个进程，不能把它归因于 `standard_mpc`。
+
+停止发送后的三次样本中，MCU tick 302984→303663，视觉接收计数均为 2083，云台／发射功能许可及两轮、拨弹参考均为 0，`read_postflash_static.py` 退出 0；故障、急停、视觉 CRC 错误和上行丢弃计数均为 0，故障脚本也退出 0。原始记录为 `postflash-static-after-stop-console.log`、`postflash-static.jsonl`、`postflash-faults-console.log`、`postflash-faults.json`。DAP 会话已关闭。本次确认的是板上版本、参数未变和发送停止后的静态状态，**没有验证识别装甲板时 yaw 的实际转向**；现场保持执行器断电，带电相机复测需再次确认条件并单独授权。
+
+若需恢复烧录前的代码，先再次确认四类执行器断电并备份届时参数，再把本次 `flash-before-code.bin` 从 `0x08000000` 烧回，独立读回比较；不要用整片备份覆盖当前参数区。恢复操作未执行，不能标作已验证恢复。
+
+文档、TODO 和教学笔记更新后，`verify.py --fast` 退出 0：241 项通过、4 项跳过，原始输出为 `build/MC02-0171-yaw-wrap-20261214/verify-fast-postflash.log`。
