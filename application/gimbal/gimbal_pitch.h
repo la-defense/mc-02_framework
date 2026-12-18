@@ -23,6 +23,38 @@ typedef struct
     uint8_t smc_enabled;           ///< 1 使用滑模力矩计算，0 保留串级 PID。
 } GimbalPitchConfig_s;
 
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#define GIMBAL_PITCH_TRACE_MAGIC 0x50544331u
+#define GIMBAL_PITCH_TRACE_VERSION 1u
+#define GIMBAL_PITCH_TRACE_CAPACITY 192u
+
+/** @brief 整车调试时每个新控制拍保存的 pitch 输入与输出；角度为 rad，力矩为 DM 协议量。 */
+typedef struct
+{
+    uint32_t now_ms;                 ///< 本次控制计算的本机时刻。
+    uint32_t sample_ms;              ///< IMU 样本的原始时刻。
+    float target_rad;                ///< 物理抬头为正的目标角。
+    float angle_rad;                 ///< 物理抬头为正的 IMU 角。
+    float rate_rad_s;                ///< 与角度同向的 IMU 角速度。
+    float filtered_rate_rad_s;      ///< 滑模使用的一阶滤波角速度。
+    float smc_output_raw;           ///< 尚未叠加重力配平的滑模输出。
+    float torque_raw;               ///< 加配平并限幅后的 DM 力矩参考。
+} GimbalPitchTraceSample_s;
+
+/** @brief 失能后冻结的 pitch 记录；state 0 记录中、1 触发后补录、2 已冻结。
+ * @note 只在失能后由探针读取，按 write_index 和 sample_count 恢复环形顺序。
+ * trigger_reason 1 为角度误差超过 2°，2 为未触发前停止。
+ */
+typedef struct
+{
+    uint32_t magic, version, capacity, sample_count;
+    uint32_t write_index, state, trigger_index, trigger_reason, post_remaining;
+    GimbalPitchTraceSample_s sample[GIMBAL_PITCH_TRACE_CAPACITY];
+} GimbalPitchTrace_s;
+
+extern volatile GimbalPitchTrace_s gimbal_pitch_trace_diag;
+#endif
+
 /** @brief 初始化 pitch 闭环；配置非法或控制器初始化失败时返回 0。 */
 uint8_t GimbalPitchInit(const GimbalPitchConfig_s *config);
 

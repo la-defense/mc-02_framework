@@ -2231,6 +2231,14 @@ target_include_directories(gimbal_pitch_test PRIVATE . ../../application/gimbal 
 target_compile_options(gimbal_pitch_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(gimbal_pitch_test PRIVATE m)
 add_test(NAME production_gimbal_pitch_loop COMMAND gimbal_pitch_test)
+# 整车调试版额外保存控制拍；主机只验证记录完整性，不推断机械稳定性。
+add_executable(gimbal_pitch_trace_test gimbal_pitch_trace_test.c
+  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_smc.c ../../modules/algorithm/controller.c)
+target_include_directories(gimbal_pitch_trace_test PRIVATE . ../../application/gimbal ../../modules/algorithm)
+target_compile_definitions(gimbal_pitch_trace_test PRIVATE MC02_PROFILE_COMMISSIONING_INTEGRATED=1)
+target_compile_options(gimbal_pitch_trace_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+target_link_libraries(gimbal_pitch_trace_test PRIVATE m)
+add_test(NAME commissioning_gimbal_pitch_trace COMMAND gimbal_pitch_trace_test)
 add_executable(gimbal_follow_test gimbal_follow_test.c ../../application/gimbal/gimbal_follow.c)
 target_include_directories(gimbal_follow_test PRIVATE . ../../application/gimbal)
 target_compile_options(gimbal_follow_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
