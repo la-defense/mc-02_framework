@@ -1,0 +1,20 @@
+{
+  "source": "D:\\RoboMasterRelated\\OpenSourseProject\\developing\\build\\attitude-continuity-fix\\build\\MC02-0174-autoaim-performance\\camera-once.log",
+  "frames": 300,
+  "first_frame_number": 0,
+  "last_frame_number": 299,
+  "missing_frame_numbers": 0,
+  "width": 1440,
+  "height": 1080,
+  "bytes_per_frame": 1555200,
+  "observed_span_s": 1.810298,
+  "observed_rate_fps": 165.1661770603514,
+  "interarrival_ms": {
+    "p50": 6.074,
+    "p95": 6.821,
+    "p99": 7.311159999999994,
+    "min": 0.818,
+    "max": 14.485
+  },
+  "note": "SDK standalone capture only; no YOLO, tracking, serial or gimbal."
+}

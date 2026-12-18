@@ -36,7 +36,21 @@ root 对照 `camera-root-check.log` SHA-256 `cae2e8660f96547af540d291d772118a6ba
 
 用户提醒同一台机器的 WSL 此前能采集。回查 12 月 14 日成功运行的 `restar-25-roi/MvSdkLog/USB3_00.log`，`standard_mpc` 确曾从相机取帧，SDK 传输层路径为 `/home/mc02/sdk-stage/mvs-2.1.2/MVS/lib/64/libMvUsb3vTL.so`；此次新构建的 `camera_test` 经 `ldd` 解析主库到仓库 `io/hikrobot/lib/amd64/libMvCameraControl.so`，而该目录只有这一份主库，没有 USB3 传输层库。两处主库 SHA-256 同为 `e10e0cc58fad398ef7459689468e103912b6bc29bcc945dfe76fcd9f6ff5f23a`。库路径差异是待检验解释，不能据此断言故障原因，更不能认为 WSL 从来无法使用该相机。
 
-下一步已准备视觉研究目录的 `reproduce/sdk_enum_once.py`：固定加载完整 SDK 目录的主库，只调用一次 `MV_CC_EnumDevices(MV_USB_DEVICE)`，打印状态码和设备数，不打开、不采集、不复位相机。Agent 仅完成 `python3 -m py_compile` 静态语法检查（退出 0），未运行这份需要真实相机的脚本。用户需保持 WSL 运行，在管理员 PowerShell 手动附加 `2-13` 后再执行；返回值及现场输出尚待回报。若能枚举，再准备禁火的相机帧率采集；若不能，比较完整 SDK 加载路径与 USBIPD/设备状态，仍不重跑复位循环。
+视觉研究目录的 `reproduce/sdk_enum_once.py` 固定加载完整 SDK 目录的主库，只调用一次 `MV_CC_EnumDevices(MV_USB_DEVICE)`，打印状态码和设备数，不打开、不采集、不复位相机。Agent 的 `python3 -m py_compile` 静态语法检查退出 0，没有替用户运行相机。用户重新附加 `2-13` 后手动运行：普通 `mc02` 用户返回 `0x80000006`、0 台；同一路径改为 root 后返回 `0x00000000`、1 台。Agent 随后只读核对 `usbipd list` 为 `Attached`、WSL `lsusb` 为 `2bdf:0001`，设备节点 `root:root 664`。这证明当前 WSL 可以枚举相机，普通用户权限确实阻止这次枚举；它不证明新构建程序仅靠改库路径就能取帧，也不证明 USB 传输稳定。
+
+为避免 `camera_test` 失败时反复复位 USB，另在视觉研究目录写出 `reproduce/sdk_capture_once.cpp`，编译为 WSL 的 `/home/mc02/build/restar-autoaim-perf/sdk_capture_once`。该独立程序从完整 SDK 目录链接主库，只枚举、打开和取最多 3 秒／300 帧，不创建串口对象，也不调用 USB 复位；Agent 仅检查编译与 `ldd`，没有替用户运行硬件程序。用户以 root 运行后将输出保存在 `build/MC02-0174-autoaim-performance/camera-once.log`，SHA-256 为 `9858af0991b0cf8f78c227898af3d2ba511afff0d88a5cec779341015ed75e65`。日志显示枚举 1 台，创建、打开、开始、停止、关闭、销毁均返回 0；取帧 300，取帧错误 0。
+
+![相机单次取帧间隔与帧号](camera-throughput.png)
+
+[机器可读相机摘要](camera-summary.json)显示帧号从 0 到 299，连续无缺号；首末帧间隔 1.810298 s，观测率 165.17 fps，帧间隔 P50 6.074 ms、P95 6.821 ms、P99 7.311 ms、最大 14.485 ms。图的 SHA-256 为 `7529ee69897dacce96077d353fcb0134ad11f58f35c703573038833dcd959618`。这些数值来自短时、仅相机的原始帧流，未通过 YOLO、线程排队、串口或云台，且相机参数可能不是生产配置，不能把 165 fps 当作自瞄闭环速度。为进入下一关卡，另构建不含通信和执行器对象的 `live_detect_once`，按 `configs/sentry.yaml` 记录静止目标；运行结果见下节。
+
+## 静止目标的禁火识别采集
+
+用户在整车失能状态下运行 `live_detect_once configs/sentry.yaml static`，脚本未创建串口、CAN、规划或云台对象；相机与 YOLO 调试绘图配置按生产参数读取。原始输出 `build/MC02-0174-autoaim-performance/camera-static.log` SHA-256 为 `691f310fbc018f538110df51af68dfc9c7b637c2b34001243f99063bf2cad411`。枚举、打开、开始、停止、关闭、销毁均返回 0；8 秒内处理 551 帧，图像取帧错误 2 次，未达到程序的 3 次中止阈值。首帧为模型预热，不计入检测分位数。
+
+![静止目标识别与帧号图](live-static.png)
+
+[机器可读静止场景摘要](live-static-summary.json)给出处理率 68.80 fps，YOLO 全阶段 P50 9.12 ms、P95 15.99 ms、P99 19.50 ms，最大 44.25 ms。相机帧号从 0 到 1199，程序处理时跳过 649 个帧号；取流端短时能达到约 150 fps，而这个单线程检测入口处理不到该速率。传输层原始日志中对应 `live_detect_once(2062)` 的记录已摘存 `build/MC02-0174-autoaim-performance/camera-static-sdk.log`，SHA-256 `0cc8fcb6a4b9cdf7cc787d486dd6b266581848e312316014bf9487118374fd21`。结束行显示 `ReceivedFrameCount[1201]`、`GetFrameCountSucceed[551]`、`AbnormalFrameCount[0]`，且多次提示因取帧调用之间阻塞而删除缓存节点；跳过的帧号主要是应用没有消费的帧，不等于 USB 链路丢帧。结束时另有一次不完整包记录，不能据此解释整段识别中断。程序未单独给出相机到处理的排队时延。551 个处理帧中 216 帧有装甲，不能因无逐帧真值就把其余 335 帧全部算为漏检。图中最高置信装甲中心明显变动，用户已被询问相机、失能云台和目标的实际运动情况；未核实前不归因为算法误检或目标运动。图的 SHA-256 为 `e3fa1a3fe25653e6c54bea795e7b8ca8fb3ce139ed030d848a00c57997f1be4b`。低速目标仍未采集。
 
 ## 已有录像的识别连续性
 
