@@ -117,10 +117,10 @@ uint8_t GimbalPitchInit(const GimbalPitchConfig_s *config)
     if (!ConfigValid(config))
         return 0u;
     pitch_config = *config;
-    // 移动记录中 0.4 比例仍几乎每拍碰到输出变化率上限；只降低比例，保留其他项对照。
+    // 0.1 比例短时平稳但跟随偏慢；0.2 经用户低幅移动确认可接受，其他项仍保留对照。
     pitch_smc_config = (GimbalSmcConfig_t){
         .lambda = 5.0f, .reach_gain = 5.0f, .switch_accel = 0.2f,
-        .boundary_rate = 0.1f, .drive_gain = 0.1f,
+        .boundary_rate = 0.1f, .drive_gain = 0.2f,
         .angle_deadband_rad = 0.25f * GIMBAL_PITCH_DEG_TO_RAD,
         .target_rate_max = 1.0f, .target_accel_max = 10.0f,
         .rate_filter_s = 0.008f, .output_slew_raw_s = 30.0f,
