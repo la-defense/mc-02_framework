@@ -21,3 +21,5 @@ main从 `7c79bc01` 的框架源码建立；哨兵活动配置移入测试fixture
 首轮fast有5项新增失败和1项外部仓库导入错误。新增失败经修复后重新执行：源码选择测试显式注入fixture目录；未配置产品实际验证观察和运动请求均被拒绝。第二轮剩下外部仓库导入错误。该独立仓库已被 `.gitignore` 排除，不随干净clone提供；现在仅在整个路径不存在时声明跳过，路径存在后的导入或实现失败仍报错，并由临时目录中的独立进程验证这两种情况。
 
 原始输出保留在 `build/MC02-0177-configure-rejection.log`、`build/MC02-0177-firmware-rejection.log`、`build/MC02-0177-fast.log`、`build/MC02-0177-fast-final.log`、`build/MC02-0177-fast-clean-clone.log`、`build/MC02-0177-host.log` 与 `build/MC02-0177-fixture-hashes.log`。前两轮失败记录未覆盖。主机回归通过只说明源码和配置选择行为符合测试，不能替代实车运行验证。
+
+分支、远程引用、未提交文件备份和恢复结果见[迁移记录](repository-migration.md)。本任务关闭只代表仓库布局完成，不关闭 MC02-0176 的现场综合联动验收。

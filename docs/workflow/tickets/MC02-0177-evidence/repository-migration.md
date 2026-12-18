@@ -16,4 +16,14 @@
 
 本地分支已经只剩 main、sentry、infantry-gimbal、infantry-chassis。main 无活动实机配置；两条步兵分支通过产品检查，实际运行根 CMake 均以未配置原因拒绝，未生成占位固件。产品校验脚本在 Windows/WSL 各 14 项通过；CI YAML 可解析，17 个 shell 步骤通过 `bash -n`，匹配 main 的分支身份通过、错误 sentry 身份被拒绝。日志见 `build/MC02-0177-product-test.log` 和 `build/MC02-0177-ci-validation.log`。
 
-四条开发分支的远程发布及旧分支删除尚未执行，待本机产物和共同变更合并完成后核对。整个整理过程不连接硬件、不烧录、不写板载参数。
+## 远程事务及最终核对
+
+四条开发分支已用一次原子推送发布，main为普通快进，没有改写旧提交历史。确认新分支提交号与本地一致后，再用保存的旧SHA逐分支限制删除范围，一次原子删除15条已归档远程分支；随后fetch/prune并复查，GitHub与本地均只剩四条目标分支，upstream一一对应。归档标签在删除前已存在远程，未使用强制覆盖分支历史。
+
+四个工作树分别执行 `verify.py --fast --parallel 4` 均退出0，各246项；根目录sentry有独立裁判模拟器，4项跳过，其他三个干净产品工作树5项跳过。framework的Debug/Release各944项和sentry新ARM/profile检查通过。sentry产物源码为 `edba5d45`，Build ID为 `8e5e529f978a56ce160a397d059efe19c19d455d`，完整SHA和验证范围以该分支 `firmware/latest/manifest.json` 为准。两条步兵分支没有可烧固件，没有将哨兵分板预设改名冒用。
+
+原始输出：各工作树 `build/MC02-0177-four-branch-fast.log`；本机备份目录内 `push-archive-tags.log`、`push-four-branches.log`、`delete-archived-remote-branches.log` 和 `remote-heads-after.json`。GitHub Actions配置已覆盖四分支，本文只记录本机脚本检查，不把远程CI尚未回传的结果写成成功。
+
+日常入口为 `D:/RoboMasterRelated/OpenSourseProject/developing` 的sentry分支。历史工作树及验证用工作树保留为detached，不占用四条开发分支；用户可在根目录直接切换main或步兵分支。原未提交试验没有自动套用到新sentry，要恢复时使用独立备份副本，避免混入尚未复核的参数。
+
+整个整理过程不连接硬件、不烧录、不写板载参数。
