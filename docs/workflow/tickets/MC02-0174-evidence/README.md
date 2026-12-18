@@ -69,3 +69,19 @@ root 对照 `camera-root-check.log` SHA-256 `cae2e8660f96547af540d291d772118a6ba
 ## 文档验证
 
 执行 `python tools/workflow/verify.py --fast`：TODO 检查通过，文档链接检查为 0 缺失；工具单测运行 221 项（4 项跳过），仅 `test_referee_interaction_sim` 导入独立仓库的 `referee_sim_app` 失败，故整条命令退出 1。该依赖缺失与本次自瞄测量无关，但不能把 `--fast` 写成通过。
+
+## 2026-12-18 再次启动联调：先查通信与目标
+
+用户要求在本机运行自瞄程序，经串口控制云台，并由 DAPLink 读角绘图。现场确认四轮离地、主电源限流、发射机构物理断电、云台无干涉且可立即失能；本轮没有使能云台、发送串口控制帧或重新烧录。当前板上仍匹配 pitch 增益 0.2 版 Build ID `dacc48b65a180cf8f3c49426af3b96b193f114f1`。只读预检 `idle-state.json` 中 `integrated_functions_diag=0`、运动与发射许可为 0、`pitch_enabled=0`、力矩为 0。随后用 `tools/openocd_running_inspection.cfg` 采集 `live-closed-loop/idle-2s.jsonl`，SHA-256 `9fa5bab77877f6ee03a0b0cb9396fefb1d378ce4b8d21fab60682de55259f262`；20 行覆盖约 1.97 秒，执行器、发射许可及三轴滑模输出始终为 0。图为[失能 DAP 基线](dap-idle-preflight.png)，SHA-256 `4b3d3454121cc19506dce9f6e029e447b5b05c41c627b6773b225e9e619e6d34`。分字段 SWD 读取约每行 100 ms，20 行中 IMU 序号均在读取期间变化；角度只供低频趋势观察，不能计算控制拍相位或闭环误差。OpenOCD 已关闭。
+
+相机 `2-13` 在 WSL 为 `Attached`。用户表示红色装甲已放好，代理随后只运行不连接串口、只取一帧的 `sdk_preview_once`：枚举、打开、取帧、停止和关闭均返回 0，原图 `live-closed-loop/camera-preflight.png` SHA-256 `0e6a1f71715e32e92517f99bce33a3bcd264cce1dd2db3255a3063f483c74ee8`。该预览工具原用 `Bayer*2BGR`，生产 `HikRobot::read` 用 `Bayer*2RGB`；预览呈蓝色不能证明实物或生产识别把红灯看成蓝灯。用户确认实物灯条为红色、采集时目标或相机有移动。研究工具现改为与生产一致的转换，重新取帧成功，但当时目标已不在新图中；`camera-production-colors.png` SHA-256 为 `68b8953b8d7d3ca16fa133759e7049c11b468dc16cbfe852c38af0147fed6c19`。没有据此改 `sentry.yaml` 敌方颜色。
+
+代理还直接运行 8 秒的 `live_detect_once configs/sentry.yaml static`，该入口只有相机和 YOLO，没有串口、规划或电机对象，执行退出码 0，SDK 取帧错误 0。`static` 只是命令参数，用户后来明确目标或相机移动，不能作为静止检出率。原始 `live-closed-loop/detect-static.log` SHA-256 `cfa4dc1196059c5904e879becac9d8805d956de72b0ff2e41d42b50f191dd851`，处理 498 帧，20 帧报出红色装甲；这 20 帧集中在采集后 2.28～2.66 秒，识别中心 y 从 0.199 变到 0.858。首帧模型预热后，检测耗时中位 10.01 ms、P95 18.26 ms；没有逐帧目标真值，不能把 478 帧直接算作漏检。[本次只读识别图](live-preflight.png) SHA-256 为 `0b825a1736016a9dc2fd57f4f91df6d6aef05a35e200ec22888c94d511f0949b`。该图与 DAP 图来自不同时段，不能叠成相机到云台的响应曲线。
+
+## 闭环联调的固件阻塞
+
+当前 `commission-integrated-rel` 的 CMake 缓存选了 `MC02_VISION_TRANSPORT=usb`、SP 协议，但整车调试预设同时定义 `MC02_PROFILE_COMMISSIONING_CHASSIS`；`Core/Src/freertos.c` 因此跳过 `MX_USB_DEVICE_Init` 和 `USBTransportProcess`。更关键的是 `cmake/mc02_configure_vehicle.cmake` 对整车调试没有启用 `VISION` 模块，并移除命令对视觉的依赖；`CommissioningIntegratedCmdTask` 只使用遥控目标。匹配板上 ELF 的符号检查未找到 `MX_USB_DEVICE_Init`、`VisionInit` 或 `USBTransportProcess`，Windows 仅显示 DAPLink COM9，主控 COM14 只在 `usbipd` 历史记录里。因此重插 USB 或单独打开 CDC 都不能让现版接受自瞄目标。原版 `standard_mpc` 还会将 `plan.fire` 直接发送为 mode 2，`auto_fire` 配置不约束此入口，不能直接用于禁火联调。
+
+尝试配置正式 `robot-single-rel` 的命令 `cmake --preset robot-single-rel` 退出 1，明确拒绝未确认的 APP-10 机械数据和 MC02-0058 三轴限位；原始输出 `live-closed-loop/robot-single-configure.log` SHA-256 `8c53139584e20498c4909f5bb39e030c52f12c287b0b66adacc79b01b1c8c114`。不应为测试而把未确认项改成已确认。视觉研究目录已构建限时、强制禁火的 `safe_standard_mpc_once` 候选，并准备只读 SWD 采样脚本，但**未连接串口或运行该候选**；当前缺少可接收视觉命令的板上固件，也未完成对串口失联的诊断入口验证，不能把候选称为已可上车。下一步按 MC02-0175 建立独立、仅云台的视觉诊断固件，完成禁火、遥控使能、视觉期限、反馈失效、限幅与停机回归，然后才恢复静止与低速闭环测试。本轮旧 ELF、map 和有效参数备份已复制到 `live-closed-loop/backup/`，没有用于烧录。
+
+本次文档改动后的 `python tools/workflow/verify.py --fast`：TODO 和文档检查通过、链接缺失 0；工具测试 221 项（4 项跳过）中仍有 1 项因缺少独立依赖 `referee_sim_app` 而导入失败，命令退出 1。没有代码或固件的构建验收可以替代尚未发生的视觉闭环试验。
