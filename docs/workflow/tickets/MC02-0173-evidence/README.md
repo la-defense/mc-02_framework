@@ -27,3 +27,11 @@ SWD 分次读取约 11.6 Hz，IMU `sequence` 在单次多个字段读取期间�
 这段目标为恒定 0.328°，IMU 角度 0.425°～2.717°，原始角速度 −0.687～0.647 rad/s。每拍 `now_ms − sample_ms = 0`；角度差分与原始角速度相关系数约 0.9999，说明记录中的符号和时间方向相符。`torque_raw − smc_output_raw` 逐拍约 1.8，没有缺失常值重力配平；这段最终力矩 −0.264～2.616，没有触到 ±3.6。滑模项 −2.064～0.816，多处变化率达到配置的 30 raw/s。图为同目录 `pitch-trace-01.png`。这 382 ms 不覆盖用户肉眼看到的整段最大摆幅；结合前一份 2.85 秒低频记录，可判定固定目标下确有往返，但不能由单段数据证明唯一根因。
 
 下一份参数试验只把 pitch 的 `drive_gain` 从 1.0 降为 0.4，其余滑模、重力和限幅保持不变。选择降低原始输出比例，是为了减少已观察到的力矩往返。`python tools/workflow/verify.py --host` 再次 941/941 通过，ARM `commission-integrated-rel` 再次构建通过；候选 ELF 为 `build/MC02-0173-pitch-oscillation/pitch-gain-04-candidate.elf`，SHA-256 `518a9beb93c4029571aaed85f96fa828c6abdbffd6b2b54c379a60acb8bd4364`，Build ID `c12b91a1bde549bc05b0d38aa409d1e48e1f6536`。Flash 加载范围仍截止 `0x080476c4`，参数区无加载内容。它仍是待板测候选，不把本机编译或旧波形当作稳定性验收。
+
+## 降增益后出现移动时抖动
+
+烧录前板上记录版 Build ID 匹配，执行器许可、pitch 使能和力矩均为 0。增益 0.4 版按 `build/MC02-0173-pitch-oscillation/flash-gain-04-command.txt` 烧录；OpenOCD 退出码 0、`Verified OK`，额外擦除只到 `0x0805ffff`。复位后读到 Build ID `c12b91a1bde549bc05b0d38aa409d1e48e1f6536`，三项失能值仍为 0。原始日志为 `flash-gain-04.log` 和 `openocd-gain-04.log`。
+
+失能下垂到约 −40.7° 后，由用户托回并测试。用户反馈静止使能没有立即抖动，但随后操作 pitch 上下运动仍抖动；只读复核最终已失能、力矩 0。冻结记录 `pitch-gain-04-trace-01.jsonl` 为 192 个 2 ms 控制拍，SHA-256 `7917947c822a61e8ee9463a9059451549c183c9177d3d5bb17e0b550e82714d3`。这段目标固定 −0.300°，反馈 −0.322°～2.178°，记录在启动偏差达到 2° 后就冻结了，未覆盖用户后来移动目标的时间。因此只能支持“初次静止表现有改善”的现场描述，不能用此记录评判移动抖动。
+
+为避免启动偏差再次抢先冻结，下一版仅把诊断环改成持续覆盖、在失能时冻结最后 192 拍。控制增益仍为 0.4，重力配平和限幅不变。`python tools/workflow/verify.py --host` 为 941/941，ARM 构建通过；DTCM 52.20%、普通 RAM 90.15%、Flash 37.19%。候选 `build/MC02-0173-pitch-oscillation/pitch-motion-trace-candidate.elf` 的 SHA-256 为 `b980ee97d3a14a78c209a2df36ac6a6e074eb7f82aba4459405a74bc6672765b`，Build ID `c0f058b4d5e2ba7eb969a60e75610743c70b5e4c`，Flash 加载仍在参数区之前。主机专测已检查启动误差不提前冻结、环满覆盖与失能保留；板上结果还未取得。

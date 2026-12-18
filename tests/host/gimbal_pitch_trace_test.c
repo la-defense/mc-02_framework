@@ -1,5 +1,5 @@
 /** @file gimbal_pitch_trace_test.c
- * @brief 检查整车 pitch 只读记录的触发、停止冻结和重建，不模拟真实机械稳定性。
+ * @brief 检查整车 pitch 只读记录持续覆盖、停止冻结和重建，不模拟真实机械稳定性。
  */
 #include "gimbal_pitch.h"
 
@@ -38,26 +38,31 @@ int main(void)
     CHECK(gimbal_pitch_trace_diag.sample_count == 81u);
     CHECK(gimbal_pitch_trace_diag.state == 0u);
 
-    // 固定目标下的角度误差达到 2° 后，只记录一次触发及其后 96 个控制拍。
+    // 启动角度误差不能提前冻结记录，之后的移动过程应继续写入最新控制拍。
     (void)GimbalPitchUpdate(3.0f * DEG_TO_RAD, 0.0f, 1162u, 1162u);
-    CHECK(gimbal_pitch_trace_diag.state == 1u);
-    CHECK(gimbal_pitch_trace_diag.trigger_reason == 1u);
-    CHECK(gimbal_pitch_trace_diag.post_remaining == 96u);
-    const uint32_t trigger = gimbal_pitch_trace_diag.trigger_index;
-    CHECK(fabsf(gimbal_pitch_trace_diag.sample[trigger].angle_rad - 3.0f * DEG_TO_RAD) < 1e-6f);
-    CHECK(fabsf(gimbal_pitch_trace_diag.sample[trigger].target_rad) < 1e-6f);
-    for (uint32_t step = 1u; step <= 96u; ++step)
+    CHECK(gimbal_pitch_trace_diag.state == 0u);
+    CHECK(gimbal_pitch_trace_diag.trigger_reason == 0u);
+    for (uint32_t step = 1u; step <= 200u; ++step)
+    {
+        GimbalPitchSetTargetDeg((float)step * 0.1f);
         (void)GimbalPitchUpdate(0.0f, 0.0f, 1162u + 2u * step, 1162u + 2u * step);
-    CHECK(gimbal_pitch_trace_diag.state == 2u);
+    }
+    CHECK(gimbal_pitch_trace_diag.state == 0u);
     CHECK(gimbal_pitch_trace_diag.post_remaining == 0u);
-    CHECK(gimbal_pitch_trace_diag.sample_count == 178u);
+    CHECK(gimbal_pitch_trace_diag.sample_count == GIMBAL_PITCH_TRACE_CAPACITY);
     const uint32_t frozen_index = gimbal_pitch_trace_diag.write_index;
+    const uint32_t last_index = (frozen_index + GIMBAL_PITCH_TRACE_CAPACITY - 1u) % GIMBAL_PITCH_TRACE_CAPACITY;
+    CHECK(gimbal_pitch_trace_diag.sample[last_index].now_ms == 1562u);
+    CHECK(fabsf(gimbal_pitch_trace_diag.sample[last_index].target_rad - 20.0f * DEG_TO_RAD) < 1e-5f);
     GimbalPitchStop();
+    CHECK(gimbal_pitch_trace_diag.state == 2u);
+    CHECK(gimbal_pitch_trace_diag.trigger_reason == 2u);
+    CHECK(gimbal_pitch_trace_diag.trigger_index == UINT32_MAX);
     GimbalPitchSetEnabled(1u);
     (void)GimbalPitchUpdate(0.0f, 0.0f, 2000u, 2000u);
     CHECK(gimbal_pitch_trace_diag.write_index == frozen_index); // 下一次使能不能覆盖首段波形。
 
-    // 未达到阈值便失能，也冻结已有控制拍，并保留力矩为零的停止行为。
+    // 一次短暂使能后失能，也冻结已有控制拍，并保留力矩为零的停止行为。
     CHECK(GimbalPitchInit(&config) == 1u);
     GimbalPitchSetEnabled(1u);
     CHECK(GimbalPitchUpdate(0.0f, 0.0f, 3000u, 3000u) == 0.0f);

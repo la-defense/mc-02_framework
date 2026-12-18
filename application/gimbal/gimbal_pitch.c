@@ -23,8 +23,6 @@ static float pitch_last_torque; // 同一毫秒重复调用时保持最近一次
 volatile uint32_t gimbal_pitch_same_ms_hold_diag; // 记录避免零力矩脉冲的次数，失能后保留便于只读核对。
 #endif
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
-#define GIMBAL_PITCH_TRACE_TRIGGER_RAD (2.0f * GIMBAL_PITCH_DEG_TO_RAD)
-#define GIMBAL_PITCH_TRACE_POST_SAMPLES 96u
 _Static_assert(sizeof(GimbalPitchTraceSample_s) == 32u, "pitch trace sample layout changed");
 volatile GimbalPitchTrace_s gimbal_pitch_trace_diag
     __attribute__((section(".imu_trace.pitch"), aligned(32))); // DTCM 只写诊断区；不占控制任务的普通 RAM。
@@ -34,8 +32,7 @@ static void PitchTraceFreeze(void)
     if (gimbal_pitch_trace_diag.magic != GIMBAL_PITCH_TRACE_MAGIC ||
         gimbal_pitch_trace_diag.state == 2u || gimbal_pitch_trace_diag.sample_count == 0u)
         return; // 没采到有效控制拍时不把空记录标成完成。
-    if (gimbal_pitch_trace_diag.trigger_reason == 0u)
-        gimbal_pitch_trace_diag.trigger_reason = 2u; // 未达到角度阈值，因失能或故障停止。
+    gimbal_pitch_trace_diag.trigger_reason = 2u; // 失能或故障时保留最后 192 个计算拍。
     gimbal_pitch_trace_diag.state = 2u; // 最后写冻结标志，失能后可只读回收。
 }
 
@@ -57,21 +54,7 @@ static void PitchTraceRecord(float angle_rad, float rate_rad_s, uint32_t sample_
     row->torque_raw = torque_raw;
     gimbal_pitch_trace_diag.write_index = (index + 1u) % GIMBAL_PITCH_TRACE_CAPACITY;
     if (gimbal_pitch_trace_diag.sample_count < GIMBAL_PITCH_TRACE_CAPACITY)
-        ++gimbal_pitch_trace_diag.sample_count; // 环满后只覆盖最早的一拍。
-    if (gimbal_pitch_trace_diag.state == 0u &&
-        fabsf(pitch_target_rad - angle_rad) >= GIMBAL_PITCH_TRACE_TRIGGER_RAD)
-    {
-        gimbal_pitch_trace_diag.trigger_index = index;
-        gimbal_pitch_trace_diag.trigger_reason = 1u;
-        gimbal_pitch_trace_diag.post_remaining = GIMBAL_PITCH_TRACE_POST_SAMPLES;
-        gimbal_pitch_trace_diag.state = 1u; // 再录约 192 ms，保留误差出现前后的力矩变化。
-    }
-    else if (gimbal_pitch_trace_diag.state == 1u && gimbal_pitch_trace_diag.post_remaining > 0u)
-    {
-        --gimbal_pitch_trace_diag.post_remaining;
-        if (gimbal_pitch_trace_diag.post_remaining == 0u)
-            gimbal_pitch_trace_diag.state = 2u; // 停止覆盖，等操作者失能后读取。
-    }
+        ++gimbal_pitch_trace_diag.sample_count; // 环满后只覆盖最早的一拍，直到用户失能。
 }
 #endif
 

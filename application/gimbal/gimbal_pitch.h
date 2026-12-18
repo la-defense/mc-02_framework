@@ -41,9 +41,9 @@ typedef struct
     float torque_raw;               ///< 加配平并限幅后的 DM 力矩参考。
 } GimbalPitchTraceSample_s;
 
-/** @brief 失能后冻结的 pitch 记录；state 0 记录中、1 触发后补录、2 已冻结。
+/** @brief 失能后冻结的 pitch 记录；state 0 记录中、2 已冻结。
  * @note 只在失能后由探针读取，按 write_index 和 sample_count 恢复环形顺序。
- * trigger_reason 1 为角度误差超过 2°，2 为未触发前停止。
+ * trigger_reason 2 表示停止时保留了最后 192 个计算拍；trigger_index 此时为 UINT32_MAX。
  */
 typedef struct
 {
