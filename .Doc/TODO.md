@@ -18,6 +18,8 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 - [ ] **MC02-0171** [enhancement] [ready-for-human] 将整车调试的大 yaw 与 DM pitch 接入小 yaw 已用的边界层滑模。验收：三轴均采用同一滑模计算，大 yaw 保留世界系跟随与底盘反馈期限，pitch 保留机械限位、重力补偿、DM 力矩上限及失效归零；主机与 ARM 检查通过；现场由用户先失能核对方向，再低幅确认三轴保持、往返和停止，记录响应与抖动。软件实现及未完成的现场整定见[证据](../docs/workflow/tickets/MC02-0171-evidence/README.md)。
 
+- [x] **MC02-0172** [enhancement] 常规烧录改为先在本机保存匹配的旧 ELF 和有效参数备份；旧固件、参数状态或擦除范围不明时仍按范围读取板上数据并校验。验收：上车手册、开发流程与学习笔记说明两条路径及恢复边界，文档与 TODO 检查通过；本次不操作硬件。见[证据](../docs/workflow/tickets/MC02-0172-evidence/README.md)。
+
 - [x] **MC02-0169** [enhancement] 烧录隔离USB诊断版并完成中立帧收发与探针回读。验收：修复诊断版无人读串口时主动发送耗尽USB恢复的问题，ad10dbed烧录校验通过；COM14下发10份mode0帧，MCU接收增加10，PC收到100份CRC正确状态，超时清sample并保留历史。256KiB参数前后逐字节一致，最终全部失能、故障0，USB超时／恢复次数0，串口和探针均关闭；Debug／Release各939项及ARM／隔离检查通过。见[证据](../docs/workflow/tickets/MC02-0169-evidence/README.md)。
 
 - [x] **MC02-0168** [enhancement] 制作ROI USB协议只读验证固件。验收：上位机e67c4d28源码不变，SP字段／CRC／单位可核对；50ms原接收期限、坏帧不续期、断链清有效数据和只读历史记录已实现。Debug／Release各939项、ARM和无执行器检查通过，附回读及固定mode0测试工具；独立外部referee_sim_app依赖仍使快速工具集合报1项导入错误。首次仅交付固件产物；后续烧录及板上USB／探针验证见MC02-0169。见[规格](../docs/workflow/specs/restar-roi-usb-observer.md)、[证据](../docs/workflow/tickets/MC02-0168-evidence/README.md)。
