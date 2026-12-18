@@ -16,7 +16,7 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 ## 哨兵近期软件交付
 
-- [ ] **MC02-0177** [enhancement] [ready-for-agent] 收敛为 main、sentry、infantry-gimbal、infantry-chassis 四条长期开发分支。验收：全部旧引用、脏工作树和固件先备份并验证恢复；main无活动车型并拒绝固件构建，主机回归保留；sentry保留最新哨兵源码与可校验候选产物，两步兵分支明确未配置；旧版本使用归档标签，远程操作按用户范围执行。规则见[规格](../docs/workflow/specs/four-branch-layout.md)，本机框架检查见[证据](../docs/workflow/tickets/MC02-0177-evidence/README.md)。
+- [x] **MC02-0177** [enhancement] 收敛本地和 GitHub 为 main、sentry、infantry-gimbal、infantry-chassis 四条长期分支。已将旧版本保存为32个远程归档标签；3个脏工作树28文件完成本机备份和额外副本恢复校验。main无活动车型，两步兵分支明确未配置并拒绝固件；sentry保留最新源码与带清单候选ELF/BIN。四分支fast通过，框架Debug/Release各944项通过，哨兵ARM和profile检查通过；未烧录或验收带弹。规则见[规格](../docs/workflow/specs/four-branch-layout.md)，记录见[证据](../docs/workflow/tickets/MC02-0177-evidence/README.md)与[迁移记录](../docs/workflow/tickets/MC02-0177-evidence/repository-migration.md)。
 
 - [ ] **MC02-0176** [enhancement] [ready-for-human] 建立整车、三轴滑模、USB/SP 自瞄和发射机构的独立综合调试固件。验收：保持原九档与双下准备；新鲜合法 `mode=1/2` 只在云台运动档接管，1 启动摩擦轮、2 在双轮稳定后空仓拨弹，`mode=0`／断线回遥控；失能、反馈和来源过期撤销输出；主机、ARM、ELF 检查通过。上板先验禁火、失能与通信，再由现场人员分阶段确认无弹运动和空仓发射；正式带弹、热量及持续负载另待验收。本机候选版见[规格](../docs/workflow/specs/commissioning-integrated-vision.md)与[证据](../docs/workflow/tickets/MC02-0176-evidence/README.md)。
 
