@@ -429,3 +429,7 @@ main没有活动车型。`repository/product.json`中的 `configured=false` 会�
 分支名不应代替构建身份。克隆标签、打源码包或在detached HEAD构建时，Git分支名可能不存在；随源码保存的产品文件仍然能说明产品、角色和固件入口。`firmware/latest/` 清单再把源码提交、预设、Build ID和SHA-256连接起来。只存在ELF文件不代表它已烧录，板上版本必须用自己的证据说明。
 
 清理旧分支前要区分三类数据：Git提交能由bundle和标签保存；未提交文件须另外保存原始字节；被忽略的ELF、参数备份和日志也不在bundle中。先在额外副本验证恢复，才可以删除旧分支引用。新的步兵分支没有实机配置时，应明确留空，而不是复制哨兵固件冒充步兵版本。具体流程见[四分支布局](../workflow/specs/four-branch-layout.md)，实际检查见[MC02-0177证据](../workflow/tickets/MC02-0177-evidence/README.md)。
+
+## 步兵底盘板分支的未配置起点（MC02-0177）
+
+本分支 `infantry-chassis` 的 `board_role=chassis` 只声明计划维护的板卡职责，不提供真实接线或电机参数。`configured=false` 会拒绝固件构建；主机测试仍使用框架和历史测试材料。只有实际步兵配置、通信及安全检查完成后，才能交付该角色的 ELF/BIN，不能把哨兵分板产物改名使用。

@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "product": "framework",
+  "product": "infantry",
   "configured": false,
-  "role": "none",
+  "role": "chassis",
   "firmware_preset": null,
-  "branch": "main",
-  "kind": "framework",
-  "board_role": "none"
+  "branch": "infantry-chassis",
+  "kind": "vehicle",
+  "board_role": "chassis"
 }
