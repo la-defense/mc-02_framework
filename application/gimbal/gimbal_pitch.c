@@ -110,10 +110,10 @@ uint8_t GimbalPitchInit(const GimbalPitchConfig_s *config)
     if (!ConfigValid(config))
         return 0u;
     pitch_config = *config;
-    // DM 输出单位为协议力矩，以下增益是初始调试值；幅值继续由车型配置限制。
+    // 首次同拍记录显示 pitch 力矩以 30 raw/s 往返；只降低原始输出比例，其他量保持可对照。
     pitch_smc_config = (GimbalSmcConfig_t){
         .lambda = 5.0f, .reach_gain = 5.0f, .switch_accel = 0.2f,
-        .boundary_rate = 0.1f, .drive_gain = 1.0f,
+        .boundary_rate = 0.1f, .drive_gain = 0.4f,
         .angle_deadband_rad = 0.25f * GIMBAL_PITCH_DEG_TO_RAD,
         .target_rate_max = 1.0f, .target_accel_max = 10.0f,
         .rate_filter_s = 0.008f, .output_slew_raw_s = 30.0f,
