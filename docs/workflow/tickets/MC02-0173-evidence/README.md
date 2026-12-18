@@ -62,4 +62,14 @@ SWD 分次读取约 11.6 Hz，IMU `sequence` 在单次多个字段读取期间�
 
 用户转而要求主要检验云台控制性能，重新确认四轮离地、供电限流、发射机构物理断电、无机械干涉且能立即失能。代理只启用 `tools/openocd_running_inspection.cfg` 的不停核、只读 SWD 会话；日志 `build/MC02-0173-pitch-oscillation/gimbal-readonly-preflight.log` SHA-256 为 `b044ddfbe52f3996c63d70ef8cc349ac38f2501deb1f45e517f526b8e0db2913`。动作前匹配 0.2 版 Build ID `dacc48b65a180cf8f3c49426af3b96b193f114f1`，`integrated_functions_diag=0`、运动与发射许可为 0、`pitch_enabled=0`、`pitch_last_torque=0`；原始 `gimbal-preflight-20261218.json` SHA-256 `4d120a3b64372a299a07805c20e88a02696a8a8273e5a920728c678698c1fb61`。
 
-用户自行完成一次低幅 pitch 点动并回复已失能。动作后只读状态仍匹配同一 Build ID，执行器、运动、发射许可和 pitch 力矩为 0；`gimbal-postaction-20261218.json` SHA-256 为 `aed864eb0e5ec569b5ac7c958635937bb95ad9a37ef82b6bf3bbb0126bad45a0`。随后读得 `gimbal-control-pitch-01.jsonl`，其 SHA-256 与既有 `pitch-gain-02-trace-01.jsonl` 完全相同：`e9fb52fba9a97c8197d20ddb7de834beb96765beb315ca193b4b151dc5540c38`。代码确认记录冻结后不再覆盖，只有 `GimbalPitchInit` 会清空；故这不是本次动作的新波形，不能重复绘图或据此评价本次点动。OpenOCD 已关闭，用户的体感反馈待补。下一步由用户在保持失能的条件下手动复位主控，代理再核对身份与零力矩，之后才进行新一轮低幅采集。
+用户自行完成一次低幅 pitch 点动并回复已失能。动作后只读状态仍匹配同一 Build ID，执行器、运动、发射许可和 pitch 力矩为 0；`gimbal-postaction-20261218.json` SHA-256 为 `aed864eb0e5ec569b5ac7c958635937bb95ad9a37ef82b6bf3bbb0126bad45a0`。随后读得 `gimbal-control-pitch-01.jsonl`，其 SHA-256 与既有 `pitch-gain-02-trace-01.jsonl` 完全相同：`e9fb52fba9a97c8197d20ddb7de834beb96765beb315ca193b4b151dc5540c38`。代码确认记录冻结后不再覆盖，只有 `GimbalPitchInit` 会清空；故这不是本次动作的新波形，不能重复绘图或据此评价本次点动。此轮 OpenOCD 已关闭；后续在失能状态下复位主控并核对零许可，重新采集结果见下节。
+
+## 2026-12-18 复位后的新 pitch 记录
+
+用户在失能状态下复位主控。第一次复核时 `uwTick` 仍持续增长、冻结环仍保存旧数据，因此没有将当时的操作当作已复位；随后重新复核得到 `uwTick=36888 ms`、记录数 0，Build ID 仍为 0.2 版 `dacc48b65a180cf8f3c49426af3b96b193f114f1`，执行器与发射许可、pitch 力矩均为 0。只读 OpenOCD 会话日志在 `build/MC02-0173-pitch-oscillation/gimbal-readonly-reset-recheck.log`。
+
+用户完成一次低幅 pitch 上下动作并切回失能。动作后 `gimbal-post-newaction.json` 记录 `uwTick=98433 ms`、运动与发射许可为 0、`pitch_enabled=0`、力矩为 0，Build ID 未变。新读取的 `gimbal-control-pitch-02.jsonl` SHA-256 为 `9188b586e2f5f9d86a7577a31c4c246016482e43304fa8bf188df169b47eb242`，与旧记录不同；192 拍每拍 2 ms，共覆盖 382 ms，冻结原因为目标移动结束。图见[本次 pitch 波形](gimbal-control-pitch-02.png)，PNG SHA-256 为 `38de60557f7127a382a676576a2320433ed4e349f53b427be1bfaebbb0926b89`。
+
+这段目标从 −21.087° 上行到 −6.834°，IMU 实测从 −19.594° 到 −9.398°；末端目标领先实测约 2.564°，全段最大绝对误差约 2.592°。最终力矩参考在 0.826～2.238，未达到 ±3.6 上限；其与滑模项之差逐拍约为 1.8，表明常值配平仍存在。191 次相邻滑模输出变化中，37 次接近配置的 30 raw/s 变化率上限；记录中的 IMU 样本年龄均为 0 ms。该短段角度曲线没有出现大幅往返，但不覆盖整段动作和长时间保持，不能凭它宣称抖动消失。用户现场反馈“轻微抖动或稍慢，但可接受”，所以保留 0.2 版，不继续改增益或重力项。大／小 yaw 没有本次控制拍内移动波形；pitch 长时保持、停止后响应和端部仍需另行验收。只读 OpenOCD 会话现已关闭。
+
+本次仅整理实测证据，没有修改或重新烧录固件。`python tools/workflow/verify.py --fast` 的 TODO 与文档链接检查通过；工具测试 221 项中仍有 1 项因缺少独立依赖 `referee_sim_app` 而导入失败。
