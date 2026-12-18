@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "product": "framework",
-  "configured": false,
-  "role": "none",
-  "firmware_preset": null,
-  "branch": "main",
-  "kind": "framework",
-  "board_role": "none"
+  "product": "sentinel",
+  "configured": true,
+  "role": "single",
+  "firmware_preset": "commission-integrated-vision-rel",
+  "branch": "sentry",
+  "kind": "vehicle",
+  "board_role": "single"
 }

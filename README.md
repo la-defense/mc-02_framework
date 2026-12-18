@@ -1,6 +1,6 @@
-# MC-02 通用固件框架
+# MC-02 哨兵开发固件
 
-本仓库面向 STM32H723／达妙 MC-02。当前 `main` 保留框架源码与主机回归，**没有活动车型配置，不生成可烧录固件**。
+本仓库面向 STM32H723／达妙 MC-02。当前 `sentry` 保留哨兵实际配置、三轴滑模、USB/SP 自瞄、整车运动和空仓发射调试源码。默认构建为 `commission-integrated-vision-rel`；带弹发射和板上联动尚未验收。
 
 | 长期分支 | 用途 | 固件入口 |
 |---|---|---|
@@ -18,7 +18,7 @@ python3 tools/workflow/verify.py --fast
 python3 tools/workflow/verify.py --host
 ```
 
-运行 `cmake --preset framework-unconfigured` 应在工具链初始化前报告产品未配置。main不能直接运行旧的 `bench-*` 或 `robot-*` 固件预设；需要固件时使用已配置的兵种分支。
+在 WSL 仓库目录运行 `cmake --preset commission-integrated-vision-rel` 和 `cmake --build --preset commission-integrated-vision-rel`。交付固件放在 `firmware/latest/`，以清单中的源码 SHA、Build ID、SHA256 和验证范围为准；它不代表已烧录或可带弹运行。
 
 - [四分支布局与版本管理规则](docs/workflow/specs/four-branch-layout.md)
 - [任务清单](.Doc/TODO.md) · [文档导航](docs/README.md) · [学习笔记](docs/学习笔记/README.md)
