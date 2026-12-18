@@ -3442,6 +3442,19 @@ target_compile_definitions(commissioning_integrated_cmd_test PRIVATE ONE_BOARD=1
 target_compile_options(commissioning_integrated_cmd_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(commissioning_integrated_cmd_test PRIVATE m)
 add_test(NAME production_integrated_vehicle_command COMMAND commissioning_integrated_cmd_test)
+add_executable(commissioning_vision_gimbal_cmd_test commissioning_vision_gimbal_cmd_test.c
+    ../../application/cmd/commissioning_vision_gimbal_cmd.c
+    ../../modules/master_machine/vision_control.c ../../modules/remote/remote_safety.c)
+target_include_directories(commissioning_vision_gimbal_cmd_test PRIVATE
+    ${vehicle_command_includes} ../../application/gimbal)
+target_compile_definitions(commissioning_vision_gimbal_cmd_test PRIVATE
+    ONE_BOARD=1 MC02_CONFIG_GENERATED=1 MC02_PROFILE_COMMISSIONING_GIMBAL=1
+    MC02_PROFILE_COMMISSIONING_VISION_GIMBAL=1)
+target_compile_options(commissioning_vision_gimbal_cmd_test PRIVATE
+    -Wall -Wextra -Werror -fno-fast-math)
+mc02_apply_format_diagnostics(commissioning_vision_gimbal_cmd_test)
+target_link_libraries(commissioning_vision_gimbal_cmd_test PRIVATE m)
+add_test(NAME production_vision_gimbal_command COMMAND commissioning_vision_gimbal_cmd_test)
 add_test(NAME production_dji_integrated_test_roles COMMAND motor_single_safety_test single-integrated-test-role)
 
 add_executable(integrated_remote_test ${loader_remote_sources})

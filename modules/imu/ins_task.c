@@ -728,7 +728,13 @@ void INS_Task(void)
             // 姿态解算完成后填充视觉上行数据(与 sp_vision_25 GimbalToVision 对齐)
             // yaw/pitch 需转弧度, gyro 已是 rad/s; 只有READY状态才向NUC报告自瞄模式
 #if MC02_FEATURE_VISION
-            VisionUpdateTx(RobotSafetyIsReady() ? 1 : 0,
+            VisionUpdateTx(
+#if defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
+                           RobotSafetyGetState() == ROBOT_READY ? 1u : 0u,
+                           // mode 1 只报告遥控和反馈已准备；电机仍须另获新视觉许可。
+#else
+                           RobotSafetyIsReady() ? 1u : 0u,
+#endif
                            INS.q[0], INS.q[1], INS.q[2], INS.q[3],
                            INS.Yaw * DEG_2_RAD, INS.Gyro[Z],
                            INS.Pitch * DEG_2_RAD, INS.Gyro[Y],

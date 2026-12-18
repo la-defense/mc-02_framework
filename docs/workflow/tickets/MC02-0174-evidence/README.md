@@ -85,3 +85,7 @@ root 对照 `camera-root-check.log` SHA-256 `cae2e8660f96547af540d291d772118a6ba
 尝试配置正式 `robot-single-rel` 的命令 `cmake --preset robot-single-rel` 退出 1，明确拒绝未确认的 APP-10 机械数据和 MC02-0058 三轴限位；原始输出 `live-closed-loop/robot-single-configure.log` SHA-256 `8c53139584e20498c4909f5bb39e030c52f12c287b0b66adacc79b01b1c8c114`。不应为测试而把未确认项改成已确认。视觉研究目录已构建限时、强制禁火的 `safe_standard_mpc_once` 候选，并准备只读 SWD 采样脚本，但**未连接串口或运行该候选**；当前缺少可接收视觉命令的板上固件，也未完成对串口失联的诊断入口验证，不能把候选称为已可上车。下一步按 MC02-0175 建立独立、仅云台的视觉诊断固件，完成禁火、遥控使能、视觉期限、反馈失效、限幅与停机回归，然后才恢复静止与低速闭环测试。本轮旧 ELF、map 和有效参数备份已复制到 `live-closed-loop/backup/`，没有用于烧录。
 
 本次文档改动后的 `python tools/workflow/verify.py --fast`：TODO 和文档检查通过、链接缺失 0；工具测试 221 项（4 项跳过）中仍有 1 项因缺少独立依赖 `referee_sim_app` 而导入失败，命令退出 1。没有代码或固件的构建验收可以替代尚未发生的视觉闭环试验。
+
+## 2026-12-19 固件前置关口完成后暂停
+
+上述旧整车固件阻塞已由 [MC02-0175 专用固件](../MC02-0175-evidence/README.md)处理：新 ELF 一次烧录并经 OpenOCD verify，COM14 上十帧 `mode=0` 禁火握手收到 98 个 CRC 正确的状态包，DAP 匹配新 Build ID，失能时云台命令、pitch 使能及力矩保持 0。板上当前 `robot_state=6`，为 ESTOP 锁存，并非可运动状态；后续由现场人员按遥控手势恢复后仍要重新双下保持一秒准备。本轮没有下发 `mode=1`、没有使能云台，也没有采集同次上位机命令与实际角度。用户要求完成当前烧录和失能通信关口后暂停；真正静止目标、低速目标及闭环性能图仍待下一轮。

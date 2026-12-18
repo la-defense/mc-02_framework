@@ -98,6 +98,8 @@ void MotorIdentTask(void);    // 周期刷新只读记录。
 #elif defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
 #include "commissioning_chassis_cmd.h"
 #include "chassis/chassis_motion_diag.h"
+#elif defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
+#include "commissioning_vision_gimbal_cmd.h"
 #elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
 #include "commissioning_gimbal_cmd.h"
 #elif MC02_FEATURE_COMMAND || defined(ONE_BOARD) || defined(GIMBAL_BOARD)
@@ -163,6 +165,8 @@ static uint8_t RobotStartConfiguredModule(void *context, unsigned module)
 #endif // 两功能使用同一人工来源与手势。
 #elif defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
         return CommissioningChassisCmdInit(&config->manual_input); // 只登记人工底盘命令。
+#elif defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
+        return CommissioningVisionGimbalCmdInit(&config->manual_input); // 独立 SP/USB 云台入口，不登记底盘或发射命令。
 #elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
         return CommissioningGimbalCmdInit(&config->manual_input); // 只登记人工云台命令。
 #elif MC02_FEATURE_COMMAND
@@ -434,6 +438,22 @@ uint8_t RobotInit(void)
     {
         InitDiagnosticReportFailure(INIT_STAGE_APPLICATION, INIT_MODULE_ROBOT,
                                     INIT_FAILURE_DEPENDENCY, 0u); // 禁止未完整绑定的人工许可进入设备启动。
+        goto init_failed;
+    }
+#elif defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
+    const RobotModulePlan_t *gimbal_modules = RobotBuildGetPlan();
+    const RobotControlPolicy_t vision_gimbal_policy = {
+        .enabled_functions = ROBOT_CONTROL_GIMBAL,
+        .configured = 1u, .formal_autonomous = 0u, .commissioning = 6u,
+    }; // 仅人工使能后的视觉云台许可，不允许底盘、发射和自主模式。
+    RobotCanMotorPlan_t gimbal_feedback = {0};
+    if (!RobotCanMotorPlanBuild(robot_config, gimbal_modules, &gimbal_feedback) ||
+        !RobotControlFeedbackStart(&gimbal_feedback) ||
+        !RobotSafetyConfigureControl(&vision_gimbal_policy) ||
+        !RobotCanRecoveryStart(robot_config, gimbal_modules))
+    {
+        InitDiagnosticReportFailure(INIT_STAGE_APPLICATION, INIT_MODULE_ROBOT,
+            INIT_FAILURE_DEPENDENCY, 0u);
         goto init_failed;
     }
 #elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
@@ -760,6 +780,16 @@ void RobotTask()
 #endif
 #else
 #if defined(MC02_CONFIG_GENERATED)
+#if defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
+    // 上位机先送 mode 0 握手；没有新鲜合法帧时不主动占用 USB IN 端点。
+    if (RobotBuildModuleStarted(ROBOT_MODULE_VISION))
+    {
+        Vision_Status_t vision_status = {0};
+        VisionGetStatus(&vision_status);
+        if (vision_status.online && vision_status.has_valid_frame && vision_status.rx_count != 0u)
+            VisionSend();
+    }
+#endif
 // 只调度启动计划已接受的模块；被依赖失败阻断或初始化失败的模块保持不调用。
 #if MC02_FEATURE_GIMBAL && !MC02_TASK_GIMBAL && !defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
     if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL))
@@ -772,6 +802,8 @@ void RobotTask()
 #elif defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
     if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND))
         CommissioningChassisCmdTask(); // 由同一个整车任务处理人工来源。
+#elif defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
+    /* 视觉云台同样由通信拍点独占，诊断任务只负责主动状态回传。 */
 #elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
     /* 受限云台由通信任务独占执行，整车诊断周期不再重复调用。 */
 #elif MC02_FEATURE_COMMAND
@@ -849,6 +881,14 @@ void RobotCommissioningVehicleCycle(void)
     if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL)) GimbalTask();
     if (RobotBuildModuleStarted(ROBOT_MODULE_CHASSIS)) ChassisTask();
 #endif
+}
+#elif defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
+void RobotCommissioningGimbalCycle(void)
+{
+    if (InitDiagnosticIsFailed()) return;
+    if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL)) GimbalUpdateFeedback();
+    if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND)) CommissioningVisionGimbalCmdTask();
+    if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL)) GimbalTask();
 }
 #elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
 void RobotCommissioningGimbalCycle(void)

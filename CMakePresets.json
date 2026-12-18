@@ -137,6 +137,22 @@
       }
     },
     {
+      "name": "commission-vision-gimbal-debug",
+      "displayName": "MC-02 commissioning/vision_gimbal Debug (仅云台视觉辅助，禁发射)",
+      "inherits": "commission-gimbal-debug",
+      "cacheVariables": {
+        "MC02_COMMISSIONING_TARGET": "vision_gimbal",
+        "MC02_VISION_PROTOCOL": "sp"
+      }
+    },
+    {
+      "name": "commission-vision-gimbal-rel",
+      "displayName": "MC-02 commissioning/vision_gimbal RelWithDebInfo (仅云台禁发射)",
+      "inherits": "commission-vision-gimbal-debug",
+      "binaryDir": "${sourceDir}/build/wsl/commission-vision-gimbal-rel",
+      "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo"}
+    },
+    {
       "name": "commission-chassis-debug",
       "displayName": "MC-02 commissioning/chassis Debug (受限底盘，仅现场确认参数后本地使用)",
       "inherits": "arm-base",
@@ -322,6 +338,8 @@
     {"name": "commission-observe-rcdiag-debug", "configurePreset": "commission-observe-rcdiag-debug", "jobs": 4},
     {"name": "commission-chassis-debug", "configurePreset": "commission-chassis-debug", "jobs": 4},
     {"name": "commission-gimbal-debug", "configurePreset": "commission-gimbal-debug", "jobs": 4},
+    {"name": "commission-vision-gimbal-debug", "configurePreset": "commission-vision-gimbal-debug", "jobs": 4},
+    {"name": "commission-vision-gimbal-rel", "configurePreset": "commission-vision-gimbal-rel", "jobs": 4},
     {"name": "refdiag-debug", "configurePreset": "refdiag-debug", "jobs": 4},
     {"name": "refdiag-rel", "configurePreset": "refdiag-rel", "jobs": 4},
     {"name": "robot-single-debug", "configurePreset": "robot-single-debug", "jobs": 4},

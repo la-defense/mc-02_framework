@@ -22,7 +22,7 @@ static float pitch_last_torque; // 同一毫秒重复调用时保持最近一次
 #if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
 volatile uint32_t gimbal_pitch_same_ms_hold_diag; // 记录避免零力矩脉冲的次数，失能后保留便于只读核对。
 #endif
-#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED) || defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
 #define GIMBAL_PITCH_TRACE_MOVE_RAD_S 0.02f
 #define GIMBAL_PITCH_TRACE_SETTLE_MS 50u
 #define GIMBAL_PITCH_TRACE_MOVE_MAX_MS 1000u
@@ -101,7 +101,7 @@ uint8_t GimbalPitchInit(const GimbalPitchConfig_s *config)
 #if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
     gimbal_pitch_same_ms_hold_diag = 0u;
 #endif
-#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED) || defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
     gimbal_pitch_trace_diag.magic = GIMBAL_PITCH_TRACE_MAGIC;
     gimbal_pitch_trace_diag.version = GIMBAL_PITCH_TRACE_VERSION;
     gimbal_pitch_trace_diag.capacity = GIMBAL_PITCH_TRACE_CAPACITY;
@@ -151,7 +151,7 @@ void GimbalPitchSetEnabled(uint8_t enabled)
         return;
     if (pitch_enabled == (enabled != 0u ? 1u : 0u))
         return; // 应用每拍报告使能；只有状态变化时才清除 PID 和首帧标记。
-#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED) || defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
     if (enabled == 0u)
         PitchTraceFreeze(); // 失能前保存最后一段，不清掉刚出现的抖动。
 #endif
@@ -187,7 +187,7 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
                 GimbalPitchStop();
                 return 0.0f;
             }
-#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED) || defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
             PitchTraceRecord(pitch_rad, rate_rad_s, sample_ms, now_ms, 0.0f, 0.0f);
 #endif
         }
@@ -232,7 +232,7 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
             return 0.0f;
     }
 
-#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED) || defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
     const float control_output = torque; // 诊断时区分滑模计算与后加的重力配平。
 #endif
     torque += pitch_config.gravity_gain * sinf(pitch_rad) + pitch_config.gravity_offset;
@@ -243,7 +243,7 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
     if (torque < -pitch_config.torque_limit)
         torque = -pitch_config.torque_limit;
     pitch_last_torque = torque; // 只保存有限且已限制到允许范围的成功输出。
-#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED) || defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
     PitchTraceRecord(pitch_rad, rate_rad_s, sample_ms, now_ms, control_output, torque);
 #endif
     return torque;
@@ -251,7 +251,7 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
 
 void GimbalPitchStop(void)
 {
-#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED) || defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
     PitchTraceFreeze(); // 故障停止同样留下已经取得的控制拍。
 #endif
     pitch_enabled = 0u;

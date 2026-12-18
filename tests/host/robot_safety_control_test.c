@@ -209,6 +209,39 @@ static int Autonomous(void)
     return 0;
 }
 
+static int VisionGimbalIdleAndAim(void)
+{
+    now = 3000u;
+    Healthy(1u);
+    const RobotControlPolicy_t policy = {ROBOT_CONTROL_GIMBAL, 1u, 0u, 6u};
+    CHECK(RobotSafetyConfigureControl(&policy));
+    RobotSafetyRequestEnable(); RobotSafetyUpdate();
+    CHECK(RobotSafetyGetState() == ROBOT_SAFE);
+    now = 3001u;
+    RobotSafetyControlInputs_t inputs = Inputs(ROBOT_CONTROL_ASSIST);
+    inputs.feedback_valid_functions = ROBOT_CONTROL_GIMBAL;
+    inputs.aim.valid = 0u; // 只有 mode 0 握手，允许状态准备但不授权电机。
+    CHECK(RobotSafetyPublishControlInputs(&inputs)); RobotSafetyUpdate();
+    CHECK(RobotSafetyGetState() == ROBOT_READY && !RobotSafetyIsReady());
+    RobotControlPermits_t permits = {0};
+    CHECK(RobotSafetyGetFunctionPermitsAt(now, &permits) && permits.functions == 0u && !permits.fire_allowed);
+    now = 3002u;
+    inputs.manual.source_time_ms = now;
+    inputs.aim = (RobotControlLease_t){now, 20u, 1u};
+    CHECK(RobotSafetyPublishControlInputs(&inputs)); RobotSafetyUpdate();
+    CHECK(RobotSafetyIsReady());
+    CHECK(RobotSafetyGetFunctionPermitsAt(now, &permits) &&
+          permits.functions == ROBOT_CONTROL_GIMBAL &&
+          permits.gimbal_source == ROBOT_CONTROL_SOURCE_VISION && !permits.fire_allowed);
+    inputs.aim.valid = 0u;
+    CHECK(RobotSafetyPublishControlInputs(&inputs)); RobotSafetyUpdate();
+    CHECK(RobotSafetyGetState() == ROBOT_READY && !RobotSafetyIsReady());
+    CHECK(RobotSafetyGetFunctionPermitsAt(now, &permits) && permits.functions == 0u);
+    RobotSafetyRequestDisable(); RobotSafetyUpdate();
+    CHECK(RobotSafetyGetState() == ROBOT_SAFE);
+    return 0;
+}
+
 int main(void)
 {
     now=2000u;Healthy(1u);
@@ -230,5 +263,6 @@ int main(void)
     CHECK(FeedbackWrap() == 0);
     CHECK(InvalidFeedbackLease() == 0);
     CHECK(Autonomous() == 0);
+    CHECK(VisionGimbalIdleAndAim() == 0);
     return 0;
 }

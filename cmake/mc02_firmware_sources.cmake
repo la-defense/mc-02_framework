@@ -388,6 +388,11 @@ elseif(MC02_COMMISSIONING_VEHICLE)
         application/chassis/chassis.c
         application/chassis/chassis_motion.c
         application/chassis/chassis_motion_diag.c)
+elseif(MC02_COMMISSIONING_VISION_GIMBAL)
+    set(gimbal_vision_sources ${MC02_APPLICATION_GIMBAL_COMMISSIONING_C_SOURCES})
+    list(REMOVE_ITEM gimbal_vision_sources application/cmd/commissioning_gimbal_cmd.c)
+    list(APPEND MC02_SELECTED_SOURCES ${gimbal_vision_sources}
+        application/cmd/commissioning_vision_gimbal_cmd.c)
 elseif(MC02_COMMISSIONING_GIMBAL)
     list(APPEND MC02_SELECTED_SOURCES ${MC02_APPLICATION_GIMBAL_COMMISSIONING_C_SOURCES})
 elseif(MC02_COMMISSIONING_CHASSIS)

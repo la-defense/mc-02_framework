@@ -163,7 +163,9 @@ static void ControlFilterLocalLocked(const RobotControlFacts_t *facts, RobotCont
         if (permits->gimbal_source != ROBOT_CONTROL_SOURCE_LOCAL && !ControlSourceAfter(lease, control_local_barrier[1]))
         {
             if (facts->mode == ROBOT_CONTROL_AUTONOMOUS) permits->gimbal_source = ROBOT_CONTROL_SOURCE_LOCAL; // 先以本地索敌等待新瞄准目标。
-            else if (ControlSourceAfter(&facts->manual, control_local_barrier[1])) permits->gimbal_source = ROBOT_CONTROL_SOURCE_MANUAL; // 辅助模式可使用恢复后的新人工输入。
+            else if (control_policy.commissioning != 6u &&
+                     ControlSourceAfter(&facts->manual, control_local_barrier[1]))
+                permits->gimbal_source = ROBOT_CONTROL_SOURCE_MANUAL; // 仅正式辅助模式可退回人工，新诊断模式不接受人工运动。
             else permits->functions &= ~(uint32_t)ROBOT_CONTROL_GIMBAL; // 两个来源都旧时禁止云台。
         }
     }
@@ -1070,7 +1072,13 @@ void RobotSafetyUpdate(void)
             const uint8_t idle_ready=control_policy.commissioning==5u && enable_requested &&
                 idle_facts.core_ready && !idle_facts.immediate_inhibit && control_inputs.manual.valid &&
                 age<=control_inputs.manual.max_age_ms && control_inputs.blocked_functions==ROBOT_CONTROL_ALL;
-            new_state = valid && (permits.functions != 0u || idle_ready) ? ROBOT_READY : ROBOT_SAFE; // READY待命不能代替各电机功能许可。
+            // 视觉诊断先向上位机报告人工已使能；无新视觉目标时仍不给任何电机许可。
+            const uint8_t vision_idle_ready=control_policy.commissioning==6u && enable_requested &&
+                idle_facts.core_ready && !idle_facts.immediate_inhibit && control_inputs.manual.valid &&
+                age<=control_inputs.manual.max_age_ms &&
+                (control_inputs.feedback_valid_functions & ROBOT_CONTROL_GIMBAL)!=0u &&
+                (control_inputs.blocked_functions & ROBOT_CONTROL_GIMBAL)==0u;
+            new_state = valid && (permits.functions != 0u || idle_ready || vision_idle_ready) ? ROBOT_READY : ROBOT_SAFE; // READY待命不能代替各电机功能许可。
         }
         else if (control_vehicle_feedback)
         {

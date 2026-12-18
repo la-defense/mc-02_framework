@@ -133,6 +133,56 @@ static int LoaderTestPolicy(void)
     return 0;
 }
 
+static int VisionGimbalDiagnosticPolicy(void)
+{
+    RobotControlPolicy_t policy = {ROBOT_CONTROL_GIMBAL, 1u, 0u, 6u};
+    RobotControlFacts_t facts = Facts();
+    RobotControlPermits_t output;
+    facts.mode = ROBOT_CONTROL_ASSIST;
+    // 即使上位机和遥控都请求发射，诊断模式也只选择云台视觉来源。
+    CHECK(RobotControlEvaluate(&policy, &facts, 1000u, &output) == ROBOT_CONTROL_OK);
+    CHECK(output.functions == ROBOT_CONTROL_GIMBAL &&
+          output.gimbal_source == ROBOT_CONTROL_SOURCE_VISION &&
+          !output.fire_allowed && !output.loader_test_only && !output.friction_test_only);
+    facts.mode = ROBOT_CONTROL_MANUAL;
+    CHECK(RobotControlEvaluate(&policy, &facts, 1000u, &output) == ROBOT_CONTROL_OK &&
+          output.functions == 0u); // 人工模式不能接管此诊断命令。
+    facts.mode = ROBOT_CONTROL_AUTONOMOUS;
+    CHECK(RobotControlEvaluate(&policy, &facts, 1000u, &output) == ROBOT_CONTROL_OK &&
+          output.functions == 0u); // 比赛阶段与视觉帧不能赋予自主资格。
+    facts.mode = ROBOT_CONTROL_ASSIST;
+    facts.manual_enabled = 0u;
+    CHECK(RobotControlEvaluate(&policy, &facts, 1000u, &output) == ROBOT_CONTROL_OK &&
+          output.functions == 0u);
+    facts.manual_enabled = 1u;
+    facts.aim.valid = 0u;
+    CHECK(RobotControlEvaluate(&policy, &facts, 1000u, &output) == ROBOT_CONTROL_OK &&
+          output.functions == 0u); // mode 0/2 应由命令入口将 aim 置无效。
+    facts.aim.valid = 1u;
+    CHECK(RobotControlEvaluate(&policy, &facts, 1021u, &output) == ROBOT_CONTROL_OK &&
+          output.functions == 0u); // 视觉期限独立到期。
+    facts.aim.source_time_ms = 1021u;
+    facts.manual.valid = 0u;
+    CHECK(RobotControlEvaluate(&policy, &facts, 1021u, &output) == ROBOT_CONTROL_OK &&
+          output.functions == 0u); // 新视觉帧不能替遥控续期。
+    facts.manual.valid = 1u;
+    facts.feedback_valid_functions = 0u;
+    CHECK(RobotControlEvaluate(&policy, &facts, 1021u, &output) == ROBOT_CONTROL_OK &&
+          output.functions == 0u); // 电机反馈缺失也不能执行。
+    facts = Facts(); facts.mode = ROBOT_CONTROL_ASSIST;
+    facts.immediate_inhibit = 1u;
+    CHECK(RobotControlEvaluate(&policy, &facts, 1000u, &output) == ROBOT_CONTROL_OK &&
+          output.functions == 0u);
+    policy.enabled_functions |= ROBOT_CONTROL_SHOOTER;
+    CHECK(RobotControlEvaluate(&policy, &facts, 1000u, &output) == ROBOT_CONTROL_BAD_CONFIG);
+    policy.enabled_functions = ROBOT_CONTROL_CHASSIS;
+    CHECK(RobotControlEvaluate(&policy, &facts, 1000u, &output) == ROBOT_CONTROL_BAD_CONFIG);
+    policy.enabled_functions = ROBOT_CONTROL_GIMBAL;
+    policy.formal_autonomous = 1u;
+    CHECK(RobotControlEvaluate(&policy, &facts, 1000u, &output) == ROBOT_CONTROL_BAD_CONFIG);
+    return 0;
+}
+
 int main(void)
 {
     RobotControlPolicy_t integrated={ROBOT_CONTROL_ALL,1u,0u,5u};
@@ -147,6 +197,7 @@ int main(void)
     i_facts.mode=ROBOT_CONTROL_AUTONOMOUS;
     CHECK(RobotControlEvaluate(&integrated,&i_facts,1000u,&i_out)==ROBOT_CONTROL_OK && !i_out.functions);
     CHECK(LoaderTestPolicy() == 0);
+    CHECK(VisionGimbalDiagnosticPolicy() == 0);
     RobotControlPolicy_t combined={ROBOT_CONTROL_SHOOTER,1u,0u,4u};
     RobotControlFacts_t combined_facts=Facts();RobotControlPermits_t combined_out;
     CHECK(RobotControlEvaluate(&combined,&combined_facts,1000u,&combined_out)==ROBOT_CONTROL_OK);

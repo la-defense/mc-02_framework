@@ -12,8 +12,8 @@ include(cmake/mc02_dsp.cmake)
 
 set(MC02_PROFILE "bench_safe" CACHE STRING "固件运行配置")
 set_property(CACHE MC02_PROFILE PROPERTY STRINGS bench_safe commissioning robot)
-set(MC02_COMMISSIONING_TARGET "observe" CACHE STRING "上车调试目标：observe、chassis、gimbal、both、loader、friction、shooter 或 integrated")
-set_property(CACHE MC02_COMMISSIONING_TARGET PROPERTY STRINGS observe chassis gimbal both loader friction shooter integrated)
+set(MC02_COMMISSIONING_TARGET "observe" CACHE STRING "上车调试目标：observe、chassis、gimbal、vision_gimbal、both、loader、friction、shooter 或 integrated")
+set_property(CACHE MC02_COMMISSIONING_TARGET PROPERTY STRINGS observe chassis gimbal vision_gimbal both loader friction shooter integrated)
 set(MC02_BOARD_ROLE "single" CACHE STRING "机器人板卡角色")
 set_property(CACHE MC02_BOARD_ROLE PROPERTY STRINGS single chassis gimbal)
 set(MC02_VISION_TRANSPORT "usb" CACHE STRING "视觉链路传输方式")
@@ -50,10 +50,10 @@ if(NOT MC02_PROFILE MATCHES "^(bench_safe|commissioning|robot)$")
     message(FATAL_ERROR "MC02_PROFILE 必须是 bench_safe、commissioning 或 robot")
 endif()
 if(MC02_PROFILE STREQUAL "commissioning")
-    if(NOT MC02_COMMISSIONING_TARGET MATCHES "^(observe|chassis|gimbal|both|loader|friction|shooter|integrated)$")
+    if(NOT MC02_COMMISSIONING_TARGET MATCHES "^(observe|chassis|gimbal|vision_gimbal|both|loader|friction|shooter|integrated)$")
         message(FATAL_ERROR "Commissioning target is invalid")
     endif()
-    if(MC02_COMMISSIONING_TARGET MATCHES "^(gimbal|both|integrated)$")
+    if(MC02_COMMISSIONING_TARGET MATCHES "^(gimbal|vision_gimbal|both|integrated)$")
         # 限位确认在读取车型声明后检查，见 mc02_configure_vehicle.cmake。
     endif()
     if(NOT MC02_BOARD_ROLE STREQUAL "single")
@@ -67,9 +67,17 @@ if(MC02_PROFILE STREQUAL "commissioning" AND MC02_COMMISSIONING_TARGET STREQUAL 
     add_compile_definitions(MC02_PROFILE_COMMISSIONING_CHASSIS=1 ONE_BOARD) # 受限底盘只使用单板安全与 CAN 发送路径。
 endif()
 set(MC02_COMMISSIONING_GIMBAL FALSE) # 只在受限调试中为云台目标选择独立命令路径。
-if(MC02_PROFILE STREQUAL "commissioning" AND MC02_COMMISSIONING_TARGET STREQUAL "gimbal")
+if(MC02_PROFILE STREQUAL "commissioning" AND MC02_COMMISSIONING_TARGET MATCHES "^(gimbal|vision_gimbal)$")
     set(MC02_COMMISSIONING_GIMBAL TRUE)
     add_compile_definitions(MC02_PROFILE_COMMISSIONING_GIMBAL=1 ONE_BOARD)
+endif()
+set(MC02_COMMISSIONING_VISION_GIMBAL FALSE)
+if(MC02_PROFILE STREQUAL "commissioning" AND MC02_COMMISSIONING_TARGET STREQUAL "vision_gimbal")
+    if(NOT MC02_VISION_TRANSPORT STREQUAL "usb" OR NOT MC02_VISION_PROTOCOL STREQUAL "sp")
+        message(FATAL_ERROR "vision_gimbal 只允许已接线的 USB/SP 链路")
+    endif()
+    set(MC02_COMMISSIONING_VISION_GIMBAL TRUE)
+    add_compile_definitions(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL=1)
 endif()
 set(MC02_COMMISSIONING_VEHICLE FALSE)
 if(MC02_PROFILE STREQUAL "commissioning" AND MC02_COMMISSIONING_TARGET MATCHES "^(both|integrated)$")
@@ -260,7 +268,9 @@ if(MC02_BENCH_TIM5_DIAGNOSTICS OR MC02_FEATURE_CHASSIS)
 endif()
 # 源码清单读取已经解析并校验过的配置，确保协议和板级角色只编译所选实现。
 include(cmake/mc02_firmware_sources.cmake)
-if(MC02_COMMISSIONING_INTEGRATED)
+if(MC02_COMMISSIONING_VISION_GIMBAL)
+    set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_commissioning_vision_gimbal")
+elseif(MC02_COMMISSIONING_INTEGRATED)
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_commissioning_integrated")
 elseif(MC02_COMMISSIONING_SHOOTER)
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_commissioning_shooter")
@@ -484,6 +494,7 @@ set(MC02_OPTIONAL_PORTABLE_SOURCES
     application/cmd/integrated_rc_mode.c # 双下准备和运动／发射模式纯计算。
     application/cmd/commissioning_vehicle_plan.c # 整车方向跟随与目标纯计算。
     application/cmd/commissioning_gimbal_cmd.c # 受限云台人工命令入口。
+    application/cmd/commissioning_vision_gimbal_cmd.c # 仅云台 SP 视觉诊断命令入口。
     application/shoot/shoot.c # 发射命令和拨弹时序。
     application/chassis/chassis.c # 底盘命令、反馈和电机控制。
     application/chassis/chassis_motion.c # 底盘模式和轮速目标计算。

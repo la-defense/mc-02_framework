@@ -44,6 +44,8 @@
 #else
 #include "commissioning_vehicle_cmd.h"
 #endif
+#elif defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
+#include "commissioning_vision_gimbal_cmd.h"
 #elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
 #include "commissioning_gimbal_cmd.h"
 #endif
@@ -132,7 +134,7 @@ static RobotTaskCycle_t OpenTaskCycle(RobotPeriodicTask_t task, TaskMonitor_Id_e
 static uint8_t UsesHardCycleDeadline(TaskMonitor_Id_e monitor)
 {
     return monitor == TASK_MONITOR_CHASSIS || monitor == TASK_MONITOR_GIMBAL || monitor == TASK_MONITOR_SHOOTER
-#if MC02_TASK_MOTOR_SPLIT || defined(MC02_PROFILE_COMMISSIONING_VEHICLE) || defined(MC02_PROFILE_COMMISSIONING_LOADER) || defined(MC02_PROFILE_COMMISSIONING_FRICTION)
+#if MC02_TASK_MOTOR_SPLIT || defined(MC02_PROFILE_COMMISSIONING_VEHICLE) || defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL) || defined(MC02_PROFILE_COMMISSIONING_LOADER) || defined(MC02_PROFILE_COMMISSIONING_FRICTION)
         || monitor == TASK_MONITOR_MOTOR // 漏过派发拍点后不计算也不发送该轮目标。
 #endif
 #if defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
@@ -192,7 +194,7 @@ static TaskMonitor_FaultReason_e CheckTaskCycleTiming(const RobotTaskCycle_t *cy
     return TASK_MONITOR_FAULT_NONE;
 }
 
-#if MC02_TASK_MOTOR_SPLIT || MC02_TASK_CONTROL || defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || defined(MC02_PROFILE_COMMISSIONING_VEHICLE) || defined(MC02_PROFILE_COMMISSIONING_LOADER) || defined(MC02_PROFILE_COMMISSIONING_FRICTION)
+#if MC02_TASK_MOTOR_SPLIT || MC02_TASK_CONTROL || defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || defined(MC02_PROFILE_COMMISSIONING_VEHICLE) || defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL) || defined(MC02_PROFILE_COMMISSIONING_LOADER) || defined(MC02_PROFILE_COMMISSIONING_FRICTION)
 // 获取监控许可之后，按原拍点复查时间，避免抢占后才执行已经到期的业务。
 static uint8_t TaskCycleCanStart(RobotTaskCycle_t *cycle)
 {
@@ -298,6 +300,10 @@ __attribute__((noreturn)) void StartMOTORTASK(void const *argument)
     RobotTaskCycle_t cycle;
     OpenConfiguredTaskCycle(&cycle,RobotGetTaskPeriod(ROBOT_PERIODIC_COMM),TASK_MONITOR_MOTOR,1u,
         PLATFORM_PERIODIC_SOURCE_RTOS,RobotStopCommissioningLoader);
+#elif defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
+    RobotTaskCycle_t cycle;
+    OpenConfiguredTaskCycle(&cycle, RobotGetTaskPeriod(ROBOT_PERIODIC_COMM), TASK_MONITOR_MOTOR, 1u,
+                            PLATFORM_PERIODIC_SOURCE_RTOS, RobotStopCommissioningVisionGimbalCommand);
 #elif defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
     RobotTaskCycle_t cycle;
     OpenConfiguredTaskCycle(&cycle, RobotGetTaskPeriod(ROBOT_PERIODIC_COMM), TASK_MONITOR_MOTOR, 1u,
@@ -336,6 +342,9 @@ __attribute__((noreturn)) void StartMOTORTASK(void const *argument)
 #elif defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
         if (!TaskCycleCanStart(&cycle)) continue; // 过期拍点不能继续交付整车目标。
         RobotCommissioningVehicleCycle(); // 整车两份命令和当前方向由同一拍点协调。
+#elif defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
+        if (!TaskCycleCanStart(&cycle)) continue;
+        RobotCommissioningGimbalCycle(); // 与人工云台相同的1ms反馈、命令和闭环顺序。
 #elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
         RobotCommissioningGimbalCycle(); // 受限云台在1ms通信拍点更新，避免耗尽5ms姿态期限。
 #endif
@@ -465,6 +474,10 @@ __attribute__((noreturn)) void StartROBOTTASK(void const *argument)
     RobotTaskCycle_t cycle;
     OpenConfiguredTaskCycle(&cycle, RobotGetTaskPeriod(ROBOT_PERIODIC_DIAGNOSTIC), TASK_MONITOR_ROBOT, 1u,
                             PLATFORM_PERIODIC_SOURCE_RTOS, RobotStopCommissioningCommand); // 在报告时序故障前失能并撤销人工命令。
+#elif defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
+    RobotTaskCycle_t cycle;
+    OpenConfiguredTaskCycle(&cycle, RobotGetTaskPeriod(ROBOT_PERIODIC_DIAGNOSTIC), TASK_MONITOR_ROBOT, 1u,
+                            PLATFORM_PERIODIC_SOURCE_RTOS, RobotStopCommissioningVisionGimbalCommand);
 #elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
     RobotTaskCycle_t cycle;
     OpenConfiguredTaskCycle(&cycle, RobotGetTaskPeriod(ROBOT_PERIODIC_DIAGNOSTIC), TASK_MONITOR_ROBOT, 1u,

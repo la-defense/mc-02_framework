@@ -10,7 +10,7 @@
 
 #define SENTINEL_WHEEL_GEAR_RATIO SENTINEL_WHEEL_REDUCTION_RATIO // 减速比只在底盘配置模块里维护。
 
-#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && !defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
 // 用户要求增强四连杆pitch的保持与跟踪；静态配平仍以现场反馈力矩校准。
 #define SENTINEL_PITCH_MIN_DEG (-35.0f)
 #define SENTINEL_PITCH_MAX_DEG 25.0f
@@ -397,9 +397,9 @@ const Robot_Config_s *SentinelConfigInit(void)
                 .motor_type = DM4310,
             },
             .pitch_control = {
-                .torque_limit = SENTINEL_PITCH_TORQUE_LIMIT, // 受限调试按用户要求提高至3.6，运动时仍受闭环和总输出限制。
+                .torque_limit = SENTINEL_PITCH_TORQUE_LIMIT, // 不同调试入口分别采用已确认的力矩上限，闭环输出仍受此值约束。
                 .gravity_gain = 0.0f, // 前馈增益待台架标定。
-                .gravity_offset = SENTINEL_PITCH_GRAVITY_OFFSET, // 零位附近实测保持约1.8，减小保持力对快速积分的依赖。
+                .gravity_offset = SENTINEL_PITCH_GRAVITY_OFFSET, // 单独云台沿用实测补偿；联动和视觉诊断保持零补偿基线。
                 .angle_pid = {
                     .DtMin_s = MOTOR_PID_DT_MIN_S,
                     .DtMax_s = MOTOR_PID_DT_MAX_S,
@@ -417,12 +417,12 @@ const Robot_Config_s *SentinelConfigInit(void)
                     .Ki = SENTINEL_PITCH_SPEED_KI,
                     .Kd = 0.0f,
                     .Improve = SENTINEL_PITCH_SPEED_IMPROVE,
-                    .Output_LPF_RC = SENTINEL_PITCH_OUTPUT_FILTER_S, // 5ms平滑快速力矩变化，实际下放效果仍需联测。
-                    .IntegralLimit = SENTINEL_PITCH_SPEED_INTEGRAL_LIMIT, // 积分补足静摩擦和配平误差，禁止无限累积。
+                    .Output_LPF_RC = SENTINEL_PITCH_OUTPUT_FILTER_S, // 单独云台入口启用5ms滤波，其余入口不改变原基线。
+                    .IntegralLimit = SENTINEL_PITCH_SPEED_INTEGRAL_LIMIT, // 单独云台入口限制积分，其余入口保持零积分。
                     .MaxOut = SENTINEL_PITCH_TORQUE_LIMIT, // 与总输出上限一致。
                 },
                 .feedback_max_age_ms = 20u,
-#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED) || defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
                 .smc_enabled = 1u, // 整车三轴共用边界层滑模；DM仍保留原力矩限幅及失效停止。
 #endif
             },
@@ -434,7 +434,7 @@ const Robot_Config_s *SentinelConfigInit(void)
             .mini_yaw_max_deg = 80.0f, // 距约+90度机械端点留10度余量。
             .mini_yaw_sign = 1, // 实测：左转编码器增大。
             .big_yaw_sign = 1, // 实测：左转编码器增大。
-#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#if defined(MC02_PROFILE_COMMISSIONING_VEHICLE) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED) || defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
             .mini_yaw_smc_enabled = 1u, // 整车三轴使用滑模，单独云台仍保留原PID供比较。
             .big_yaw_smc_enabled = 1u, // 大yaw直接提交原始驱动值；目标导数含底盘转动，仍检查轮速期限。
 #endif

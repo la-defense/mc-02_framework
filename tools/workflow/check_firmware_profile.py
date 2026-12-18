@@ -30,13 +30,17 @@ COMMISSIONING_GIMBAL_ACTUATORS = {
     "DMMotorInit", "DMMotorControlInit", "DMMotorEnable", "DMMotorStop", "DMMotorSetRef",
     "CommissioningGimbalCmdTask",
 }
+COMMISSIONING_VISION_GIMBAL_ACTUATORS = (COMMISSIONING_GIMBAL_ACTUATORS - {"CommissioningGimbalCmdTask"}) | {
+    "CommissioningVisionGimbalCmdInit", "CommissioningVisionGimbalCmdTask",
+    "RobotStopCommissioningVisionGimbalCommand",
+}
 COMMISSIONING_VEHICLE_ACTUATORS = (COMMISSIONING_GIMBAL_ACTUATORS - {"CommissioningGimbalCmdTask"}) | {
     "ChassisInit", "ChassisTask", "CommissioningVehicleCmdInit", "CommissioningVehicleCmdTask",
     "RobotStopCommissioningVehicleCommand"}
 COMMISSIONING_INTEGRATED_ACTUATORS = (COMMISSIONING_VEHICLE_ACTUATORS - COMMISSIONING_VEHICLE_COMMANDS) | (COMMISSIONING_FRICTION_ACTUATORS - {"CommissioningFrictionTask"}) | {
     "CommissioningIntegratedCmdInit", "CommissioningIntegratedCmdTask", "RobotStopCommissioningIntegratedCommand",
     "CommissioningFrictionExternalStep", "CommissioningFrictionExternalNeedsPermit", "CommissioningFrictionExternalSuspend"}
-ACTUATORS |= COMMISSIONING_INTEGRATED_ACTUATORS
+ACTUATORS |= COMMISSIONING_INTEGRATED_ACTUATORS | COMMISSIONING_VISION_GIMBAL_ACTUATORS
 CONSUMERS = {"CANProcessRx", "USARTProcessRx", "USBTransportProcessRx", "USBTransportProcess", "MotorControlTask"}
 ROLE_INITIALIZERS = {
     "single": {"ChassisInit", "GimbalInit", "ShootInit", "RobotCMDInit"},
@@ -82,7 +86,6 @@ ATTITUDE_ADAPTER_SOURCE = "modules/algorithm/attitude_filter.c"
 FUSION_SOURCE = "Middlewares/Third_Party/Fusion/FusionAhrs.c"
 # 这些源文件编入无芯片／RTOS 头路径的框架对象目标，仍属于车型源码清单。
 PORTABLE_FRAMEWORK_SOURCES = {
-    "modules/master_machine/vision_protocol_observer.c", # 只读协议诊断。
     "modules/safety/robot_control_policy.c",  # 整车安全管理共用的三模式策略。
     "bsp/os/platform_startup_wait.c",  # 启动前的固定期限和检查次数。
     "bsp/os/platform_clock_guard.c",  # 主时钟配置的固定期限和停表兜底。
@@ -103,6 +106,7 @@ PORTABLE_FRAMEWORK_SOURCES = {
 }
 # 可选文件只有被车型清单选中时才进入独立框架目标。
 OPTIONAL_PORTABLE_FRAMEWORK_SOURCES = {
+    "modules/master_machine/vision_protocol_observer.c",  # 仅协议观察配置选择，不要求运动固件编入。
     "application/config/sentinel_robot/sentinel_chassis_config.c",  # 实测底盘几何、限值与人工映射。
     "modules/standard_cmd/std_cmd.c",  # 人工 SI 意图及来源期限。
     "modules/standard_cmd/std_cmd_remote.c",  # 遥控与键盘输入映射。
@@ -189,6 +193,7 @@ OPTIONAL_PORTABLE_FRAMEWORK_SOURCES = {
     "application/gimbal/gimbal_follow.c",  # 双 yaw 精瞄与追中计算。
     "application/config/commissioning_gimbal_config.c",  # 云台调试人工输入参数。
     "application/cmd/commissioning_gimbal_cmd.c",  # 云台调试命令入口。
+    "application/cmd/commissioning_vision_gimbal_cmd.c",  # 禁火视觉云台命令入口。
     "application/shoot/shoot.c",  # 发射命令和拨弹控制。
     "application/chassis/chassis.c",  # 底盘命令和电机控制。
     "application/cmd/robot_cmd.c",  # 遥控、视觉与控制命令。
@@ -212,7 +217,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
     parser.add_argument("--profile", choices=("bench_safe", "commissioning", "robot"), required=True)
-    parser.add_argument("--commissioning-target", choices=("observe", "chassis", "gimbal", "both", "loader", "friction", "shooter", "integrated"), default="observe")
+    parser.add_argument("--commissioning-target", choices=("observe", "chassis", "gimbal", "vision_gimbal", "both", "loader", "friction", "shooter", "integrated"), default="observe")
     parser.add_argument("--role", choices=("single", "chassis", "gimbal"), default="single")
     parser.add_argument("--vision-transport", choices=("usb", "uart"), default="usb")
     parser.add_argument("--ui-disabled", action="store_true", help="确认裁判UI源码未进入本配置")
@@ -230,6 +235,7 @@ def main():
     vehicle_commissioning = args.profile == "commissioning" and args.commissioning_target in ("both", "integrated")
     chassis_commissioning = args.profile == "commissioning" and args.commissioning_target == "chassis"
     gimbal_commissioning = args.profile == "commissioning" and args.commissioning_target == "gimbal"
+    vision_gimbal_commissioning = args.profile == "commissioning" and args.commissioning_target == "vision_gimbal"
     if args.commissioning_target != "observe" and args.profile != "commissioning":
         parser.error("commissioning target requires the commissioning profile")
     if chassis_commissioning and args.rc_diagnostics:
@@ -245,7 +251,7 @@ def main():
     if args.motor_ident and (args.profile != "bench_safe" or args.role != "single" or "_ident_" not in args.elf.name or
                              args.rc_diagnostics or args.referee_diagnostics or args.usb_diagnostics):
         parser.error("motor identification requires the separate named bench_safe/single artifact")
-    expected_suffix = ("_commissioning_integrated.elf" if integrated_commissioning else "_commissioning_shooter.elf" if shooter_commissioning else "_commissioning_friction.elf" if friction_commissioning else "_commissioning_loader.elf" if loader_commissioning else
+    expected_suffix = ("_commissioning_vision_gimbal.elf" if vision_gimbal_commissioning else "_commissioning_integrated.elf" if integrated_commissioning else "_commissioning_shooter.elf" if shooter_commissioning else "_commissioning_friction.elf" if friction_commissioning else "_commissioning_loader.elf" if loader_commissioning else
                        "_commissioning_vehicle.elf" if vehicle_commissioning else
                        "_commissioning_chassis.elf" if chassis_commissioning else
                        "_commissioning_gimbal.elf" if gimbal_commissioning else
@@ -278,6 +284,9 @@ def main():
         missing |= (COMMISSIONING_CHASSIS_ACTUATORS |
                     {"MotorTaskRunScheduled", "StartCHASSISTASK", "RobotCanRuntimeInstall",
                      "ChassisMotionDiagnosticInit"}) - functions
+    elif vision_gimbal_commissioning:
+        missing |= (COMMISSIONING_VISION_GIMBAL_ACTUATORS |
+                    {"VisionInit", "VisionSend", "MX_USB_DEVICE_Init", "RobotCommissioningGimbalCycle"}) - functions
     elif "ChassisMotionDiagnosticInit" in functions:
         raise SystemExit("chassis motion diagnostic must only be linked into commissioning/chassis")
     # 当前工程用 ELF 文件名和 CMake 选择报告标识配置；旧的全局标记从未由源码定义。
@@ -318,6 +327,10 @@ def main():
         forbidden = ((ACTUATORS - COMMISSIONING_CHASSIS_ACTUATORS) |
                      {"VisionInit", "VisionSend", "MX_USB_DEVICE_Init", "USBTransportProcess",
                       "USBTransportProcessRx", "RemoteBenchTask"}) & functions  # 仅链接人工底盘控制。
+    elif vision_gimbal_commissioning:
+        forbidden = ((ACTUATORS - COMMISSIONING_VISION_GIMBAL_ACTUATORS) |
+                     {"ChassisInit", "ChassisTask", "ShootInit", "ShootTask", "RobotCMDInit",
+                      "RobotCMDTask", "CommissioningGimbalCmdTask", "RemoteBenchTask"}) & functions
     elif gimbal_commissioning:
         forbidden = ((ACTUATORS - COMMISSIONING_GIMBAL_ACTUATORS) |
                      {"VisionInit", "VisionSend", "RemoteBenchTask", "ChassisInit", "ChassisTask",
@@ -363,6 +376,7 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
     vehicle_commissioning = profile == "commissioning" and commissioning_target in ("both", "integrated")
     chassis_commissioning = profile == "commissioning" and commissioning_target == "chassis"
     gimbal_commissioning = profile == "commissioning" and commissioning_target == "gimbal"
+    vision_gimbal_commissioning = profile == "commissioning" and commissioning_target == "vision_gimbal"
     if profile == "commissioning":
         # 同时检查生成身份与禁止输出的模块，不能只凭产物名称判断用途。
         config = (build_dir / "generated" / "mc02_build_config.h").read_text(encoding="utf-8")
@@ -381,6 +395,9 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
         elif loader_commissioning or friction_commissioning:
             disabled = ("CHASSIS", "GIMBAL", "VISION", "HEATER", "SUPERCAP", "UI")
             enabled = ("COMMAND", "SHOOTER", "REMOTE", "IMU", "MOTOR_CONTROL", "COMM_DISPATCH")
+        elif vision_gimbal_commissioning:
+            disabled = ("CHASSIS", "SHOOTER", "HEATER", "SUPERCAP", "UI")
+            enabled = ("COMMAND", "GIMBAL", "VISION", "MOTOR_CONTROL", "REMOTE", "IMU", "COMM_DISPATCH")
         elif gimbal_commissioning:
             disabled = ("CHASSIS", "SHOOTER", "HEATER", "VISION", "SUPERCAP", "UI")
             enabled = ("COMMAND", "GIMBAL", "MOTOR_CONTROL", "REMOTE", "IMU", "COMM_DISPATCH")
@@ -469,6 +486,21 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
         missing |= required_chassis_sources - compiled
         unexpected |= (role_sources["chassis"] | {"modules/master_machine/master_process.c",
                         "modules/master_machine/vision_control.c", "modules/remote/remote_bench.c"}) & compiled
+    elif vision_gimbal_commissioning:
+        required_vision_gimbal_sources = {
+            "application/gimbal/gimbal.c", "application/gimbal/gimbal_pitch.c",
+            "application/gimbal/gimbal_smc.c", "application/gimbal/gimbal_follow.c",
+            "application/cmd/commissioning_vision_gimbal_cmd.c",
+            "application/config/commissioning_gimbal_config.c",
+            "modules/master_machine/master_process.c", "modules/master_machine/vision_control.c",
+            "modules/master_machine/vision_protocol.c",
+            "modules/motor/DJImotor/dji_motor.c", "modules/motor/DMmotor/dmmotor.c",
+        }
+        missing |= required_vision_gimbal_sources - compiled
+        unexpected |= (role_sources["gimbal"] | {
+            "application/cmd/commissioning_gimbal_cmd.c", "application/cmd/robot_cmd.c",
+            "application/shoot/shoot.c", "application/chassis/chassis_motion.c",
+            "modules/remote/remote_bench.c"}) & compiled
     elif gimbal_commissioning:
         required_gimbal_sources = {
             "application/gimbal/gimbal.c",
@@ -749,6 +781,7 @@ def check_portable_dependencies(deps: str, source_root: Path, build_dir: Path, s
                         source_root / "application/cmd/commissioning_vehicle_cmd.h",  # 整车成对命令公开入口。
                         source_root / "application/cmd/commissioning_vehicle_plan.h",  # 整车目标纯计算。
                         source_root / "application/cmd/commissioning_gimbal_cmd.h",  # 云台调试命令入口。
+                        source_root / "application/cmd/commissioning_vision_gimbal_cmd.h",  # 禁火视觉云台命令入口。
                         source_root / "application/config/commissioning_gimbal_config.h",  # 云台调试输入参数。
                         source_root / "modules/motor/DMmotor/dmmotor.h",  # 达妙力矩驱动公开接口。
                         source_root / "application/shoot/shoot.h",

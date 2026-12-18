@@ -23,7 +23,7 @@ typedef struct
     uint8_t smc_enabled;           ///< 1 使用滑模力矩计算，0 保留串级 PID。
 } GimbalPitchConfig_s;
 
-#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED) || defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
 #define GIMBAL_PITCH_TRACE_MAGIC 0x50544331u
 #define GIMBAL_PITCH_TRACE_VERSION 1u
 #define GIMBAL_PITCH_TRACE_CAPACITY 192u
