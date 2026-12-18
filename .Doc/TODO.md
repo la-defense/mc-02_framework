@@ -22,6 +22,8 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 - [ ] **MC02-0173** [bug] [ready-for-human] 定位并抑制整车滑模版 pitch 一使能就上下抖动。验收：取得与板上 Build ID 匹配的控制拍内目标、IMU 反馈、滑模项与最终力矩记录，区分参数、符号／时序及重力配平影响；每轮只改一个控制参数并通过主机及 ARM 检查，现场由用户在失能与机械安全条件下确认保持、低幅移动、停止且无大幅抖动。0.2 版低幅移动由用户确认可接受；长时保持、停止和端部仍待现场检查，见[证据](../docs/workflow/tickets/MC02-0173-evidence/README.md)。
 
+- [ ] **MC02-0174** [enhancement] [ready-for-human] 测量当前 `restar-25-roi/standard_mpc` 自瞄链路的性能限制。验收：固定录像重复回放并绘制检测、跟踪、规划耗时及输入间隔；现场由用户先做禁火、失能的相机只读测试，再在确认安全条件后分别观察静止与低速移动目标，记录相机到命令及云台反馈的时间边界、丢帧和跟踪表现，区分离线计算限制与真实端到端限制。离线基线已绘图；原相机入口枚举失败，现以完整 SDK 路径的单次枚举复测，静止与低速现场测试未完成，见[证据](../docs/workflow/tickets/MC02-0174-evidence/README.md)。
+
 - [x] **MC02-0169** [enhancement] 烧录隔离USB诊断版并完成中立帧收发与探针回读。验收：修复诊断版无人读串口时主动发送耗尽USB恢复的问题，ad10dbed烧录校验通过；COM14下发10份mode0帧，MCU接收增加10，PC收到100份CRC正确状态，超时清sample并保留历史。256KiB参数前后逐字节一致，最终全部失能、故障0，USB超时／恢复次数0，串口和探针均关闭；Debug／Release各939项及ARM／隔离检查通过。见[证据](../docs/workflow/tickets/MC02-0169-evidence/README.md)。
 
 - [x] **MC02-0168** [enhancement] 制作ROI USB协议只读验证固件。验收：上位机e67c4d28源码不变，SP字段／CRC／单位可核对；50ms原接收期限、坏帧不续期、断链清有效数据和只读历史记录已实现。Debug／Release各939项、ARM和无执行器检查通过，附回读及固定mode0测试工具；独立外部referee_sim_app依赖仍使快速工具集合报1项导入错误。首次仅交付固件产物；后续烧录及板上USB／探针验证见MC02-0169。见[规格](../docs/workflow/specs/restar-roi-usb-observer.md)、[证据](../docs/workflow/tickets/MC02-0168-evidence/README.md)。

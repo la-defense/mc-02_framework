@@ -1,0 +1,51 @@
+# MC02-0174 自瞄性能分段测量
+
+用户确认目前自瞄上位机是 `restar-25-roi` 的 `standard_mpc`，希望先测静止、再测低速移动目标，并用图定位限制。本轮先用本机现有录像建立离线计算基线；没有把离线耗时写成相机到云台的实测延迟。源码为视觉仓库 `ROI` 分支 `e67c4d28ced2387d9db215ea675f19cf4fec67bd`，未修改或提交视觉源码。固件仍是 pitch `drive_gain=0.2` 的整车联动调试版，本轮没有烧录、没有使能电机，也没有运行会向串口发送命令的 `standard_mpc`。
+
+## 固定输入与命令
+
+输入录像 `restar-25-roi/records/2026-12-14_23-08-32.avi` 与同名 `.txt` 有 104 帧、首尾采集时间差 5.152 s；SHA-256 分别为 `d11732c1333ca32875cf00eb0c3e8bf3e87b55cc8bb74b88c0b672c6a5dc782d`、`211133d1e4531a86fcc6c76bf44b562fc0c90f4945889809386962d8b49380a9`。`configs/sentry.yaml` SHA-256 为 `a0c994d19c16464df7a2f4da231a32343296e934410c97bef5f49e3742ecfe23`；选择 YOLOv5、CPU、`use_roi=false`，模型 `yolov5.xml`／`.bin` 的 SHA-256 分别为 `494544ab90b601aa9212d95e4c8cddda218a6e015d93b913aac0c96b837cb9d3a`、`aeae1db78494b631ddc1420a04714608b5dcf8bdf11f360ce503309757b1a7de`。WSL 为 x86-64、8 个逻辑 CPU、约 7.8 GiB 可用内存配置；本轮没有锁定 CPU 频率或负载。
+
+在 WSL 用 Release 配置构建视觉仓库的 `auto_aim_test`，命令为 `cmake -S /mnt/d/RoboMasterRelated/OpenSourseProject/restar-25-roi -B /home/mc02/build/restar-autoaim-perf -G Ninja -DCMAKE_BUILD_TYPE=Release` 和 `cmake --build /home/mc02/build/restar-autoaim-perf --target auto_aim_test -j4`，均退出 0。每次从头运行 `QT_QPA_PLATFORM=offscreen /home/mc02/build/restar-autoaim-perf/auto_aim_test --config-path=configs/sentry.yaml records/2026-12-14_23-08-32`，共三轮，均退出 0、各有 104 行阶段耗时日志和 103 份本机 UDP 图表数据。读取日志后排除模型首次预热的第 0 帧。原始输出为工作树 `build/MC02-0174-autoaim-performance/replay-01/02/03.log` 和 `.jsonl`，构建日志同目录；没有访问相机或串口。离线测试中的 `shoot` 只是局部变量，不发送给硬件。
+
+生产 `standard_mpc` 调用的是 `Planner`，而 `auto_aim_test` 调用 `Aimer`。为避免把后者的耗时误当作生产规划耗时，另用临时无设备对象的合成目标程序，在同一配置下连续规划三轮、每轮 300 次，均返回有效控制；原始结果为 `build/MC02-0174-autoaim-performance/planner-offline.csv`，SHA-256 `d5f544cb3f67003ce33cf9feb3e60144dd26c837f3b0663562410e745bb96f37a`。这一步只提供规划计算量级，不代表真实目标切换时的最坏耗时。
+
+## 结果与限制
+
+![离线回放逐帧性能图](offline-replay-performance.png)
+
+[机器可读摘要](offline-replay-summary.json)保存了每轮 P50、P95、P99 和最大值；图的 SHA-256 为 `c7454322772fe0820aadce10eddfc475205a5420d330349929c411f40cd02306`。三轮 YOLOv5 全阶段 P50 为 9.6～10.9 ms，P95 为 14.74～20.12 ms，最慢一帧 35.5 ms；跟踪 P50 为 0.4 ms。合成目标的 MPC 规划 P50 为 0.183～0.185 ms、P95 为 0.206～0.346 ms。现有离线计算中，检测明显比跟踪和规划耗时更长；检测全阶段仍包括预处理、推理和后处理，尚未细分哪一段最慢。程序在回放末尾还调用 `cv::waitKey(30)`，所以这次整段回放的墙钟 FPS 不能用来推算生产吞吐率。
+
+还有一个入口差异：`auto_aim_test` 默认构造 `YOLO(config_path)`，而 `standard_mpc` 使用 `YOLO(config_path, true)`，后者会画检测图。为核对差异，在临时副本中只把构造参数改为 `true`，不改视觉仓库源码、录像、模型或配置；同样三轮回放，均有 104 行日志。检测全阶段 P50 为 9.3～9.9 ms、P95 为 12.96～17.86 ms，未在这份录像上看到绘图使检测耗时增加。两组三轮先后运行、CPU 负载未固定，不能把较小数值解释成绘图反而更快；原始输出在 `build/MC02-0174-autoaim-performance/replay-debug-01/02/03.log`。
+
+录像相邻原始时间戳的间隔 P50 为 42.16 ms、P95 为 64.68 ms、最大 338.65 ms，103 个间隔中有 27 个超过 50 ms。`Recorder` 默认限 30 fps、单槽队列满时直接丢弃，因此录像时间间隔不能证明相机自身只有约 20 fps；采集、写盘及生产主循环分别占多少，还未测量。图表数据 103 份中有 64 份含装甲，但录像没有逐帧真值，不能称作召回率或命中率。回放不经过真实相机传输、目标线程排队、串口、下位机和云台，不能判断端到端限制或运动目标追踪误差。
+
+## 首次相机只读采集失败
+
+已构建 `camera_test` 和 `camera_detect_test`，两者构建退出码为 0，均未由 Agent 启动。首次把 WSL/Bash 命令直接给到用户，用户在 Windows PowerShell 中执行时，`cd /mnt/d/...` 被解释为 Windows 路径而失败；当次没有启动相机。随后改用 `wsl.exe --cd ... --exec ...` 的 PowerShell 单行命令，经本机只读核对工作目录和程序文件存在，由用户在整车失能、发射物理断电时执行 12 秒相机只读测试。
+
+`build/MC02-0174-autoaim-performance/camera-only.log` SHA-256 为 `784ef29808ec5e969ea7288cd396e4ae46a298e23a5fd73a0042656715e3a50f`，有 386 行、129 次 `MV_CC_EnumDevices failed: 0x80000006`，没有一行 FPS，程序已退出。仓库自带的 `MvErrorDefine.h` 把该错误码定义为 `MV_E_RESOURCE`（资源申请失败）；它本身不指明唯一原因。本机只读检查显示 Windows 识别 `USB3 Vision Camera`（VID:PID `2bdf:0001`）且状态 OK，`usbipd list` 中对应 BUSID `2-13` 为 `Shared` 而不是 `Attached`，WSL 当时没有 `/dev/bus/usb`。这些现象支持“相机没有交给 WSL”这一连接层判断；尚未取得可用于 FPS 的时间戳。按失败处理规则没有重复相机命令。
+
+用户首次执行 `usbipd attach --wsl Ubuntu-22.04 --busid 2-13` 时，工具提示所选 WSL 发行版未运行；截图与随后只读复核都表明相机仍为 `Shared`，不是附加成功。已请用户保持一个 WSL 终端打开，在另一个管理员 PowerShell 再执行一次 `usbipd attach --wsl --busid 2-13`。这一步由用户操作，Agent 未附加设备或启动相机。
+
+用户第二次在 Linux 提示符下输入 `usbipd`，因该程序安装在 Windows 而报 `command not found`；该次也未附加。随后用户保持 WSL 窗口打开，在新的管理员 PowerShell 执行上述命令；截图和 Agent 的只读 `usbipd list` 均显示 BUSID `2-13` 为 `Attached`，WSL 出现 `/dev/bus/usb/002/002`。用户再运行一次 12 秒相机只读命令，输出另存 `camera-attached.log`，SHA-256 `84b5f5447bbc5a2b6637fd65be434ff42c7a8a48b870736427538a141e803227`：392 行、131 次同一枚举错误、仍无 FPS。程序已退出，没有自动重试。
+
+附加后的只读检查进一步显示 `/dev/bus/usb/002/002` 为 `root:root 664`，运行程序的 `mc02` 用户对它没有写权限；`HikRobot::reset_usb()` 的 `libusb_open_device_with_vid_pid()` 也连续失败。权限不足是可检验的原因，但不能仅凭这些数据排除 SDK／USBIPD 的其他兼容问题。已请用户在不改设备权限、工作目录为 `/tmp` 的条件下，仅以 root 运行一次相同的相机只读程序；若仍失败，就停下并保留日志。
+
+root 对照 `camera-root-check.log` SHA-256 `cae2e8660f96547af540d291d772118a6ba073651f76f5333a5f271769a5b2ed`，共 170 行，`MV_CC_EnumDevices failed: 0x80000006` 57 次，FPS 为 0；libusb 复位成功 56 次。这表明 root 能打开 USB 设备，但 SDK 枚举仍失败，权限不足不是全部原因。已停止重复运行会复位 USB 的 `camera_test`。用户随后执行 `usbipd detach --busid 2-13`，工具提示设备已未附加；用户截图与 Agent 只读复核均显示 `2-13 Shared`，相机使用权已回到 Windows。真实相机帧率、静止／低速目标和闭环响应均未测到。
+
+用户提醒同一台机器的 WSL 此前能采集。回查 12 月 14 日成功运行的 `restar-25-roi/MvSdkLog/USB3_00.log`，`standard_mpc` 确曾从相机取帧，SDK 传输层路径为 `/home/mc02/sdk-stage/mvs-2.1.2/MVS/lib/64/libMvUsb3vTL.so`；此次新构建的 `camera_test` 经 `ldd` 解析主库到仓库 `io/hikrobot/lib/amd64/libMvCameraControl.so`，而该目录只有这一份主库，没有 USB3 传输层库。两处主库 SHA-256 同为 `e10e0cc58fad398ef7459689468e103912b6bc29bcc945dfe76fcd9f6ff5f23a`。库路径差异是待检验解释，不能据此断言故障原因，更不能认为 WSL 从来无法使用该相机。
+
+下一步已准备视觉研究目录的 `reproduce/sdk_enum_once.py`：固定加载完整 SDK 目录的主库，只调用一次 `MV_CC_EnumDevices(MV_USB_DEVICE)`，打印状态码和设备数，不打开、不采集、不复位相机。Agent 仅完成 `python3 -m py_compile` 静态语法检查（退出 0），未运行这份需要真实相机的脚本。用户需保持 WSL 运行，在管理员 PowerShell 手动附加 `2-13` 后再执行；返回值及现场输出尚待回报。若能枚举，再准备禁火的相机帧率采集；若不能，比较完整 SDK 加载路径与 USBIPD/设备状态，仍不重跑复位循环。
+
+## 已有录像的识别连续性
+
+![装甲中心与失检段](offline-tracking-edge.png)
+
+同一离线回放的 103 份图表数据中，依次有初始 19 帧无装甲、34 帧有装甲、9 帧无装甲、30 帧有装甲、末尾 11 帧无装甲。图的 SHA-256 为 `6fd9c241e31843018d8cbc0819c20f5ea807e6dbc4c021ad1eb28ac9b6521678`。第一次中间失检前，最后一次装甲中心 x 为画面宽度的 0.938；重新出现时 x 为 0.979。第二次失检前，最后一次装甲中心 y 为图像高度的 0.079。两次都发生在已观测目标靠近画面边缘之后，值得在后续有真值的视频里区分视场外、遮挡与检测失败；失检帧没有目标坐标，不能在图中补点或据此断定原因。录像未标注静止、低速类别，也没有目标真值，这不是用户所要求的两种现场场景验收。
+
+静止与低速目标的真实跟踪及云台响应需要另设禁火、有限时长的分段记录。原版 `standard_mpc` 会按 `plan.fire` 发送模式 2，不能把它直接当作禁火诊断入口。当前最高证据仅为离线计算基线，不包含现场跟踪性能。
+
+## 文档验证
+
+执行 `python tools/workflow/verify.py --fast`：TODO 检查通过，文档链接检查为 0 缺失；工具单测运行 221 项（4 项跳过），仅 `test_referee_interaction_sim` 导入独立仓库的 `referee_sim_app` 失败，故整条命令退出 1。该依赖缺失与本次自瞄测量无关，但不能把 `--fast` 写成通过。
