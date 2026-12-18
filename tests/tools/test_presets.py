@@ -54,7 +54,7 @@ class PresetTests(unittest.TestCase):
         self.assertNotIn("--rc-diagnostics", plain)
 
     def test_default_builds_exclude_unconfirmed_robot(self) -> None:
-        matrix = presets.github_matrix()
+        matrix = presets.github_matrix(configured=True)
         self.assertEqual(len(matrix), 5)  # 裸板基线四种预设加只读电机识别。
         self.assertEqual(presets.selected(None), list(presets.BUILDABLE))
         for row in matrix:
@@ -70,13 +70,36 @@ class PresetTests(unittest.TestCase):
         self.assertEqual(check_args, [filename, "--profile", "commissioning", "--role", "single",
                                      "--build-dir", "build", "--commissioning-target", "observe", "--rc-diagnostics"])
         self.assertNotIn(preset, presets.selected(None))  # 本地默认验证沿用原基线。
-        self.assertNotIn(name, {row["name"] for row in presets.github_matrix()})  # CI 也保留原矩阵。
+        self.assertNotIn(name, {row["name"] for row in presets.github_matrix(configured=True)})  # CI 也保留原矩阵。
 
     def test_repository_cmake_matches_official_list(self) -> None:
         self.assertEqual(presets.check_cmake(), [])
 
+    def test_unconfigured_product_has_no_firmware_matrix(self) -> None:
+        self.assertEqual(presets.github_matrix(configured=False), [])
+
+    def test_unconfigured_product_rejects_firmware_presets(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="mc02-unconfigured-") as directory:
+            root = Path(directory)
+            product = root / "product.json"
+            product.write_text(json.dumps({"configured": False}), encoding="utf-8")
+            path = root / "CMakePresets.json"
+            path.write_text(json.dumps({"configurePresets": [{"name": "framework-unconfigured"}]}), encoding="utf-8")
+            self.assertEqual(presets.check_cmake(path, product), [])
+            path.write_text(json.dumps({"configurePresets": [{"name": "bench-debug"}]}), encoding="utf-8")
+            self.assertTrue(presets.check_cmake(path, product))
+
     def test_cmake_drift_is_reported(self) -> None:
-        data = json.loads((ROOT / "CMakePresets.json").read_text(encoding="utf-8"))
+        # 构造完整固件清单，main删除活动固件预设后仍验证真实漂移检测。
+        data = {"configurePresets": [], "buildPresets": []}
+        for preset in presets.OFFICIAL:
+            values = {"MC02_PROFILE": preset.profile, "MC02_BOARD_ROLE": preset.role,
+                      "CMAKE_BUILD_TYPE": preset.build_type}
+            if preset.profile == "commissioning":
+                values.update(MC02_COMMISSIONING_TARGET="observe", MC02_BENCH_RC_DIAGNOSTICS="ON",
+                              MC02_ENABLE_HEATER="OFF", MC02_ENABLE_LCD="OFF")
+            data["configurePresets"].append({"name": preset.name, "cacheVariables": values})
+            data["buildPresets"].append({"name": preset.name, "configurePreset": preset.name})
         for entry in data["configurePresets"]:
             if entry["name"] == "robot-chassis-debug":
                 entry["cacheVariables"]["MC02_BOARD_ROLE"] = "gimbal"

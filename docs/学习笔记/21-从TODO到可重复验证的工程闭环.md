@@ -157,7 +157,7 @@ RGB 与蜂鸣器联动对应 [MC02-0025、MC02-0084](../../.Doc/TODO.md)。安�
 | 职责 | 工程位置 | 接口应表达的事实 |
 |---|---|---|
 | 故障和运行许可 | [robot_safety.h](../../modules/safety/robot_safety.h) | 当前故障集合、运行许可、恢复信息 |
-| 告警模式和仲裁 | [robot_alarm.h](../../modules/alarm/robot_alarm.h)、[robot_alarm_policy.c](../../modules/alarm/robot_alarm_policy.c)、[sentinel_config.c](../../application/config/sentinel_robot/sentinel_config.c) | 配置故障／状态映射、优先级、节奏和静音等级；策略纯逻辑从一致 safety 快照选当前事件 |
+| 告警模式和仲裁 | [robot_alarm.h](../../modules/alarm/robot_alarm.h)、[robot_alarm_policy.c](../../modules/alarm/robot_alarm_policy.c)、[sentinel_config.c](../../tests/fixtures/sentinel_robot/sentinel_config.c) | 配置故障／状态映射、优先级、节奏和静音等级；策略纯逻辑从一致 safety 快照选当前事件 |
 | 光与声音输出 | [ws2812.h](../../bsp/ws2812/ws2812.h)、[led.h](../../modules/alarm/led.h)、[buzzer.h](../../modules/alarm/buzzer.h) | 返回底层提交结果；灯声在 Daemon 任务中按共同事件起点、各自时间线推进 |
 
 多个故障同时存在时，低优先级事件不会覆盖最高优先级；最高项清除后下一项接替。完整故障集合仍由 safety 快照保留。哨兵配置中的颜色和节奏是软件默认提示值，不是实测的亮度、声压或车辆安全等级标定。
@@ -418,3 +418,14 @@ MC02-0144 的受限上车调试配置需要独立身份：裸板配置继续禁�
 比如测试配置的平移上限是 2 m/s²，间隔 9 ms 时，两个方向的速度合起来最多改变 18 mm/s。一次输入过期、许可丢失或任务间隔过长，旧目标会直接撤销。恢复后的首条目标为零，从下一次有效发布开始计算变化量。测试覆盖同一毫秒重复发布和计数回到零的情况。[验收记录](../workflow/tickets/MC02-0144-evidence/README.md)
 
 发布任务下一次运行时，上次目标还要有效，才能继续按限速步长更新。当前发布周期为 5 ms。若摇杆映射只允许使用原始输入 4 ms，下一次按期运行时上次目标已经过期，当前输入即使够新也不能沿用旧速度。启动因此用任务表里的周期检查允许间隔和两种来源的期限。运行时仍按每条输入的原始时间处理，避免排队或调度延迟把旧目标当成有效目标。[启动检查](../../application/robot.c) · [时限比较](../../application/config/commissioning_chassis_config.c)
+
+
+## 用分支表示产品，用标签表示版本（MC02-0177）
+
+一个任务一个长期分支，会让同一台车的修复散落在多条开发线上。四分支布局把正在维护的对象固定为框架、哨兵、步兵云台板和步兵底盘板；某次调参或故障处理只是其中的一次提交。TODO继续记录任务，标签固定需要复现的版本，两者不再靠新分支表达。
+
+main没有活动车型。`repository/product.json`中的 `configured=false` 会让根 CMake 在编译器初始化前停止；这是没有实机配置时的明确结果，不是编译器损坏。主机测试使用独立入口 `tests/host`，历史哨兵配置移入 `tests/fixtures/sentinel_robot/` 后仍可测试几何和映射，但这些参数不会成为main的固件默认值。兵种分支有真实活动配置时，测试优先读取活动目录。
+
+分支名不应代替构建身份。克隆标签、打源码包或在detached HEAD构建时，Git分支名可能不存在；随源码保存的产品文件仍然能说明产品、角色和固件入口。`firmware/latest/` 清单再把源码提交、预设、Build ID和SHA-256连接起来。只存在ELF文件不代表它已烧录，板上版本必须用自己的证据说明。
+
+清理旧分支前要区分三类数据：Git提交能由bundle和标签保存；未提交文件须另外保存原始字节；被忽略的ELF、参数备份和日志也不在bundle中。先在额外副本验证恢复，才可以删除旧分支引用。新的步兵分支没有实机配置时，应明确留空，而不是复制哨兵固件冒充步兵版本。具体流程见[四分支布局](../workflow/specs/four-branch-layout.md)，实际检查见[MC02-0177证据](../workflow/tickets/MC02-0177-evidence/README.md)。

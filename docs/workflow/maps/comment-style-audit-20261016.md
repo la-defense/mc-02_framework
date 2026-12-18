@@ -38,8 +38,8 @@ MC02-0079迁移后，六个旧CRC文件的链接指向当前统一入口；原�
 | 004 | [application/chassis/chassis_motion.c:38](../../../application/chassis/chassis_motion.c#L38) | 后续新增 `6896a52` | 重点 | 无文件用途和内部函数说明；失败先清零、四轮同比减速及最多四次处理舍入误差的循环均无解释。 | 说明输入检查、四轮速度共同缩小及循环退出原因。 |
 | 005 | [application/chassis/chassis_motion.h:49](../../../application/chassis/chassis_motion.h#L49) | 后续新增 `6896a52` | 重点 | 公开计算入口只有英文一句话，未说明返回值、参数条件和空指针；各组参数含义不完整。 | 用中文 Doxygen 说明几何参数、速度单位、模式和失败清零。 |
 | 010 | [application/config/config.h:134](../../../application/config/config.h#L134) | 后续移入 `19573c7` | 一般 | 配置入口无 Doxygen，未说明返回对象及调用顺序；配置字段和增量系数的单位需要结合实现才能理解。 | 说明配置获取前提、返回地址有效期及必要单位。 |
-| 011 | [application/config/sentinel_robot/sentinel_config.c:19](../../../application/config/sentinel_robot/sentinel_config.c#L19) | 后续移入 `19573c7` | 一般 | 已有移植来源说明，但轮距、轮半径和控制参数等成组配置缺少现场使用条件及单位提示。 | 在配置分组旁说明单位和仍需按实车确认的内容，接口说明集中在头文件。 |
-| 012 | [application/config/sentinel_robot/sentinel_config.h:3](../../../application/config/sentinel_robot/sentinel_config.h#L3) | 后续移入 `19573c7` | 一般 | 仅有包含和声明，未说明哨兵配置入口返回什么及返回数据如何使用。 | 补简短文件说明和 SentinelConfigInit 的中文接口注释。 |
+| 011 | [application/config/sentinel_robot/sentinel_config.c:19](../../../tests/fixtures/sentinel_robot/sentinel_config.c#L19) | 后续移入 `19573c7` | 一般 | 已有移植来源说明，但轮距、轮半径和控制参数等成组配置缺少现场使用条件及单位提示。 | 在配置分组旁说明单位和仍需按实车确认的内容，接口说明集中在头文件。 |
+| 012 | [application/config/sentinel_robot/sentinel_config.h:3](../../../tests/fixtures/sentinel_robot/sentinel_config.h#L3) | 后续移入 `19573c7` | 一般 | 仅有包含和声明，未说明哨兵配置入口返回什么及返回数据如何使用。 | 补简短文件说明和 SentinelConfigInit 的中文接口注释。 |
 | 015 | [application/init_diagnostic.c:38](../../../application/init_diagnostic.c#L38) | 后续新增 `ba149d5` | 重点 | 无文件或内部函数说明，首次失败保留、失败次数继续累加及关中断复制数据的原因均未说明。 | 解释为何只记第一次失败，以及读取多字段时避免被中断改写。 |
 | 016 | [application/init_diagnostic.h:63](../../../application/init_diagnostic.h#L63) | 后续新增 `ba149d5` | 重点 | 诊断数据只有英文导出说明，多个公开函数无接口注释，编号和计数含义未解释。 | 补各入口、首次失败保留规则、空输出指针和计数用途。 |
 | 019 | [application/robot_def.c:38](../../../application/robot_def.c#L38) | 后续移入 `19573c7` | 一般 | 三个 Feed 函数直接使用 robot_instance，但文件说明未提示必须先调用 RobotConfigInit。 | 补先初始化再取配置的前提；完整接口用法放 config.h。 |

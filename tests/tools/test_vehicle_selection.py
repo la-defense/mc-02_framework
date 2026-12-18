@@ -249,10 +249,14 @@ class VehicleSelectionTest(unittest.TestCase):
                     source_dir = temp / "source"
                     source_dir.mkdir()
                     build_dir = temp / "build"
+                    config_dir = "application/config/sentinel_robot"
+                    if not (ROOT / config_dir / "sentinel_chassis_config.c").exists():
+                        config_dir = "tests/fixtures/sentinel_robot"  # main的历史参数只进入这个隔离测试。
                     project = f'''cmake_minimum_required(VERSION 3.22)
 project(mc02_role_sources NONE)
 # 让生产源码清单的文件存在检查指向仓库，同时把测试构建留在临时目录。
 set(CMAKE_SOURCE_DIR "{ROOT.as_posix()}")
+set(MC02_VEHICLE_CONFIG_SOURCE_DIR "{config_dir}")
 set(MC02_PROFILE robot)
 set(MC02_BOARD_ROLE chassis)
 set(MC02_CHASSIS_TYPE omni)

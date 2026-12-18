@@ -262,6 +262,16 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if not args.list and any(stage in ("firmware", "archive") for stage in selected_stages(args)):
+        try:
+            configured = presets.product_is_configured(args.root)
+        except ValueError as error:
+            print(str(error), file=sys.stderr)
+            return 1
+        if not configured:
+            print("当前产品未配置，不能构建或归档固件；请使用 --fast / --host，或切换到已配置兵种分支。", file=sys.stderr)
+            return 1  # 在 WSL 转交和任何旧哨兵预设执行之前停止。
+
 
     if os.name == "nt" and not args.no_wsl and not args.list:
         wsl = shutil.which("wsl.exe") or shutil.which("wsl")

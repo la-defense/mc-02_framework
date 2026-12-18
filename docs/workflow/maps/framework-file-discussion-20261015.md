@@ -47,8 +47,8 @@ modules/        安全管理、任务监控、消息、来源监控、电机、�
 |---:|---|---|---|
 | 1 | [application/config/config.h](../../../application/config/config.h) | 机器人类型与底盘、云台、发射等配置结构 | 以车型配置组织功能、硬件与参数；编译选择车型，每个兵种维护一套当前配置。 |
 | 2 | [application/robot_def.h](../../../application/robot_def.h) | 整车模式、命令和反馈数据定义，以及历史板级与机械宏 | 统一类型、单位、参考系与配置来源，整理历史硬编码；首台哨兵采用单 MC-02 整车控制。 |
-| 3 | [application/config/sentinel_robot/sentinel_config.c](../../../application/config/sentinel_robot/sentinel_config.c) | 哨兵机械、电机与控制参数实例 | 首台为四轮全向轮、底盘→大 yaw→小 yaw→pitch；板载 IMU 在 pitch 架，大 yaw 可连续多圈。轴系可配置扩展；一套发射机构，摩擦轮数量与电机型号可配置。 |
-| 4 | [application/config/sentinel_robot/sentinel_config.h](../../../application/config/sentinel_robot/sentinel_config.h) | 哨兵配置初始化入口声明 | 每个兵种只保留一套当前配置，机械改版时更新。 |
+| 3 | [application/config/sentinel_robot/sentinel_config.c](../../../tests/fixtures/sentinel_robot/sentinel_config.c) | 哨兵机械、电机与控制参数实例 | 首台为四轮全向轮、底盘→大 yaw→小 yaw→pitch；板载 IMU 在 pitch 架，大 yaw 可连续多圈。轴系可配置扩展；一套发射机构，摩擦轮数量与电机型号可配置。 |
+| 4 | [application/config/sentinel_robot/sentinel_config.h](../../../tests/fixtures/sentinel_robot/sentinel_config.h) | 哨兵配置初始化入口声明 | 每个兵种只保留一套当前配置，机械改版时更新。 |
 | 5 | [application/robot_def.c](../../../application/robot_def.c) | 按车型选择并创建整车配置 | 选择尚未实现配置的车型时构建报错，补齐后才能生成固件。 |
 | 6 | [application/robot.c](../../../application/robot.c) | 整车模块初始化及运行组织 | 按车型配置组合模块并校验依赖；辅助失败允许降级，核心初始化或核心依赖失败不能继续控制。 |
 | 7 | [application/robot.h](../../../application/robot.h) | 整车对外接口 | 提供统一只读健康快照，复用已有状态来源。 |

@@ -2,6 +2,7 @@
 """检查受限观察固件的配置身份和运动入口拒绝规则。"""
 
 import shutil
+import json
 import subprocess
 import tempfile
 import unittest
@@ -16,6 +17,19 @@ class CommissioningConfigTest(unittest.TestCase):
     """使用独立临时构建目录，不修改生产车型确认数据。"""
 
     def test_observation_and_rejections(self):
+        configured = json.loads((ROOT / "repository/product.json").read_text(encoding="utf-8"))["configured"]
+        if not configured:
+            # main和待配置产品不能借旧车型参数生成观察或运动固件；实际执行配置验证拒绝原因。
+            with tempfile.TemporaryDirectory(prefix="mc02-no-product-") as temp:
+                for target in ("observe", "chassis", "gimbal", "integrated_vision"):
+                    result = subprocess.run(["cmake", "-S", str(ROOT), "-B", str(Path(temp) / target),
+                                             "-DMC02_PROFILE=commissioning", "-DMC02_VEHICLE=sentinel",
+                                             f"-DMC02_COMMISSIONING_TARGET={target}"],
+                                            capture_output=True, text=True, timeout=30)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("MC02 product is unconfigured", result.stdout + result.stderr)
+                    self.assertFalse((Path(temp) / target / "generated/mc02_build_config.h").exists())
+            return
         with tempfile.TemporaryDirectory(prefix="mc02-commissioning-") as temp:
             build = Path(temp) / "build"
             base = ["cmake", "--preset", "commission-observe-rcdiag-debug", "-B", str(build)]

@@ -78,6 +78,6 @@ pitch 的机械行程有限，命令越界会让电机顶着结构件持续输�
 
 - 模块说明：[云台模式与输入](../../application/gimbal/gimbal.md)
 - 任务状态：[TODO](../../.Doc/TODO.md) 的 MC02-0058、R25-08
-- 配置：[哨兵车型参数](../../application/config/sentinel_robot/sentinel_config.c)、[车型构建声明](../../application/config/sentinel_robot/sentinel_build.cmake)
+- 配置：[哨兵车型参数](../../tests/fixtures/sentinel_robot/sentinel_config.c)、[车型构建声明](../../tests/fixtures/sentinel_robot/sentinel_build.cmake)
 - 回归：[三轴登记测试](../../tests/host/gimbal_three_axis_test.c)、[模式与代际测试](../../tests/host/gimbal_mode_test.c)
 - 背景：[第 23 篇](23-Ozone辅助PID调参.md)、[第 26 篇](26-车型配置与底盘逆运动学.md)

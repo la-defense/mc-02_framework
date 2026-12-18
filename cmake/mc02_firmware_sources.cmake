@@ -1,5 +1,9 @@
 # 固件源码按平台、当前通信依赖和板卡角色登记；新增自有 .c 必须写入对应清单。
 # 本文件只列参与固件编译的源码，不控制主机测试和历史归档测试。
+# 活动分支使用真实配置；独立源码选择测试可显式给出fixture，不自动回退。
+if(NOT DEFINED MC02_VEHICLE_CONFIG_SOURCE_DIR)
+    set(MC02_VEHICLE_CONFIG_SOURCE_DIR application/config/sentinel_robot)
+endif()
 set(MC02_PLATFORM_C_SOURCES
     Core/Src/main.c
     Core/Src/gpio.c
@@ -225,8 +229,8 @@ set(MC02_APPLICATION_COMMON_C_SOURCES
     application/robot_def.c
     application/config/module_plan.c
     application/config/vehicle_selection.c
-    application/config/sentinel_robot/sentinel_chassis_config.c # 实测几何、限值与人工映射的唯一来源。
-    application/config/sentinel_robot/sentinel_config.c)
+    ${MC02_VEHICLE_CONFIG_SOURCE_DIR}/sentinel_chassis_config.c # 实测几何、限值与人工映射的唯一来源。
+    ${MC02_VEHICLE_CONFIG_SOURCE_DIR}/sentinel_config.c)
 set(MC02_APPLICATION_SINGLE_C_SOURCES
     application/chassis/chassis.c
     application/chassis/chassis_motion.c

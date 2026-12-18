@@ -90,8 +90,22 @@ def profile_arguments(preset: Preset, build_dir: Path, elf: Path) -> list[str]:
     return arguments
 
 
-def github_matrix() -> list[dict[str, str]]:
+def product_is_configured(root: Path = ROOT) -> bool:
+    """读取版本化产品身份；缺失或非布尔值时拒绝把它当成可构建产品。"""
+    path = root / "repository" / "product.json"
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))["configured"]
+    except (OSError, json.JSONDecodeError, KeyError) as error:
+        raise ValueError(f"无法读取产品配置 {path}：{error}") from error
+    if not isinstance(value, bool):
+        raise ValueError(f"{path}: configured 必须是布尔值")
+    return value
+
+
+def github_matrix(configured: bool | None = None) -> list[dict[str, str]]:
     """输出 GitHub Actions 的 include 矩阵。"""
+    if not (product_is_configured() if configured is None else configured):
+        return []  # 未配置分支没有可供 CI 构建的固件。
     matrix: list[dict[str, str]] = []
     for preset in BUILDABLE:
         row = asdict(preset)
@@ -111,13 +125,28 @@ def _resolve(presets: dict[str, dict], name: str) -> dict:
     return merged
 
 
-def check_cmake(path: Path | None = None) -> list[str]:
+def check_cmake(path: Path | None = None, product_path: Path | None = None) -> list[str]:
     """核对 Python 清单和 CMakePresets 的 profile、角色、构建类型。"""
     path = path or ROOT / "CMakePresets.json"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         return [f"读取 {path} 失败：{error}"]
+    # 临时预设可单独测试历史固件映射；实际仓库必须服从产品身份。
+    if product_path is None and path.resolve() == (ROOT / "CMakePresets.json").resolve():
+        product_path = ROOT / "repository" / "product.json"
+    if product_path is not None:
+        try:
+            configured = json.loads(product_path.read_text(encoding="utf-8"))["configured"]
+            if not isinstance(configured, bool):
+                return ["产品 configured 必须是布尔值"]
+        except (OSError, json.JSONDecodeError, KeyError) as error:
+            return [f"读取产品身份失败：{error}"]
+        if not configured:
+            names = {entry.get("name") for entry in data.get("configurePresets", [])}
+            if names != {"framework-unconfigured"} or data.get("buildPresets"):
+                return ["未配置产品只能保留 framework-unconfigured 配置入口，不能声明固件构建预设"]
+            return []
     presets = {entry["name"]: entry for entry in data.get("configurePresets", [])}
     errors: list[str] = []
     for preset in OFFICIAL:
@@ -169,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--buildable-list", action="store_true", help="列出当前允许构建的预设名")
     args = parser.parse_args(argv)
     if args.buildable_list:
-        print("\n".join(preset.name for preset in BUILDABLE))
+        print("\n".join(preset.name for preset in BUILDABLE) if product_is_configured() else "")
         return 0
     if args.check_cmake:
         errors = check_cmake()

@@ -1,6 +1,11 @@
 # 主机行为回归入口：CMake 配置后构建，再用 CTest 执行；硬件操作不在此处运行。
 cmake_minimum_required(VERSION 3.16)
 project(mc02_host_tests C)
+# 兵种分支检查活动配置；main只使用历史测试材料，不把它选入固件。
+set(MC02_HOST_SENTINEL_CONFIG_DIR "${CMAKE_CURRENT_LIST_DIR}/../../application/config/sentinel_robot")
+if(NOT EXISTS "${MC02_HOST_SENTINEL_CONFIG_DIR}/sentinel_chassis_config.c")
+    set(MC02_HOST_SENTINEL_CONFIG_DIR "${CMAKE_CURRENT_LIST_DIR}/../fixtures/sentinel_robot")
+endif()
 include(../../cmake/mc02_ccache.cmake)
 mc02_enable_ccache()
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -2087,7 +2092,7 @@ add_executable(commissioning_chassis_cmd_test commissioning_chassis_cmd_test.c
   ../../modules/standard_cmd/std_cmd.c ../../modules/standard_cmd/std_cmd_remote.c) # 复用人工来源适配。
 target_include_directories(commissioning_chassis_cmd_test BEFORE PRIVATE commissioning_chassis_fakes motor_pid_fakes)
 target_include_directories(commissioning_chassis_cmd_test PRIVATE . ../../application ../../application/cmd
-  ../../application/config ../../application/config/sentinel_robot ../../application/chassis ../../modules ../../modules/standard_cmd ../../modules/remote
+  ../../application/config ${MC02_HOST_SENTINEL_CONFIG_DIR} ../../application/chassis ../../modules ../../modules/standard_cmd ../../modules/remote
   ../../modules/imu ../../modules/algorithm ../../modules/motor ../../modules/motor/DJImotor ../../modules/daemon
   ../../modules/alarm ../../modules/referee ../../modules/message_center ../../modules/safety ../../bsp/os
   ../../bsp/can ../../bsp/board ../../bsp/reset_recovery ../../bsp/crash ../../bsp/usart ../../modules/master_machine)
@@ -2123,13 +2128,13 @@ add_test(NAME production_commissioning_vehicle_real_topics COMMAND commissioning
 add_test(NAME production_commissioning_chassis_rate_wrap COMMAND commissioning_chassis_cmd_test wrap) # 速度步长不受毫秒回绕影响。
 # 实测底盘配置：核对几何、限值与人工映射的取值，并要求未确认方向时拒绝准备几何。
 add_executable(sentinel_chassis_config_test sentinel_chassis_config_test.c
-  ../../application/config/sentinel_robot/sentinel_chassis_config.c # 生产配置的唯一来源。
+  ${MC02_HOST_SENTINEL_CONFIG_DIR}/sentinel_chassis_config.c # 活动车型或明确隔离的历史测试材料。
   ../../application/chassis/chassis_motion.c # 质量模型的纯函数实现。
   ../../application/chassis/chassis_kinematics.c ../../application/chassis/omni.c # 使用真实的全向轮准备。
   ../../application/chassis/mecanum.c # 运动层同时引用麦轮准备接口。
   ../../modules/standard_cmd/std_cmd.c ../../modules/standard_cmd/std_cmd_remote.c) # 复用人工来源适配检查。
 target_include_directories(sentinel_chassis_config_test PRIVATE . ../../application
-  ../../application/config ../../application/config/sentinel_robot ../../application/chassis
+  ../../application/config ${MC02_HOST_SENTINEL_CONFIG_DIR} ../../application/chassis
   ../../modules ../../modules/standard_cmd ../../modules/remote ../../modules/motor
   ../../modules/algorithm)
 target_compile_options(sentinel_chassis_config_test PRIVATE -Wall -Wextra -Werror)

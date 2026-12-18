@@ -7,11 +7,12 @@
 from __future__ import annotations
 
 import io
+import json
 import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -92,6 +93,17 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("check_todo.py", out.getvalue())
         self.assertIn("check_docs_links.py", out.getvalue())
+
+    def test_unconfigured_product_rejects_firmware_before_commands(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="mc02-unconfigured-") as directory:
+            root = Path(directory)
+            (root / "repository").mkdir()
+            (root / "repository/product.json").write_text(json.dumps({"configured": False}), encoding="utf-8")
+            errors = io.StringIO()
+            with redirect_stderr(errors):
+                code = verify.main(["--firmware", "--dry-run", "--root", str(root), "--no-wsl"])
+            self.assertEqual(code, 1)
+            self.assertIn("未配置", errors.getvalue())
 
     def test_timeout_flags_have_defaults(self) -> None:
         args = verify.parse_args(["--fast"])

@@ -1,5 +1,19 @@
 cmake_minimum_required(VERSION 3.21)
 
+# 产品身份随源码版本保存；未配置分支不读取哨兵默认值，也不生成可烧固件。
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/repository/product.json" MC02_PRODUCT_JSON)
+string(JSON MC02_PRODUCT_TYPE ERROR_VARIABLE MC02_PRODUCT_TYPE_ERROR TYPE "${MC02_PRODUCT_JSON}" configured)
+if(MC02_PRODUCT_TYPE_ERROR OR NOT MC02_PRODUCT_TYPE STREQUAL "BOOLEAN")
+    message(FATAL_ERROR "repository/product.json configured must be a boolean")
+endif()
+string(JSON MC02_PRODUCT_CONFIGURED ERROR_VARIABLE MC02_PRODUCT_ERROR GET "${MC02_PRODUCT_JSON}" configured)
+if(MC02_PRODUCT_ERROR)
+    message(FATAL_ERROR "repository/product.json must contain the configured boolean")
+endif()
+if(NOT MC02_PRODUCT_CONFIGURED)
+    message(FATAL_ERROR "MC02 product is unconfigured: no firmware is available on this branch. Use tests/host for framework tests, or select a configured product branch; see docs/workflow/specs/four-branch-layout.md")
+endif()
+
 # 固件只通过本目录的 ARM 工具链和显式源码清单构建；主机测试使用 tests/host 工程。
 project(Basic_Framework_MC02 C ASM)
 

@@ -115,7 +115,7 @@ RLS 先验证数学、初始化、重置和数值失败，再接入有真实功�
 
 ## R29：safety、RGB 与蜂鸣器联动
 
-相关实现入口：[robot_safety.h](../../../modules/safety/robot_safety.h)、[robot_alarm.h](../../../modules/alarm/robot_alarm.h)、[robot_alarm_policy.c](../../../modules/alarm/robot_alarm_policy.c)、[sentinel_config.c](../../../application/config/sentinel_robot/sentinel_config.c)、[led.h](../../../modules/alarm/led.h)、[buzzer.h](../../../modules/alarm/buzzer.h)、[ws2812.h](../../../bsp/ws2812/ws2812.h)。
+相关实现入口：[robot_safety.h](../../../modules/safety/robot_safety.h)、[robot_alarm.h](../../../modules/alarm/robot_alarm.h)、[robot_alarm_policy.c](../../../modules/alarm/robot_alarm_policy.c)、[sentinel_config.c](../../../tests/fixtures/sentinel_robot/sentinel_config.c)、[led.h](../../../modules/alarm/led.h)、[buzzer.h](../../../modules/alarm/buzzer.h)、[ws2812.h](../../../bsp/ws2812/ws2812.h)。
 
 安全管理拥有故障和运行许可；告警模块读取一致快照，选择输出模式，不反向清除故障或改变使能。车型声明故障／状态的 RGB 颜色、闪烁频率或节奏、蜂鸣器节拍／音调及告警优先级，频率和时间单位明确。不同故障通过颜色与节奏组合可区分，表覆盖当前配置启用的故障，未知故障有明确兜底。
 
