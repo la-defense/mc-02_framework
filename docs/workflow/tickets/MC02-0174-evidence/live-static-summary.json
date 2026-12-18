@@ -1,6 +1,7 @@
 {
   "source": "D:\\RoboMasterRelated\\OpenSourseProject\\developing\\build\\attitude-continuity-fix\\build\\MC02-0174-autoaim-performance\\camera-static.log",
-  "scene_claimed_by_user": "static",
+  "raw_scene_argument": "static",
+  "user_reported_actual_scene": "target entered or moved, speed unmeasured",
   "processed_frames": 551,
   "observed_span_s": 7.993871,
   "processed_rate_fps": 68.80271147733056,

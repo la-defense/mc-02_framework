@@ -1,0 +1,24 @@
+{
+  "source": "D:\\RoboMasterRelated\\OpenSourseProject\\developing\\build\\attitude-continuity-fix\\build\\MC02-0174-autoaim-performance\\camera-static-fixed.log",
+  "raw_scene_argument": "static",
+  "user_reported_actual_scene": "target entered or moved, speed unmeasured",
+  "processed_frames": 542,
+  "observed_span_s": 7.996329,
+  "processed_rate_fps": 67.65604566795588,
+  "first_camera_frame": 0,
+  "last_camera_frame": 1187,
+  "skipped_camera_frame_numbers": 646,
+  "frames_with_armor": 140,
+  "fraction_with_armor_not_recall": 0.25830258302583026,
+  "detect_ms_excluding_first": {
+    "p50": 8.963076,
+    "p95": 17.832406,
+    "p99": 23.33273860000008,
+    "max": 38.947983
+  },
+  "processed_interarrival_ms": {
+    "p50": 13.517,
+    "p95": 20.485
+  },
+  "note": "No frame-level ground truth; position is highest-confidence detection only."
+}

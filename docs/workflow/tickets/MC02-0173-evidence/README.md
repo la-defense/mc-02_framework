@@ -57,3 +57,9 @@ SWD 分次读取约 11.6 Hz，IMU `sequence` 在单次多个字段读取期间�
 用户随后在失能档托回 pitch，短时低幅移动后报告“有抖动且有点跟不上”，并确认已失能；补充确认两者都在可接受范围内，选择保留 0.2 版。只读复核 Build ID 与前段一致，执行器许可、pitch 使能和力矩均为 0；读取 `pitch-gain-02-trace-01.jsonl` 得 192 个连续 2 ms 控制拍，SHA-256 `e9fb52fba9a97c8197d20ddb7de834beb96765beb315ca193b4b151dc5540c38`，图为同目录 `pitch-gain-02-trace-01.png`，SHA-256 `2ac089366ce1cd789a27caa3cbc042fa94c5eca4e4df765d2bdbbb1d94029fdf`。
 
 记录覆盖目标从 +19.248° 下降至 −1.921° 的 382 ms，IMU 角度由 +19.558° 降至 +5.350°，末端落后约 7.271°。滑模项为 −1.661～−0.667，最终力矩为 0.139～1.133；相邻 191 次变化有 16 次接近 30 raw/s 上限，IMU 样本年龄均为 0 ms。这段记录中角度大体单向变化，未覆盖用户观察到的全部抖动时刻或完整停止后的保持，因此不能用曲线否定其现场观察，也不能把不同方向、起点的 0.1／0.2／0.4 三段直接排成同工况性能曲线。当前板上保留 0.2 版；未再改动重力配平。`python tools/workflow/verify.py --fast` 的 TODO 与文档检查通过，工具测试 221 项中仍有 1 项因缺少已有独立依赖 `tools/referee_sim/referee_sim_app` 而导入失败；最终长时保持、停止和端部未验收。
+
+## 2026-12-18 再次云台联调：首轮记录仍是旧数据
+
+用户转而要求主要检验云台控制性能，重新确认四轮离地、供电限流、发射机构物理断电、无机械干涉且能立即失能。代理只启用 `tools/openocd_running_inspection.cfg` 的不停核、只读 SWD 会话；日志 `build/MC02-0173-pitch-oscillation/gimbal-readonly-preflight.log` SHA-256 为 `b044ddfbe52f3996c63d70ef8cc349ac38f2501deb1f45e517f526b8e0db2913`。动作前匹配 0.2 版 Build ID `dacc48b65a180cf8f3c49426af3b96b193f114f1`，`integrated_functions_diag=0`、运动与发射许可为 0、`pitch_enabled=0`、`pitch_last_torque=0`；原始 `gimbal-preflight-20261218.json` SHA-256 `4d120a3b64372a299a07805c20e88a02696a8a8273e5a920728c678698c1fb61`。
+
+用户自行完成一次低幅 pitch 点动并回复已失能。动作后只读状态仍匹配同一 Build ID，执行器、运动、发射许可和 pitch 力矩为 0；`gimbal-postaction-20261218.json` SHA-256 为 `aed864eb0e5ec569b5ac7c958635937bb95ad9a37ef82b6bf3bbb0126bad45a0`。随后读得 `gimbal-control-pitch-01.jsonl`，其 SHA-256 与既有 `pitch-gain-02-trace-01.jsonl` 完全相同：`e9fb52fba9a97c8197d20ddb7de834beb96765beb315ca193b4b151dc5540c38`。代码确认记录冻结后不再覆盖，只有 `GimbalPitchInit` 会清空；故这不是本次动作的新波形，不能重复绘图或据此评价本次点动。OpenOCD 已关闭，用户的体感反馈待补。下一步由用户在保持失能的条件下手动复位主控，代理再核对身份与零力矩，之后才进行新一轮低幅采集。

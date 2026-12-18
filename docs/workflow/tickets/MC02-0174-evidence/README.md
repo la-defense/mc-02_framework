@@ -44,13 +44,19 @@ root 对照 `camera-root-check.log` SHA-256 `cae2e8660f96547af540d291d772118a6ba
 
 [机器可读相机摘要](camera-summary.json)显示帧号从 0 到 299，连续无缺号；首末帧间隔 1.810298 s，观测率 165.17 fps，帧间隔 P50 6.074 ms、P95 6.821 ms、P99 7.311 ms、最大 14.485 ms。图的 SHA-256 为 `7529ee69897dacce96077d353fcb0134ad11f58f35c703573038833dcd959618`。这些数值来自短时、仅相机的原始帧流，未通过 YOLO、线程排队、串口或云台，且相机参数可能不是生产配置，不能把 165 fps 当作自瞄闭环速度。为进入下一关卡，另构建不含通信和执行器对象的 `live_detect_once`，按 `configs/sentry.yaml` 记录静止目标；运行结果见下节。
 
-## 静止目标的禁火识别采集
+## 原静止标记的禁火识别采集：目标实际移动
 
-用户在整车失能状态下运行 `live_detect_once configs/sentry.yaml static`，脚本未创建串口、CAN、规划或云台对象；相机与 YOLO 调试绘图配置按生产参数读取。原始输出 `build/MC02-0174-autoaim-performance/camera-static.log` SHA-256 为 `691f310fbc018f538110df51af68dfc9c7b637c2b34001243f99063bf2cad411`。枚举、打开、开始、停止、关闭、销毁均返回 0；8 秒内处理 551 帧，图像取帧错误 2 次，未达到程序的 3 次中止阈值。首帧为模型预热，不计入检测分位数。
+用户在整车失能状态下运行 `live_detect_once configs/sentry.yaml static`，脚本未创建串口、CAN、规划或云台对象；相机与 YOLO 调试绘图配置按生产参数读取。用户事后明确告知目标当时在移动，故命令中的 `static` 只是误标记，不构成静止场景验收，也未量化实际移动速度。原始输出 `build/MC02-0174-autoaim-performance/camera-static.log` SHA-256 为 `691f310fbc018f538110df51af68dfc9c7b637c2b34001243f99063bf2cad411`，保留原样不改写。枚举、打开、开始、停止、关闭、销毁均返回 0；8 秒内处理 551 帧，图像取帧错误 2 次，未达到程序的 3 次中止阈值。首帧为模型预热，不计入检测分位数。
 
-![静止目标识别与帧号图](live-static.png)
+![目标实际移动时的识别与帧号图](live-static.png)
 
-[机器可读静止场景摘要](live-static-summary.json)给出处理率 68.80 fps，YOLO 全阶段 P50 9.12 ms、P95 15.99 ms、P99 19.50 ms，最大 44.25 ms。相机帧号从 0 到 1199，程序处理时跳过 649 个帧号；取流端短时能达到约 150 fps，而这个单线程检测入口处理不到该速率。传输层原始日志中对应 `live_detect_once(2062)` 的记录已摘存 `build/MC02-0174-autoaim-performance/camera-static-sdk.log`，SHA-256 `0cc8fcb6a4b9cdf7cc787d486dd6b266581848e312316014bf9487118374fd21`。结束行显示 `ReceivedFrameCount[1201]`、`GetFrameCountSucceed[551]`、`AbnormalFrameCount[0]`，且多次提示因取帧调用之间阻塞而删除缓存节点；跳过的帧号主要是应用没有消费的帧，不等于 USB 链路丢帧。结束时另有一次不完整包记录，不能据此解释整段识别中断。程序未单独给出相机到处理的排队时延。551 个处理帧中 216 帧有装甲，不能因无逐帧真值就把其余 335 帧全部算为漏检。图中最高置信装甲中心明显变动，用户已被询问相机、失能云台和目标的实际运动情况；未核实前不归因为算法误检或目标运动。图的 SHA-256 为 `e3fa1a3fe25653e6c54bea795e7b8ca8fb3ce139ed030d848a00c57997f1be4b`。低速目标仍未采集。
+[机器可读摘要](live-static-summary.json)给出处理率 68.80 fps，YOLO 全阶段 P50 9.12 ms、P95 15.99 ms、P99 19.50 ms，最大 44.25 ms。相机帧号从 0 到 1199，程序处理时跳过 649 个帧号；取流端短时能达到约 150 fps，而这个单线程检测入口处理不到该速率。传输层原始日志中对应 `live_detect_once(2062)` 的记录已摘存 `build/MC02-0174-autoaim-performance/camera-static-sdk.log`，SHA-256 `0cc8fcb6a4b9cdf7cc787d486dd6b266581848e312316014bf9487118374fd21`。结束行显示 `ReceivedFrameCount[1201]`、`GetFrameCountSucceed[551]`、`AbnormalFrameCount[0]`，且多次提示因取帧调用之间阻塞而删除缓存节点；跳过的帧号主要是应用没有消费的帧，不等于 USB 链路丢帧。结束时另有一次不完整包记录，不能据此解释整段识别中断。程序未单独给出相机到处理的排队时延。551 个处理帧中 216 帧有装甲，不能因无逐帧真值就把其余 335 帧全部算为漏检。图中最高置信装甲中心明显变动，与目标实际移动的回报一致；相机或失能云台是否也在动仍未确认，不能评估追踪误差。更正后图的 SHA-256 为 `28a05d8d9bb87c4d62ef45af43fbd2d738c4b2f9ecb9e05b3e2022f3d596cd00`。真正静止及速度受控的低速场景均待采集。
+
+用户又运行一次参数为 `static` 的复测，原始 `camera-static-fixed.log` SHA-256 `910230dfb88f1d9af67744f209d8fd5090ebb5f946b3ff20e2dfee34830a5688`。用户随后说明目标仍在采集中途进入视野或移动，因此这一轮也不能算静止场景。8 秒内处理 542 帧，YOLO 全阶段 P50 8.96 ms、P95 17.83 ms，取帧错误 0，542 帧中 140 帧有装甲；相机帧号从 0 到 1187，处理时跳过 646 个。SDK 同次进程日志摘存 `camera-static-fixed-sdk.log`，SHA-256 `188f0d0ee0fe0595f9e1d82f327fae42b040d5fcfc15289b1c794b2db7db3ca7`，停止行显示接收 1189 帧、交付 542 帧、异常帧 0。[复测摘要](live-static-fixed-summary.json)与下图均标明现场更正，不改原始命令或日志。图的 SHA-256 为 `38d550eb10e1f9f682ed7f9b0296b8ce4e6cc4e030655bd4c240cf9e2fe3403f`。
+
+![复测目标仍有进场或移动](live-static-fixed.png)
+
+为避免再把目标进场当成算法失检，另构建了只取一帧并保存图像的 `sdk_preview_once`。Agent 仅编译并检查库解析，没有运行相机；用户手动取得 `build/MC02-0174-autoaim-performance/camera-preview.png`，SHA-256 `d6f8783cb1e7043a315791ddab37df033c7b0415077a098840cc44740ffd92a9`。图为 1440×1080，灯条位于最下缘并被画面截断；灰度值低于 20 的像素约占 99.5%。这份预览没有显式重设曝光和增益，不能直接推出生产配置下的亮度问题，但足以说明此时目标位置不适合静止检出率测试。预览灯条呈蓝色，而当前 `sentry.yaml` 配置 `enemy_color: red`，`Tracker` 源码会过滤颜色不匹配的装甲；在进一步联动前需用红色目标或另建禁火诊断配置副本验证颜色，不能改变当前实车配置来掩盖。用户随后改为优先检验云台控制，静止、低速目标的自瞄性能测试暂停，见 MC02-0173 的云台联调记录。
 
 ## 已有录像的识别连续性
 
