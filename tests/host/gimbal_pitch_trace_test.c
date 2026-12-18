@@ -71,5 +71,36 @@ int main(void)
     CHECK(gimbal_pitch_trace_diag.state == 2u);
     CHECK(gimbal_pitch_trace_diag.trigger_reason == 2u);
     CHECK(GimbalPitchUpdate(0.0f, 0.0f, 3004u, 3004u) == 0.0f);
+
+    // 目标移动后回中，等待滤波速度归零并持续 50 ms 才自动冻结移动末段。
+    CHECK(GimbalPitchInit(&config) == 1u);
+    GimbalPitchSetEnabled(1u);
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 5000u, 5000u) == 0.0f);
+    for (uint32_t step = 1u; step <= 100u; ++step)
+    {
+        GimbalPitchSetTargetDeg((float)step * 0.1f);
+        (void)GimbalPitchUpdate(0.0f, 0.0f, 5000u + 2u * step, 5000u + 2u * step);
+    }
+    CHECK(gimbal_pitch_trace_diag.state == 0u);
+    for (uint32_t step = 101u; step <= 200u && gimbal_pitch_trace_diag.state == 0u; ++step)
+        (void)GimbalPitchUpdate(0.0f, 0.0f, 5000u + 2u * step, 5000u + 2u * step);
+    CHECK(gimbal_pitch_trace_diag.state == 2u);
+    CHECK(gimbal_pitch_trace_diag.trigger_reason == 3u);
+    CHECK(gimbal_pitch_trace_diag.trigger_index < GIMBAL_PITCH_TRACE_CAPACITY);
+    CHECK(fabsf(gimbal_pitch_trace_diag.sample[gimbal_pitch_trace_diag.trigger_index].target_rad -
+                10.0f * DEG_TO_RAD) < 1e-5f);
+
+    // 长时间持续移动到 1 秒时冻结，避免只能录到停止后的静止段。
+    CHECK(GimbalPitchInit(&config) == 1u);
+    GimbalPitchSetEnabled(1u);
+    CHECK(GimbalPitchUpdate(0.0f, 0.0f, 7000u, 7000u) == 0.0f);
+    for (uint32_t step = 1u; step <= 600u && gimbal_pitch_trace_diag.state == 0u; ++step)
+    {
+        GimbalPitchSetTargetDeg((float)step * 0.02f);
+        (void)GimbalPitchUpdate(0.0f, 0.0f, 7000u + 2u * step, 7000u + 2u * step);
+    }
+    CHECK(gimbal_pitch_trace_diag.state == 2u);
+    CHECK(gimbal_pitch_trace_diag.trigger_reason == 3u);
+    CHECK(gimbal_pitch_trace_diag.sample_count == GIMBAL_PITCH_TRACE_CAPACITY);
     return 0;
 }

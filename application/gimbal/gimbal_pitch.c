@@ -23,9 +23,14 @@ static float pitch_last_torque; // 同一毫秒重复调用时保持最近一次
 volatile uint32_t gimbal_pitch_same_ms_hold_diag; // 记录避免零力矩脉冲的次数，失能后保留便于只读核对。
 #endif
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#define GIMBAL_PITCH_TRACE_MOVE_RAD_S 0.02f
+#define GIMBAL_PITCH_TRACE_SETTLE_MS 50u
+#define GIMBAL_PITCH_TRACE_MOVE_MAX_MS 1000u
 _Static_assert(sizeof(GimbalPitchTraceSample_s) == 32u, "pitch trace sample layout changed");
 volatile GimbalPitchTrace_s gimbal_pitch_trace_diag
     __attribute__((section(".imu_trace.pitch"), aligned(32))); // DTCM 只写诊断区；不占控制任务的普通 RAM。
+static uint8_t pitch_trace_motion_seen;
+static uint32_t pitch_trace_motion_first_ms, pitch_trace_motion_last_ms;
 
 static void PitchTraceFreeze(void)
 {
@@ -55,6 +60,23 @@ static void PitchTraceRecord(float angle_rad, float rate_rad_s, uint32_t sample_
     gimbal_pitch_trace_diag.write_index = (index + 1u) % GIMBAL_PITCH_TRACE_CAPACITY;
     if (gimbal_pitch_trace_diag.sample_count < GIMBAL_PITCH_TRACE_CAPACITY)
         ++gimbal_pitch_trace_diag.sample_count; // 环满后只覆盖最早的一拍，直到用户失能。
+    if (fabsf(pitch_smc_state.target_rate) >= GIMBAL_PITCH_TRACE_MOVE_RAD_S)
+    {
+        if (!pitch_trace_motion_seen)
+        {
+            pitch_trace_motion_seen = 1u;
+            pitch_trace_motion_first_ms = now_ms; // 第一次目标移动才开始计时，排除启动偏差。
+        }
+        pitch_trace_motion_last_ms = now_ms;
+    }
+    if (pitch_trace_motion_seen &&
+        ((uint32_t)(now_ms - pitch_trace_motion_last_ms) >= GIMBAL_PITCH_TRACE_SETTLE_MS ||
+         (uint32_t)(now_ms - pitch_trace_motion_first_ms) >= GIMBAL_PITCH_TRACE_MOVE_MAX_MS))
+    {
+        gimbal_pitch_trace_diag.trigger_index = index;
+        gimbal_pitch_trace_diag.trigger_reason = 3u;
+        gimbal_pitch_trace_diag.state = 2u; // 移动刚结束或持续太久时保留最近约 384 ms。
+    }
 }
 #endif
 
@@ -89,6 +111,8 @@ uint8_t GimbalPitchInit(const GimbalPitchConfig_s *config)
     gimbal_pitch_trace_diag.trigger_index = UINT32_MAX;
     gimbal_pitch_trace_diag.trigger_reason = 0u;
     gimbal_pitch_trace_diag.post_remaining = 0u;
+    pitch_trace_motion_seen = 0u;
+    pitch_trace_motion_first_ms = pitch_trace_motion_last_ms = 0u;
 #endif
     if (!ConfigValid(config))
         return 0u;

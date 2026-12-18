@@ -41,9 +41,10 @@ typedef struct
     float torque_raw;               ///< 加配平并限幅后的 DM 力矩参考。
 } GimbalPitchTraceSample_s;
 
-/** @brief 失能后冻结的 pitch 记录；state 0 记录中、2 已冻结。
+/** @brief 失能后读取的 pitch 记录；state 0 记录中、2 已冻结。
  * @note 只在失能后由探针读取，按 write_index 和 sample_count 恢复环形顺序。
- * trigger_reason 2 表示停止时保留了最后 192 个计算拍；trigger_index 此时为 UINT32_MAX。
+ * trigger_reason 2 为停止时冻结，3 为目标移动结束或持续 1 秒后冻结。
+ * reason 2 的 trigger_index 为 UINT32_MAX；reason 3 指向冻结时的最后一拍。
  */
 typedef struct
 {
