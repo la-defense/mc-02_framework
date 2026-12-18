@@ -33,6 +33,9 @@ jobs:
           python3 - <<'PY'
           import json, os
           product = json.load(open('repository/product.json'))
+          if os.environ.get('GITHUB_EVENT_NAME') == 'push' and os.environ.get('GITHUB_REF_TYPE') == 'branch':
+              if product['branch'] != os.environ['GITHUB_REF_NAME']:
+                  raise SystemExit('Product identity does not match the pushed branch')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write('configured=' + str(product['configured']).lower() + '\n')
           PY

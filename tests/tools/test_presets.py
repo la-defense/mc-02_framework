@@ -7,10 +7,13 @@
 from __future__ import annotations
 
 import json
+import io
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from contextlib import redirect_stdout
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "workflow"))
@@ -71,6 +74,13 @@ class PresetTests(unittest.TestCase):
                                      "--build-dir", "build", "--commissioning-target", "observe", "--rc-diagnostics"])
         self.assertNotIn(preset, presets.selected(None))  # 本地默认验证沿用原基线。
         self.assertNotIn(name, {row["name"] for row in presets.github_matrix(configured=True)})  # CI 也保留原矩阵。
+
+    def test_list_does_not_offer_firmware_for_unconfigured_product(self) -> None:
+        output = io.StringIO()
+        with patch.object(presets, "product_is_configured", return_value=False), redirect_stdout(output):
+            self.assertEqual(presets.main(["--list"]), 0)
+        self.assertIn("未配置", output.getvalue())
+        self.assertNotIn("bench-debug", output.getvalue())
 
     def test_repository_cmake_matches_official_list(self) -> None:
         self.assertEqual(presets.check_cmake(), [])
