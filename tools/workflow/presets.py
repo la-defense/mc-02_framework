@@ -210,6 +210,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.github_matrix:
         print(json.dumps(github_matrix(), ensure_ascii=False))
         return 0
+    try:
+        configured = product_is_configured()
+    except ValueError as error:
+        print(str(error), file=sys.stderr)
+        return 1
+    if not configured:
+        print("当前产品未配置：没有可构建固件预设；主机测试请使用 tests/host。")
+        return 0
     for preset in OFFICIAL:
         print(f"{preset.name}\t{preset.profile}\t{preset.role}\t{preset.build_type}\t{artifact_name(preset)}")
     return 0

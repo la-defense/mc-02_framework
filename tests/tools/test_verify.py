@@ -14,6 +14,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "workflow"))
@@ -104,6 +105,13 @@ class VerifyTests(unittest.TestCase):
                 code = verify.main(["--firmware", "--dry-run", "--root", str(root), "--no-wsl"])
             self.assertEqual(code, 1)
             self.assertIn("未配置", errors.getvalue())
+
+    def test_list_does_not_offer_firmware_for_unconfigured_product(self) -> None:
+        output = io.StringIO()
+        with patch.object(presets, "product_is_configured", return_value=False), redirect_stdout(output):
+            self.assertEqual(verify.main(["--list", "--no-wsl"]), 0)
+        self.assertIn("未配置", output.getvalue())
+        self.assertNotIn("bench-debug", output.getvalue())
 
     def test_timeout_flags_have_defaults(self) -> None:
         args = verify.parse_args(["--fast"])
