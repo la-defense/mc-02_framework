@@ -1,0 +1,185 @@
+{
+  "archive_prefix": "archive/20261219-021239/",
+  "remote": "https://github.com/la-defense/mc-02_framework.git",
+  "previous_branches": [
+    {
+      "tag": "archive/20261219-021239/local/delivery/2026-12-05-mc02-0169",
+      "sha": "c3e108cb1d135e3d0a28aebf86144cfb80f06260",
+      "source": "refs/heads/delivery/2026-12-05-mc02-0169"
+    },
+    {
+      "tag": "archive/20261219-021239/local/feat/dual-board-can-bringup",
+      "sha": "707a8e26877a3f417647dacb208395082521b841",
+      "source": "refs/heads/feat/dual-board-can-bringup"
+    },
+    {
+      "tag": "archive/20261219-021239/local/feat/gimbal-three-axis-smc",
+      "sha": "7c79bc01e7fab5a330e7d972973be16a226b4a92",
+      "source": "refs/heads/feat/gimbal-three-axis-smc"
+    },
+    {
+      "tag": "archive/20261219-021239/local/feat/restar-roi-autoaim",
+      "sha": "e3b0139a126045a421e458441079f31bbae8c264",
+      "source": "refs/heads/feat/restar-roi-autoaim"
+    },
+    {
+      "tag": "archive/20261219-021239/local/feat/sentinel-vehicle-bringup",
+      "sha": "3db4db586c62144f2c918c56d2a82924474e5cd8",
+      "source": "refs/heads/feat/sentinel-vehicle-bringup"
+    },
+    {
+      "tag": "archive/20261219-021239/local/fix/can-first-isolation",
+      "sha": "7a3c1a7c0b57b977cf97486d324166d50dab9143",
+      "source": "refs/heads/fix/can-first-isolation"
+    },
+    {
+      "tag": "archive/20261219-021239/local/fix/mc02-0157-attitude-continuity",
+      "sha": "5f190daf586c852f4c7bbc512d3300fc8bc6382e",
+      "source": "refs/heads/fix/mc02-0157-attitude-continuity"
+    },
+    {
+      "tag": "archive/20261219-021239/local/main",
+      "sha": "07e931f8f0435e6aa51b615d7b4c182ef94f987b",
+      "source": "refs/heads/main"
+    },
+    {
+      "tag": "archive/20261219-021239/remote/audit/6s-power-on-safety",
+      "sha": "beca5bd5ec062c6c58dcdbbe6b587e248f9f4bd3",
+      "source": "refs/remotes/origin/audit/6s-power-on-safety"
+    },
+    {
+      "tag": "archive/20261219-021239/remote/delivery/2026-12-05-mc02-0169",
+      "sha": "c3e108cb1d135e3d0a28aebf86144cfb80f06260",
+      "source": "refs/remotes/origin/delivery/2026-12-05-mc02-0169"
+    },
+    {
+      "tag": "archive/20261219-021239/remote/docs/skill-routing",
+      "sha": "618a987ffad711f92cf8ed875afdc23b877a4a72",
+      "source": "refs/remotes/origin/docs/skill-routing"
+    },
+    {
+      "tag": "archive/20261219-021239/remote/feat/gimbal-three-axis-smc",
+      "sha": "09f884b8e98c82d1ade3e9bf1aac4d03df006045",
+      "source": "refs/remotes/origin/feat/gimbal-three-axis-smc"
+    },
+    {
+      "tag": "archive/20261219-021239/remote/feat/referee-shared-budget",
+      "sha": "6052ade23196af1cde04e52f48116a58c09da401",
+      "source": "refs/remotes/origin/feat/referee-shared-budget"
+    },
+    {
+      "tag": "archive/20261219-021239/remote/feat/restar-roi-autoaim",
+      "sha": "0def2fd4feb65a21cb0b2b4c38d137113dbfa7e5",
+      "source": "refs/remotes/origin/feat/restar-roi-autoaim"
+    },
+    {
+      "tag": "archive/20261219-021239/remote/feat/sentinel-software-delivery",
+      "sha": "d0f0f1fb7f0abdbe7fb35e083e23cc6057f35697",
+      "source": "refs/remotes/origin/feat/sentinel-software-delivery"
+    },
+    {
+      "tag": "archive/20261219-021239/remote/feat/vehicle-config-build-selection",
+      "sha": "2bb91ab20b38099104b836773fc0044c2705df37",
+      "source": "refs/remotes/origin/feat/vehicle-config-build-selection"
+    },
+    {
+      "tag": "archive/20261219-021239/remote/fix/HIL-10-nonhalting-snapshot",
+      "sha": "998a1e292ab93be135e13ff2feda4ba24c2c3c92",
+      "source": "refs/remotes/origin/fix/HIL-10-nonhalting-snapshot"
+    },
+    {
+      "tag": "archive/20261219-021239/remote/fix/MC02-0035-trusted-imu-samples",
+      "sha": "c79703678a78323b5418f9351a655c2bf12c78ee",
+      "source": "refs/remotes/origin/fix/MC02-0035-trusted-imu-samples"
+    },
+    {
+      "tag": "archive/20261219-021239/remote/fix/MC02-0036-bounded-long-operations",
+      "sha": "9521437da91234fcdbf253a71fd58e40c40c05f5",
+      "source": "refs/remotes/origin/fix/MC02-0036-bounded-long-operations"
+    },
+    {
+      "tag": "archive/20261219-021239/remote/fix/MC02-0037-trusted-vin-sampling",
+      "sha": "5b13b227b21a36e4f44460c7d17317f62ccf4193",
+      "source": "refs/remotes/origin/fix/MC02-0037-trusted-vin-sampling"
+    },
+    {
+      "tag": "archive/20261219-021239/remote/fix/MC02-0040-bmi088-temperature",
+      "sha": "7d79cb9760d43fc891b68e486d40bc10cd081d22",
+      "source": "refs/remotes/origin/fix/MC02-0040-bmi088-temperature"
+    },
+    {
+      "tag": "archive/20261219-021239/remote/fix/MC02-0042-bmi088-init-failure",
+      "sha": "d627d2b04151f8a92069d693d25b19a4f52f8e69",
+      "source": "refs/remotes/origin/fix/MC02-0042-bmi088-init-failure"
+    },
+    {
+      "tag": "archive/20261219-021239/remote/main",
+      "sha": "07e931f8f0435e6aa51b615d7b4c182ef94f987b",
+      "source": "refs/remotes/origin/main"
+    },
+    {
+      "tag": "archive/20261219-021239/remote/workflow/adopt-engineering-learning",
+      "sha": "0965d031ad60c5f1c1eeeac63c728dc44f7d4338",
+      "source": "refs/remotes/origin/workflow/adopt-engineering-learning"
+    }
+  ],
+  "worktree_baselines": [
+    {
+      "tag": "archive/20261219-021239/worktree/0",
+      "sha": "3db4db586c62144f2c918c56d2a82924474e5cd8"
+    },
+    {
+      "tag": "archive/20261219-021239/worktree/1",
+      "sha": "69163a28c74f81177e9ccbd3224f4a06028f048e"
+    },
+    {
+      "tag": "archive/20261219-021239/worktree/2",
+      "sha": "707a8e26877a3f417647dacb208395082521b841"
+    },
+    {
+      "tag": "archive/20261219-021239/worktree/3",
+      "sha": "7c79bc01e7fab5a330e7d972973be16a226b4a92"
+    },
+    {
+      "tag": "archive/20261219-021239/worktree/4",
+      "sha": "7a3c1a7c0b57b977cf97486d324166d50dab9143"
+    },
+    {
+      "tag": "archive/20261219-021239/worktree/5",
+      "sha": "6c4ddb12e67b6fb38c6945fa4c8cf3a0a390b530"
+    },
+    {
+      "tag": "archive/20261219-021239/worktree/6",
+      "sha": "c3e108cb1d135e3d0a28aebf86144cfb80f06260"
+    },
+    {
+      "tag": "archive/20261219-021239/worktree/7",
+      "sha": "e3b0139a126045a421e458441079f31bbae8c264"
+    }
+  ],
+  "local_only_wip": [
+    {
+      "index": 0,
+      "tag": "archive/20261219-021239/wip/worktree-0",
+      "sha": "1a6d5a8fe5f3288c5bf534edceea0f73560ca26d",
+      "base_commit": "3db4db586c62144f2c918c56d2a82924474e5cd8",
+      "file_count": 15
+    },
+    {
+      "index": 1,
+      "tag": "archive/20261219-021239/wip/worktree-1",
+      "sha": "0bcb708c7a562f0f0310544e5c85650fb08a3ebd",
+      "base_commit": "69163a28c74f81177e9ccbd3224f4a06028f048e",
+      "file_count": 12
+    },
+    {
+      "index": 4,
+      "tag": "archive/20261219-021239/wip/worktree-4",
+      "sha": "2bbd5f4009fcfaf57e4d2e0923bd7b223629fdef",
+      "base_commit": "7a3c1a7c0b57b977cf97486d324166d50dab9143",
+      "file_count": 1
+    }
+  ],
+  "backup_directory": "D:\\RoboMasterRelated\\repository-backups\\mc02-20261219-021239",
+  "restore_script": "restore-wip.py"
+}

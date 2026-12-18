@@ -80,3 +80,7 @@ dkms.conf
 
 # 个人编辑器配置(里面是本机绝对路径, 别人 clone 下来用不了)
 .vscode/settings.json
+
+# 兵种分支只跟踪这一份已登记源码SHA的交付固件，其余构建输出仍忽略。
+!/firmware/latest/*.elf
+!/firmware/latest/*.bin

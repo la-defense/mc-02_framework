@@ -2,7 +2,7 @@ name: MC-02 firmware and host CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, sentry, infantry-gimbal, infantry-chassis]
   pull_request:
 
 permissions:
@@ -23,6 +23,30 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 产物清单需要核对源码提交确实属于当前分支历史。
+
+      - name: Check product identity and published firmware hashes
+        id: product
+        run: |
+          python3 tools/workflow/check_product_layout.py --root .
+          python3 - <<'PY'
+          import json, os
+          product = json.load(open('repository/product.json'))
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('configured=' + str(product['configured']).lower() + '\n')
+          PY
+
+      - name: Verify unconfigured products cannot create firmware
+        if: steps.product.outputs.configured != 'true'
+        run: |
+          mkdir -p build
+          if cmake -S . -B build/unconfigured-check > build/unconfigured-rejection.log 2>&1; then
+            cat build/unconfigured-rejection.log
+            exit 1
+          fi
+          cat build/unconfigured-rejection.log
+          grep -q 'MC02 product is unconfigured' build/unconfigured-rejection.log
 
       - name: Restore compiler cache
         uses: actions/cache@v4
@@ -58,6 +82,7 @@ jobs:
           done
 
       - name: Check incremental explicit source manifests
+        if: steps.product.outputs.configured == 'true'
         run: python3 tools/workflow/check_cmake_regeneration.py --work-dir build/cmake-regeneration --generator Ninja --build-type Debug --jobs 2
 
       - name: Validate and run learning exercises
@@ -67,6 +92,7 @@ jobs:
         run: python3 tools/workflow/check_format_diagnostics.py --compiler arm-none-eabi-gcc --output build/format-probes
 
       - name: Build the currently available bench configurations
+        if: steps.product.outputs.configured == 'true'
         run: |
           for preset in $(python3 tools/workflow/presets.py --buildable-list); do
             cmake --preset "$preset"
@@ -74,6 +100,7 @@ jobs:
           done
 
       - name: Check profile isolation and actual source selection
+        if: steps.product.outputs.configured == 'true'
         run: |
           for level in debug rel; do
             python3 tools/workflow/check_firmware_profile.py --profile bench_safe --role single --build-dir "build/wsl/bench-${level}" "build/wsl/bench-${level}/Basic_Framework_MC02_bench_safe.elf"
@@ -81,12 +108,14 @@ jobs:
           done
 
       - name: Create downloadable firmware archives
+        if: steps.product.outputs.configured == 'true'
         run: |
           for preset in $(python3 tools/workflow/presets.py --buildable-list); do
             python3 tools/workflow/archive_firmware.py --preset "$preset" --output-dir build/firmware-archives
           done
 
       - name: Upload firmware archives
+        if: steps.product.outputs.configured == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: mc02-firmware-${{ github.sha }}
@@ -95,9 +124,11 @@ jobs:
           retention-days: 90
 
       - name: Check unconfirmed production configurations are rejected
+        if: steps.product.outputs.configured == 'true'
         run: python3 tools/workflow/check_production_rejection.py
 
       - name: Reject unsafe and conflicting configurations
+        if: steps.product.outputs.configured == 'true'
         shell: bash
         run: |
           reject_config() {
@@ -116,6 +147,7 @@ jobs:
           reject_config vision-macro -DMC02_PROFILE=robot -DMC02_BOARD_ROLE=single '-DCMAKE_C_FLAGS=-DVISION_USE_UART'
 
       - name: Build optional local-only configurations
+        if: steps.product.outputs.configured == 'true'
         run: |
           configure_build() {
             directory="$1"
