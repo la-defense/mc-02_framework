@@ -63,7 +63,11 @@ void RobotSafetyRequestEnable(void){++enable_requests;}
 void RobotSafetyUpdate(void){}
 uint8_t RobotSafetyPublishControlInputs(const RobotSafetyControlInputs_t *in){++source_writes;if(in)TEST_CHECK(in->mode==ROBOT_CONTROL_MANUAL && !in->manual_fire_requested && in->manual.source_time_ms==remote.radio_source_time_ms);return 1u;}
 uint8_t RobotSafetyGetSnapshot(RobotSafetySnapshot_t *out){memset(out,0,sizeof(*out));out->control_generation=9u;return 1u;}
-uint8_t RobotSafetyGetOutputPermitsForGeneration(uint32_t n,uint32_t gen,RobotControlPermits_t *out,uint8_t *active){(void)n;TEST_CHECK(gen==9u);*active=1u;*out=(RobotControlPermits_t){.functions=permit?ROBOT_CONTROL_ALL:0u,.friction_test_only=1u,.loader_test_only=(TEST_MOTORS==3u),.fire_allowed=fire};return 1u;}
+uint8_t RobotSafetyGetOutputPermitsForGeneration(uint32_t n,uint32_t gen,RobotControlPermits_t *out,uint8_t *active){(void)n;TEST_CHECK(gen==9u);*active=1u;*out=(RobotControlPermits_t){.functions=permit?ROBOT_CONTROL_ALL:0u,.friction_test_only=1u,.loader_test_only=(TEST_MOTORS==3u),.fire_allowed=fire,
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+ .gimbal_source=ROBOT_CONTROL_SOURCE_VISION,
+#endif
+ };return 1u;}
 uint8_t EstopIsLatched(void){return 0u;}
 uint8_t EstopClearAfterDialRelease(uint32_t ms){TEST_CHECK(ms==1000u);return 1u;}
 
@@ -76,6 +80,32 @@ static uint8_t Cycle(uint8_t on)
 }
 static void Run(uint32_t ms,uint8_t on){for(unsigned n=0u;n<ms;n+=2u)TEST_CHECK(Cycle(on));}
 static void Stopped(void){for(unsigned i=0u;i<3u;++i)TEST_CHECK(!enabled[i] && refs[i]==0.0f);}
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+static uint8_t VisionCycle(uint8_t mode)
+{
+    now+=2u;remote.radio_source_time_ms=now;remote.radio_sequence++;
+    const uint8_t ok=CommissioningFrictionExternalVisionStep(&remote,mode,9u);
+    if(follow_speed)for(unsigned i=0u;i<2u;++i)if(enabled[i])measured_speed[i]=refs[i];
+    return ok;
+}
+static void VisionModes(void)
+{
+    follow_speed=1u;RobotStopCommissioningFriction();measured_speed[0]=measured_speed[1]=0.0f;
+    TEST_CHECK(VisionCycle(2u) && enabled[0] && enabled[1] && !enabled[2]); // 首帧mode 2先升双轮，不能在零转速送料。
+    for(unsigned i=0u;i<55u;++i)TEST_CHECK(VisionCycle(2u));
+    TEST_CHECK(enabled[2] && refs[2]==-6.0f);
+    RobotStopCommissioningFriction();measured_speed[0]=measured_speed[1]=0.0f;
+    TEST_CHECK(VisionCycle(1u) && enabled[0] && enabled[1] && !enabled[2]);
+    for(unsigned i=0u;i<55u;++i)TEST_CHECK(VisionCycle(1u));
+    TEST_CHECK(VisionCycle(2u) && enabled[2] && refs[2]==-6.0f);
+    TEST_CHECK(VisionCycle(1u) && !enabled[2] && refs[2]==0.0f);
+    TEST_CHECK(!VisionCycle(0u));Stopped();
+    permit=0u;TEST_CHECK(!VisionCycle(2u));Stopped();permit=1u;
+    fire=1u;TEST_CHECK(!VisionCycle(2u));Stopped();fire=0u;
+    feedback_valid=0u;TEST_CHECK(!VisionCycle(2u));Stopped();feedback_valid=1u;
+    final_valid=0u;TEST_CHECK(!VisionCycle(2u));Stopped();final_valid=1u;
+}
+#endif
 int main(void)
 {
     Robot_Config_s config={0};
@@ -101,5 +131,8 @@ int main(void)
     TEST_CHECK(Cycle(1u));follow_speed=0u;TEST_CHECK(Cycle(0u));
     for(unsigned i=0u;i<1999u;++i)TEST_CHECK(Cycle(0u));
     TEST_CHECK(!Cycle(0u) && friction_brake_timeouts_diag==1u);Stopped(); // 物理不减速时4秒超时，不能假称停稳。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    VisionModes();
+#endif
     return 0;
 }

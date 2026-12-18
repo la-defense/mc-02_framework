@@ -16,6 +16,8 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 ## 哨兵近期软件交付
 
+- [ ] **MC02-0176** [enhancement] [ready-for-human] 建立整车、三轴滑模、USB/SP 自瞄和发射机构的独立综合调试固件。验收：保持原九档与双下准备；新鲜合法 `mode=1/2` 只在云台运动档接管，1 启动摩擦轮、2 在双轮稳定后空仓拨弹，`mode=0`／断线回遥控；失能、反馈和来源过期撤销输出；主机、ARM、ELF 检查通过。上板先验禁火、失能与通信，再由现场人员分阶段确认无弹运动和空仓发射；正式带弹、热量及持续负载另待验收。本机候选版见[规格](../docs/workflow/specs/commissioning-integrated-vision.md)与[证据](../docs/workflow/tickets/MC02-0176-evidence/README.md)。
+
 - [ ] **MC02-0171** [enhancement] [ready-for-human] 将整车调试的大 yaw 与 DM pitch 接入小 yaw 已用的边界层滑模。验收：三轴均采用同一滑模计算，大 yaw 保留世界系跟随与底盘反馈期限，pitch 保留机械限位、重力补偿、DM 力矩上限及失效归零；主机与 ARM 检查通过；现场由用户先失能核对方向，再低幅确认三轴保持、往返和停止，记录响应与抖动。软件实现及未完成的现场整定见[证据](../docs/workflow/tickets/MC02-0171-evidence/README.md)。
 
 - [x] **MC02-0172** [enhancement] 常规烧录改为先在本机保存匹配的旧 ELF 和有效参数备份；旧固件、参数状态或擦除范围不明时仍按范围读取板上数据并校验。验收：上车手册、开发流程与学习笔记说明两条路径及恢复边界，文档与 TODO 检查通过；本次不操作硬件。见[证据](../docs/workflow/tickets/MC02-0172-evidence/README.md)。

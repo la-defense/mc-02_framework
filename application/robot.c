@@ -391,7 +391,11 @@ uint8_t RobotInit(void)
     const RobotControlPolicy_t vehicle_policy = {
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
         .enabled_functions = ROBOT_CONTROL_ALL,
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+        .configured=1u,.formal_autonomous=0u,.commissioning=7u}; // 视觉与人工二选一，保留调试专用发射用途。
+#else
         .configured=1u,.formal_autonomous=0u,.commissioning=5u}; // 仅人工整车，普通自动发射不放行。
+#endif
 #else
         .enabled_functions = ROBOT_CONTROL_CHASSIS | ROBOT_CONTROL_GIMBAL,
         .configured = 1u, .formal_autonomous = 0u, .commissioning = 1u};
@@ -780,7 +784,7 @@ void RobotTask()
 #endif
 #else
 #if defined(MC02_CONFIG_GENERATED)
-#if defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
+#if defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
     // 上位机先送 mode 0 握手；没有新鲜合法帧时不主动占用 USB IN 端点。
     if (RobotBuildModuleStarted(ROBOT_MODULE_VISION))
     {

@@ -3433,6 +3433,12 @@ target_compile_definitions(integrated_shooter_test PRIVATE ONE_BOARD=1 MC02_CONF
 target_compile_options(integrated_shooter_test PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(integrated_shooter_test PRIVATE m)
 add_test(NAME production_integrated_shooter_external COMMAND integrated_shooter_test)
+add_executable(integrated_vision_shooter_test integrated_shooter_test.c ../../application/cmd/commissioning_friction.c)
+target_include_directories(integrated_vision_shooter_test PRIVATE ${vehicle_command_includes})
+target_compile_definitions(integrated_vision_shooter_test PRIVATE ONE_BOARD=1 MC02_CONFIG_GENERATED=1 MC02_PROFILE_COMMISSIONING_INTEGRATED=1 MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION=1 MC02_PROFILE_COMMISSIONING_SHOOTER=1)
+target_compile_options(integrated_vision_shooter_test PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(integrated_vision_shooter_test PRIVATE m)
+add_test(NAME production_integrated_vision_shooter COMMAND integrated_vision_shooter_test)
 add_executable(commissioning_integrated_cmd_test commissioning_integrated_cmd_test.c
     ../../application/cmd/commissioning_integrated_cmd.c ../../application/cmd/integrated_rc_mode.c
     ../../application/cmd/commissioning_vehicle_plan.c ../../application/config/commissioning_gimbal_config.c
@@ -3442,6 +3448,16 @@ target_compile_definitions(commissioning_integrated_cmd_test PRIVATE ONE_BOARD=1
 target_compile_options(commissioning_integrated_cmd_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(commissioning_integrated_cmd_test PRIVATE m)
 add_test(NAME production_integrated_vehicle_command COMMAND commissioning_integrated_cmd_test)
+add_executable(commissioning_integrated_vision_cmd_test commissioning_integrated_cmd_test.c
+    ../../application/cmd/commissioning_integrated_cmd.c ../../application/cmd/integrated_rc_mode.c
+    ../../application/cmd/commissioning_vehicle_plan.c ../../application/config/commissioning_gimbal_config.c
+    ../../application/gimbal/gimbal_follow.c ../../modules/standard_cmd/std_cmd.c
+    ../../modules/standard_cmd/std_cmd_remote.c ../../modules/master_machine/vision_control.c)
+target_include_directories(commissioning_integrated_vision_cmd_test PRIVATE ${vehicle_command_includes} ../../application/gimbal ../../modules/master_machine)
+target_compile_definitions(commissioning_integrated_vision_cmd_test PRIVATE ONE_BOARD=1 MC02_CONFIG_GENERATED=1 MC02_PROFILE_COMMISSIONING_INTEGRATED=1 MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION=1 MC02_PROFILE_COMMISSIONING_SHOOTER=1 MC02_PROFILE_COMMISSIONING_VEHICLE=1 MC02_PROFILE_COMMISSIONING_GIMBAL=1 MC02_PROFILE_COMMISSIONING_CHASSIS=1)
+target_compile_options(commissioning_integrated_vision_cmd_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+target_link_libraries(commissioning_integrated_vision_cmd_test PRIVATE m)
+add_test(NAME production_integrated_vision_command COMMAND commissioning_integrated_vision_cmd_test)
 add_executable(commissioning_vision_gimbal_cmd_test commissioning_vision_gimbal_cmd_test.c
     ../../application/cmd/commissioning_vision_gimbal_cmd.c
     ../../modules/master_machine/vision_control.c ../../modules/remote/remote_safety.c)

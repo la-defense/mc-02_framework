@@ -171,7 +171,9 @@ static void ControlFilterLocalLocked(const RobotControlFacts_t *facts, RobotCont
     }
     if ((control_local_wait & ROBOT_CONTROL_SHOOTER) && (permits->functions & ROBOT_CONTROL_SHOOTER))
     {
-        const RobotControlLease_t *lease = facts->mode == ROBOT_CONTROL_AUTONOMOUS ? &facts->aim : &facts->manual; // 自动击发跟随瞄准，人工击发跟随人工来源。
+        const RobotControlLease_t *lease = facts->mode == ROBOT_CONTROL_AUTONOMOUS ||
+            (control_policy.commissioning == 7u && facts->mode == ROBOT_CONTROL_ASSIST) ?
+            &facts->aim : &facts->manual; // 综合视觉供弹恢复也须等新的视觉帧。
         if (!ControlSourceAfter(lease, control_local_barrier[2]))
         {
             permits->fire_source = ROBOT_CONTROL_SOURCE_NONE; // 无论何种模式都不能重放恢复前的击发请求。
@@ -1069,7 +1071,7 @@ void RobotSafetyUpdate(void)
             const uint8_t valid = ControlEvaluateLocked(PlatformTimeNowMs(), &permits); // 使用当前来源和恢复起点，不借旧READY授权。
             const RobotControlFacts_t idle_facts=ControlFactsLocked(&control_inputs); // 待命也保留核心状态检查。
             const uint32_t age=PlatformTimeNowMs()-control_inputs.manual.source_time_ms;
-            const uint8_t idle_ready=control_policy.commissioning==5u && enable_requested &&
+            const uint8_t idle_ready=(control_policy.commissioning==5u || control_policy.commissioning==7u) && enable_requested &&
                 idle_facts.core_ready && !idle_facts.immediate_inhibit && control_inputs.manual.valid &&
                 age<=control_inputs.manual.max_age_ms && control_inputs.blocked_functions==ROBOT_CONTROL_ALL;
             // 视觉诊断先向上位机报告人工已使能；无新视觉目标时仍不给任何电机许可。

@@ -1,5 +1,5 @@
-/** @file commissioning_vehicle_cmd_test.c
- * @brief 用实际整车命令与来源适配，检查联合许可、共同期限和部分发布失败回收。
+/** @file commissioning_integrated_cmd_test.c
+ * @brief 用实际整车命令与来源适配，检查人工和视觉切源、联合许可及部分发布失败回收。
  */
 #include "commissioning_integrated_cmd.h"
 #include "commissioning_friction.h"
@@ -15,6 +15,10 @@
 #include "robot_safety.h"
 #include "std_cmd_remote.h"
 #include "topics/robot_topics.h"
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+#include "master_process.h"
+extern volatile uint8_t integrated_vision_mode_diag,integrated_vision_selected_diag;
+#endif
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,6 +37,21 @@ static uint32_t permitted=ROBOT_CONTROL_ALL;
 static uint8_t final_remote=1u, fail_second, reject_lease, unexpected_fire;
 static unsigned pubs, invalidations[2], revokes, enables_stopped, gestures_calls;
 static uint8_t queued[2];
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+static Vision_Recv_s vision_frame;
+static Vision_Status_t vision_status;
+static RobotControlMode_t selected_mode;
+static uint8_t visual_shooter_mode;
+static uint8_t inject_mode0_on_irq_save;
+static unsigned visual_shooter_steps;
+void VisionGetSnapshot(Vision_Recv_s *frame,Vision_Status_t *status)
+{if(frame)*frame=vision_frame;if(status)*status=vision_status;}
+void VisionGetStatus(Vision_Status_t *status){VisionGetSnapshot(NULL,status);}
+uint8_t CommissioningFrictionExternalVisionStep(const RemoteControlSnapshot_s *p,uint8_t mode,uint32_t gen)
+{REQUIRE(p->radio_sequence==radio.radio_sequence && gen==generation && requested_enable);
+ REQUIRE(selected_mode==ROBOT_CONTROL_ASSIST && (mode==1u || mode==2u));
+ visual_shooter_mode=mode;shooter_running=1u;++visual_shooter_steps;return 1u;}
+#endif
 static uint32_t last_source,last_age;
 static uint16_t big_angle=88u;
 static Chassis_Ctrl_Cmd_s last_chassis;
@@ -42,7 +61,18 @@ static int cp_storage,gp_storage,ps_storage;
 #define GP ((MessagePublisher_t*)&gp_storage)
 #define PS ((MessageSubscriber_t*)&ps_storage)
 uint32_t PlatformTimeNowMs(void){return tick;}
-PlatformIrqState_t PlatformIrqSaveAndDisable(void){uint32_t old=irq;irq=1u;return old;}
+PlatformIrqState_t PlatformIrqSaveAndDisable(void)
+{
+    uint32_t old=irq;
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    if (inject_mode0_on_irq_save)
+    {
+        vision_frame.mode=0u;vision_status.last_rx_ms=tick;++vision_status.rx_count;
+        inject_mode0_on_irq_save=0u; // 模拟最终屏蔽中断前刚好收到停止帧。
+    }
+#endif
+    irq=1u;return old;
+}
 void PlatformIrqRestore(PlatformIrqState_t old){REQUIRE(irq==1u);irq=old;}
 const Gimbal_Config_s *GimbalConfigFeed(void){return &gimbal;}
 uint8_t RobotCommissioningChassisInputIsValid(const RobotManualInputConfig_s *p){return p==&manual;}
@@ -71,11 +101,24 @@ uint8_t CommissioningFrictionExternalNeedsPermit(uint8_t on){return on||shooter_
 uint8_t CommissioningFrictionExternalStep(const RemoteControlSnapshot_s *p,uint8_t on,uint32_t gen)
 {REQUIRE(p==&radio || p->radio_sequence==radio.radio_sequence);REQUIRE(gen==generation && requested_enable && (selected_functions&ROBOT_CONTROL_SHOOTER));shooter_on=on;shooter_running=on;++shooter_steps;return 1u;}
 uint8_t RobotSafetyPublishControlInputs(const RobotSafetyControlInputs_t *p)
-{if(p==NULL){++revokes;return 1u;} REQUIRE(p->mode==ROBOT_CONTROL_MANUAL && p->manual.valid);selected_functions=ROBOT_CONTROL_ALL&~p->blocked_functions;return !reject_lease;}
+{if(p==NULL){++revokes;return 1u;}
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+ REQUIRE((p->mode==ROBOT_CONTROL_MANUAL || (p->mode==ROBOT_CONTROL_ASSIST && p->aim.valid)) && p->manual.valid);
+ selected_mode=p->mode;
+#else
+ REQUIRE(p->mode==ROBOT_CONTROL_MANUAL && p->manual.valid);
+#endif
+ selected_functions=ROBOT_CONTROL_ALL&~p->blocked_functions;return !reject_lease;}
 uint8_t RobotSafetyGetSnapshot(RobotSafetySnapshot_t *p){memset(p,0,sizeof(*p));p->control_generation=generation;return 1u;}
 uint8_t RobotSafetyGetOutputPermitsForGeneration(uint32_t now,uint32_t gen,RobotControlPermits_t *p,uint8_t *active)
 {(void)now;REQUIRE(gen==generation);*active=1u;*p=(RobotControlPermits_t){.functions=requested_enable ? permitted&selected_functions : 0u,
- .chassis_source=ROBOT_CONTROL_SOURCE_MANUAL,.gimbal_source=ROBOT_CONTROL_SOURCE_MANUAL,.fire_allowed=unexpected_fire};return 1u;}
+ .chassis_source=ROBOT_CONTROL_SOURCE_MANUAL,
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+ .gimbal_source=selected_mode==ROBOT_CONTROL_ASSIST ? ROBOT_CONTROL_SOURCE_VISION : ROBOT_CONTROL_SOURCE_MANUAL,
+#else
+ .gimbal_source=ROBOT_CONTROL_SOURCE_MANUAL,
+#endif
+ .fire_allowed=unexpected_fire};return 1u;}
 MessageStatus_t MessageTopicGetDescriptor(MessageTopicId_t topic,MessageTopicDescriptor_t *d)
 {REQUIRE(topic==ROBOT_TOPIC_GIMBAL_FEEDBACK);memset(d,0,sizeof(*d));d->max_age_ms=5u;d->source_clock=MESSAGE_CLOCK_LOCAL;return MESSAGE_OK;}
 MessagePublisher_t *MessagePublisherRegister(MessageTopicId_t topic,MessageEndpointId_t e)
@@ -106,6 +149,38 @@ static void Switch(uint8_t left,uint8_t right)
 {radio.input.rc.switch_left=left;radio.input.rc.switch_right=right;++radio.gesture_switch_generation;++radio.source_selection_generation;}
 static void Ready(void)
 {Switch(2u,2u);for(unsigned i=0u;i<=101u;++i)Cycle(tick+10u,tick+10u);REQUIRE(requested_enable && !selected_functions && !queued[0] && !queued[1] && !shooter_running);}
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+static void VisualFrame(uint8_t mode)
+{
+ vision_frame.mode=mode;vision_frame.yaw=0.5f;vision_frame.pitch=0.1f;
+ vision_status.online=vision_status.has_valid_frame=1u;
+ vision_status.last_rx_ms=tick+10u;++vision_status.rx_count;
+}
+static void VisualTakeoverTest(void)
+{
+ Ready();Switch(3u,3u);Cycle(tick+10u,tick+10u); // 入工作档先丢弃旧帧。
+ VisualFrame(1u);Cycle(tick+10u,tick+10u);
+ REQUIRE(selected_mode==ROBOT_CONTROL_ASSIST && visual_shooter_mode==1u && queued[0] && queued[1]);
+ REQUIRE(integrated_vision_selected_diag==1u && visual_shooter_steps>0u);
+ VisualFrame(1u);inject_mode0_on_irq_save=1u;const unsigned old_revokes=revokes;
+ Cycle(tick+10u,tick+10u);
+ REQUIRE(!inject_mode0_on_irq_save && revokes>old_revokes && !pubs && !queued[0] && !queued[1] && !shooter_running);
+ VisualFrame(1u);Cycle(tick+10u,tick+10u);REQUIRE(selected_mode==ROBOT_CONTROL_ASSIST);
+ VisualFrame(2u);Cycle(tick+10u,tick+10u);
+ REQUIRE(visual_shooter_mode==2u && integrated_vision_mode_diag==2u);
+ VisualFrame(0u);Cycle(tick+10u,tick+10u);
+ REQUIRE(selected_mode==ROBOT_CONTROL_MANUAL && integrated_vision_selected_diag==0u && !shooter_running);
+ VisualFrame(1u);Cycle(tick+10u,tick+10u);REQUIRE(integrated_vision_selected_diag==1u);
+ vision_status.online=0u;Cycle(tick+10u,tick+10u);
+ REQUIRE(selected_mode==ROBOT_CONTROL_MANUAL && !shooter_running); // 断线回人工且不续用旧摩擦轮。
+ Switch(3u,1u);Cycle(tick+10u,tick+10u); // 原右上档允许人工发射，视觉需等切档后的新帧。
+ VisualFrame(1u);Cycle(tick+10u,tick+10u);REQUIRE(selected_mode==ROBOT_CONTROL_ASSIST);
+ VisualFrame(0u);Cycle(tick+10u,tick+10u);
+ REQUIRE(selected_mode==ROBOT_CONTROL_MANUAL && !integrated_vision_selected_diag && shooter_on && shooter_running);
+ VisualFrame(1u);Switch(2u,3u);Cycle(tick+10u,tick+10u);
+ REQUIRE(!integrated_vision_selected_diag && !queued[0] && !queued[1] && !shooter_running);
+}
+#endif
 int main(void)
 {
  for(unsigned i=0u;i<STD_CMD_AXIS_COUNT;++i){map.remote_map.axis[i].input_limit=660.0f;map.keyboard_map.axis[i].input_limit=1.0f;}
@@ -143,5 +218,8 @@ int main(void)
  Ready();Switch(3u,3u);Cycle(tick+10u,tick+10u);fail_second=1u;Cycle(tick+10u,tick+10u);
  REQUIRE(!queued[0] && !queued[1] && !requested_enable);fail_second=0u;
  Ready();Switch(1u,1u);final_remote=0u;Cycle(tick+10u,tick+10u);REQUIRE(!requested_enable && !shooter_on);
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+ final_remote=1u;VisualTakeoverTest();
+#endif
  REQUIRE(shooter_steps>0u && !gestures_calls);return 0;
 }

@@ -1,5 +1,5 @@
 /** @file commissioning_friction.h
- * @brief 空仓摩擦轮／发射联动测试；联动构建增加拨弹，均不登记云台和底盘。
+ * @brief 空仓摩擦轮／拨弹测试；整车构建由唯一命令入口授予发射用途，不在此登记云台或底盘。
  */
 #ifndef MC02_COMMISSIONING_FRICTION_H
 #define MC02_COMMISSIONING_FRICTION_H
@@ -36,5 +36,14 @@ void CommissioningFrictionExternalSuspend(void);
  * @return 正常执行或停稳1；反馈、代际、提交或制动超时失败0，由调用方撤销整车动作。
  */
 uint8_t CommissioningFrictionExternalStep(const RemoteControlSnapshot_s *remote,uint8_t on,uint32_t generation);
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+/** @brief 综合调试版按已校验的视觉mode驱动双轮；mode 2还需双轮稳定100ms才以空仓测试速度送料。
+ * @param[in] remote 当前无线输入，用于提交前复查总失能状态。
+ * @param[in] mode 当前有效视觉帧的1或2；其他值停止并返回0。
+ * @param[in] generation 当前安全代际，调用前必须已校验视觉来源。
+ * @return 成功提交1；反馈、许可或提交失败0，调用方应撤销整车动作。
+ */
+uint8_t CommissioningFrictionExternalVisionStep(const RemoteControlSnapshot_s *remote,uint8_t mode,uint32_t generation);
+#endif
 #endif
 #endif

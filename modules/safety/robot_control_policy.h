@@ -36,7 +36,7 @@ typedef struct {
     uint32_t enabled_functions; // 三个功能位，0表示纯观察，未知位拒绝。
     uint8_t configured; // 只有车型配置完整且校验通过后置1。
     uint8_t formal_autonomous; // 是否允许正式自主资格，不代替比赛阶段条件。
-    uint8_t commissioning; // 0正式；1运动禁发射；2仅拨弹；3仅摩擦轮；4空仓双轮与拨弹联动；5整车人工联动；6仅云台视觉辅助且禁发射。
+    uint8_t commissioning; // 0正式；1运动禁发射；2仅拨弹；3仅摩擦轮；4空仓联动；5整车人工；6仅视觉云台；7整车人工/视觉调试。
 } RobotControlPolicy_t;
 
 typedef struct {
@@ -73,7 +73,7 @@ typedef enum {
 } RobotControlResult_t;
 
 /** @brief 计算三模式来源和分功能许可；不修改配置、事实或任何设备。
- * @param[in] policy 本车型策略；调试策略只允许人工且不得声明发射。
+ * @param[in] policy 本车型策略；调试策略只允许已配置的人工或视觉辅助来源，不授予正式击发。
  * @param[in] facts 同次一致读取的来源与安全条件，由统一安全管理提供。
  * @param[in] now_ms 本机毫秒时刻，允许32位回绕。
  * @param[out] output 仅在OK时完整改写；错误时保留原值，调用者必须禁止执行。

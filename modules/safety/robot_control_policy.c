@@ -26,15 +26,16 @@ RobotControlResult_t RobotControlEvaluate(const RobotControlPolicy_t *policy,
     if (policy == NULL || facts == NULL || output == NULL)
         return ROBOT_CONTROL_BAD_ARGUMENT;
     // 配置必须完整且只包含已实现功能；纯观察配置允许功能位为0。
-    if (policy->configured != 1u || policy->formal_autonomous > 1u || policy->commissioning > 6u ||
+    if (policy->configured != 1u || policy->formal_autonomous > 1u || policy->commissioning > 7u ||
         (policy->enabled_functions & ~ROBOT_CONTROL_ALL) != 0u)
         return ROBOT_CONTROL_BAD_CONFIG;
-    // 调试固件不能同时声明自主资格或发射功能，避免配置歧义取得额外许可。
+    // 调试固件不能声明正式自主资格；各测试用途只接受各自完整的功能组合。
     if ((policy->commissioning && policy->formal_autonomous) ||
         (policy->commissioning == 1u && (policy->enabled_functions & ROBOT_CONTROL_SHOOTER) != 0u) ||
         (policy->commissioning >= 2u && policy->commissioning <= 4u && policy->enabled_functions != ROBOT_CONTROL_SHOOTER) ||
         (policy->commissioning == 5u && policy->enabled_functions != ROBOT_CONTROL_ALL) ||
-        (policy->commissioning == 6u && policy->enabled_functions != ROBOT_CONTROL_GIMBAL))
+        (policy->commissioning == 6u && policy->enabled_functions != ROBOT_CONTROL_GIMBAL) ||
+        (policy->commissioning == 7u && policy->enabled_functions != ROBOT_CONTROL_ALL))
         return ROBOT_CONTROL_BAD_CONFIG;
     // 在枚举选择和位操作前验证事实，四种来源期限各自检查。
     if ((unsigned)facts->mode > ROBOT_CONTROL_AUTONOMOUS ||
@@ -63,6 +64,23 @@ RobotControlResult_t RobotControlEvaluate(const RobotControlPolicy_t *policy,
             candidate.gimbal_source = ROBOT_CONTROL_SOURCE_VISION;
         }
         *output = candidate; // 击发来源和两种发射测试权限始终为零。
+        return ROBOT_CONTROL_OK;
+    }
+    // 综合视觉调试仍要求遥控准备。视觉只接管云台来源，发射只使用专用测试用途。
+    if (policy->commissioning == 7u)
+    {
+        if ((facts->mode == ROBOT_CONTROL_MANUAL || facts->mode == ROBOT_CONTROL_ASSIST) &&
+            facts->manual_enabled && Fresh(&facts->manual, now_ms))
+        {
+            candidate.functions = available;
+            if (available & ROBOT_CONTROL_CHASSIS) candidate.chassis_source = ROBOT_CONTROL_SOURCE_MANUAL;
+            if (available & ROBOT_CONTROL_GIMBAL)
+                candidate.gimbal_source = facts->mode == ROBOT_CONTROL_ASSIST && Fresh(&facts->aim, now_ms) ?
+                    ROBOT_CONTROL_SOURCE_VISION : ROBOT_CONTROL_SOURCE_MANUAL;
+            candidate.friction_test_only = 1u;
+            candidate.loader_test_only = 1u;
+        }
+        *output = candidate; // 不生成正式击发许可，专用执行路径仍须检查视觉模式和双轮反馈。
         return ROBOT_CONTROL_OK;
     }
     // 调试模式始终只接受纯人工来源；错误选择不能降级成其他有动作的模式。

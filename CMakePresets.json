@@ -323,6 +323,17 @@
       "displayName": "整车运动与发射人工联动",
       "binaryDir": "${sourceDir}/build/wsl/commission-integrated-rel",
       "cacheVariables": {"MC02_COMMISSIONING_TARGET": "integrated"}
+    },
+    {
+      "name": "commission-integrated-vision-rel",
+      "inherits": "commission-integrated-rel",
+      "displayName": "整车、三轴滑模、USB/SP视觉与发射联动候选版",
+      "binaryDir": "${sourceDir}/build/wsl/commission-integrated-vision-rel",
+      "cacheVariables": {
+        "MC02_COMMISSIONING_TARGET": "integrated_vision",
+        "MC02_VISION_TRANSPORT": "usb",
+        "MC02_VISION_PROTOCOL": "sp"
+      }
     }
   ],
   "buildPresets": [
@@ -358,6 +369,7 @@
     {"name": "commission-loader-rel", "configurePreset": "commission-loader-rel", "jobs": 4},
     {"name": "commission-friction-rel", "configurePreset": "commission-friction-rel", "jobs": 4},
     {"name": "commission-shooter-rel", "configurePreset": "commission-shooter-rel", "jobs": 4},
-    {"name": "commission-integrated-rel", "configurePreset": "commission-integrated-rel", "jobs": 4}
+    {"name": "commission-integrated-rel", "configurePreset": "commission-integrated-rel", "jobs": 4},
+    {"name": "commission-integrated-vision-rel", "configurePreset": "commission-integrated-vision-rel", "jobs": 4}
   ]
 }

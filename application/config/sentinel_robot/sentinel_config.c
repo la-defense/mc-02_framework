@@ -10,7 +10,7 @@
 
 #define SENTINEL_WHEEL_GEAR_RATIO SENTINEL_WHEEL_REDUCTION_RATIO // 减速比只在底盘配置模块里维护。
 
-#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && !defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && !defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL) && !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
 // 用户要求增强四连杆pitch的保持与跟踪；静态配平仍以现场反馈力矩校准。
 #define SENTINEL_PITCH_MIN_DEG (-35.0f)
 #define SENTINEL_PITCH_MAX_DEG 25.0f
@@ -295,8 +295,8 @@ const Robot_Config_s *SentinelConfigInit(void)
             .gimbal_offset = {
                 .mini_yaw_offset = -36.0f,
                 .yaw_offset = 88.24f, // 2026-12-02失能对正车头，编码器5次读取均值。
-                .pitch_min_angle = SENTINEL_PITCH_MIN_DEG, // 受限调试允许低头35度，其他profile保留原下限。
-                .pitch_max_angle = SENTINEL_PITCH_MAX_DEG, // 受限调试允许抬头25度，其他profile保留原上限。
+                .pitch_min_angle = SENTINEL_PITCH_MIN_DEG, // 采用本构建选择的pitch软件下限。
+                .pitch_max_angle = SENTINEL_PITCH_MAX_DEG, // 采用本构建选择的pitch软件上限。
             },
 
             .yaw_motor_config = {
@@ -399,7 +399,7 @@ const Robot_Config_s *SentinelConfigInit(void)
             .pitch_control = {
                 .torque_limit = SENTINEL_PITCH_TORQUE_LIMIT, // 不同调试入口分别采用已确认的力矩上限，闭环输出仍受此值约束。
                 .gravity_gain = 0.0f, // 前馈增益待台架标定。
-                .gravity_offset = SENTINEL_PITCH_GRAVITY_OFFSET, // 单独云台沿用实测补偿；联动和视觉诊断保持零补偿基线。
+                .gravity_offset = SENTINEL_PITCH_GRAVITY_OFFSET, // 增强分支保留补偿；综合视觉版使用零偏置基线。
                 .angle_pid = {
                     .DtMin_s = MOTOR_PID_DT_MIN_S,
                     .DtMax_s = MOTOR_PID_DT_MAX_S,
@@ -417,8 +417,8 @@ const Robot_Config_s *SentinelConfigInit(void)
                     .Ki = SENTINEL_PITCH_SPEED_KI,
                     .Kd = 0.0f,
                     .Improve = SENTINEL_PITCH_SPEED_IMPROVE,
-                    .Output_LPF_RC = SENTINEL_PITCH_OUTPUT_FILTER_S, // 单独云台入口启用5ms滤波，其余入口不改变原基线。
-                    .IntegralLimit = SENTINEL_PITCH_SPEED_INTEGRAL_LIMIT, // 单独云台入口限制积分，其余入口保持零积分。
+                    .Output_LPF_RC = SENTINEL_PITCH_OUTPUT_FILTER_S, // 增强分支启用5ms滤波，保守分支为零。
+                    .IntegralLimit = SENTINEL_PITCH_SPEED_INTEGRAL_LIMIT, // 增强分支限制积分，保守分支不用积分。
                     .MaxOut = SENTINEL_PITCH_TORQUE_LIMIT, // 与总输出上限一致。
                 },
                 .feedback_max_age_ms = 20u,

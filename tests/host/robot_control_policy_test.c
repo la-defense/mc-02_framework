@@ -183,6 +183,26 @@ static int VisionGimbalDiagnosticPolicy(void)
     return 0;
 }
 
+static int IntegratedVisionPolicy(void)
+{
+    const RobotControlPolicy_t policy={ROBOT_CONTROL_ALL,1u,0u,7u};
+    RobotControlFacts_t facts=Facts();RobotControlPermits_t out={0};
+    CHECK(RobotControlEvaluate(&policy,&facts,1000u,&out)==ROBOT_CONTROL_OK);
+    CHECK(out.functions==ROBOT_CONTROL_ALL && out.gimbal_source==ROBOT_CONTROL_SOURCE_MANUAL &&
+          out.loader_test_only && out.friction_test_only && !out.fire_allowed);
+    facts.mode=ROBOT_CONTROL_ASSIST;
+    CHECK(RobotControlEvaluate(&policy,&facts,1000u,&out)==ROBOT_CONTROL_OK);
+    CHECK(out.chassis_source==ROBOT_CONTROL_SOURCE_MANUAL &&
+          out.gimbal_source==ROBOT_CONTROL_SOURCE_VISION && !out.fire_allowed);
+    CHECK(RobotControlEvaluate(&policy,&facts,1021u,&out)==ROBOT_CONTROL_OK &&
+          out.gimbal_source==ROBOT_CONTROL_SOURCE_MANUAL && !out.fire_allowed);
+    facts.manual.valid=0u;
+    CHECK(RobotControlEvaluate(&policy,&facts,1000u,&out)==ROBOT_CONTROL_OK && out.functions==0u);
+    facts=Facts();facts.mode=ROBOT_CONTROL_AUTONOMOUS;
+    CHECK(RobotControlEvaluate(&policy,&facts,1000u,&out)==ROBOT_CONTROL_OK && out.functions==0u);
+    return 0;
+}
+
 int main(void)
 {
     RobotControlPolicy_t integrated={ROBOT_CONTROL_ALL,1u,0u,5u};
@@ -198,6 +218,7 @@ int main(void)
     CHECK(RobotControlEvaluate(&integrated,&i_facts,1000u,&i_out)==ROBOT_CONTROL_OK && !i_out.functions);
     CHECK(LoaderTestPolicy() == 0);
     CHECK(VisionGimbalDiagnosticPolicy() == 0);
+    CHECK(IntegratedVisionPolicy() == 0);
     RobotControlPolicy_t combined={ROBOT_CONTROL_SHOOTER,1u,0u,4u};
     RobotControlFacts_t combined_facts=Facts();RobotControlPermits_t combined_out;
     CHECK(RobotControlEvaluate(&combined,&combined_facts,1000u,&combined_out)==ROBOT_CONTROL_OK);
