@@ -6,7 +6,11 @@ import sys
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tools" / "referee_sim"))
+SIM_ROOT = ROOT / "tools" / "referee_sim"
+# 模拟器是被主仓库忽略的独立仓库；只有完全未检出时跳过，已检出的导入错误仍报错。
+if not SIM_ROOT.exists():
+    raise unittest.SkipTest("独立仓库 tools/referee_sim 未检出，未验证该集成")
+sys.path.insert(0, str(SIM_ROOT))
 
 from referee_sim_app.protocol.frame import FrameParser, build_frame  # noqa: E402
 

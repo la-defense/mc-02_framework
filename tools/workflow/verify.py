@@ -295,6 +295,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.list:
         print("阶段：" + "、".join(STAGES))
+        try:
+            configured = presets.product_is_configured(args.root)
+        except ValueError as error:
+            print(str(error), file=sys.stderr)
+            return 1
+        if not configured:
+            print("当前产品未配置：只有通用检查和主机测试，没有可构建固件预设。")
+            return 0
         for preset in presets.OFFICIAL:
             print(f"  {preset.name:<22} {preset.profile:<10} {preset.role:<8} "
                   f"{preset.build_type:<15} {presets.artifact_name(preset)}")
