@@ -1,6 +1,6 @@
 # MC02-0184 | 哨兵综合视觉恢复 200 Hz 自动状态上行
 
-关联[综合视觉规格](../../specs/commissioning-integrated-vision.md)。2026-12-19，本机完成修改；新候选尚未烧录。
+关联[综合视觉规格](../../specs/commissioning-integrated-vision.md)。2026-12-19，本机完成修改并烧录、校验、复位；烧录后读到：在没有上位机读取 CDC 的情况下，自动上行 4 次提交后 USB 超时并进入 exhausted，因此 200 Hz 自动上行的现场验收仍未通过。
 
 ## 问题
 
@@ -20,10 +20,22 @@
 - 综合视觉 ARM 构建：`cmake --preset commission-integrated-vision-rel -B /home/mc02/build/mc02-0184/arm -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`、`cmake --build ... --parallel 4` 和 `check_firmware_profile.py --profile commissioning --commissioning-target integrated_vision --role single --vision-transport usb --ui-disabled ...` 均退出 0；profile 输出 `PASS: commissioning/single linked profile, receive consumers, and selected sources`。日志 `build/MC02-0184-auto-uplink/verify-arm.log` SHA-256 `80f8c60cdd34e448b32b3cb3f72ddf354a94dd22715b09de31656ddc87043bc0`。
 - 新候选 ELF：3,736,588 字节，SHA-256 `fb8410f52f2c852871da42b934a88a2cc4aca61e94284e458a6b633f8a778198`，Build ID `60460fd1c97ba643d1fd5c569abbe36f6d21e951`；BIN：304,872 字节，SHA-256 `62cab92aed8fc85ebf16d5362b8d77375c0f92fdff15dbbb37dee579c9f83e26`。加载结束（不含）`0x0804A6E8`，RAM 仍为 124,784/131,072 字节（95.20%），未验证任务栈余量。
 
+## 上板烧录与复位只读
+
+操作者确认四轮离地、主电源限流、发射机构物理断电、遥控档位和云台卸力。烧录前只读预检匹配旧 Build ID `54724881e46f68275ffc63474a8a4a453b309d26`，3 个样本 tick 126753→128208，state=1、ready=1、enable_requested=1，但 `functions=0`、`pitch_enabled=0`、`torque=0`、`fault_flags=0`、`vision_rx_count=0`。预检读到的开关为左2／右2（双下），与最初文字确认的左下／右中不同；经用户确认按当前双下安全状态继续。
+
+2026-12-19 12:32:34.456～12:32:44.454 UTC，Horco CMSIS-DAP v2、100 kHz SWD，一次 `program {…/build/MC02-0184-flash/candidate.elf} verify reset exit` 退出 0，用时 9.998 s。日志包含 `Programming Finished`、`Verified OK`、`Resetting Target`；额外擦除 `0x0804a700..0x0805ffff`，低于参数区 `0x080C0000`。烧录日志 SHA-256 `5f7cc7005db94bc4c2314417aade82f4a37d275d9570247f1bc7380a9d2404ce`。
+
+复位后 3 个只读样本匹配新 Build ID `60460fd1c97ba643d1fd5c569abbe36f6d21e951`，tick 13232→14683，state=3、ready=0、enable_requested=0、`functions=0`、`pitch_enabled=0`、`torque=0`、`init_failed=0`、`fault_flags=0`、`imu_valid=1`、`calib_valid=1`、`task_healthy=1`、`iwdg_reset_flag=0`、`estop_latched=0`、`vision_rx_count=0`，各输出参考为零。`vision_limits` 读回 `pitch_min_deg=-25.0`、`pitch_max_deg=35.0`，配平、限幅和滑模参数同上一版。`after-state.json` SHA-256 `28614656dc2fe2ab188de8e99992940f23d666272047ebe1257f38b5a71fc644`。
+
+随后在**没有打开上位机串口读取**的情况下读到：`vision_rx_count=0`，tick 32826→34320 的三个样本中 `vision_tx_count` 始终为 4，`vision_tx_drop_count` 从 6513 增至 6808（约 200 次/秒），CRC 错误为 0；USB 状态为 `exhausted`，`usb_accepted=4`、`usb_completed=0`、`usb_timeouts=4`、`usb_restart_attempts=3`。也就是说，新的自动调用路径已在 5 ms 周期触发，但主机没有读取时旧有的 100 ms 发送超时和三次重建上限又被打满，后续提交全部被拒。**200 Hz 自动上行的成功到达率尚未验证。**
+
+下一步须先让上位机打开并持续读串口，再进行 USB 重新枚举（拔插/复位）后观察 `vision_tx_count` 与 `usb_completed` 是否随 5 ms 周期增长；不能把当前证据写成自动上行已通过。相关文件：`after-uplink.json`（SHA-256 `2171891a3ec747ec37e47088c27a973e9f147e06a331cc3d73d939e7b9f8d233`）、`after-usb-state.json`（SHA-256 `2219256869ac355a1599dec747fcd80b6ddb35bf9efdd3f009f0b318e8dfc090`）、`approved-command.json`、`program-result.json` 均在 `build/MC02-0184-flash/`。
+
 ## 清单与产物
 
-`firmware/latest/manifest.json` 顶层对应源码 `a5d200673ed42841762c7f1ff9ce727de9877579` 的新候选：`flashed=false`，Build ID `60460fd1c97ba643d1fd5c569abbe36f6d21e951`；`last_flash` 仍保留 MC02-0182 已烧录的 `54724881…`。提交后增量重建无工作，ELF 经 `objcopy` 得到的 BIN 与归档件相同；`check_product_layout.py` 通过。
+`firmware/latest/manifest.json` 顶层对应源码 `a5d200673ed42841762c7f1ff9ce727de9877579`：`flashed=true`，Build ID `60460fd1c97ba643d1fd5c569abbe36f6d21e951`；`last_flash` 记录本次 MC02-0184 烧录及复位读数，并注明自动上行在无人读取时进入 USB exhausted。提交后增量重建无工作，ELF 经 `objcopy` 得到的 BIN 与归档件相同；`check_product_layout.py` 通过。
 
 ## 未做
 
-本轮不烧录。未在上位机进程、真实 USB CDC 或实车上验证 200 Hz 状态帧的到达率、`standard_mpc` 的首帧解锁或 USB 超时/恢复计数；这些仍待现场确认。
+200 Hz 状态帧的实际到达率、`standard_mpc` 的首帧解锁或 USB 超时/恢复计数仍待现场确认；当前已观察到无人读取时 USB 进入 `exhausted`。未发送视觉或发射命令，未使能电机，未验证视觉闭环、机械端点、温升或任务栈余量。
