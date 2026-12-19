@@ -525,6 +525,8 @@ Unicom
 
 ## 工程与教学工作流
 
+- [x] **MC02-0179** [enhancement] 明确 bug 修复直接使用四条长期开发分支，不新建 `fix/*` 或临时分支。验收：现行开发流程写明通用修复进入 `main`、兵种专用修复进入对应兵种分支；学习笔记与索引同步，快速验证通过。见[证据](../docs/workflow/tickets/MC02-0179-evidence/README.md)。
+
 2026-10-04 对 **HIL-10** 的补充证据：旧 `tools/probe_snapshot.py` 明确使用 `halt`，且探针进程无超时／恢复兜底；它不能作为不停车观察工具。
 
 2026-10-05 软件补充：新增 `tools/probe_snapshot_live.py` 和 `tools/openocd_running_inspection.cfg`，由 `gdb-attach`／`gdb-detach` 空处理器及关闭 GDB memory map 支持运行态 RAM 读取；GDB 只发起 extended-remote 与只读表达式，无 halt/reset/resume/写寄存器命令。样本数、间隔及单次 GDB 进程均设上限；快照包含 `uwTick`、视觉模式与 RX/TX/CRC 计数、IWDG 复位标志。IWDG 标志从 0 新置为 1 或 tick 回退时报告目标复位；视觉计数回退而没有复位证据时报告原因未明，不擅自断言计数器被清零。Python 主机回归覆盖命令、超时和计数变化分类。此工具尚未接探针实测；OpenOCD 的不停车内存检查还要求目标支持运行态后台内存访问。历史 USB I/O 错误与 RX／TX 清零原因仍需原始日志，不能认定已复现。关联 **MC02-0034** 和 [6S 审查](../docs/6S上电安全审查_2026-10-04.md)。
