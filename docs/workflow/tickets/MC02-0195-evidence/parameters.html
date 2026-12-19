@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-aYA4zXaBJkAr0PJEnHAUh5n8JHsWi36zP19vY+vvKls='; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>哨兵上位机参数速查 · MC02-0195</title>
+<style>:root{--ink:#162e41;--muted:#536b7d;--light:#dae5e9;--teal:#006859;--pale:#e0f3ed;--sky:#e8f1fc;--blue:#245498;--gold:#995213;--sand:#fff0d8;--bg:#f2f6f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 "Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}
+main,.top{width:min(1280px,94%);margin:0 auto}
+header{background:#102c40;color:#fafdfd}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px;font-size:14px;letter-spacing:.5px}
+.top strong{color:#87dfc9;font:700 16px Consolas,monospace;letter-spacing:1px;margin-right:15px}
+.top span:last-child{text-align:right;color:#d2e4ec}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,3.1vw,40px);letter-spacing:.5px;line-height:1.35}
+h2{font-size:21px}
+h3{font-size:16px}
+a{color:var(--teal)}
+code,.mono{font:600 .98em/1.55 Consolas,"SFMono-Regular","Microsoft YaHei",monospace;overflow-wrap:anywhere}
+.intro{padding:28px 0 18px;display:flex;align-items:center;gap:20px;justify-content:space-between}
+.intro p{color:var(--muted);margin-top:7px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.intro a{border:1px solid var(--teal);border-radius:8px;padding:8px 15px;text-decoration:none;font-weight:600;white-space:nowrap}
+.tiles{display:grid;grid-template-columns:1fr 1fr 1.23fr;gap:14px}
+.tile{padding:17px 21px 19px;background:white;border:1px solid var(--light);border-radius:12px}
+.tile strong{display:block;line-height:1.6;font-size:20px;margin-bottom:5px}
+.tile span{color:var(--muted)}
+.tile:first-child strong{color:var(--teal)}
+.tile:nth-child(2) strong{color:var(--blue)}
+.tile:last-child{background:#fff7eb;border-color:#efdbbb}
+.tile:last-child strong{color:#943e11}
+.tile:last-child span{color:#744215}
+.panel{margin-top:22px;background:white;border-radius:14px;border:1px solid var(--light);overflow:hidden}
+.controls{padding:20px 22px 14px}
+.wrap,.filters,.file,.subheader{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.subheader{justify-content:space-between;margin-bottom:14px}
+.subheader p,.over{font-size:14px;color:var(--muted)}
+#counter{font-size:18px;color:var(--teal);margin-left:8px}
+button,input,select{font:inherit;color:inherit;background:#fff;border:1px solid #c5d5db;border-radius:7px;padding:8px 12px;max-width:100%;line-height:1.5}
+button,select,summary{cursor:pointer}
+.topic{border-radius:24px;font-size:14px;padding:6px 13px}
+.topic[aria-pressed=true]{color:white;background:var(--teal);border-color:var(--teal)}
+button:hover,.intro a:hover{background:#e8f4f2}
+:focus-visible{outline:3px solid #3984cc;outline-offset:2px}
+#hint{color:#345264;margin:14px 0;font-size:14px;border-left:3px solid #4f9f91;padding-left:11px}
+.filters input{flex:1 1 240px}
+.filters select{min-width:145px}
+#clear,#bulk,#forget,#forgetcfg{color:var(--teal);font-weight:600}
+.rows{border-top:1px solid var(--light)}
+.fields,summary.row{display:grid;grid-template-columns:minmax(225px,1.08fr) minmax(152px,.68fr) 95px minmax(280px,2fr) 18px;gap:16px;align-items:center;padding:14px 22px;overflow-wrap:anywhere}
+.fields{background:#f4f8fa;color:var(--muted);font-size:13px;letter-spacing:.2px;font-weight:600;padding-top:9px;padding-bottom:9px}
+.entry{border-top:1px solid #e3eaed}
+summary{list-style:none}
+summary::-webkit-details-marker{display:none}
+.entry[open]>summary,.entry>summary:hover{background:#f6fafa}
+.kn{font-size:16px;color:#153c5b;display:block}
+.sm{font-size:13px;color:var(--muted);display:block;margin-top:2px;line-height:1.55}
+.value{font-size:15px;white-space:normal}
+.tag{display:inline-block;padding:3px 10px;font-size:13px;font-weight:600;border-radius:6px;background:#eef1f4;color:#4b6170;text-align:center;width:fit-content}
+.live{background:var(--pale);color:var(--teal)}
+.conditional{background:var(--sky);color:var(--blue)}
+.flag{background:var(--sand);color:var(--gold)}
+.plus{font:500 22px/1 "Segoe UI",sans-serif;color:var(--teal);text-align:center}
+.plus:after{content:"+"}
+details[open]>summary .plus:after{content:"−"}
+.detail{background:#f6fafa;padding:0 24px 19px;overflow-wrap:anywhere;font-size:14px}
+.detail p{margin:0 0 6px}
+.detail strong{color:var(--teal);padding-right:10px}
+.detail .source{color:var(--muted);font-size:13px;margin:7px 0 0}
+#empty{padding:18px 24px;color:var(--muted)}
+[hidden]{display:none!important}
+.toolbox{margin:22px 0;padding:23px;background:white;border-radius:12px;border:1px solid var(--light)}
+.toolbox p{color:var(--muted);margin:6px 0 15px}
+.file{padding:5px 0}
+.file input{flex:1 1 330px}
+#cfgstats,#logstats{white-space:pre-wrap;line-height:1.85;padding:14px 16px;border-radius:8px;color:#16494b;background:#edf7f5;margin-top:10px}
+.foot{margin:18px 0 45px;color:var(--muted);font-size:14px}
+.foot summary{font-weight:600;color:var(--teal)}
+.foot p{margin-top:8px;overflow-wrap:anywhere}
+@media(max-width:1000px){
+ .tiles{grid-template-columns:1fr 1fr}.tile:last-child{grid-column:1/-1}
+ .fields,summary.row{grid-template-columns:minmax(166px,1fr) minmax(118px,.85fr) 82px minmax(212px,1.7fr) 18px;gap:10px;padding-left:14px;padding-right:14px}
+ .filters select{min-width:118px}
+}
+@media(max-width:760px){
+ body{font-size:14px}.top{line-height:1.5;font-size:12px;padding:8px 0}.top strong{font-size:13px;display:block}
+ .intro{flex-direction:column;align-items:flex-start;padding:20px 0 15px;gap:10px}
+ .intro a{padding:4px 10px}.tiles{display:flex;flex-direction:column;gap:8px}.tile{padding:12px 14px}.tile strong{font-size:17px}
+ .controls,.toolbox{padding:15px 13px}.panel{margin-top:14px}
+ .topic{font-size:13px;padding:5px 9px}
+ .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.filters input{grid-column:1/-1;width:100%}.filters select{min-width:0;width:100%}.filters button{white-space:nowrap}
+ .fields{display:none}
+ summary.row{grid-template-columns:minmax(0,1fr) max-content 16px;gap:6px 8px}
+ .key{grid-column:1}.value{grid-column:1/-1;grid-row:2}.tag{grid-column:2;grid-row:1}
+ .value .sm{display:inline;margin-left:6px}.meaning{grid-row:3;grid-column:1/-1}
+ .plus{grid-row:1;grid-column:3}.kn{font-size:15px}.sm{font-size:12px}
+ .detail{padding:0 14px 15px}
+}
+@media print{
+ body{background:white;color:black;font-size:11pt}.top,.intro a,.filters,.wrap,.toolbox,.plus,.subheader p{display:none}
+ main{width:100%}.panel{overflow:visible}.entry{break-inside:avoid}.tiles{display:block}
+ .entry .detail{display:block!important}
+}
+</style>
+</head>
+<body>
+<header><div class="top"><span><strong>MC-02</strong> 哨兵 · 视觉配置</span><span>MC02-0195　/　离线查阅　/　不会连接设备</span></div></header>
+<main>
+<section class="intro">
+<div><h1>哨兵上位机参数速查</h1><p>按 <code>sentry (1).yaml</code> 与现场反馈整理。参考入口 <code>auto_aim_debug_mpc</code>，未确认 <code>PitchTest</code> 是否相同。</p></div>
+<div class="actions"><a href="#config">核对 YAML ↓</a><a href="#local">查日志 ↓</a></div>
+</section>
+<section class="tiles">
+<div class="tile"><strong>−5°　先保留现场值</strong><span>原件为 +5.7°。上抬减轻是现场反馈，无有效跟踪段可量化新偏置的效果。</span></div>
+<div class="tile"><strong>0 / 14　有效视觉状态</strong><span>1.997 秒内 96 条 TX 全为释放。−541 px 来自缺失值，不能算成画面偏差。</span></div>
+<div class="tile"><strong>禁火尚未验证</strong><span>参考 MPC 不经过读取 auto_fire 的 Shooter。只核对历史文件，保持发射机构断电，不联车或重放。</span></div>
+</section>
+<section class="panel">
+<div class="controls">
+<div class="subheader"><h2>按现象查参数 <span id="counter" class="mono" aria-live="polite">73 / 73</span></h2><p>原件 74 处定义 · min_confidence 两处，均为 0.8</p></div>
+<div class="wrap" aria-label="按现象筛选"><button class="topic" type="button" data-keys="" data-hint="按附件调试入口列出实际用途，点开一行看核查条件、代码与原件行号。">全部参数</button>
+<button class="topic" type="button" data-keys="pitch_offset camera_matrix distort_coeffs R_camera2gimbal t_camera2gimbal R_gimbal2imubody image_height roi.y use_roi max_pitch_acc" data-hint="先看有无有效请求，再分清画面中线、相机主点、固定偏置和板内角度。旧版 +5.7° 与现场 −5° 分开保存。">抬头或不低头</button>
+<button class="topic" type="button" data-keys="Q_pitch R_pitch max_pitch_acc decision_speed high_speed_delay_time low_speed_delay_time min_detect_count max_temp_lost_count Q_yaw R_yaw max_yaw_acc pitch_offset" data-hint="先对齐同一帧的输入、规划结果与板内目标。两项附加时间均为零，单改分界不改变延迟。">换向慢、往返抖</button>
+<button class="topic" type="button" data-keys="camera_name exposure_ms gain enemy_color yolo_name min_confidence use_traditional threshold max_angle_error min_lightbar_ratio max_lightbar_ratio min_lightbar_length min_armor_ratio max_armor_ratio max_side_ratio max_rectangular_error use_roi min_detect_count max_temp_lost_count outpost_max_temp_lost_count" data-hint="按原图、模型候选、颜色、几何和跟踪状态逐层找出第一次变空的位置。不要把 −541 px 算作误差。">零框、断续丢失</button>
+<button class="topic" type="button" data-keys="camera_name exposure_ms gain vid_pid camera_matrix distort_coeffs R_camera2gimbal t_camera2gimbal R_gimbal2imubody image_width image_height use_roi roi.x roi.y roi.width roi.height usb_exposure usb_gain usb_gamma usb_frame_rate fov_h fov_v new_fov_h new_fov_v" data-hint="工业相机读取实际帧宽高。USB 辅助相机、模型输入、裁剪区域与相机主点是四种不同概念。">画面与标定</button>
+<button class="topic" type="button" data-keys="com_port baudrate comm_backend quaternion_canid bullet_speed_canid send_canid can_interface high_speed_delay_time low_speed_delay_time decision_speed" data-hint="先核对入口、设备路径和采样序号。串口打印间隔不是主控采样间隔，更不是控制时延。">串口与时标</button>
+<button class="topic" type="button" data-keys="mode auto_fire fire_thresh first_tolerance second_tolerance judge_distance" data-hint="YAML 的 mode、串口 RX 的 mode 和 TX 的 mode 不是同一件事。参考 MPC 不经过 Shooter，禁火没有通过验证。">安全检查</button></div>
+<p id="hint">按参数分类查看。展开每行可见源码位置。</p>
+<div class="filters">
+<input id="query" type="search" placeholder="搜索 pitch、抬头、丢失、曝光…" aria-label="搜索名称、用途和现象">
+<select id="group" aria-label="按分组筛选"><option value="">全部分组</option><option>识别与模型</option><option>固定裁剪</option><option>USB 辅助相机</option><option>工业主相机</option><option>传统图像处理</option><option>通信与设备</option><option>跟踪状态</option><option>角度与时间</option><option>规划与安全</option><option>其他模块与安全</option><option>相机与坐标标定</option></select>
+<select id="status" aria-label="按使用情况筛选"><option value="">全部使用状态</option><option>主路径</option><option>条件使用</option><option>当前等效</option><option>构造读取</option><option>未选分支</option><option>其他模块</option><option>未见读取</option></select>
+<button id="bulk" type="button">展开结果</button><button id="clear" type="button">重置</button>
+</div>
+</div>
+<div class="rows">
+<div class="fields"><span>字段 / 原件行号</span><span>反馈值 / 单位</span><span>参考入口</span><span>用途与前提</span><span></span></div>
+<details class="entry" data-key="enemy_color" data-expected="&quot;red&quot;" data-state="主路径" data-group="识别与模型"><summary class="row"><span class="key"><code class="kn">enemy_color</code><span class="sm">识别与模型 · L1</span></span><span class="value"><code>red</code><span class="sm">颜色名</span></span><span class="tag live">主路径</span><span class="meaning">目标颜色筛选。当前跟踪器只把字符串 red 解释为红色，其余走蓝色分支。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>已有候选却进不了跟踪时，查颜色筛选前后计数和通道顺序；单张偏色预览不能决定改色。</p><p><strong>适用条件</strong>参考入口构造并使用对应模块或开关；不证明现场已用。</p><p><strong>原件值</strong><code>&quot;red&quot;</code></p><p class="source">代码位置　本机 tasks/auto_aim/tracker.cpp:22,43；附件 auto_aim_debug_mpc.cpp:115,116</p></div></details>
+<details class="entry" data-key="yolo_name" data-expected="yolov5" data-state="主路径" data-group="识别与模型"><summary class="row"><span class="key"><code class="kn">yolo_name</code><span class="sm">识别与模型 · L6</span></span><span class="value"><code>yolov5</code><span class="sm">模型名</span></span><span class="tag live">主路径</span><span class="meaning">选择检测器实现，与模型文件格式、输出布局成套。当前为 YOLOv5。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>程序报未知名称或输出维度不符时查入口和模型版本；不据两秒无目标切模型。</p><p><strong>适用条件</strong>参考入口构造并使用对应模块或开关；不证明现场已用。</p><p><strong>原件值</strong><code>yolov5</code></p><p class="source">代码位置　本机 tasks/auto_aim/yolo.cpp:14,16,20,24,29；附件 auto_aim_debug_mpc.cpp:43</p></div></details>
+<details class="entry" data-key="classify_model" data-expected="assets/tiny_resnet.onnx" data-state="构造读取" data-group="识别与模型"><summary class="row"><span class="key"><code class="kn">classify_model</code><span class="sm">识别与模型 · L7</span></span><span class="value"><code>assets/tiny_resnet.onnx</code><span class="sm">文件路径</span></span><span class="tag ">构造读取</span><span class="meaning">传统数字分类模型。YOLOv5 构造 Detector 时就加载；单框角点修正不重新分类。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>启动报 ONNX 文件缺失时查工作目录、文件散列。不要因只用深度学习就删此键。</p><p><strong>适用条件</strong>初始化会读取；不表示每帧都做对应处理，不能随意删除。</p><p><strong>原件值</strong><code>assets/tiny_resnet.onnx</code></p><p class="source">代码位置　本机 tasks/auto_aim/classifier.cpp:10,11,12,13；本机 tasks/auto_aim/detector.cpp:14,75,122；本机 tasks/auto_aim/yolos/yolov5.cpp:14,213</p></div></details>
+<details class="entry" data-key="yolo11_model_path" data-expected="assets/yolo11.xml" data-state="未选分支" data-group="识别与模型"><summary class="row"><span class="key"><code class="kn">yolo11_model_path</code><span class="sm">识别与模型 · L8</span></span><span class="value"><code>assets/yolo11.xml</code><span class="sm">文件路径</span></span><span class="tag ">未选分支</span><span class="meaning">选择 yolo11 时读取的模型文件。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>当前选 yolov5；该文件不决定本路径的识别结果。</p><p><strong>适用条件</strong>当前模型或开关未选此分支；可能仍需字段存在。</p><p><strong>原件值</strong><code>assets/yolo11.xml</code></p><p class="source">代码位置　本机 tasks/auto_aim/yolos/yolo11.cpp:18；本机 tasks/auto_aim/yolo.cpp:20,24</p></div></details>
+<details class="entry" data-key="yolov8_model_path" data-expected="assets/yolov8.xml" data-state="未选分支" data-group="识别与模型"><summary class="row"><span class="key"><code class="kn">yolov8_model_path</code><span class="sm">识别与模型 · L9</span></span><span class="value"><code>assets/yolov8.xml</code><span class="sm">文件路径</span></span><span class="tag ">未选分支</span><span class="meaning">选择 yolov8 时读取的模型文件。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>当前未选 YOLOv8，不改此项。</p><p><strong>适用条件</strong>当前模型或开关未选此分支；可能仍需字段存在。</p><p><strong>原件值</strong><code>assets/yolov8.xml</code></p><p class="source">代码位置　本机 tasks/auto_aim/yolos/yolov8.cpp:22；本机 tasks/auto_aim/yolo.cpp:16,24</p></div></details>
+<details class="entry" data-key="yolov5_model_path" data-expected="assets/yolov5.xml" data-state="主路径" data-group="识别与模型"><summary class="row"><span class="key"><code class="kn">yolov5_model_path</code><span class="sm">识别与模型 · L10</span></span><span class="value"><code>assets/yolov5.xml</code><span class="sm">文件路径</span></span><span class="tag live">主路径</span><span class="meaning">YOLOv5 实现加载的模型文件，路径相对程序工作目录解析。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>模型加载失败或换机器后输出不同，先比较工作目录、文件及配套权重版本。</p><p><strong>适用条件</strong>参考入口构造并使用对应模块或开关；不证明现场已用。</p><p><strong>原件值</strong><code>assets/yolov5.xml</code></p><p class="source">代码位置　本机 tasks/auto_aim/yolos/yolov5.cpp:18,34,54；本机 tasks/auto_aim/yolo.cpp:24</p></div></details>
+<details class="entry" data-key="device" data-expected="GPU" data-state="主路径" data-group="识别与模型"><summary class="row"><span class="key"><code class="kn">device</code><span class="sm">识别与模型 · L11</span></span><span class="value"><code>GPU</code><span class="sm">设备名</span></span><span class="tag live">主路径</span><span class="meaning">检测网络交给 OpenVINO 的编译设备；传统分类器另用 AUTO。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>推理耗时突增或后端报错时查实际设备、预热和同一录像耗时。现场 GPU、本机 CPU 不能直接比。</p><p><strong>适用条件</strong>参考入口构造并使用对应模块或开关；不证明现场已用。</p><p><strong>原件值</strong><code>GPU</code></p><p class="source">代码位置　本机 tasks/auto_aim/yolos/yolov5.cpp:19,54；本机 tasks/auto_aim/classifier.cpp:13,14</p></div></details>
+<details class="entry" data-key="min_confidence" data-expected="0.8" data-state="主路径" data-group="识别与模型"><summary class="row"><span class="key"><code class="kn">min_confidence</code><span class="sm">识别与模型 · L12, 52</span></span><span class="value"><code>0.8</code><span class="sm">分数</span></span><span class="tag live">主路径</span><span class="meaning">同名键两处均为 0.8。YOLOv5 末级要求分数严格大于本值，前面还有独立初筛和去重。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>本机两段旧记录有 356 个输出框，分数全高于 0.8。日志没存筛掉的候选，也没标注真值，不能据此调分数线或计算漏检率。</p><p><strong>适用条件</strong>参考入口构造并使用对应模块或开关；不证明现场已用。</p><p><strong>原件值</strong><code>0.8</code></p><p class="source">代码位置　本机 tasks/auto_aim/yolos/yolov5.cpp:21,143,189,227；本机 tasks/auto_aim/yolos/yolov5.hpp:36,37；本机 tasks/auto_aim/detector.cpp:26,252</p></div></details>
+<details class="entry" data-key="use_traditional" data-expected="true" data-state="主路径" data-group="识别与模型"><summary class="row"><span class="key"><code class="kn">use_traditional</code><span class="sm">识别与模型 · L13</span></span><span class="value"><code>true</code><span class="sm">布尔</span></span><span class="tag live">主路径</span><span class="meaning">在 YOLOv5 候选上尝试传统灯条角点修正。该调用忽略失败返回值，未修正不等于删框。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>中心看似稳定而重投影抖时，先比较同一离线图像修正前后四角、成功率及耗时。</p><p><strong>适用条件</strong>参考入口构造并使用对应模块或开关；不证明现场已用。</p><p><strong>原件值</strong><code>true</code></p><p class="source">代码位置　本机 tasks/auto_aim/yolos/yolov5.cpp:28,213,215；本机 tasks/auto_aim/detector.cpp:122,223,227,230</p></div></details>
+<details class="entry" data-key="roi.x" data-expected="420" data-state="未选分支" data-group="固定裁剪"><summary class="row"><span class="key"><code class="kn">roi.x</code><span class="sm">固定裁剪 · L17</span></span><span class="value"><code>420</code><span class="sm">px</span></span><span class="tag ">未选分支</span><span class="meaning">固定裁剪框左边界，原图像素坐标。构造时仍需字段。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>只有证实启用了裁剪后，才核对水平偏移和原图坐标还原。</p><p><strong>适用条件</strong>当前模型或开关未选此分支；可能仍需字段存在。</p><p><strong>原件值</strong><code>420</code></p><p class="source">代码位置　本机 tasks/auto_aim/yolos/yolov5.cpp:23,27,78,91,127；本机 tasks/auto_aim/dynamic_roi.cpp:53</p></div></details>
+<details class="entry" data-key="roi.y" data-expected="50" data-state="未选分支" data-group="固定裁剪"><summary class="row"><span class="key"><code class="kn">roi.y</code><span class="sm">固定裁剪 · L18</span></span><span class="value"><code>50</code><span class="sm">px</span></span><span class="tag ">未选分支</span><span class="meaning">固定裁剪框上边界。现场 50，本机 200；两个数都不能单独说明发生了裁剪。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>画面偏上或偏下时先核实输入矩形。当前 use_roi 为 false，不用它消除俯仰偏差。</p><p><strong>适用条件</strong>当前模型或开关未选此分支；可能仍需字段存在。</p><p><strong>原件值</strong><code>50</code></p><p class="source">代码位置　本机 tasks/auto_aim/yolos/yolov5.cpp:24,27,78,91,127；本机 tasks/auto_aim/dynamic_roi.cpp:53</p></div></details>
+<details class="entry" data-key="roi.width" data-expected="600" data-state="未选分支" data-group="固定裁剪"><summary class="row"><span class="key"><code class="kn">roi.width</code><span class="sm">固定裁剪 · L19</span></span><span class="value"><code>600</code><span class="sm">px</span></span><span class="tag ">未选分支</span><span class="meaning">固定框宽度，原图尺度。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>只有实际裁剪时才核对 x 加宽度是否超出原图；不要把模型输入宽度当作 ROI 宽度。</p><p><strong>适用条件</strong>当前模型或开关未选此分支；可能仍需字段存在。</p><p><strong>原件值</strong><code>600</code></p><p class="source">代码位置　本机 tasks/auto_aim/yolos/yolov5.cpp:25,82,91,104；本机 tasks/auto_aim/dynamic_roi.cpp:54</p></div></details>
+<details class="entry" data-key="roi.height" data-expected="600" data-state="未选分支" data-group="固定裁剪"><summary class="row"><span class="key"><code class="kn">roi.height</code><span class="sm">固定裁剪 · L20</span></span><span class="value"><code>600</code><span class="sm">px</span></span><span class="tag ">未选分支</span><span class="meaning">固定框高度，原图尺度。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>确认实际裁剪后核对 y 加高度及上下边界；当前不调。</p><p><strong>适用条件</strong>当前模型或开关未选此分支；可能仍需字段存在。</p><p><strong>原件值</strong><code>600</code></p><p class="source">代码位置　本机 tasks/auto_aim/yolos/yolov5.cpp:26,85,91,105；本机 tasks/auto_aim/dynamic_roi.cpp:55</p></div></details>
+<details class="entry" data-key="use_roi" data-expected="false" data-state="主路径" data-group="固定裁剪"><summary class="row"><span class="key"><code class="kn">use_roi</code><span class="sm">固定裁剪 · L22</span></span><span class="value"><code>false</code><span class="sm">布尔</span></span><span class="tag live">主路径</span><span class="meaning">附件入口直接调用 detect。此开关为 false 时不走固定裁剪。本机新版允许另传区域。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>先看实际调用和传入矩形。动态裁剪是另一条路径，不能从这个键判断所有程序。</p><p><strong>适用条件</strong>参考入口构造并使用对应模块或开关；不证明现场已用。</p><p><strong>原件值</strong><code>false</code></p><p class="source">代码位置　本机 tasks/auto_aim/yolos/yolov5.cpp:27,59,78,99；附件 auto_aim_debug_mpc.cpp:115；本机 src/auto_aim_debug_mpc.cpp:121,126；本机 tasks/auto_aim/dynamic_roi.cpp:47,88,95</p></div></details>
+<details class="entry" data-key="image_width" data-expected="1280" data-state="其他模块" data-group="USB 辅助相机"><summary class="row"><span class="key"><code class="kn">image_width</code><span class="sm">USB 辅助相机 · L25</span></span><span class="value"><code>1280</code><span class="sm">px</span></span><span class="tag ">其他模块</span><span class="meaning">普通 USB 辅助相机请求宽度，Decider 也读取；不是海康主相机取图宽度。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>遇到分辨率不符先查原帧宽度和相机类型。不要据此把主相机内参缩到 1280。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>1280</code></p><p class="source">代码位置　本机 io/usbcamera/usbcamera.cpp:16,111,116；本机 tasks/omniperception/decider.cpp:16；本机 io/hikrobot/hikrobot.cpp:119</p></div></details>
+<details class="entry" data-key="image_height" data-expected="720" data-state="其他模块" data-group="USB 辅助相机"><summary class="row"><span class="key"><code class="kn">image_height</code><span class="sm">USB 辅助相机 · L26</span></span><span class="value"><code>720</code><span class="sm">px</span></span><span class="tag ">其他模块</span><span class="meaning">普通 USB 辅助相机请求高度。海康取 SDK 返回的实际帧高。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>日志中线为 540 与此处 720 不矛盾。先读真实图像尺寸，不改这个键校正俯仰。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>720</code></p><p class="source">代码位置　本机 io/usbcamera/usbcamera.cpp:17,112,117；本机 tasks/omniperception/decider.cpp:17；本机 io/hikrobot/hikrobot.cpp:119</p></div></details>
+<details class="entry" data-key="fov_h" data-expected="57.7" data-state="其他模块" data-group="USB 辅助相机"><summary class="row"><span class="key"><code class="kn">fov_h</code><span class="sm">USB 辅助相机 · L27</span></span><span class="value"><code>57.7</code><span class="sm">°</span></span><span class="tag ">其他模块</span><span class="meaning">全向决策器读取的旧水平视场字段，当前查到的角度换算没有用它。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>若旧字段改后毫无变化，先检查 Decider 具体分支及 new_fov_h，不改工业相机标定。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>57.7</code></p><p class="source">代码位置　本机 tasks/omniperception/decider.cpp:18,114,120,126</p></div></details>
+<details class="entry" data-key="fov_v" data-expected="56.7" data-state="其他模块" data-group="USB 辅助相机"><summary class="row"><span class="key"><code class="kn">fov_v</code><span class="sm">USB 辅助相机 · L28</span></span><span class="value"><code>56.7</code><span class="sm">°</span></span><span class="tag ">其他模块</span><span class="meaning">全向决策器读取的旧垂直视场字段，当前换算不采用它。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>主画面上下有偏差时不要调整它；先分清哪路画面。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>56.7</code></p><p class="source">代码位置　本机 tasks/omniperception/decider.cpp:19,115,121,127</p></div></details>
+<details class="entry" data-key="new_fov_h" data-expected="27" data-state="其他模块" data-group="USB 辅助相机"><summary class="row"><span class="key"><code class="kn">new_fov_h</code><span class="sm">USB 辅助相机 · L29</span></span><span class="value"><code>27</code><span class="sm">°</span></span><span class="tag ">其他模块</span><span class="meaning">Decider 将左右辅助画面横向位置换算为角度的视场宽度。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>只在左右辅助相机的离线几何检查中核实，后路使用另一组常数。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>27</code></p><p class="source">代码位置　本机 tasks/omniperception/decider.cpp:20,114,120,126；本机 src/sentry.cpp:58,91</p></div></details>
+<details class="entry" data-key="new_fov_v" data-expected="40.9" data-state="其他模块" data-group="USB 辅助相机"><summary class="row"><span class="key"><code class="kn">new_fov_v</code><span class="sm">USB 辅助相机 · L30</span></span><span class="value"><code>40.9</code><span class="sm">°</span></span><span class="tag ">其他模块</span><span class="meaning">左右辅助画面的纵向视场；不决定主相机的焦距或主点。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>仅辅助画面上下换算异常时核对镜头、画幅和实测视场。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>40.9</code></p><p class="source">代码位置　本机 tasks/omniperception/decider.cpp:21,115,121,127；本机 src/sentry.cpp:58,91</p></div></details>
+<details class="entry" data-key="usb_frame_rate" data-expected="120" data-state="其他模块" data-group="USB 辅助相机"><summary class="row"><span class="key"><code class="kn">usb_frame_rate</code><span class="sm">USB 辅助相机 · L31</span></span><span class="value"><code>120</code><span class="sm">帧/秒</span></span><span class="tag ">其他模块</span><span class="meaning">辅助 USB 相机向驱动申请的 FPS，并非实际输出保证。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>辅助帧率异常时对比回读与帧时标；海康主路不走这个设置。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>120</code></p><p class="source">代码位置　本机 io/usbcamera/usbcamera.cpp:19,104,123；本机 io/hikrobot/hikrobot.cpp:90</p></div></details>
+<details class="entry" data-key="usb_exposure" data-expected="500" data-state="其他模块" data-group="USB 辅助相机"><summary class="row"><span class="key"><code class="kn">usb_exposure</code><span class="sm">USB 辅助相机 · L32</span></span><span class="value"><code>500</code><span class="sm">驱动刻度</span></span><span class="tag ">其他模块</span><span class="meaning">辅助 USB 相机的曝光控制值。不是海康的毫秒值。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>辅助画面过亮或拖影时先查驱动实际曝光和是否接受设置，不与 exposure_ms 换算。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>500</code></p><p class="source">代码位置　本机 io/usbcamera/usbcamera.cpp:18,105,113,118</p></div></details>
+<details class="entry" data-key="usb_gamma" data-expected="160" data-state="其他模块" data-group="USB 辅助相机"><summary class="row"><span class="key"><code class="kn">usb_gamma</code><span class="sm">USB 辅助相机 · L33</span></span><span class="value"><code>160</code><span class="sm">驱动刻度</span></span><span class="tag ">其他模块</span><span class="meaning">辅助 USB 相机的伽马控制值。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>只核对辅助画面的亮度映射及驱动回读，海康主路不用。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>160</code></p><p class="source">代码位置　本机 io/usbcamera/usbcamera.cpp:20,106</p></div></details>
+<details class="entry" data-key="usb_gain" data-expected="10" data-state="其他模块" data-group="USB 辅助相机"><summary class="row"><span class="key"><code class="kn">usb_gain</code><span class="sm">USB 辅助相机 · L34</span></span><span class="value"><code>10</code><span class="sm">驱动刻度</span></span><span class="tag ">其他模块</span><span class="meaning">辅助 USB 相机的增益控制值，与海康 gain 不同。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>辅助画面暗部噪声异常时核对驱动回读，不用于主相机。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>10</code></p><p class="source">代码位置　本机 io/usbcamera/usbcamera.cpp:21,107</p></div></details>
+<details class="entry" data-key="camera_name" data-expected="&quot;hikrobot&quot;" data-state="主路径" data-group="工业主相机"><summary class="row"><span class="key"><code class="kn">camera_name</code><span class="sm">工业主相机 · L37</span></span><span class="value"><code>hikrobot</code><span class="sm">驱动名</span></span><span class="tag live">主路径</span><span class="meaning">选择工业相机实现。当前 hikrobot；mindvision 分支还会读取 gamma。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>日志明确启动了 HikRobot 线程。驱动与设备不符时先核对相机身份和实际 YAML。</p><p><strong>适用条件</strong>参考入口构造并使用对应模块或开关；不证明现场已用。</p><p><strong>原件值</strong><code>&quot;hikrobot&quot;</code></p><p class="source">代码位置　本机 io/camera.cpp:14,17,23,26；附件 auto_aim_debug_mpc.cpp:41</p></div></details>
+<details class="entry" data-key="exposure_ms" data-expected="0.8" data-state="主路径" data-group="工业主相机"><summary class="row"><span class="key"><code class="kn">exposure_ms</code><span class="sm">工业主相机 · L38</span></span><span class="value"><code>0.8</code><span class="sm">ms</span></span><span class="tag live">主路径</span><span class="meaning">海康手动曝光时长，0.8 ms 在接口处转换成 800 µs；关闭自动曝光后请求。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>若已有原图呈拖影、过暗或饱和，先对照有效曝光、亮区占比、运动模糊与帧间隔；目前缺图。</p><p><strong>适用条件</strong>参考入口构造并使用对应模块或开关；不证明现场已用。</p><p><strong>原件值</strong><code>0.8</code></p><p class="source">代码位置　本机 io/camera.cpp:15,26；本机 io/hikrobot/hikrobot.cpp:12,86,88</p></div></details>
+<details class="entry" data-key="gain" data-expected="16.9" data-state="主路径" data-group="工业主相机"><summary class="row"><span class="key"><code class="kn">gain</code><span class="sm">工业主相机 · L39</span></span><span class="value"><code>16.9</code><span class="sm">SDK Gain 刻度</span></span><span class="tag live">主路径</span><span class="meaning">海康手动增益；代码将数值直接传给 Gain，实际单位以设备回读为准。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>若暗部噪点或亮部饱和，先固定曝光，在同条件的已有图像中核实增益回读和噪声。</p><p><strong>适用条件</strong>参考入口构造并使用对应模块或开关；不证明现场已用。</p><p><strong>原件值</strong><code>16.9</code></p><p class="source">代码位置　本机 io/camera.cpp:24,26；本机 io/hikrobot/hikrobot.cpp:87,89</p></div></details>
+<details class="entry" data-key="vid_pid" data-expected="&quot;2bdf:0001&quot;" data-state="条件使用" data-group="工业主相机"><summary class="row"><span class="key"><code class="kn">vid_pid</code><span class="sm">工业主相机 · L40</span></span><span class="value"><code>2bdf:0001</code><span class="sm">十六进制标识</span></span><span class="tag conditional">条件使用</span><span class="meaning">海康异常恢复代码查找 USB 设备的厂商和产品号。正常开机取枚举列表首个设备。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>多相机串错、枚举异常时核对设备序列号和权限。它不是唯一序列号，不能证明选择了指定相机。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>&quot;2bdf:0001&quot;</code></p><p class="source">代码位置　本机 io/camera.cpp:25；本机 io/hikrobot/hikrobot.cpp:62,73,208,232</p></div></details>
+<details class="entry" data-key="threshold" data-expected="150" data-state="条件使用" data-group="传统图像处理"><summary class="row"><span class="key"><code class="kn">threshold</code><span class="sm">传统图像处理 · L43</span></span><span class="value"><code>150</code><span class="sm">灰度级</span></span><span class="tag conditional">条件使用</span><span class="meaning">传统分支对灰度图二值化的阈值。当前只在候选区域修正角点，不是 YOLO 分数。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>看原图与二值图中灯条是否断裂或粘连；若根本没有候选，先查前面的检测阶段。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>150</code></p><p class="source">代码位置　本机 tasks/auto_aim/detector.cpp:18,122,164,176；本机 tasks/auto_aim/yolos/yolov5.cpp:20,213</p></div></details>
+<details class="entry" data-key="max_angle_error" data-expected="45" data-state="条件使用" data-group="传统图像处理"><summary class="row"><span class="key"><code class="kn">max_angle_error</code><span class="sm">传统图像处理 · L44</span></span><span class="value"><code>45</code><span class="sm">°</span></span><span class="tag conditional">条件使用</span><span class="meaning">传统灯条长轴偏离图像竖直方向的允许角；输入度，内部转弧度。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>仅在角点修正失败时核对倾角分布、相机滚转和图像旋转，不能当 IMU 角度偏置。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>45</code></p><p class="source">代码位置　本机 tasks/auto_aim/detector.cpp:19,176,235；本机 tasks/auto_aim/armor.cpp:28</p></div></details>
+<details class="entry" data-key="min_lightbar_ratio" data-expected="1.5" data-state="条件使用" data-group="传统图像处理"><summary class="row"><span class="key"><code class="kn">min_lightbar_ratio</code><span class="sm">传统图像处理 · L45</span></span><span class="value"><code>1.5</code><span class="sm">长宽比</span></span><span class="tag conditional">条件使用</span><span class="meaning">灯条长度除以宽度的下界，严格大于。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>查看被排除的短粗轮廓和过曝区域，确认几何量的来源后再判断。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>1.5</code></p><p class="source">代码位置　本机 tasks/auto_aim/detector.cpp:20,176,236；本机 tasks/auto_aim/armor.cpp:29,30</p></div></details>
+<details class="entry" data-key="max_lightbar_ratio" data-expected="20" data-state="条件使用" data-group="传统图像处理"><summary class="row"><span class="key"><code class="kn">max_lightbar_ratio</code><span class="sm">传统图像处理 · L46</span></span><span class="value"><code>20</code><span class="sm">长宽比</span></span><span class="tag conditional">条件使用</span><span class="meaning">同一灯条长宽比的上界，严格小于。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>查看极细轮廓的实际像素宽度与二值化结果，不把它当装甲板宽高比。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>20</code></p><p class="source">代码位置　本机 tasks/auto_aim/detector.cpp:21,176,236；本机 tasks/auto_aim/armor.cpp:29,30</p></div></details>
+<details class="entry" data-key="min_lightbar_length" data-expected="8" data-state="条件使用" data-group="传统图像处理"><summary class="row"><span class="key"><code class="kn">min_lightbar_length</code><span class="sm">传统图像处理 · L47</span></span><span class="value"><code>8</code><span class="sm">px</span></span><span class="tag conditional">条件使用</span><span class="meaning">灯条两端的像素距离下界。使用候选区域的图像尺度。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>若小轮廓修正失败，先看原图上灯条长度和真实分辨率；不从帧率推断。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>8</code></p><p class="source">代码位置　本机 tasks/auto_aim/detector.cpp:22,176,237；本机 tasks/auto_aim/armor.cpp:29</p></div></details>
+<details class="entry" data-key="min_armor_ratio" data-expected="1" data-state="构造读取" data-group="传统图像处理"><summary class="row"><span class="key"><code class="kn">min_armor_ratio</code><span class="sm">传统图像处理 · L48</span></span><span class="value"><code>1</code><span class="sm">比值</span></span><span class="tag ">构造读取</span><span class="meaning">独立传统检测中，左右灯条中心距除以较长灯条长度的下界。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>当前单框修正调用灯条检查，未走整板几何检查。不要用这项修 YOLO 零框。</p><p><strong>适用条件</strong>初始化会读取；不表示每帧都做对应处理，不能随意删除。</p><p><strong>原件值</strong><code>1</code></p><p class="source">代码位置　本机 tasks/auto_aim/detector.cpp:23,72,122,176,243；本机 tasks/auto_aim/armor.cpp:46,49</p></div></details>
+<details class="entry" data-key="max_armor_ratio" data-expected="5" data-state="构造读取" data-group="传统图像处理"><summary class="row"><span class="key"><code class="kn">max_armor_ratio</code><span class="sm">传统图像处理 · L49</span></span><span class="value"><code>5</code><span class="sm">比值</span></span><span class="tag ">构造读取</span><span class="meaning">独立传统检测中同一中心距比值的上界。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>先核对是否调用整图传统检测；当前 YOLO 单框修正不据此筛整板。</p><p><strong>适用条件</strong>初始化会读取；不表示每帧都做对应处理，不能随意删除。</p><p><strong>原件值</strong><code>5</code></p><p class="source">代码位置　本机 tasks/auto_aim/detector.cpp:24,72,122,176,243；本机 tasks/auto_aim/armor.cpp:49</p></div></details>
+<details class="entry" data-key="max_side_ratio" data-expected="1.5" data-state="构造读取" data-group="传统图像处理"><summary class="row"><span class="key"><code class="kn">max_side_ratio</code><span class="sm">传统图像处理 · L50</span></span><span class="value"><code>1.5</code><span class="sm">比值</span></span><span class="tag ">构造读取</span><span class="meaning">独立传统检测中较长灯条与较短灯条长度比的上界。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>只在传统整板配对失败时核对两侧长度；不影响当前单框修正。</p><p><strong>适用条件</strong>初始化会读取；不表示每帧都做对应处理，不能随意删除。</p><p><strong>原件值</strong><code>1.5</code></p><p class="source">代码位置　本机 tasks/auto_aim/detector.cpp:25,72,122,244；本机 tasks/auto_aim/armor.cpp:47,48,50</p></div></details>
+<details class="entry" data-key="max_rectangular_error" data-expected="25" data-state="构造读取" data-group="传统图像处理"><summary class="row"><span class="key"><code class="kn">max_rectangular_error</code><span class="sm">传统图像处理 · L51</span></span><span class="value"><code>25</code><span class="sm">°</span></span><span class="tag ">构造读取</span><span class="meaning">独立传统检测中两侧灯条与中心连线的直角偏差上限，取较大偏差。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>只有整板几何分支会用。与相机标定的重投影误差不是一回事。</p><p><strong>适用条件</strong>初始化会读取；不表示每帧都做对应处理，不能随意删除。</p><p><strong>原件值</strong><code>25</code></p><p class="source">代码位置　本机 tasks/auto_aim/detector.cpp:27,72,122,245；本机 tasks/auto_aim/armor.cpp:53,54,55</p></div></details>
+<details class="entry" data-key="comm_backend" data-expected="&quot;serial&quot;" data-state="未见读取" data-group="通信与设备"><summary class="row"><span class="key"><code class="kn">comm_backend</code><span class="sm">通信与设备 · L55</span></span><span class="value"><code>serial</code><span class="sm">字符串</span></span><span class="tag flag">未见读取</span><span class="meaning">文件写 serial。附件直接构造 Gimbal，本机另一入口直接构造 CBoard。未找到按此字符串选择后端的代码。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>改值未切换通道时先查二进制入口与接口对象；不能用这个键保证连接或禁火。</p><p><strong>适用条件</strong>核对范围内没有找到按该字段选路的实现。</p><p><strong>原件值</strong><code>&quot;serial&quot;</code></p><p class="source">代码位置　附件 auto_aim_debug_mpc.cpp:40；附件 gimbal (1).cpp:13；本机 src/sentry.cpp:46；本机 io/cboard.cpp:13</p></div></details>
+<details class="entry" data-key="com_port" data-expected="&quot;/dev/ttyACM0&quot;" data-state="主路径" data-group="通信与设备"><summary class="row"><span class="key"><code class="kn">com_port</code><span class="sm">通信与设备 · L56</span></span><span class="value"><code>/dev/ttyACM0</code><span class="sm">设备路径</span></span><span class="tag live">主路径</span><span class="meaning">串口设备节点。启动日志为 /dev/ttyACM0；旧日志另有 ACM2。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>连接不上或设备号变化时对照同次的串口打开记录、设备身份与配置来源；不要混用不同轮次。</p><p><strong>适用条件</strong>参考入口构造并使用对应模块或开关；不证明现场已用。</p><p><strong>原件值</strong><code>&quot;/dev/ttyACM0&quot;</code></p><p class="source">代码位置　附件 gimbal (1).cpp:13,17,23；附件 auto_aim_debug_mpc.cpp:40</p></div></details>
+<details class="entry" data-key="quaternion_canid" data-expected="0x01" data-state="其他模块" data-group="通信与设备"><summary class="row"><span class="key"><code class="kn">quaternion_canid</code><span class="sm">通信与设备 · L57</span></span><span class="value"><code>0x01</code><span class="sm">CAN ID</span></span><span class="tag ">其他模块</span><span class="meaning">CBoard 分辨姿态消息的接收标识。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>使用串口时不参与。只有核对既有 CAN 总线记录才查此字段。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>0x01</code></p><p class="source">代码位置　本机 io/cboard.cpp:72,110；本机 src/sentry.cpp:46</p></div></details>
+<details class="entry" data-key="bullet_speed_canid" data-expected="0x110" data-state="其他模块" data-group="通信与设备"><summary class="row"><span class="key"><code class="kn">bullet_speed_canid</code><span class="sm">通信与设备 · L58</span></span><span class="value"><code>0x110</code><span class="sm">CAN ID</span></span><span class="tag ">其他模块</span><span class="meaning">CBoard 接收速度信息的消息标识，不是速度数值。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>串口路径无效，不用它解决回传固定值或角度偏差。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>0x110</code></p><p class="source">代码位置　本机 io/cboard.cpp:86,111；本机 src/sentry.cpp:46</p></div></details>
+<details class="entry" data-key="send_canid" data-expected="0xff" data-state="其他模块" data-group="通信与设备"><summary class="row"><span class="key"><code class="kn">send_canid</code><span class="sm">通信与设备 · L59</span></span><span class="value"><code>0xff</code><span class="sm">CAN ID</span></span><span class="tag ">其他模块</span><span class="meaning">CBoard 发送消息的标识，非串口参数。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>只读对照接口文档和旧日志；不改标识试发消息。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>0xff</code></p><p class="source">代码位置　本机 io/cboard.cpp:50,112；本机 src/sentry.cpp:46</p></div></details>
+<details class="entry" data-key="can_interface" data-expected="&quot;can0&quot;" data-state="其他模块" data-group="通信与设备"><summary class="row"><span class="key"><code class="kn">can_interface</code><span class="sm">通信与设备 · L60</span></span><span class="value"><code>can0</code><span class="sm">接口名</span></span><span class="tag ">其他模块</span><span class="meaning">CBoard 打开的 CAN 网络接口。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>串口打开失败时改此键无效；需要区分串口入口与 CBoard 入口。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>&quot;can0&quot;</code></p><p class="source">代码位置　本机 io/cboard.cpp:13,114,118；本机 src/sentry.cpp:46</p></div></details>
+<details class="entry" data-key="baudrate" data-expected="921600" data-state="主路径" data-group="通信与设备"><summary class="row"><span class="key"><code class="kn">baudrate</code><span class="sm">通信与设备 · L61</span></span><span class="value"><code>921600</code><span class="sm">波特</span></span><span class="tag live">主路径</span><span class="meaning">串口配置值。附件缺省也用 921600。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>对照同次打开结果与错误计数。不是视觉帧率；使用 USB 虚拟串口时也不要把数字当实测速率。</p><p><strong>适用条件</strong>参考入口构造并使用对应模块或开关；不证明现场已用。</p><p><strong>原件值</strong><code>921600</code></p><p class="source">代码位置　附件 gimbal (1).cpp:14,18,23</p></div></details>
+<details class="entry" data-key="min_detect_count" data-expected="5" data-state="条件使用" data-group="跟踪状态"><summary class="row"><span class="key"><code class="kn">min_detect_count</code><span class="sm">跟踪状态 · L63</span></span><span class="value"><code>5</code><span class="sm">更新次数</span></span><span class="tag conditional">条件使用</span><span class="meaning">连续检出进入 tracking 的计数要求。首次成功进入 detecting；此时返回列表也可能已有目标。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>若短时闪现或启动慢，按图像帧列出 found、状态和返回结果；不能把 5 次等同固定毫秒或首次输出。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>5</code></p><p class="source">代码位置　本机 tasks/auto_aim/tracker.cpp:23,73,92,94,185,186,192；附件 auto_aim_debug_mpc.cpp:116,117</p></div></details>
+<details class="entry" data-key="max_temp_lost_count" data-expected="25" data-state="条件使用" data-group="跟踪状态"><summary class="row"><span class="key"><code class="kn">max_temp_lost_count</code><span class="sm">跟踪状态 · L64</span></span><span class="value"><code>25</code><span class="sm">更新次数</span></span><span class="tag conditional">条件使用</span><span class="meaning">普通目标临时丢失的计数上限。首次丢失记 1，超过上限才转 lost，另有时间和滤波检查。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>短遮挡后反复重建或旧状态停留过久时，先分类丢失原因、图像时差及连续缺测次数。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>25</code></p><p class="source">代码位置　本机 tasks/auto_aim/tracker.cpp:24,38,76,85,202,219,224,226</p></div></details>
+<details class="entry" data-key="outpost_max_temp_lost_count" data-expected="75" data-state="条件使用" data-group="跟踪状态"><summary class="row"><span class="key"><code class="kn">outpost_max_temp_lost_count</code><span class="sm">跟踪状态 · L65</span></span><span class="value"><code>75</code><span class="sm">更新次数</span></span><span class="tag conditional">条件使用</span><span class="meaning">仅当跟踪器判为 outpost 时使用的临时丢失计数上限。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>先核对记录中的实际类型。普通目标不使用该数，不能用来修全局断流。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>75</code></p><p class="source">代码位置　本机 tasks/auto_aim/tracker.cpp:25,220,222,226</p></div></details>
+<details class="entry" data-key="yaw_offset" data-expected="-2" data-state="条件使用" data-group="角度与时间"><summary class="row"><span class="key"><code class="kn">yaw_offset</code><span class="sm">角度与时间 · L68</span></span><span class="value"><code>-2</code><span class="sm">°</span></span><span class="tag conditional">条件使用</span><span class="meaning">规划器的固定水平角项，内部转弧度。与左右专用偏置分开。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>只有同一画幅、静止且有效的多段记录持续同向水平偏差时才复核；纯俯仰问题不改。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>-2</code></p><p class="source">代码位置　附件 planner.cpp:16,176；本机 tasks/auto_aim/aimer.cpp:18,120</p></div></details>
+<details class="entry" data-key="pitch_offset" data-expected="-5" data-state="条件使用" data-group="角度与时间"><summary class="row"><span class="key"><code class="kn">pitch_offset</code><span class="sm">角度与时间 · L69</span></span><span class="value"><code>−5（原件 +5.7）</code><span class="sm">°</span></span><span class="tag conditional">条件使用</span><span class="meaning">规划器固定俯仰项。原件为 +5.7，现场报告为 −5。与主控的重力补偿和机械零点不同。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>异常上抬已主观减轻，保留 −5 作为比较基线。无有效角度配对，不继续试减，也不用它补偿换向延迟。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>5.7</code></p><p class="source">代码位置　附件 planner.cpp:17,176；附件 auto_aim_debug_mpc.cpp:59；下位机 application/cmd/commissioning_integrated_cmd.c:320,325,327</p></div></details>
+<details class="entry" data-key="comming_angle" data-expected="60" data-state="其他模块" data-group="角度与时间"><summary class="row"><span class="key"><code class="kn">comming_angle</code><span class="sm">角度与时间 · L70</span></span><span class="value"><code>60</code><span class="sm">°</span></span><span class="tag ">其他模块</span><span class="meaning">Aimer 中的进入角条件，键名按源码拼作 comming。特殊类型另有固定逻辑。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>参考入口用 Planner，不用这个分支；不要把它当俯仰上限或自行改拼写。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>60</code></p><p class="source">代码位置　本机 tasks/auto_aim/aimer.cpp:20,193,197,203；附件 auto_aim_debug_mpc.cpp:46</p></div></details>
+<details class="entry" data-key="leaving_angle" data-expected="20" data-state="其他模块" data-group="角度与时间"><summary class="row"><span class="key"><code class="kn">leaving_angle</code><span class="sm">角度与时间 · L71</span></span><span class="value"><code>20</code><span class="sm">°</span></span><span class="tag ">其他模块</span><span class="meaning">Aimer 中的离开角条件；不是丢失帧数或云台机械限位。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>只有实际构造 Aimer 才需核对。当前参考程序不改。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>20</code></p><p class="source">代码位置　本机 tasks/auto_aim/aimer.cpp:21,195,198,204；附件 auto_aim_debug_mpc.cpp:46</p></div></details>
+<details class="entry" data-key="left_yaw_offset" data-expected="-1" data-state="其他模块" data-group="角度与时间"><summary class="row"><span class="key"><code class="kn">left_yaw_offset</code><span class="sm">角度与时间 · L72</span></span><span class="value"><code>-1</code><span class="sm">°</span></span><span class="tag ">其他模块</span><span class="meaning">Aimer 的左侧模式水平偏置。源码同时检查左右两个键。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>与共用 yaw_offset 分开；参考 MPC 分支未构造该对象。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>-1</code></p><p class="source">代码位置　本机 tasks/auto_aim/aimer.cpp:25,26,130,139；本机 src/sentry.cpp:55,93</p></div></details>
+<details class="entry" data-key="right_yaw_offset" data-expected="-0.6" data-state="其他模块" data-group="角度与时间"><summary class="row"><span class="key"><code class="kn">right_yaw_offset</code><span class="sm">角度与时间 · L73</span></span><span class="value"><code>-0.6</code><span class="sm">°</span></span><span class="tag ">其他模块</span><span class="meaning">Aimer 的右侧模式水平偏置。需左右键同时存在才加载。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>只用于对应模式；不是右转时的动态补偿，也不影响本入口。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>-0.6</code></p><p class="source">代码位置　本机 tasks/auto_aim/aimer.cpp:25,27,132,139；本机 src/sentry.cpp:55,93</p></div></details>
+<details class="entry" data-key="decision_speed" data-expected="10" data-state="当前等效" data-group="角度与时间"><summary class="row"><span class="key"><code class="kn">decision_speed</code><span class="sm">角度与时间 · L74</span></span><span class="value"><code>10</code><span class="sm">rad/s</span></span><span class="tag flag">当前等效</span><span class="meaning">Planner 按目标估计角速度的绝对值选择两种附加时间。两项都为 0，单改分界不改变附加时间。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>不要拿云台陀螺速度代替目标状态。无速度、时间和配对记录时保持。</p><p><strong>适用条件</strong>会读取，但当前两条分支给出的值相同。</p><p><strong>原件值</strong><code>10</code></p><p class="source">代码位置　附件 planner.cpp:19,100,101,103</p></div></details>
+<details class="entry" data-key="high_speed_delay_time" data-expected="0" data-state="条件使用" data-group="角度与时间"><summary class="row"><span class="key"><code class="kn">high_speed_delay_time</code><span class="sm">角度与时间 · L75</span></span><span class="value"><code>0</code><span class="sm">s</span></span><span class="tag conditional">条件使用</span><span class="meaning">Planner 高速分支的额外时间项。当前为 0；整条链路仍可能有延迟。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>核对硬件采样、图像、接收与规划时刻是否在同一时间基准，避免把打印间隔当成延迟。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>0</code></p><p class="source">代码位置　附件 planner.cpp:20,101,103,105</p></div></details>
+<details class="entry" data-key="low_speed_delay_time" data-expected="0" data-state="条件使用" data-group="角度与时间"><summary class="row"><span class="key"><code class="kn">low_speed_delay_time</code><span class="sm">角度与时间 · L76</span></span><span class="value"><code>0</code><span class="sm">s</span></span><span class="tag conditional">条件使用</span><span class="meaning">Planner 低速分支的额外时间项，当前为 0。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>低速有固定偏差时先分清静态位置差与延迟。未测得可信时差前不调整。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>0</code></p><p class="source">代码位置　附件 planner.cpp:21,101,103,105</p></div></details>
+<details class="entry" data-key="fire_thresh" data-expected="0.0035" data-state="条件使用" data-group="规划与安全"><summary class="row"><span class="key"><code class="kn">fire_thresh</code><span class="sm">规划与安全 · L80</span></span><span class="value"><code>0.0035</code><span class="sm">rad</span></span><span class="tag flag">条件使用</span><span class="meaning">Planner 内用于产生发射请求的误差阈值，不是实测俯仰跟随误差，也不是硬件禁火开关。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>不做发射调参。必须离线证实最终输出始终禁火，不能靠改阈值或本次零目标日志代替验证。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>0.0035</code></p><p class="source">代码位置　附件 planner.cpp:18,88,92；附件 auto_aim_debug_mpc.cpp:61,62；附件 gimbal (1).cpp:113</p></div></details>
+<details class="entry" data-key="max_yaw_acc" data-expected="50" data-state="条件使用" data-group="规划与安全"><summary class="row"><span class="key"><code class="kn">max_yaw_acc</code><span class="sm">规划与安全 · L81</span></span><span class="value"><code>50</code><span class="sm">rad/s²</span></span><span class="tag conditional">条件使用</span><span class="meaning">规划模型中水平角加速度的对称边界，不是电机力矩或 MCU 角速度上限。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>看离线参考与规划输出何时碰边界。若主控目标才开始偏离，不据此改规划参数。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>50</code></p><p class="source">代码位置　附件 planner.cpp:113,118,126,127,128；本机 tasks/auto_aim/planner/planner.hpp:13</p></div></details>
+<details class="entry" data-key="Q_yaw" data-expected="[9e6, 0]" data-state="条件使用" data-group="规划与安全"><summary class="row"><span class="key"><code class="kn">Q_yaw</code><span class="sm">规划与安全 · L82</span></span><span class="value"><code>[9e6, 0]</code><span class="sm">权重数组</span></span><span class="tag conditional">条件使用</span><span class="meaning">水平角、水平角速度两项状态代价，顺序为角度、角速度。第二项 0 不代表不输出速度。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>参考与规划输出有差异时，先核对输入连续性和单位。当前没有有效水平跟踪对照。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>[9e6, 0]</code></p><p class="source">代码位置　附件 planner.cpp:63,79,80,114,120；本机 tasks/auto_aim/planner/planner.hpp:17</p></div></details>
+<details class="entry" data-key="R_yaw" data-expected="[1]" data-state="条件使用" data-group="规划与安全"><summary class="row"><span class="key"><code class="kn">R_yaw</code><span class="sm">规划与安全 · L83</span></span><span class="value"><code>[1]</code><span class="sm">权重数组</span></span><span class="tag conditional">条件使用</span><span class="meaning">水平角加速度代价，一项；不等同于滑模增益。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>定位到水平规划输出异常后，与 Q 和加速度边界一并离线核对；不在这次俯仰问题中改。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>[1]</code></p><p class="source">代码位置　附件 planner.cpp:81,115,121,122</p></div></details>
+<details class="entry" data-key="max_pitch_acc" data-expected="100" data-state="条件使用" data-group="规划与安全"><summary class="row"><span class="key"><code class="kn">max_pitch_acc</code><span class="sm">规划与安全 · L84</span></span><span class="value"><code>100</code><span class="sm">rad/s²</span></span><span class="tag conditional">条件使用</span><span class="meaning">俯仰规划模型的角加速度边界。模型输出、主控角度变化率与实际力矩分属三处。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>换向变慢时分开比较规划前后、板内目标和真实角度。没有碰边界证据，不放大上限。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>100</code></p><p class="source">代码位置　附件 planner.cpp:136,141,149,150,151；下位机 application/cmd/commissioning_integrated_cmd.c:325</p></div></details>
+<details class="entry" data-key="Q_pitch" data-expected="[9e6, 0]" data-state="条件使用" data-group="规划与安全"><summary class="row"><span class="key"><code class="kn">Q_pitch</code><span class="sm">规划与安全 · L85</span></span><span class="value"><code>[9e6, 0]</code><span class="sm">权重数组</span></span><span class="tag conditional">条件使用</span><span class="meaning">俯仰角和俯仰角速度的状态代价。规划初值来自参考轨迹开头，不是这里直接读到的电机状态。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>先核对参考到规划结果这一段。若参考已经跳变，先查时标和输入；若板内才慢，不凭手感改权重。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>[9e6, 0]</code></p><p class="source">代码位置　附件 planner.cpp:67,68,70,137,143,145；本机 tasks/auto_aim/planner/planner.hpp:17</p></div></details>
+<details class="entry" data-key="R_pitch" data-expected="[1]" data-state="条件使用" data-group="规划与安全"><summary class="row"><span class="key"><code class="kn">R_pitch</code><span class="sm">规划与安全 · L86</span></span><span class="value"><code>[1]</code><span class="sm">权重数组</span></span><span class="tag conditional">条件使用</span><span class="meaning">俯仰规划角加速度代价，一项；不代表静态抬头配平。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>若参考平滑但规划结果不稳，才值得用相同离线序列比较代价项。没有有效片段，保持原值。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>[1]</code></p><p class="source">代码位置　附件 planner.cpp:85,138,144,145</p></div></details>
+<details class="entry" data-key="first_tolerance" data-expected="5" data-state="其他模块" data-group="其他模块与安全"><summary class="row"><span class="key"><code class="kn">first_tolerance</code><span class="sm">其他模块与安全 · L89</span></span><span class="value"><code>5</code><span class="sm">°</span></span><span class="tag ">其他模块</span><span class="meaning">Shooter 的近距离角度容差。附件 MPC 入口未构造 Shooter。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>仅做禁火路径核对；不拿发射容差调整云台精度。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>5</code></p><p class="source">代码位置　本机 tasks/auto_aim/shooter.cpp:13,27,29；本机 src/sentry.cpp:56,96</p></div></details>
+<details class="entry" data-key="second_tolerance" data-expected="2" data-state="其他模块" data-group="其他模块与安全"><summary class="row"><span class="key"><code class="kn">second_tolerance</code><span class="sm">其他模块与安全 · L90</span></span><span class="value"><code>2</code><span class="sm">°</span></span><span class="tag ">其他模块</span><span class="meaning">Shooter 的较远距离角度容差。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>参考入口不依赖此键。不调整，也不能以此证明禁火。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>2</code></p><p class="source">代码位置　本机 tasks/auto_aim/shooter.cpp:14,27,28；本机 src/sentry.cpp:56,96</p></div></details>
+<details class="entry" data-key="judge_distance" data-expected="3" data-state="其他模块" data-group="其他模块与安全"><summary class="row"><span class="key"><code class="kn">judge_distance</code><span class="sm">其他模块与安全 · L91</span></span><span class="value"><code>3</code><span class="sm">m</span></span><span class="tag ">其他模块</span><span class="meaning">Shooter 区分两组容差的水平距离条件。不是跟踪器观测距离限制。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>不用于修正测距、画面中心或垂直偏差，本次不调。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>3</code></p><p class="source">代码位置　本机 tasks/auto_aim/shooter.cpp:15,27；本机 src/sentry.cpp:56,96</p></div></details>
+<details class="entry" data-key="auto_fire" data-expected="true" data-state="其他模块" data-group="其他模块与安全"><summary class="row"><span class="key"><code class="kn">auto_fire</code><span class="sm">其他模块与安全 · L92</span></span><span class="value"><code>true</code><span class="sm">布尔</span></span><span class="tag flag">其他模块</span><span class="meaning">文件为 true。仅核对到 Shooter 使用此开关；附件 MPC 入口直接取 Planner 的请求。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>即使在副本中设为 false 也不能据此批准联调。本次保持物理断电，只检查离线输出，不允许发射。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>true</code></p><p class="source">代码位置　本机 tasks/auto_aim/shooter.cpp:16,23；附件 auto_aim_debug_mpc.cpp:46,59,62；附件 gimbal (1).cpp:113</p></div></details>
+<details class="entry" data-key="mode" data-expected="1" data-state="其他模块" data-group="其他模块与安全"><summary class="row"><span class="key"><code class="kn">mode</code><span class="sm">其他模块与安全 · L95</span></span><span class="value"><code>1</code><span class="sm">决策枚举</span></span><span class="tag ">其他模块</span><span class="meaning">Decider 选择优先级表。这里的 1 与串口 RX 的准备状态、TX 的控制模式不同。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>不要用它切换串口控制或证明禁火。先按程序、方向和模块给日志字段命名。</p><p><strong>适用条件</strong>其他入口或对象读取；附件 MPC 入口没有走这一条。</p><p><strong>原件值</strong><code>1</code></p><p class="source">代码位置　本机 tasks/omniperception/decider.cpp:24,159；本机 src/sentry.cpp:58,83；附件 gimbal (1).cpp:113,205</p></div></details>
+<details class="entry" data-key="R_gimbal2imubody" data-expected="[0, 1, 0, -1, 0, 0, 0, 0, 1]" data-state="条件使用" data-group="相机与坐标标定"><summary class="row"><span class="key"><code class="kn">R_gimbal2imubody</code><span class="sm">相机与坐标标定 · L99</span></span><span class="value"><code>[0, 1, 0, -1, 0, 0, 0, 0, 1]</code><span class="sm">3×3 旋转矩阵</span></span><span class="tag conditional">条件使用</span><span class="meaning">按行排列，表示云台坐标向 IMU 机体坐标转换。求解器用它和转置变换姿态。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>单轴变化却串到另一轴或方向错误，优先查坐标定义、矩阵与加载版本，不能靠常量偏置抵消。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>[0, 1, 0, -1, 0, 0, 0, 0, 1]</code></p><p class="source">代码位置　附件 solver.cpp:31,34,50,51</p></div></details>
+<details class="entry" data-key="camera_matrix" data-expected="[2414.9359264386621, 0, 717.26243105567414, 0, 2418.0489262208148, 582.68540529942845, 0, 0, 1]" data-state="条件使用" data-group="相机与坐标标定"><summary class="row"><span class="key"><code class="kn">camera_matrix</code><span class="sm">相机与坐标标定 · L101</span></span><span class="value"><code>展开查看</code><span class="sm">3×3，焦距和主点为 px</span></span><span class="tag conditional">条件使用</span><span class="meaning">相机内参，按行排列。fx、fy 是焦距，cx、cy 是主点。主点不必等于图像几何中心。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>误差随画面位置变化时，核对实拍尺寸、裁剪、缩放和标定报告。不能把 cy 直接改成 540。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>[2414.9359264386621, 0, 717.26243105567414, 0, 2418.0489262208148, 582.68540529942845, 0, 0, 1]</code></p><p class="source">代码位置　附件 solver.cpp:38,40,42,62,125</p></div></details>
+<details class="entry" data-key="distort_coeffs" data-expected="[-0.0209453389287673, 0.15028138841073832, -0.0006517722113234505, -0.0016861906197686788, 0]" data-state="条件使用" data-group="相机与坐标标定"><summary class="row"><span class="key"><code class="kn">distort_coeffs</code><span class="sm">相机与坐标标定 · L102</span></span><span class="value"><code>展开查看</code><span class="sm">5 个系数</span></span><span class="tag conditional">条件使用</span><span class="meaning">相机畸变参数，与内参、镜头、焦距和画幅成套，用于位姿解算及重投影。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>边缘偏差大于中心时，看已有标定板各区域残差。不要单独手改某个系数。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>[-0.0209453389287673, 0.15028138841073832, -0.0006517722113234505, -0.0016861906197686788, 0]</code></p><p class="source">代码位置　附件 solver.cpp:39,41,43,62,125</p></div></details>
+<details class="entry" data-key="R_camera2gimbal" data-expected="[0.01928451708725664, 0.00012696140743255463, 0.99981402834802846, -0.99981344688553653, -0.0010834913551969569, 0.019284643459122196, 0.0010857382619952124, -0.99999940496346484, 0.00010604311483339372]" data-state="条件使用" data-group="相机与坐标标定"><summary class="row"><span class="key"><code class="kn">R_camera2gimbal</code><span class="sm">相机与坐标标定 · L107</span></span><span class="value"><code>展开查看</code><span class="sm">3×3 旋转矩阵</span></span><span class="tag conditional">条件使用</span><span class="meaning">按行排列，将相机坐标轴方向转换到云台坐标。与 IMU 安装矩阵分工不同。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>镜头或支架位置改变、各视角误差不同，先查相机外参标定与安装记录；不手改矩阵元素。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>[0.01928451708725664, 0.00012696140743255463, 0.99981402834802846, -0.99981344688553653, -0.0010834913551969569, 0.019284643459122196, 0.0010857382619952124, -0.99999940496346484, 0.00010604311483339372]</code></p><p class="source">代码位置　附件 solver.cpp:32,35,67,74,111</p></div></details>
+<details class="entry" data-key="t_camera2gimbal" data-expected="[0.13089617453251859, 0.0038468007459533785, 0.094139945222010288]" data-state="条件使用" data-group="相机与坐标标定"><summary class="row"><span class="key"><code class="kn">t_camera2gimbal</code><span class="sm">相机与坐标标定 · L108</span></span><span class="value"><code>展开查看</code><span class="sm">m，三分量</span></span><span class="tag conditional">条件使用</span><span class="meaning">相机原点在云台坐标中的平移，按旋转后加平移使用。单位不是毫米。</span><span aria-hidden="true" class="plus"></span></summary><div class="detail"><p><strong>何时核查</strong>若帧间稳定但远近偏差有规律变化，先核对原点定义、单位、外参记录，不能把它当固定角度补偿。</p><p><strong>适用条件</strong>有相应图像、状态、跟踪结果或异常时才会执行。</p><p><strong>原件值</strong><code>[0.13089617453251859, 0.0038468007459533785, 0.094139945222010288]</code></p><p class="source">代码位置　附件 solver.cpp:33,36,67,113</p></div></details>
+<div id="empty" hidden>没有匹配项。试试缩短关键词，或点击“重置”。</div>
+</div>
+</section>
+<section id="config" class="toolbox">
+<h2>只读对照一份 YAML</h2>
+<p>选已有副本，和上表 73 项现场反馈值比较，仅列字段名。限本例的单行标量、单行数值数组以及两空格缩进的 roi、dynamic_roi。不是通用解析器，不运行、不上传、不修改配置。</p>
+<div class="file"><input type="file" id="inputcfg" accept=".yaml,.yml" aria-label="选择已有 YAML"><button id="forgetcfg" type="button">清空</button></div>
+<div id="cfgstats" role="status" aria-live="polite">未选择配置。</div></section>
+<section id="local" class="toolbox">
+<h2>只读检查一份已有日志</h2>
+<p>选择一份同次运行的纯文本（最多 12 MiB）。在本页内存中统计 [Gimbal][RX]、[Gimbal][TX] 和 [PitchTest][Vision]。只数打印记录，不核验 CRC、帧龄、控制许可或真实运动。无上传，不保存原文。</p>
+<div class="file"><input type="file" id="inputlog" accept=".txt,.log,text/plain" aria-label="选择已有上位机日志"><button id="forget" type="button">清空</button></div>
+<div id="logstats" role="status" aria-live="polite">未选择日志。</div>
+</section>
+<details class="foot"><summary>怎么看这份表？适用范围、数据与缺口</summary>
+<p>附件是之前提供的四个源文件，缺少当次的成套依赖；“本机”指 restar-25-roi 工作区现有模块。标为“主路径”只说明该参考代码会读取和使用，不能证明现场二进制就是这个版本。</p>
+<p>当前现场值只在原件基础上标记了用户反馈的 pitch_offset = −5°。本机默认 YAML 另有设备、区域、安装矩阵和动态裁剪差异，不应覆盖现场配置。本页不是可运行的 YAML。</p>
+<p>日志工具只把 tracker_valid=true、数量为正、中心非负且与中线及误差大致相符的打印列作待核对中心。未识别的格式不等于零数据，不能用于验收。需要确认程序身份、图像时标和 MCU 同拍记录后，才能讨论跟随误差。</p>
+<p>源 YAML 的 SHA-256：<code>13db2d201e911df8ce308d221ed4a8ef7f71eeaafc5684f657c37736afcf9950</code></p>
+</details>
+</main>
+<script>// 只识别已有文本。没有命令解析器，不访问串口、摄像头、网络或存储。
+function decodeLog(bytes) {
+  // 较早的 PowerShell 有时把重定向文本保存为带 BOM 的 UTF-16。
+  const b = new Uint8Array(bytes);
+  const type = b[0] === 255 && b[1] === 254 ? "utf-16le" :
+               b[0] === 254 && b[1] === 255 ? "utf-16be" : "utf-8";
+  const text = new TextDecoder(type, {fatal: true}).decode(bytes);
+  if (text.includes("\u0000")) throw new Error("不支持二进制或无标记的 UTF-16 文件。");
+  return text;
+}
+
+function inspectText(text) {
+  const count = {lines:0, rx:0, tx:0, m0:0, m1:0, m2:0, other:0, vision:0,
+                 invalid:0, eligible:0, incomplete:0, placeholder:0};
+  // 只按带边界的字段名取值，整行有重名列则不作有效计数。
+  const take = (s, name) => {
+    const found = Array.from(s.matchAll(new RegExp("(?:^|\\s)" + name + "=([^\\s]+)", "g")));
+    return found.length === 1 ? found[0][1] : undefined;
+  };
+  const number = word => /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(word || "") ? Number(word) : NaN;
+  for (const line of text.split(/\r\n|\n|\r/)) {
+    if (!line.trim()) continue;
+    count.lines++;
+    const rx = line.includes("[Gimbal][RX]");
+    const tx = line.includes("[Gimbal][TX]");
+    const vis = line.includes("[PitchTest][Vision]");
+    if (Number(rx) + Number(tx) + Number(vis) > 1) {
+      // 标识混在同一行就不猜内容，避免把另一线程的值归到本行。
+      count.incomplete++;
+      continue;
+    }
+    if (rx) count.rx++;
+    if (tx) {
+      count.tx++;
+      const mode = take(line, "mode");
+      if (mode === "0") count.m0++;
+      else if (mode === "1") count.m1++;
+      else if (mode === "2") count.m2++;
+      else count.other++;
+    }
+    if (!vis) continue;
+    count.vision++;
+    const locked = take(line, "tracker_valid");
+    const n = number(take(line, "armor_count"));
+    const y = number(take(line, "center_y"));
+    const middle = number(take(line, "image_center_y"));
+    const err = number(take(line, "image_error_y"));
+    // 符合原例的占位组合另列，不计算图像误差，也不根据打印次数推定 FPS。
+    if (y === -1 && middle === 540 && err === -541) count.placeholder++;
+    if (locked === "false" || n === 0 || y === -1) {
+      count.invalid++;
+      continue;
+    }
+    // 字段完整只是筛查条件，不证明同一帧的时间、像素范围或主控已经接管。
+    if (locked === "true" && Number.isInteger(n) && n > 0 && Number.isFinite(y) && y >= 0 &&
+        Number.isFinite(middle) && middle > 0 && Number.isFinite(err) && Math.abs(y - middle - err) <= 0.11) {
+      count.eligible++;
+    } else count.incomplete++;
+  }
+  return count;
+}
+
+function describeLog(count) {
+  if (!count.rx && !count.tx && !count.vision) return "未匹配支持的记录格式。不能推断没有收发或没有目标。";
+  const modeInfo = count.tx ?
+    "TX " + count.tx + " 条：mode=0 / 1 / 2 / 不明 各 " +
+    [count.m0,count.m1,count.m2,count.other].join(" / ") + " 条。" :
+    "缺少 TX，无法核对发出请求。";
+  const msg = [
+    "非空行 " + count.lines + "，RX " + count.rx + " 条。" + modeInfo,
+    "视觉打印 " + count.vision + " 条，可供核对的中心 " + count.eligible +
+    " 条，无效 " + count.invalid + " 条；−541 占位组合 " + count.placeholder +
+    " 次。缺字段、计算不符或混行 " + count.incomplete + " 条。",
+    count.eligible ? "可用中心仍需核对目标身份和图像时标。" : "没有可用的中心观测，位置误差留空。",
+    count.m2 ? "出现 mode=2 记录。不要联车或重放；先做独立禁火核验。" :
+      "统计不能证明控制生效或禁火可靠。不要用它批准接入设备。"
+  ];
+  return msg.join("\n");
+}
+
+// 仅做本例书写形式的对照。拒绝不能明确解释的 YAML 结构，不执行标签或文件内指令。
+function tokenOf(word) {
+  const v = word.trim();
+  if (/^(?:"[^"\\]*"|'[^'\\]*')$/.test(v)) return "s:" + v.slice(1, -1);
+  if (/^(true|false)$/.test(v)) return "b:" + v;
+  if (/^(?:[+-]?(?:0|[1-9]\d*)(?:\.\d*)?(?:[Ee][+-]?\d+)?|0x[\dA-Fa-f]+)$/.test(v)
+    && Number.isFinite(Number(v))) return "n:" + Number(v);
+  if (/^\[[^\[\]]+\]$/.test(v)) {
+    const parts = v.slice(1,-1).split(",").map(tokenOf);
+    if (parts.every(s => s.startsWith("n:"))) return "a:" + parts.join(",");
+  }
+  if (/^[A-Za-z_/][\w./:+-]*$/.test(v) && !/^(null|yes|no|true|false|off|on)$/i.test(v))
+    return "s:" + v;
+  throw new Error("不支持的字段格式");
+}
+
+function compareText(text, records) {
+  const known = new Map(records.map(r => [r.key,tokenOf(r.reported)]));
+  const fields = new Map();
+  const groups = new Set();
+  let section = "";
+  for (const line of text.split(/\r\n|\n|\r/)) {
+    const s = line.split("#",1)[0].trimEnd();
+    if (!s) continue;
+    const m = /^( {2})?([A-Za-z_][A-Za-z_0-9]*):(?: +(.+))?$/.exec(s);
+    if (!m) throw new Error("不支持的行");
+    if (!m[1]) section = "";
+    if (m[3] === undefined) {
+      if (m[1] || !["roi","dynamic_roi"].includes(m[2]) || groups.has(m[2]))
+        throw new Error("不支持的分组");
+      groups.add(m[2]);
+      section = m[2];
+      continue;
+    }
+    if (m[1] && !section) throw new Error("分组缺失");
+    const key = (section ? section + "." : "") + m[2];
+    if (groups.has(key)) throw new Error("字段与分组重名");
+    if (!fields.has(key)) fields.set(key, []);
+    fields.get(key).push(tokenOf(m[3]));
+  }
+  if (!fields.size) throw new Error("没有可对照字段");
+  const report = {count:fields.size,different:[],missing:[],extra:[],duplicate:[],conflict:[]};
+  for (const [k,group] of fields) {
+    if (group.length > 1) report.duplicate.push(k);
+    if (new Set(group).size > 1) report.conflict.push(k);
+    if (!known.has(k)) report.extra.push(k);
+    else if (group.some(v => v !== known.get(k))) report.different.push(k);
+  }
+  for (const k of known.keys()) if (!fields.has(k)) report.missing.push(k);
+  return report;
+}
+
+function describeConfig(r) {
+  const parts = ["解析到 " + r.count + " 个不同字段。对照对象是现场反馈值，不是旧原件。"];
+  for (const [k,name] of [["different","值不同"],["extra","多出"],["missing","缺少"],
+      ["duplicate","重复键"],["conflict","重复且取值冲突"]]) {
+    const a = r[k];
+    parts.push(name + " " + a.length + (a.length ? "：" + a.slice(0,18).join("、") + (a.length > 18 ? "…" : "") : ""));
+  }
+  parts.push("只核对文本。不能证明程序已加载，也不要据此恢复开火相关设置。");
+  return parts.join("\n");
+}
+
+// 只控制当前文档的显示。搜索内容和日志文件在本页内存中处理。
+const one = id => document.getElementById(id);
+const entries = Array.from(document.querySelectorAll("details.entry"));
+const buttons = Array.from(document.querySelectorAll("button.topic"));
+let scope = buttons[0];
+function update() {
+  const needle = one("query").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const state = one("status").value;
+  const region = one("group").value;
+  const keys = new Set(scope.dataset.keys.split(" ").filter(Boolean));
+  let n = 0;
+  for (const item of entries) {
+    const string = item.textContent.toLowerCase();
+    const match = (!state || item.dataset.state === state) && (!region || item.dataset.group === region)
+      && (!keys.size || keys.has(item.dataset.key)) && needle.every(term => string.includes(term));
+    item.hidden = !match;
+    if (match) n++;
+  }
+  one("counter").textContent = n + " / " + entries.length;
+  one("empty").hidden = n > 0;
+  for (const button of buttons) button.setAttribute("aria-pressed", String(button === scope));
+  one("hint").textContent = scope.dataset.hint;
+  one("bulk").textContent = entries.some(e => !e.hidden && !e.open) ? "展开结果" : "收起结果";
+}
+function clearAll(next) {
+  scope = next;
+  for (const id of ["query", "status", "group"]) one(id).value = "";
+  for (const item of entries) item.open = false;
+  // 按所选现象优先显示应先核对的项目，重置后恢复 YAML 的原始顺序。
+  const anchor = one("empty");
+  const priority = next.dataset.keys.split(" ").filter(Boolean);
+  const preferred = priority.map(k => entries.find(v => v.dataset.key === k));
+  for (const item of [...preferred, ...entries.filter(v => !preferred.includes(v))]) {
+    anchor.parentNode.insertBefore(item, anchor);
+  }
+  update();
+}
+buttons.forEach(b => b.addEventListener("click", () => clearAll(b)));
+one("clear").addEventListener("click", () => clearAll(buttons[0]));
+one("query").addEventListener("input", update);
+for (const id of ["group", "status"]) one(id).addEventListener("change", update);
+one("bulk").addEventListener("click", () => {
+  const expand = entries.some(e => !e.hidden && !e.open);
+  for (const e of entries) if (!e.hidden) e.open = expand;
+  update();
+});
+for (const item of entries) item.addEventListener("toggle", () => {
+  one("bulk").textContent = entries.some(e => !e.hidden && !e.open) ? "展开结果" : "收起结果";
+});
+// 不显示原文或文件名。临时切换文件时，只显示最后选中那份的结果。
+let ticket = 0;
+one("inputlog").addEventListener("change", async event => {
+  const current = ++ticket;
+  const file = event.target.files[0];
+  const output = one("logstats");
+  if (!file) { output.textContent = "未选择日志。"; return; }
+  if (file.size > 12 * 1024 * 1024) {
+    output.textContent = "文件超过 12 MiB。请另存同一次运行的连续文本片段，保留原件。";
+    return;
+  }
+  output.textContent = "正在本机统计…";
+  try {
+    const bytes = await file.arrayBuffer();
+    if (ticket === current) output.textContent = describeLog(inspectText(decodeLog(bytes)));
+  } catch {
+    if (ticket === current) output.textContent = "无法读取。请选择 UTF-8 或带 BOM 的 UTF-16 纯文本日志。";
+  }
+});
+one("forget").addEventListener("click", () => {
+  ++ticket;
+  one("inputlog").value = "";
+  one("logstats").textContent = "未选择日志。";
+});
+update();
+// 配置核对与日志统计相互独立。用户文件不回写，不从文件中装入脚本。
+let cfgTicket = 0;
+one("inputcfg").addEventListener("change", async event => {
+  const current = ++cfgTicket;
+  const file = event.target.files[0];
+  const box = one("cfgstats");
+  if (!file) { box.textContent = "未选择配置。"; return; }
+  if (file.size > 128 * 1024) {
+    box.textContent = "配置超过 128 KiB，未处理。";
+    return;
+  }
+  try {
+    const bytes = await file.arrayBuffer();
+    if (current !== cfgTicket) return;
+    const expected = entries.map(item => ({key:item.dataset.key,reported:item.dataset.expected}));
+    box.textContent = describeConfig(compareText(decodeLog(bytes),expected));
+  } catch {
+    if (current === cfgTicket) box.textContent = "无法可靠解析此格式，未作取值判断。请人工核对原件。";
+  }
+});
+one("forgetcfg").addEventListener("click", () => {
+  ++cfgTicket;
+  one("inputcfg").value = "";
+  one("cfgstats").textContent = "未选择配置。";
+});
+</script>
+</body></html>

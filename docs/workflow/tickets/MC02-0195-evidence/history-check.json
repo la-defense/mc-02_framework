@@ -1,0 +1,76 @@
+{
+  "scope": "两段本机 CPU 记录，运动或中途入镜，缺少标注及筛除前候选。与 PitchTest 不是同次测试。",
+  "recall": null,
+  "threshold_recommendation": "缺少筛除记录；不据此改阈值。另行核对 class_id 初始化及采集程序身份。",
+  "files": [
+    {
+      "file": "camera-static.log",
+      "sha256": "691f310fbc018f538110df51af68dfc9c7b637c2b34001243f99063bf2cad411",
+      "processed": 551,
+      "with_result": 216,
+      "empty": 335,
+      "printed_boxes": 216,
+      "skipped_numbers": 649,
+      "image_errors": 2,
+      "score_after_filter": {
+        "min": 0.8002898097038269,
+        "median": 0.8174070119857788,
+        "max": 0.8556568026542664,
+        "at_or_below_0.8": 0
+      },
+      "raw_class_id_counts_untrusted": {
+        "22351": 1,
+        "0": 215
+      },
+      "record_fields": [
+        "armor_num",
+        "armors",
+        "arrival_us",
+        "detect_ms",
+        "frame_number",
+        "scene",
+        "seq"
+      ],
+      "item_fields": [
+        "class_id",
+        "confidence",
+        "x",
+        "y"
+      ]
+    },
+    {
+      "file": "camera-static-fixed.log",
+      "sha256": "910230dfb88f1d9af67744f209d8fd5090ebb5f946b3ff20e2dfee34830a5688",
+      "processed": 542,
+      "with_result": 140,
+      "empty": 402,
+      "printed_boxes": 140,
+      "skipped_numbers": 646,
+      "image_errors": 0,
+      "score_after_filter": {
+        "min": 0.8004332780838013,
+        "median": 0.8203144371509552,
+        "max": 0.9003843665122986,
+        "at_or_below_0.8": 0
+      },
+      "raw_class_id_counts_untrusted": {
+        "23701": 140
+      },
+      "record_fields": [
+        "armor_num",
+        "armors",
+        "arrival_us",
+        "detect_ms",
+        "frame_number",
+        "scene",
+        "seq"
+      ],
+      "item_fields": [
+        "class_id",
+        "confidence",
+        "x",
+        "y"
+      ]
+    }
+  ]
+}

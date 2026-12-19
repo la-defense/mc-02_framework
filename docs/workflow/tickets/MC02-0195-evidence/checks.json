@@ -1,0 +1,263 @@
+{
+  "scope": "本机 yaml-cpp 和 PyYAML 读取原件；按用户确认单独列出 −5°。未知现场实际二进制。没有写入配置、运行视觉程序或接入硬件。",
+  "sha256_original": "13db2d201e911df8ce308d221ed4a8ef7f71eeaafc5684f657c37736afcf9950",
+  "sha256_local_not_field": "a0c994d19c16464df7a2f4da231a32343296e934410c97bef5f49e3742ecfe23",
+  "reported_change_only": {
+    "pitch_offset": {
+      "file": 5.7,
+      "reported": -5,
+      "unit": "deg"
+    }
+  },
+  "source_documents": {
+    "firmware": "abf819c538a498786de306016df10f862136a069",
+    "vision": "e67c4d28ced2387d9db215ea675f19cf4fec67bd",
+    "vision_worktree": "含本机原有未提交更改，见逐文件散列"
+  },
+  "occurrences": 74,
+  "keys": 73,
+  "states": {
+    "主路径": 12,
+    "构造读取": 5,
+    "未选分支": 6,
+    "其他模块": 23,
+    "条件使用": 25,
+    "未见读取": 1,
+    "当前等效": 1
+  },
+  "duplicate_locations": {
+    "min_confidence": [
+      [
+        12,
+        "0.8",
+        "0.8"
+      ],
+      [
+        52,
+        "0.8",
+        "0.8"
+      ]
+    ]
+  },
+  "cpp_python_matching_entries": 74,
+  "checked_line_references": 369,
+  "no_literal_in_scope": {
+    "comm_backend": [],
+    "[PitchTest]": [],
+    "image_error_y": []
+  },
+  "searched_files": 176,
+  "same_text_ignoring_line_endings": {
+    "auto_aim_debug_mpc.cpp": false,
+    "gimbal (1).cpp": false,
+    "solver.cpp": true,
+    "planner.cpp": true
+  },
+  "report_vs_local": {
+    "device": {
+      "reported": "GPU",
+      "local": "CPU"
+    },
+    "roi.y": {
+      "reported": 50,
+      "local": 200
+    },
+    "pitch_offset": {
+      "reported": -5.0,
+      "local": 5.7
+    },
+    "R_gimbal2imubody": {
+      "reported": [
+        0.0,
+        1.0,
+        0.0,
+        -1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "local": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    }
+  },
+  "local_extra": {
+    "use_dynamic_roi": "true",
+    "dynamic_roi.margin": "100",
+    "dynamic_roi.min_width": "600",
+    "dynamic_roi.min_height": "600",
+    "dynamic_roi.max_width": "1200",
+    "dynamic_roi.max_height": "900"
+  },
+  "rotations": {
+    "R_gimbal2imubody": {
+      "determinant": 1.0,
+      "max_abs_RRt_minus_I": 0.0
+    },
+    "R_camera2gimbal": {
+      "determinant": 0.9999999999999997,
+      "max_abs_RRt_minus_I": 4.440892098500626e-16
+    }
+  },
+  "intrinsic_cy_px": 582.6854052994285,
+  "cy_minus_printed_midline_px": 42.68540529942845,
+  "startup_log": {
+    "sha256": "bb69085685d8909b1afc3f352e1d2fd8e8edc076e551e8ed3015a492100f8610",
+    "duration_ms": 1997,
+    "rx": 400,
+    "tx_modes": {
+      "0": 96
+    },
+    "vision_prints": 14,
+    "valid_image_errors": 0,
+    "pitch_tracking_error_deg": null,
+    "offset_version_from_log": null
+  },
+  "source_refs": {
+    "A": {
+      "origin": "附件",
+      "path": "auto_aim_debug_mpc.cpp",
+      "sha256": "6bd8c66e6de277470651687eb3034d9acb05aaf7a004027b285c82a91ee9ab03"
+    },
+    "G": {
+      "origin": "附件",
+      "path": "gimbal (1).cpp",
+      "sha256": "75a6068377286d9072898072fa5adba3e47cb25aaa30dbada48b18a99ab2196b"
+    },
+    "P": {
+      "origin": "附件",
+      "path": "planner.cpp",
+      "sha256": "912af93ae8670a46f194b6aaae53bdfaf845eca7ccfd752b6fb938a5149e8122"
+    },
+    "S": {
+      "origin": "附件",
+      "path": "solver.cpp",
+      "sha256": "55281b4c23c19ebff1e49a90c59f8d451be85fe848e8267dadcac47ff09a76a3"
+    },
+    "Y": {
+      "origin": "本机",
+      "path": "tasks/auto_aim/yolo.cpp",
+      "sha256": "4a0bb5628b77b12166bce1ef31ce0e8dc1d49b938180b6ee6c59287bc8f3fa28"
+    },
+    "V": {
+      "origin": "本机",
+      "path": "tasks/auto_aim/yolos/yolov5.cpp",
+      "sha256": "d70a631aca7d9b029d992a6cb27f605547165e1aa01f6acf9905c1bc299b7f69"
+    },
+    "Vh": {
+      "origin": "本机",
+      "path": "tasks/auto_aim/yolos/yolov5.hpp",
+      "sha256": "bd0e57e91ede6feabc65a121df8c3c0069c086f992dd8ff678412933f36e6b57"
+    },
+    "V8": {
+      "origin": "本机",
+      "path": "tasks/auto_aim/yolos/yolov8.cpp",
+      "sha256": "7d4cfbefde8bdac81f454b5607464484b578067eef2ca9c0954966f735051fe8"
+    },
+    "V11": {
+      "origin": "本机",
+      "path": "tasks/auto_aim/yolos/yolo11.cpp",
+      "sha256": "e021fb05a3328c5317995d2f075ffa7826dc096d7d7703e77ab37688f48edc3a"
+    },
+    "D": {
+      "origin": "本机",
+      "path": "tasks/auto_aim/detector.cpp",
+      "sha256": "4ff7837da4ca8e1e7ad5bc585aa4d093b23541665ba568bcd91c8cfabf1d5a18"
+    },
+    "F": {
+      "origin": "本机",
+      "path": "tasks/auto_aim/classifier.cpp",
+      "sha256": "8c24b7ac3650f4123500751e9d562d6076e6c940e2b2b52f9e85b1496f94102d"
+    },
+    "L": {
+      "origin": "本机",
+      "path": "tasks/auto_aim/armor.cpp",
+      "sha256": "069a48725b743baaefdf550379b47eed229329747eb065f58546a07434116c28"
+    },
+    "T": {
+      "origin": "本机",
+      "path": "tasks/auto_aim/tracker.cpp",
+      "sha256": "5675f6f7f4826e02f30dc8ac69c3e23f5fdf38c46475279957a873de9a497179"
+    },
+    "C": {
+      "origin": "本机",
+      "path": "io/camera.cpp",
+      "sha256": "f42789523f0ea32de143c9ba9be479f3981d8f4033a862b757945c571fac6f2a"
+    },
+    "H": {
+      "origin": "本机",
+      "path": "io/hikrobot/hikrobot.cpp",
+      "sha256": "ecf1ec8ab9de9330063b2959ad6dec699b8a928e7a70f9d9500efbc6bea62765"
+    },
+    "U": {
+      "origin": "本机",
+      "path": "io/usbcamera/usbcamera.cpp",
+      "sha256": "953059df98e0779271294db42fb01a36f324de9f5fa75834d8de3b34a5a45c3d"
+    },
+    "B": {
+      "origin": "本机",
+      "path": "io/cboard.cpp",
+      "sha256": "960763c381fde5ffcf7ae2ed128369752a915ab6b769c253700adcc864c6fedc"
+    },
+    "O": {
+      "origin": "本机",
+      "path": "tasks/omniperception/decider.cpp",
+      "sha256": "8537753d6ab6aeb23335232b1c1ba3fd0b890f789f9eeb804af964767ccfb4a7"
+    },
+    "M": {
+      "origin": "本机",
+      "path": "tasks/auto_aim/aimer.cpp",
+      "sha256": "54c533dfc67444922fd4287503670f24e89342759398db612fb05f419d85dc1f"
+    },
+    "J": {
+      "origin": "本机",
+      "path": "tasks/auto_aim/shooter.cpp",
+      "sha256": "6915fa07c6eb43d03778ff5087890425a0091e400a4a614b2f3e9c19e60aa0dd"
+    },
+    "Z": {
+      "origin": "本机",
+      "path": "src/sentry.cpp",
+      "sha256": "245b9b6a842666789e34f26e10fc8c72d68ee57f80855d949a04a7918d2723e2"
+    },
+    "W": {
+      "origin": "本机",
+      "path": "src/auto_aim_debug_mpc.cpp",
+      "sha256": "c58fced91e7b514e398e14fc550dd3b17cd4244c11d8d8a6e9565d0fe1f31d3e"
+    },
+    "R": {
+      "origin": "本机",
+      "path": "tasks/auto_aim/dynamic_roi.cpp",
+      "sha256": "edee47c46fa08d07b2dee475be7ab9ee94c0459b1b52c566a9aa07549ca8563d"
+    },
+    "Ph": {
+      "origin": "本机",
+      "path": "tasks/auto_aim/planner/planner.hpp",
+      "sha256": "9d9bf7c09e4e40c306d8853e28fc58dc9eed37bfebacdb3901f6d06039c72da9"
+    },
+    "Std": {
+      "origin": "本机",
+      "path": "src/standard_mpc.cpp",
+      "sha256": "f8a5af10809e253a9a0df3c995dbfa9c1abe6ace8d7006b82a03166d0f02959f"
+    },
+    "MC": {
+      "origin": "下位机",
+      "path": "application/cmd/commissioning_integrated_cmd.c",
+      "sha256": "9039c25d28a669681bdb58188433c3a0a8b8d5d4a69afd90887aa5fe56742325"
+    },
+    "VC": {
+      "origin": "下位机",
+      "path": "modules/master_machine/vision_control.c",
+      "sha256": "d80482460a0dc51cf2ea31124e06a62527a866325d39828100f32592f92498bc"
+    }
+  }
+}
