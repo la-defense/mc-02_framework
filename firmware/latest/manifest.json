@@ -10,43 +10,43 @@
     "cmake": "3.22.1",
     "ninja": "1.10.1"
   },
-  "flashed": true,
-  "source_commit": "98b6d252dd59732afa6c22057e5c3e15a9571653",
-  "build_id": "54724881e46f68275ffc63474a8a4a453b309d26",
+  "flashed": false,
+  "source_commit": "a5d200673ed42841762c7f1ff9ce727de9877579",
+  "build_id": "60460fd1c97ba643d1fd5c569abbe36f6d21e951",
   "artifacts": {
     "Basic_Framework_MC02_commissioning_integrated_vision.elf": {
-      "sha256": "38269aa506639de80046cdab91c2fd8bc98365b5eea9efb0cd79f4c19ce0c7fb",
-      "size": 3737124
+      "sha256": "fb8410f52f2c852871da42b934a88a2cc4aca61e94284e458a6b633f8a778198",
+      "size": 3736588
     },
     "Basic_Framework_MC02_commissioning_integrated_vision.bin": {
-      "sha256": "d0d9050e1dd0162f73fa78e83268b1970970493cfa979c8e04a86b0b87e3d6f0",
-      "size": 304904
+      "sha256": "62cab92aed8fc85ebf16d5362b8d77375c0f92fdff15dbbb37dee579c9f83e26",
+      "size": 304872
     }
   },
   "memory": {
-    "flash_used_bytes": 304904,
+    "flash_used_bytes": 304872,
     "flash_region_bytes": 786432,
     "ram_used_bytes": 124784,
     "ram_region_bytes": 131072,
-    "flash_load_end_exclusive": "0x0804A708",
+    "flash_load_end_exclusive": "0x0804A6E8",
     "parameter_region_start": "0x080C0000"
   },
   "validation": {
-    "ticket": "MC02-0182",
-    "evidence": "docs/workflow/tickets/MC02-0182-evidence/README.md",
+    "ticket": "MC02-0184",
+    "evidence": "docs/workflow/tickets/MC02-0184-evidence/README.md",
     "configure_exit_code": 0,
     "build_exit_code": 0,
     "firmware_profile_check_exit_code": 0,
     "fast_exit_code": 0,
-    "tool_tests": 246,
+    "tool_tests": 248,
     "tool_skipped": 4,
-    "host_debug_passed": 946,
-    "host_release_passed": 946,
+    "host_debug_passed": 947,
+    "host_release_passed": 947,
     "product_layout_check_exit_code": 0,
     "post_commit_artifacts_match": true,
     "elf_load_matches_bin": true,
-    "on_board_tested": true,
-    "limitations": "烧录并经 OpenOCD 校验、复位；复位后 3 个失能只读样本匹配新 Build ID，state=3，功能许可、视觉接收计数和各输出参考均为零。未验证视觉闭环、机械端点、温升、发射、任务栈余量或整车验收。"
+    "on_board_tested": false,
+    "limitations": "仅完成主机和 ARM 本机验证，候选未烧录。200Hz 自动上行的实机 USB 时序、standard_mpc 首帧解锁、USB 超时和恢复计数及视觉闭环仍待现场确认。"
   },
   "last_flash": {
     "ticket": "MC02-0182",

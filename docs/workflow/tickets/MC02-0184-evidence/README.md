@@ -20,6 +20,10 @@
 - 综合视觉 ARM 构建：`cmake --preset commission-integrated-vision-rel -B /home/mc02/build/mc02-0184/arm -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`、`cmake --build ... --parallel 4` 和 `check_firmware_profile.py --profile commissioning --commissioning-target integrated_vision --role single --vision-transport usb --ui-disabled ...` 均退出 0；profile 输出 `PASS: commissioning/single linked profile, receive consumers, and selected sources`。日志 `build/MC02-0184-auto-uplink/verify-arm.log` SHA-256 `80f8c60cdd34e448b32b3cb3f72ddf354a94dd22715b09de31656ddc87043bc0`。
 - 新候选 ELF：3,736,588 字节，SHA-256 `fb8410f52f2c852871da42b934a88a2cc4aca61e94284e458a6b633f8a778198`，Build ID `60460fd1c97ba643d1fd5c569abbe36f6d21e951`；BIN：304,872 字节，SHA-256 `62cab92aed8fc85ebf16d5362b8d77375c0f92fdff15dbbb37dee579c9f83e26`。加载结束（不含）`0x0804A6E8`，RAM 仍为 124,784/131,072 字节（95.20%），未验证任务栈余量。
 
+## 清单与产物
+
+`firmware/latest/manifest.json` 顶层对应源码 `a5d200673ed42841762c7f1ff9ce727de9877579` 的新候选：`flashed=false`，Build ID `60460fd1c97ba643d1fd5c569abbe36f6d21e951`；`last_flash` 仍保留 MC02-0182 已烧录的 `54724881…`。提交后增量重建无工作，ELF 经 `objcopy` 得到的 BIN 与归档件相同；`check_product_layout.py` 通过。
+
 ## 未做
 
 本轮不烧录。未在上位机进程、真实 USB CDC 或实车上验证 200 Hz 状态帧的到达率、`standard_mpc` 的首帧解锁或 USB 超时/恢复计数；这些仍待现场确认。
