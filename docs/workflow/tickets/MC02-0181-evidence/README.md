@@ -75,3 +75,14 @@ C 轮第 463 行，参考时间 17.614 s，`pitch_last_torque` 读到 0，前后
 - `python -X utf8 build/MC02-0181-gravity/audit_images.py` 校验两个 ELF 加载段与 BIN 一致。两份 BIN 均为 304952 字节，差异只有 Build ID 的 20 字节和 `SentinelConfigInit` 配平常量的 3 个字节（`0x08008CD4` 处浮点数从 1.8 变为 1.2）。候选 Build ID `7245ec16799b46645c1c85cdb6d95a0909087d2b`。Flash 加载结束地址不含 `0x0804A738`，按扇区向上取整至 `0x08060000`，参数区始于 `0x080C0000`。RAM 用量 124784/131072 字节，未验证实车任务栈余量。
 
 原件与完整哈希见本机 `build/MC02-0181-gravity/original/`、`before-sha256.json`。需要恢复原版本时，可在单独目录取出 `9c82d8c74257c4f4c5d4ef0ade9ab1772c242400` 的源码和 `firmware/latest/`；它保存了本次测量对应的 1.8 版。恢复本机文件不会改变板上程序。本次实车没有写入，不需回刷。
+
+## 候选与板上版本
+
+综合版源码提交 `f1011cd00a3b1969dfaee05364059c60908c0c64` 后，再次配置、构建并核对 profile，ELF 和 BIN 与提交前的候选逐字节相同。[交付清单](../../../../firmware/latest/manifest.json) 顶层记录候选，`flashed=false`。其中 `last_flash` 原样保留 MC02-0180 的历史记录。两份固件各自的哈希如下：
+
+| 版本 | ELF SHA-256 | BIN SHA-256 |
+|---|---|---|
+| 采集时，1.8 | `60312f30de26dbce39d7d031fdab95654cde8003a61adc61300dacdb16a7c86c` | `141f2c1cb978165fa1607cc72eee88b318a43f0b21365ecb96799e314d87347d` |
+| 离线候选，1.2 | `2a3f08c102a475838e75c7e508f7a0d81fc0d1cf604fe0a3aa59d9d3e7823e54` | `8f8d98708803dc750b9162c8360951d21a0c491b427dec8cf1bcb081ba7c3486` |
+
+Windows 和 WSL 分别执行 `python tools/workflow/check_product_layout.py --root .`、`python3 tools/workflow/check_product_layout.py --root .`，均退出 0。已在独立 Git 索引对源码补丁做正向应用、逆向还原，两个版本的树均与原提交一致；另用副本核对 10 个原始文件的 SHA-256。校验没有切换分支，也没有操作主控板。

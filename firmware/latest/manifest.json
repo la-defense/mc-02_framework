@@ -10,16 +10,16 @@
     "cmake": "3.22.1",
     "ninja": "1.10.1"
   },
-  "flashed": true,
-  "source_commit": "b9adfbbcc9e5bf1c141798fbc73886fe03015f29",
-  "build_id": "a41ba1100ba8fb947567931f882c02039640fba8",
+  "flashed": false,
+  "source_commit": "f1011cd00a3b1969dfaee05364059c60908c0c64",
+  "build_id": "7245ec16799b46645c1c85cdb6d95a0909087d2b",
   "artifacts": {
     "Basic_Framework_MC02_commissioning_integrated_vision.elf": {
-      "sha256": "60312f30de26dbce39d7d031fdab95654cde8003a61adc61300dacdb16a7c86c",
+      "sha256": "2a3f08c102a475838e75c7e508f7a0d81fc0d1cf604fe0a3aa59d9d3e7823e54",
       "size": 3737220
     },
     "Basic_Framework_MC02_commissioning_integrated_vision.bin": {
-      "sha256": "141f2c1cb978165fa1607cc72eee88b318a43f0b21365ecb96799e314d87347d",
+      "sha256": "8f8d98708803dc750b9162c8360951d21a0c491b427dec8cf1bcb081ba7c3486",
       "size": 304952
     }
   },
@@ -32,7 +32,8 @@
     "parameter_region_start": "0x080C0000"
   },
   "validation": {
-    "ticket": "MC02-0180",
+    "ticket": "MC02-0181",
+    "evidence": "docs/workflow/tickets/MC02-0181-evidence/README.md",
     "configure_exit_code": 0,
     "build_exit_code": 0,
     "firmware_profile_check_exit_code": 0,
@@ -42,11 +43,15 @@
     "host_debug_passed": 946,
     "host_release_passed": 946,
     "bench_debug_exit_code": 0,
-    "runtime_source_and_parameter_diff_exit_code": 0,
+    "post_commit_artifacts_match": true,
     "elf_load_matches_bin": true,
-    "limitations": "仅调试候选。实车越水平、反向下放、端点及任务栈余量未验收；没有进行带弹测试。",
-    "product_layout_check_exit_code": 0,
-    "evidence": "docs/workflow/tickets/MC02-0180-evidence/README.md"
+    "reference_build_id": "a41ba1100ba8fb947567931f882c02039640fba8",
+    "changed_bin_bytes": 23,
+    "changed_only_build_id_and_gravity_offset": true,
+    "static_replay_segments": 17,
+    "on_board_tested": false,
+    "limitations": "仅主机与 ARM 离线验证。实车数据来自上次烧录的 1.8 版。1.2 候选的上抬跟随、下放速度、静态误差、振荡、端点与任务栈余量未验收。",
+    "product_layout_check_exit_code": 0
   },
   "last_flash": {
     "ticket": "MC02-0180",
@@ -94,5 +99,15 @@
     "evidence": "docs/workflow/tickets/MC02-0180-evidence/README.md",
     "raw_log_directory": "build/MC02-0180-pitch",
     "program_log_sha256": "ca77f956f0308c5e7187058ab22a5f0b6c856aee63c096d5a2e9361389c83bfd"
+  },
+  "pitch": {
+    "gravity_offset": 1.2,
+    "gravity_gain": 0.0,
+    "drive_gain": 0.2,
+    "manual_min_deg": -35.0,
+    "manual_max_deg": 25.0,
+    "vision_min_deg": -25.0,
+    "vision_max_deg": 10.0,
+    "torque_limit": 3.6
   }
 }
