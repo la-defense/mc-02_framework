@@ -1,0 +1,84 @@
+{
+  "log": {
+    "filename": "新建 文本文档 (2).txt",
+    "sha256": "7e7013116fb1bec57c633cffc2cdd92deb668438f2c24fb1bc28f2377de6d46a",
+    "bytes": 1677313,
+    "lines": 7682
+  },
+  "firmware": {
+    "source_commit": "e882b499a318aadd2041e0f0104e541f0280a868",
+    "last_archived_ticket": "MC02-0187",
+    "preset": "commission-integrated-vision-rel",
+    "build_id": "7f6aeba0f6d555a24ad9e6f6d44106a593d6fc17",
+    "elf_sha256": "687fe83c6caa22c8ec839c85ecd9d815bf129af1659852e071a73072192028e0",
+    "manifest_sha256": "aaf9bfb9e553614eb99e47fceec4e808759070c04bd4a502123125e554c5a484",
+    "confirmed_same_run": false
+  },
+  "vision": {
+    "reference_repository_head": "e67c4d28ced2387d9db215ea675f19cf4fec67bd",
+    "reported_offset_deg": -5,
+    "provided_yaml_offset_deg": 5.7,
+    "confirmed_same_run": false,
+    "attachments_sha256": {
+      "sentry (1).yaml": "13db2d201e911df8ce308d221ed4a8ef7f71eeaafc5684f657c37736afcf9950",
+      "auto_aim_debug_mpc.cpp": "6bd8c66e6de277470651687eb3034d9acb05aaf7a004027b285c82a91ee9ab03",
+      "gimbal (1).cpp": "75a6068377286d9072898072fa5adba3e47cb25aaa30dbada48b18a99ab2196b",
+      "planner.cpp": "912af93ae8670a46f194b6aaae53bdfaf845eca7ccfd752b6fb938a5149e8122",
+      "solver.cpp": "55281b4c23c19ebff1e49a90c59f8d451be85fe848e8267dadcac47ff09a76a3"
+    }
+  },
+  "older_inputs_only": {
+    "previous_tx_rx_sha256": "c9fc4ad8a2a474b937480b035579477f259453278d6254cfb16e46107090128b",
+    "mc02_0181_holds_sha256": "3d417ef097b0873258c8ab2eff4793ddaf1418bfeb3e4f7f38ecc54db1c2533c",
+    "mc02_0181_trace_sha256": "3bbe564da72fbccc5a674230cabad39d109820684968d237c3b7f12a04e74c4a"
+  },
+  "offline_checks": {
+    "replica_matching_files": 17,
+    "sha256": {
+      "attitude.csv": "4fd60ba3bc24fd577f97d8e5a80538f363f88827f50f567101e74a51c921c82d",
+      "bench.json": "eac439bb171ef1bdd39df63360d13e9174e72ef9de398807d623e5dc6777b12f",
+      "detail.png": "c87ee1a84411eb9b73dd6d42889525b06b090800b0531f46147ab1b6e13521b9",
+      "gravity.png": "5c371d0f1723aff0d2c293c422fbbd1bd657ee1d7acdee77e2b02249b8d04d7a",
+      "history.csv": "e89f2c77c21c8e7454bdb832b3b173221c6d0048deb5b3a32251e287a5a8ae32",
+      "hold-comparison.csv": "7df81a468a15f169e7ecdbbce7861fd5e8d4063e58d6ef4c535c27cfa7c462e1",
+      "holds-audit.json": "e0bc4330cc28d0273099c82a3cefe880e41e497c0395cb429b82310e18c2a89e",
+      "holds.csv": "2bf9d61d5dc56cefdbaff2a89c62143b2e1000f4266bc2c304a6e6fcc6126a87",
+      "host-speed.csv": "a1d116178b337c09f3ed8e5bb1a59220644ebb108d58d2dd262010752aecb5fc",
+      "incident.json": "7d2ac6fabf62b31e0d184c4990909d71d2ccdb96f7c8ad42048334af7b07303e",
+      "mirror.csv": "c46ab1dcb413b638bfafb0e615ea9c71c2c243ad36460e652789926e8d8e2a84",
+      "overview.png": "cf98dcffa30d0c7fb3e112d05143c0b5a046482e3f21d9a2a881583adee6f708",
+      "pitch-review.html": "6af003fe140dee6ecf48daf623e213bca979e6f6d9f76b4440d84077697ac3bd",
+      "quality.json": "7fb4a7209d2f0d775e64178ef875892988c1e99df990bd6b76640115270a2b42",
+      "request-changes.csv": "35096dd58612122314e9b5af5e09358fce9679282da25a7c5f31460aa589bcc6",
+      "sensitivity.csv": "4b2f58dde9e6912b3fa0983e4101d4a5f1c13c6743cda4e3613d0c4980ef43b7",
+      "windows.csv": "2822b8f8318fc00f015f46bac09e472855ba6784922e9bb9e0172a904b91cd8c"
+    },
+    "isolated_controller_runs": 3,
+    "read_only_browser_checks": {
+      "desktop": 23,
+      "mobile": 24
+    },
+    "historical_counterexample_exit_expected": 1,
+    "no_hardware_access": true,
+    "git_lf_sha256": {
+      "attitude.csv": "4fd60ba3bc24fd577f97d8e5a80538f363f88827f50f567101e74a51c921c82d",
+      "bench.json": "d6d42ca11c255131854c27d178013db3c007805e1864db58cc6c1af2828505dc",
+      "detail.png": "c87ee1a84411eb9b73dd6d42889525b06b090800b0531f46147ab1b6e13521b9",
+      "gravity.png": "5c371d0f1723aff0d2c293c422fbbd1bd657ee1d7acdee77e2b02249b8d04d7a",
+      "history.csv": "c7f21791881e5ee6067abe526987fb2ceb87cc91c62f12e8f9be884f08ad5e2c",
+      "hold-comparison.csv": "7df81a468a15f169e7ecdbbce7861fd5e8d4063e58d6ef4c535c27cfa7c462e1",
+      "holds-audit.json": "22d2eb79d5139c02dd0cd865b9ad91423cc7c467b51b02da70e6b22212e0dbcb",
+      "holds.csv": "2bf9d61d5dc56cefdbaff2a89c62143b2e1000f4266bc2c304a6e6fcc6126a87",
+      "host-speed.csv": "a1d116178b337c09f3ed8e5bb1a59220644ebb108d58d2dd262010752aecb5fc",
+      "incident.json": "7cc455c0b8492bfaa6a4f9b7c0221e4bed2a5f7259e531af2f1652dd0f4949d3",
+      "mirror.csv": "c46ab1dcb413b638bfafb0e615ea9c71c2c243ad36460e652789926e8d8e2a84",
+      "overview.png": "cf98dcffa30d0c7fb3e112d05143c0b5a046482e3f21d9a2a881583adee6f708",
+      "pitch-review.html": "6af003fe140dee6ecf48daf623e213bca979e6f6d9f76b4440d84077697ac3bd",
+      "quality.json": "7fb4a7209d2f0d775e64178ef875892988c1e99df990bd6b76640115270a2b42",
+      "request-changes.csv": "35096dd58612122314e9b5af5e09358fce9679282da25a7c5f31460aa589bcc6",
+      "sensitivity.csv": "4b2f58dde9e6912b3fa0983e4101d4a5f1c13c6743cda4e3613d0c4980ef43b7",
+      "windows.csv": "2822b8f8318fc00f015f46bac09e472855ba6784922e9bb9e0172a904b91cd8c"
+    },
+    "hash_note": "sha256: original outputs from two identical local runs; git_lf_sha256: Git blob content, CRLF normalized to LF for text, no conversion for PNG."
+  }
+}

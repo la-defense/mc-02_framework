@@ -1,0 +1,396 @@
+{
+  "all_rx": {
+    "n": 5953,
+    "first": "06:09:44.426",
+    "last": "06:10:14.210",
+    "first_line": 3,
+    "last_line": 7681,
+    "span_ms": 29784,
+    "min_dt": 0,
+    "median_dt": 5.0,
+    "max_dt": 10,
+    "zero_dt": 2,
+    "angle_deg": [
+      -44.158812,
+      47.225301
+    ],
+    "rate_dps": [
+      -73.852541,
+      109.619139
+    ]
+  },
+  "all_tx": {
+    "n": 1718,
+    "first": "06:09:44.774",
+    "last": "06:10:14.191",
+    "first_line": 77,
+    "last_line": 7677,
+    "span_ms": 29417,
+    "min_dt": 10,
+    "median_dt": 15,
+    "max_dt": 45,
+    "zero_dt": 0,
+    "angle_deg": [
+      -0.0,
+      7.621349
+    ],
+    "rate_dps": [
+      -12.830635,
+      14.822401
+    ]
+  },
+  "nonzero_tx": {
+    "n": 469,
+    "first": "06:10:05.775",
+    "last": "06:10:14.191",
+    "first_line": 5526,
+    "last_line": 7677,
+    "span_ms": 8416,
+    "min_dt": 11,
+    "median_dt": 15.0,
+    "max_dt": 44,
+    "zero_dt": 0,
+    "angle_deg": [
+      0.488235,
+      7.621349
+    ],
+    "rate_dps": [
+      -12.830635,
+      14.822401
+    ]
+  },
+  "pre_rx": {
+    "n": 4266,
+    "first": "06:09:44.426",
+    "last": "06:10:05.770",
+    "first_line": 3,
+    "last_line": 5524,
+    "span_ms": 21344,
+    "min_dt": 0,
+    "median_dt": 5,
+    "max_dt": 10,
+    "zero_dt": 2,
+    "angle_deg": [
+      -44.158812,
+      47.225301
+    ],
+    "rate_dps": [
+      -37.658692,
+      109.619139
+    ]
+  },
+  "first_to_last_nonzero_rx": {
+    "n": 1683,
+    "first": "06:10:05.775",
+    "last": "06:10:14.190",
+    "first_line": 5525,
+    "last_line": 7676,
+    "span_ms": 8415,
+    "min_dt": 1,
+    "median_dt": 5.0,
+    "max_dt": 9,
+    "zero_dt": 0,
+    "angle_deg": [
+      -0.892639,
+      12.088663
+    ],
+    "rate_dps": [
+      -73.852541,
+      50.781249
+    ]
+  },
+  "rx_after_last_tx": {
+    "n": 4,
+    "first": "06:10:14.195",
+    "last": "06:10:14.210",
+    "first_line": 7678,
+    "last_line": 7681,
+    "span_ms": 15,
+    "min_dt": 5,
+    "median_dt": 5,
+    "max_dt": 5,
+    "zero_dt": 0,
+    "angle_deg": [
+      6.371859,
+      6.379026
+    ],
+    "rate_dps": [
+      -1.708984,
+      0.671387
+    ]
+  },
+  "rx_above_25": [
+    {
+      "n": 788,
+      "start": "06:09:50.535",
+      "end": "06:09:54.475",
+      "first": 1557,
+      "last": 2589,
+      "span_ms": 3940
+    }
+  ],
+  "rx_below_minus35": [
+    {
+      "n": 1059,
+      "start": "06:09:44.426",
+      "end": "06:09:49.715",
+      "first": 3,
+      "last": 1343,
+      "span_ms": 5289
+    }
+  ],
+  "rx_lower_than_all_logged_requests": [
+    {
+      "n": 48,
+      "start": "06:10:11.590",
+      "end": "06:10:11.825",
+      "first": 7015,
+      "last": 7072,
+      "span_ms": 235
+    }
+  ],
+  "rx_higher_than_all_logged_requests": [
+    {
+      "n": 12,
+      "start": "06:10:05.775",
+      "end": "06:10:05.830",
+      "first": 5525,
+      "last": 5539,
+      "span_ms": 55
+    },
+    {
+      "n": 108,
+      "start": "06:10:12.115",
+      "end": "06:10:12.650",
+      "first": 7148,
+      "last": 7284,
+      "span_ms": 535
+    }
+  ],
+  "first_ready": {
+    "line": 3652,
+    "time": "06:09:58.555",
+    "mode": 1,
+    "angle_deg": 14.526835,
+    "rate_dps": -0.183105
+  },
+  "first_nonzero": {
+    "line": 5526,
+    "time": "06:10:05.775",
+    "mode": 2,
+    "angle_deg": 3.896192,
+    "rate_dps": -0.0,
+    "prior": {
+      "line": 5524,
+      "time": "06:10:05.770",
+      "mode": 1,
+      "angle_deg": 8.499159,
+      "rate_dps": -1.281738
+    },
+    "coincident": [
+      {
+        "line": 5525,
+        "time": "06:10:05.775",
+        "mode": 1,
+        "angle_deg": 8.492505,
+        "rate_dps": -0.793457
+      }
+    ],
+    "after": {
+      "line": 5527,
+      "time": "06:10:05.780",
+      "mode": 1,
+      "angle_deg": 8.486703,
+      "rate_dps": -1.342773
+    }
+  },
+  "last_nonzero": {
+    "line": 7677,
+    "time": "06:10:14.191",
+    "mode": 2,
+    "angle_deg": 6.494144,
+    "rate_dps": 0.220289,
+    "prior": {
+      "line": 7676,
+      "time": "06:10:14.190",
+      "mode": 1,
+      "angle_deg": 6.377217,
+      "rate_dps": -1.220703
+    },
+    "coincident": [],
+    "after": {
+      "line": 7678,
+      "time": "06:10:14.195",
+      "mode": 1,
+      "angle_deg": 6.379026,
+      "rate_dps": 0.671387
+    }
+  },
+  "first_low": {
+    "line": 1221,
+    "time": "06:09:49.249",
+    "mode": 0,
+    "angle_deg": -44.158812,
+    "rate_dps": 0.12207,
+    "prior": {
+      "line": 1218,
+      "time": "06:09:49.235",
+      "mode": 0,
+      "angle_deg": -0.0,
+      "rate_dps": -0.0
+    },
+    "coincident": [],
+    "after": {
+      "line": 1222,
+      "time": "06:09:49.250",
+      "mode": 0,
+      "angle_deg": -0.0,
+      "rate_dps": -0.0
+    }
+  },
+  "first_peak": {
+    "line": 1935,
+    "time": "06:09:51.990",
+    "mode": 0,
+    "angle_deg": 47.225301,
+    "rate_dps": 1.342773,
+    "prior": {
+      "line": 1933,
+      "time": "06:09:51.980",
+      "mode": 0,
+      "angle_deg": -0.0,
+      "rate_dps": -0.0
+    },
+    "coincident": [],
+    "after": {
+      "line": 1937,
+      "time": "06:09:51.995",
+      "mode": 0,
+      "angle_deg": -0.0,
+      "rate_dps": -0.0
+    }
+  },
+  "pre_peak_to_first_nonzero_ms": 13785,
+  "request_low": {
+    "line": 6908,
+    "time": "06:10:11.170",
+    "mode": 2,
+    "angle_deg": 0.488235,
+    "rate_dps": -3.407521,
+    "prior": {
+      "line": 6906,
+      "time": "06:10:11.165",
+      "mode": 1,
+      "angle_deg": 4.701399,
+      "rate_dps": -3.662109
+    },
+    "coincident": [
+      {
+        "line": 6907,
+        "time": "06:10:11.170",
+        "mode": 1,
+        "angle_deg": 4.682869,
+        "rate_dps": -3.295898
+      }
+    ],
+    "after": {
+      "line": 6909,
+      "time": "06:10:11.175",
+      "mode": 1,
+      "angle_deg": 4.669966,
+      "rate_dps": -3.234863
+    }
+  },
+  "request_high": {
+    "line": 7394,
+    "time": "06:10:13.080",
+    "mode": 2,
+    "angle_deg": 7.621349,
+    "rate_dps": 7.436807,
+    "prior": {
+      "line": 7392,
+      "time": "06:10:13.075",
+      "mode": 1,
+      "angle_deg": 3.659052,
+      "rate_dps": 1.281738
+    },
+    "coincident": [
+      {
+        "line": 7393,
+        "time": "06:10:13.080",
+        "mode": 1,
+        "angle_deg": 3.652935,
+        "rate_dps": -3.112793
+      }
+    ],
+    "after": {
+      "line": 7395,
+      "time": "06:10:13.086",
+      "mode": 1,
+      "angle_deg": 3.641569,
+      "rate_dps": -2.746582
+    }
+  },
+  "rx_low": {
+    "line": 7056,
+    "time": "06:10:11.755",
+    "mode": 1,
+    "angle_deg": -0.892639,
+    "rate_dps": 0.061035,
+    "prior": {
+      "line": 7054,
+      "time": "06:10:11.750",
+      "mode": 2,
+      "angle_deg": 5.769967,
+      "rate_dps": 5.029916
+    },
+    "coincident": [],
+    "after": {
+      "line": 7062,
+      "time": "06:10:11.785",
+      "mode": 2,
+      "angle_deg": 5.846605,
+      "rate_dps": 4.979904
+    }
+  },
+  "rx_high": {
+    "line": 7256,
+    "time": "06:10:12.540",
+    "mode": 1,
+    "angle_deg": 12.088663,
+    "rate_dps": -0.366211,
+    "prior": {
+      "line": 7252,
+      "time": "06:10:12.525",
+      "mode": 2,
+      "angle_deg": 5.440133,
+      "rate_dps": 7.369722
+    },
+    "coincident": [],
+    "after": {
+      "line": 7257,
+      "time": "06:10:12.545",
+      "mode": 2,
+      "angle_deg": 5.617123,
+      "rate_dps": 7.370335
+    }
+  },
+  "rx_range_deg": 12.981302,
+  "request_range_deg": 7.133114,
+  "q_max_delta_deg": 1.1738248247183947e-05,
+  "q_norm": [
+    0.998305,
+    0.998321
+  ],
+  "separate_start_time_ties": 417,
+  "step_count_over_1deg": 2,
+  "median_abs_step_deg": 0.019037,
+  "median_abs_step_dps": 1.084259,
+  "intervals_over_75dps": 2,
+  "pre_step_lead_ms": 275,
+  "after_step_to_peak_ms": 150,
+  "host_time_only": true,
+  "mcu_accepted_target": null,
+  "motor_torque": null,
+  "physical_target": null
+}

@@ -1,0 +1,116 @@
+{
+  "held": {
+    "C": {
+      "dm_up": 1.49011,
+      "dm_down": 0.835165,
+      "dm_midpoint": 1.162637,
+      "separation": 0.654945,
+      "mean_abs_ref_vs_still": 0.004422,
+      "dm_pitch_secants": [
+        0.997083,
+        1.080984
+      ]
+    },
+    "D": {
+      "dm_up": 1.551649,
+      "dm_down": 0.742858,
+      "dm_midpoint": 1.147254,
+      "separation": 0.808791,
+      "mean_abs_ref_vs_still": 0.005481,
+      "dm_pitch_secants": [
+        1.000416,
+        1.031959
+      ]
+    }
+  },
+  "highest_down_deg": 4.459194,
+  "lowest_up_deg": 7.492098,
+  "stationary_abs_correction": {
+    "0": 0.0,
+    "0.25": 0.0,
+    "0.5": 0.030543,
+    "1": 0.09163,
+    "2": 0.192716,
+    "4": 0.367249,
+    "5": 0.454516
+  },
+  "max_difference_still_ref": 0.006942,
+  "max_ref_dm_difference": 0.009687,
+  "motion": [
+    {
+      "run": "C",
+      "approach": "down",
+      "n": 16,
+      "mae_deg": 10.207281,
+      "mean_target_speed_dps": 23.034446
+    },
+    {
+      "run": "C",
+      "approach": "up",
+      "n": 16,
+      "mae_deg": 2.806552,
+      "mean_target_speed_dps": 21.643735
+    },
+    {
+      "run": "D",
+      "approach": "down",
+      "n": 15,
+      "mae_deg": 3.388766,
+      "mean_target_speed_dps": 29.577523
+    },
+    {
+      "run": "D",
+      "approach": "up",
+      "n": 9,
+      "mae_deg": 1.816945,
+      "mean_target_speed_dps": 41.420646
+    }
+  ],
+  "old_trace_d": {
+    "duration_ms": 382,
+    "intervals": 191,
+    "at_change_limit": 118,
+    "low": {
+      "ms": 194.0,
+      "target_deg": -11.586482,
+      "actual_deg": -9.49118,
+      "rate_dps": -0.915527,
+      "smc": 0.375567,
+      "ref": 1.575567
+    },
+    "end": {
+      "ms": 382.0,
+      "target_deg": -14.201887,
+      "actual_deg": -8.360663,
+      "rate_dps": 1.647949,
+      "smc": -0.702762,
+      "ref": 0.497238
+    },
+    "min_ref": -0.293407,
+    "max_ref": 2.295567,
+    "min_dps": -78.55225,
+    "n_target_below": 192
+  },
+  "source_hashes": {
+    "angles.csv": "5e895401cdf0fb0d09ec36b6050eb33bd1655253a498778a6dadad50103e812d",
+    "bouts.csv": "d099633e2fe966487a09d5ad82d74fd15a636d66bd2de9337fbd0ccf1da8c11d",
+    "motion.csv": "5964dbc1252e1be539ee27392deb91ebd7abd32ee225708c47408d6e8418200e",
+    "native-C.csv": "0fcbe5608575327128b9e112e23df460d30d871b6f72bc0c7ff52774c73c2db5",
+    "native-D.csv": "f3a6abf128f4460ed577cf2b5dca773931f2ac9100b216b491192b88f8718431",
+    "static.csv": "3d417ef097b0873258c8ab2eff4793ddaf1418bfeb3e4f7f38ecc54db1c2533c",
+    "trace-D.csv": "3bbe564da72fbccc5a674230cabad39d109820684968d237c3b7f12a04e74c4a",
+    "stats.json": "98814db409d122a0aa859920199283fb02b91d14e08796ab4fcdfa7b1c41b40f"
+  },
+  "host_burst": {
+    "down": {
+      "time": "06:10:12.615",
+      "line": 7275,
+      "rate_dps": -58.898927
+    },
+    "up": {
+      "time": "06:10:12.480",
+      "line": 7241,
+      "rate_dps": 50.781249
+    }
+  }
+}

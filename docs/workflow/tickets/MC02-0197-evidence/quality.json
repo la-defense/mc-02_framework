@@ -1,0 +1,32 @@
+{
+  "sha256": "7e7013116fb1bec57c633cffc2cdd92deb668438f2c24fb1bc28f2377de6d46a",
+  "lines": 7682,
+  "counts": {
+    "RX_tags": 5958,
+    "RX_syntax": 5953,
+    "RX_valid": 5953,
+    "RX0": 2824,
+    "TX_tags": 1719,
+    "TX_syntax": 1718,
+    "TX_valid": 1718,
+    "TX0": 1249,
+    "RX1": 3129,
+    "TX2": 469
+  },
+  "excluded_syntax": [
+    2433,
+    3138,
+    4037,
+    5062,
+    6473,
+    7682
+  ],
+  "excluded_check": [],
+  "info": [
+    1,
+    2,
+    4,
+    5,
+    64
+  ]
+}

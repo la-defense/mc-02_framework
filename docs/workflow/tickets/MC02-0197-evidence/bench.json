@@ -1,0 +1,11 @@
+{
+  "rows_per_run": 16130,
+  "groups": 26,
+  "runs": 3,
+  "sha256": "2f4dac083aa76c5534c9e1456cee2b135f2888bfdd6ef1a3b5bb040660d021a3",
+  "max_reference_gap": 5.000000014021566e-08,
+  "compared_samples": 9630,
+  "held_angle_deg": 21.169963837,
+  "limit_example_raw": 1.033463717,
+  "limit_example_relative": -0.166536331
+}
