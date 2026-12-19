@@ -11,11 +11,16 @@
 #define SENTINEL_WHEEL_GEAR_RATIO SENTINEL_WHEEL_REDUCTION_RATIO // 减速比只在底盘配置模块里维护。
 
 #if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && !defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
-// 综合版与原整车版使用同一套四连杆行程和配平。仅云台视觉诊断版仍用下方保守设置。
+// 综合版与原整车版共用四连杆行程和总力矩上限。仅云台视觉诊断版保留下方保守设置。
 #define SENTINEL_PITCH_MIN_DEG (-35.0f)
 #define SENTINEL_PITCH_MAX_DEG 25.0f
 #define SENTINEL_PITCH_TORQUE_LIMIT 3.6f
-#define SENTINEL_PITCH_GRAVITY_OFFSET 1.8f
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+// MC02-0181：水平附近从上、下两个方向停稳，等权配平约为 1.17，按协议量取 1.2。
+#define SENTINEL_PITCH_GRAVITY_OFFSET 1.2f
+#else
+#define SENTINEL_PITCH_GRAVITY_OFFSET 1.8f // 原整车等调试配置沿用各自已测的常值。
+#endif
 #else
 #define SENTINEL_PITCH_MIN_DEG (-25.0f)
 #define SENTINEL_PITCH_MAX_DEG 10.0f
@@ -23,7 +28,7 @@
 #define SENTINEL_PITCH_GRAVITY_OFFSET 0.0f
 #endif
 
-// 本次只恢复滑模所用的机械参数，不切换综合视觉版的备用 PID 参数。
+// 综合视觉版沿用原有的备用 PID 参数，不随滑模配平切换。
 #if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && !defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL) && !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
 #define SENTINEL_PITCH_ANGLE_KP 10.0f
 #define SENTINEL_PITCH_ANGLE_KD 0.0f
@@ -403,7 +408,7 @@ const Robot_Config_s *SentinelConfigInit(void)
             },
             .pitch_control = {
                 .torque_limit = SENTINEL_PITCH_TORQUE_LIMIT, // 不同调试入口分别采用已确认的力矩上限，闭环输出仍受此值约束。
-                .gravity_gain = 0.0f, // 前馈增益待台架标定。
+                .gravity_gain = 0.0f, // 尚不能分清角度和来向的影响，不叠加正弦项。
                 .gravity_offset = SENTINEL_PITCH_GRAVITY_OFFSET, // 静止时由常值配平承重，滑模只需修正剩余误差。
                 .angle_pid = {
                     .DtMin_s = MOTOR_PID_DT_MIN_S,

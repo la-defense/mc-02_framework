@@ -6,7 +6,9 @@
 
 `cmake --preset commission-integrated-vision-rel` 和 `cmake --build --preset commission-integrated-vision-rel` 使用单块 MC-02、RelWithDebInfo、USB/SP，关闭 LCD、UI 与 IMU 加热器。构建选择 `COMMAND`、`CHASSIS`、`GIMBAL`、`SHOOTER`、`REMOTE`、`REFEREE`、`VISION` 及安全、IMU、通信依赖。USB CDC 初始化、接收派发、SP 解析和状态回传都须存在；只打开 VCP 枚举而不派发 RX 仍不能形成控制链路。
 
-云台沿用三轴边界层滑模，pitch 的 `drive_gain=0.2` 不变。初版综合固件将遥控也限在 −25°～+10°，力矩上限 2.0，静态配平为 0。[MC02-0180](../tickets/MC02-0180-evidence/README.md) 恢复原整车版的遥控行程 −35°～+25°、常值配平 1.8 和总力矩上限 3.6。配平与限幅属于同一个 pitch 控制器，手动和视觉共用；角度相关的重力增益仍为 0。大 yaw 的底盘反向补偿不变。软件范围不能替代机械端点、带载和温升验收。
+云台沿用三轴边界层滑模，pitch 的 `drive_gain=0.2` 不变。初版综合固件将遥控也限在 −25°～+10°，力矩上限 2.0，静态配平为 0。[MC02-0180](../tickets/MC02-0180-evidence/README.md) 恢复原整车版的遥控行程 −35°～+25°、常值配平 1.8 和总力矩上限 3.6。该版本是本次实车测量的基线。
+
+[MC02-0181](../tickets/MC02-0181-evidence/README.md) 根据水平附近双向停稳的数据，把综合调试候选的常值配平调到 1.2。手动和视觉共用同一个 pitch 控制器；正弦增益仍为 0，力矩上限、遥控行程和大 yaw 的底盘反向补偿不变。原整车预设仍用 1.8。候选的实车跟随、端点和温升须另行核对；[交付清单](../../../firmware/latest/manifest.json)将构建身份与上次烧录身份分开记录。
 
 视觉目标仍限物理角 −25°～+10°，并与车型行程取交集。哨兵抬头对应负 IMU 角，换算后 SP 目标范围为 −10°～+25°。实际姿态越出视觉范围时不允许接管，回到范围后须收到新帧；接管起点取自通过检查的同一帧姿态。
 

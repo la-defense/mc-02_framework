@@ -16,6 +16,8 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 ## 哨兵近期软件交付
 
+- [ ] **MC02-0181** [enhancement] [ready-for-human] 哨兵综合版 pitch 在水平附近按双向停稳数据将配平从 1.8 调到 1.2，候选未烧录。验收：同条件对比上抬、下放后的实际角与目标角，下放上偏减小，上抬无明显欠跟随或持续振荡，失能即卸力。见[停稳波形与离线验证](../docs/workflow/tickets/MC02-0181-evidence/README.md)。
+
 - [ ] **MC02-0180** [bug] [ready-for-human] 哨兵综合版遥控 pitch 已能越过水平并反向下放；本轮实测仍有上偏，操作者反馈跟随不佳。验收：无视觉帧时由操作者确认低幅上抬可越过水平，反向可下放，失能即卸力。见[修复前后波形和失能记录](../docs/workflow/tickets/MC02-0180-evidence/README.md)。
 
 - [x] **MC02-0178** [enhancement] 烧录 sentry 最新综合候选并核对失能启动。已匹配旧 Build ID、在本机归档旧 ELF/map 和有效参数备份；OpenOCD 一次写入、verify、reset 退出0，擦除止于0x0805FFFF且未触及参数区。复位后新 Build ID 与清单一致，三个只读样本为 SAFE、故障0、功能许可0、云台和发射参考0；未发视觉命令、未执行运动或带弹测试。证据见[烧录记录](../docs/workflow/tickets/MC02-0178-evidence/README.md)；MC02-0176 现场联动验收仍未完成。

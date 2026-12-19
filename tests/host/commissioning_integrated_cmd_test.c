@@ -206,6 +206,26 @@ static void VisualTakeoverTest(void)
 }
 #endif
 #if defined(MC02_HOST_SENTINEL_PITCH)
+// 只给主机控制器固定角度，不模拟机械运动。每个工况从失能开始，避免继承上一段滑模输出。
+static float StaticPitchTorque(float goal_deg, float actual_deg)
+{
+    const float angle_rad = actual_deg * 0.01745329252f; // 反馈用弧度，目标接口用度。
+    GimbalPitchSetTargetDeg(goal_deg);
+    GimbalPitchSetEnabled(1u);
+    uint32_t now = 1000u;
+    REQUIRE(GimbalPitchUpdate(angle_rad, 0.0f, now, now) == 0.0f); // 首拍只建时间基准。
+    float output = 0.0f;
+    for (unsigned i = 0; i < 100u; ++i) // 以 2 ms 一拍运行 200 ms，让输出走完变化率限制。
+    {
+        now += 2u;
+        output = GimbalPitchUpdate(angle_rad, 0.0f, now, now);
+        REQUIRE(isfinite(output) && fabsf(output) <= 3.6f);
+    }
+    GimbalPitchSetEnabled(0u);
+    REQUIRE(GimbalPitchUpdate(angle_rad, 0.0f, now, now) == 0.0f); // 失能当拍也要撤销配平。
+    return output;
+}
+
 // 保持水平反馈，观察遥控上推后可持续提供的力矩；不把它当作真实机械运动。
 static void ManualPitchTest(void)
 {
@@ -245,8 +265,8 @@ static void ManualPitchTest(void)
     }
     printf("level hold=%.4f, upward target=%.3f deg, torque=%.4f\n",
            hold, gimbal.pitch_sign * last_aim.pitch, torque);
-    REQUIRE(torque > 1.8f); // 水平位置上推时，输出必须大于已测配平量。
-    REQUIRE(fabsf(hold - 1.8f) < 1e-5f && fabsf(torque - 3.6f) < 1e-5f);
+    REQUIRE(fabsf(hold - 1.2f) < 1e-5f); // 水平且无误差时只剩常值配平。
+    REQUIRE(fabsf(torque - 3.4f) < 0.01f); // 目标 +25°、反馈固定 0° 时仍有向上力矩，且未触及上限。
     REQUIRE(fabsf(last_aim.pitch + 25.0f) < 1e-5f);
     Cycle(tick + 2u, tick + 2u);
     REQUIRE(GimbalPitchUpdate(0.0f, 0.0f, tick - 21u, tick) == 0.0f); // 只有反馈过期，计算间隔仍为 2 ms。
@@ -260,6 +280,14 @@ static void ManualPitchTest(void)
     Switch(2u, 3u);
     Cycle(tick + 2u, tick + 2u);
     REQUIRE(!queued[1] && !shooter_running);
+
+    // 第三轮停留时的实测角。把目标设成同一角度，查出是否误加了随角度变化的前馈。
+    const float holds_deg[] = {4.46f, -10.38f, 7.49f};
+    for (unsigned i = 0; i < sizeof(holds_deg) / sizeof(holds_deg[0]); ++i)
+        REQUIRE(fabsf(StaticPitchTorque(holds_deg[i], holds_deg[i]) - 1.2f) < 1e-5f);
+    // 两端交叉输入只在主机上做。滑模先限制到 ±3.6，叠加配平后再限制总输出。
+    REQUIRE(fabsf(StaticPitchTorque(25.0f, -35.0f) - 3.6f) < 1e-5f);
+    REQUIRE(fabsf(StaticPitchTorque(-35.0f, 25.0f) + 2.4f) < 1e-5f);
 }
 #endif
 int main(int argc, char **argv)
