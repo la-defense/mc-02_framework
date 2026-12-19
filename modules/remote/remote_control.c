@@ -296,7 +296,12 @@ static void RemoteControlRxCallback(void *context, const USART_RxBlock_t *block)
         controls[TEMP].rc.switch_right != candidate.rc.switch_right ||
         InputRequestsStop(&controls[TEMP]) != dial_asserted)
         gesture_switch_generation = NextSampleSequence(gesture_switch_generation); // 开关变化及拨轮触发或释放都会结束上一段手势。
+#if defined(MC02_PROFILE_COMMISSIONING_NAVIGATION)
+    // 导航还要求右开关保持在授权档，离档当拍就让排队的电机目标失效。
+    if (source_switched || controls[TEMP].rc.switch_right != candidate.rc.switch_right)
+#else
     if (source_switched)
+#endif
         RobotSafetyRevokeManualSource(); // 接收端先撤销旧人工许可，命令任务稍后用新来源接续。
     controls[TEMP] = candidate;
     controls[LAST] = candidate;
@@ -441,9 +446,9 @@ uint8_t RemoteControlRecoveryStillValid(const RemoteControlSnapshot_s *snapshot,
         snapshot->radio_source_time_ms == remote_control_diag.last_valid_tick &&
         selected == rc_ctrl[TEMP].rc.switch_left &&
         (uint32_t)(now_ms - snapshot->radio_source_time_ms) <= REMOTE_RADIO_LEASE_MS); // 无线更新、切档或超时均要求重新采样。
-#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED) || defined(MC02_PROFILE_COMMISSIONING_NAVIGATION)
     valid=(uint8_t)(valid && snapshot->gesture_switch_generation==gesture_switch_generation &&
-        snapshot->input.rc.switch_right==rc_ctrl[TEMP].rc.switch_right); // 右上离档也不能继续提交旧发射参考。
+        snapshot->input.rc.switch_right==rc_ctrl[TEMP].rc.switch_right); // 复查右开关，离档后不能继续提交旧目标。
 #else
     if (switch_is_up(selected))
         valid = (uint8_t)(valid && snapshot->pc_valid && pc_authorized &&

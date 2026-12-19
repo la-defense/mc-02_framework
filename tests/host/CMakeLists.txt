@@ -2115,6 +2115,18 @@ target_compile_definitions(commissioning_vehicle_cmd_test PRIVATE ONE_BOARD=1 MC
 target_compile_options(commissioning_vehicle_cmd_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(commissioning_vehicle_cmd_test PRIVATE m)
 add_test(NAME production_commissioning_vehicle_paired_publication COMMAND commissioning_vehicle_cmd_test)
+# 用同一批遥控、反馈和消息替身走 USB 导航版，不能只测独立的帧解析。
+get_target_property(vehicle_command_sources commissioning_vehicle_cmd_test SOURCES)
+get_target_property(vehicle_command_defines commissioning_vehicle_cmd_test COMPILE_DEFINITIONS)
+add_executable(commissioning_navigation_test ${vehicle_command_sources}
+    ../../modules/master_machine/sentry_navigation.c ../../modules/algorithm/crc.c)
+target_include_directories(commissioning_navigation_test PRIVATE ${vehicle_command_includes}
+    ../../application/gimbal ../../bsp/usb)
+target_compile_definitions(commissioning_navigation_test PRIVATE ${vehicle_command_defines}
+    MC02_PROFILE_COMMISSIONING_NAVIGATION=1)
+target_compile_options(commissioning_navigation_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+target_link_libraries(commissioning_navigation_test PRIVATE m)
+add_test(NAME production_commissioning_usb_navigation COMMAND commissioning_navigation_test)
 # 整车必须用实际话题目录登记两组命令，避免替身隐藏单机构条件编译遗漏。
 add_executable(commissioning_vehicle_topics_test commissioning_vehicle_topics_test.c
     ../../application/topics/robot_topics.c ../../modules/message_center/message_center.c)

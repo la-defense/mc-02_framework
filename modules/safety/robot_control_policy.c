@@ -26,7 +26,7 @@ RobotControlResult_t RobotControlEvaluate(const RobotControlPolicy_t *policy,
     if (policy == NULL || facts == NULL || output == NULL)
         return ROBOT_CONTROL_BAD_ARGUMENT;
     // 配置必须完整且只包含已实现功能；纯观察配置允许功能位为0。
-    if (policy->configured != 1u || policy->formal_autonomous > 1u || policy->commissioning > 7u ||
+    if (policy->configured != 1u || policy->formal_autonomous > 1u || policy->commissioning > ROBOT_COMMISSIONING_NAVIGATION ||
         (policy->enabled_functions & ~ROBOT_CONTROL_ALL) != 0u)
         return ROBOT_CONTROL_BAD_CONFIG;
     // 调试固件不能声明正式自主资格；各测试用途只接受各自完整的功能组合。
@@ -35,7 +35,9 @@ RobotControlResult_t RobotControlEvaluate(const RobotControlPolicy_t *policy,
         (policy->commissioning >= 2u && policy->commissioning <= 4u && policy->enabled_functions != ROBOT_CONTROL_SHOOTER) ||
         (policy->commissioning == 5u && policy->enabled_functions != ROBOT_CONTROL_ALL) ||
         (policy->commissioning == 6u && policy->enabled_functions != ROBOT_CONTROL_GIMBAL) ||
-        (policy->commissioning == 7u && policy->enabled_functions != ROBOT_CONTROL_ALL))
+        (policy->commissioning == 7u && policy->enabled_functions != ROBOT_CONTROL_ALL) ||
+        (policy->commissioning == ROBOT_COMMISSIONING_NAVIGATION &&
+         policy->enabled_functions != (ROBOT_CONTROL_CHASSIS | ROBOT_CONTROL_GIMBAL)))
         return ROBOT_CONTROL_BAD_CONFIG;
     // 在枚举选择和位操作前验证事实，四种来源期限各自检查。
     if ((unsigned)facts->mode > ROBOT_CONTROL_AUTONOMOUS ||
@@ -53,6 +55,20 @@ RobotControlResult_t RobotControlEvaluate(const RobotControlPolicy_t *policy,
     }
     // 限定到已启用、必需反馈有效且没有局部禁止的功能集合。
     const uint32_t available = policy->enabled_functions & facts->feedback_valid_functions & ~facts->blocked_functions;
+    // 两种来源均须有效。断流时不退回摇杆、自旋或视觉，也不允许任何发射测试。
+    if (policy->commissioning == ROBOT_COMMISSIONING_NAVIGATION)
+    {
+        if (facts->mode == ROBOT_CONTROL_ASSIST && facts->manual_enabled &&
+            Fresh(&facts->manual, now_ms) && Fresh(&facts->navigation, now_ms) &&
+            available == policy->enabled_functions)
+        {
+            candidate.functions = available;
+            candidate.chassis_source = ROBOT_CONTROL_SOURCE_NAVIGATION;
+            candidate.gimbal_source = ROBOT_CONTROL_SOURCE_MANUAL; // 本地保持，USB 不改变云台目标。
+        }
+        *output = candidate;
+        return ROBOT_CONTROL_OK;
+    }
     // 仅云台视觉诊断必须同时保留人工使能、遥控期限和视觉期限；不接受人工回退或自主来源。
     if (policy->commissioning == 6u)
     {

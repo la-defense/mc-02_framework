@@ -579,6 +579,20 @@ int main(int argc, char **argv)
     GimbalUpdateFeedback(); // 先刷新反馈，再按周期运行控制。
     TEST_CHECK(publish_count == 1u && published_feedback.yaw_motor_single_round_angle == 42u);
 
+    // 车头零位 118°，大 yaw 359.75° 应读作 -118.25°；不能加小 yaw、取整或读世界角。
+    float nav_pitch, nav_yaw;
+    uint32_t nav_ms;
+    motors[MOTOR_YAW].measure.angle_single_round = 359.75f;
+    TEST_CHECK(GimbalReadNavigationJoint(&nav_pitch, &nav_yaw, &nav_ms));
+    TEST_CHECK(fabsf(nav_yaw + 118.25f * DEGREE_2_RAD) < 1e-5f && nav_pitch == -0.5f && nav_ms == yaw_source_ms);
+    motors[MOTOR_YAW].measure.angle_single_round = 208.0f;
+    TEST_CHECK(GimbalReadNavigationJoint(&nav_pitch, &nav_yaw, &nav_ms));
+    TEST_CHECK(fabsf(nav_yaw - 90.0f * DEGREE_2_RAD) < 1e-5f);
+    yaw_source_ms = current_time_ms - DJI_FEEDBACK_MAX_AGE_MS - 1u;
+    TEST_CHECK(!GimbalReadNavigationJoint(&nav_pitch, &nav_yaw, &nav_ms));
+    yaw_source_ms = current_time_ms - 4u;
+    motors[MOTOR_YAW].measure.angle_single_round = 42.0f;
+
     CheckTracking(10.0f, -60.0f); // 低于下限，钳到 -25 度。
     CheckTracking(-90.0f, 90.0f); // 高于上限，钳到 25 度。
     CheckTracking(0.0f, 10.0f); // 范围内保持原值。

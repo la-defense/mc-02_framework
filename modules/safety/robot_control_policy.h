@@ -5,9 +5,11 @@
 #define ROBOT_CONTROL_POLICY_H
 #include <stdint.h>
 
+#define ROBOT_COMMISSIONING_NAVIGATION 8u // 遥控授权的 USB 底盘调试，云台只保持，禁止发射。
+
 typedef enum {
     ROBOT_CONTROL_MANUAL = 0, // 人工给出底盘、枪口和击发请求。
-    ROBOT_CONTROL_ASSIST, // 人工行驶和击发，视觉可辅助瞄准。
+    ROBOT_CONTROL_ASSIST, // 人工授权的辅助模式，具体可接管的机构由调试用途限定。
     ROBOT_CONTROL_AUTONOMOUS // 按车型资格和有效比赛阶段自主运行。
 } RobotControlMode_t;
 

@@ -18,4 +18,12 @@ typedef struct
  */
 void Gimbal_GetMotorSummary(Gimbal_Motor_Summary_t *summary);
 
+/** @brief 读取导航所需的实际角度。初始化后在普通任务调用，不使能电机。
+ * @param[out] pitch_rad 按安装方向修正的 IMU 俯仰角，抬头为正，单位 rad。
+ * @param[out] yaw_rad 大 yaw 编码器相对车头角，左转为正，范围 [-π, π]。
+ * @param[out] source_ms 大 yaw 原始反馈时刻，单位 ms。
+ * @return 成功返回 1；空指针、数据失效时返回 0，不改写输出。
+ */
+uint8_t GimbalReadNavigationJoint(float *pitch_rad, float *yaw_rad, uint32_t *source_ms);
+
 #endif // GIMBAL_H

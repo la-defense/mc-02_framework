@@ -16,6 +16,8 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 ## 哨兵近期软件交付
 
+- [x] **MC02-0184** [enhancement] 哨兵独立 USB 导航版已对接 sentry_serial_bridge，验证遥控授权、超时撤销、大 yaw 反馈和上位机双向解析。验收范围为本机软件和 ARM 构建，未上车。见[验证记录](../docs/workflow/tickets/MC02-0184-evidence/README.md)。
+
 - [x] **MC02-0183** [enhancement] 离线核对哨兵 pitch 往复计时。确认旧轮询跨拍、板内短窗没有目标换向，列出两路收帧时间、记录容量和开销证据的缺口；未改固件或上车。见[第一阶段核查](../docs/workflow/tickets/MC02-0183-evidence/README.md)。
 
 - [ ] **MC02-0182** [enhancement] [ready-for-human] 哨兵综合视觉的 pitch 输入已接入共享软件限位 −35°～+25°，视觉与手动走同一个 1.2 配平、3.6 总上限的控制器；旧视觉专用 −25°～+10° 限位已移除。已烧录并校验复位，复位后 3 个失能样本匹配新 Build ID，`vision_limits` 读回 −25°～+35°（SP/IMU 方向）。验收：物理抬头 +11°、低头 26° 可接管，边界端点允许、越界整帧拒绝并回手动，接管起点和旧帧不续期；主机与 ARM 检查通过，视觉闭环、端点和温升仍待现场。见[视觉限位接入证据](../docs/workflow/tickets/MC02-0182-evidence/README.md)。

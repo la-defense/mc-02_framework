@@ -200,6 +200,26 @@ static float WrapRelativeDeg(float angle_deg, float center_deg)
     return relative;
 }
 
+uint8_t GimbalReadNavigationJoint(float *pitch_rad, float *yaw_rad, uint32_t *source_ms)
+{
+    INS_Control_Snapshot_s ins;
+    float encoder_deg;
+    uint32_t yaw_ms;
+    if (!pitch_rad || !yaw_rad || !source_ms || !gimbal_config ||
+        !DJIMotorGetSingleTurnAngle(yaw_motor, &encoder_deg, &yaw_ms) ||
+        !INSGetControlSnapshot(&ins) || !ins.valid || !ins.sequence || !isfinite(ins.pitch_rad))
+        return 0u;
+    const uint32_t now = PlatformTimeNowMs();
+    if (now - yaw_ms > DJI_FEEDBACK_MAX_AGE_MS || now - ins.timestamp_ms > GIMBAL_INS_MAX_AGE_MS)
+        return 0u; // 两路都要新鲜，不能用新姿态延长旧编码器角度。
+    // 直接用有小数的单圈角，不能用整度反馈，也不能加上小 yaw 的偏角。
+    const float relative = WrapRelativeDeg(encoder_deg, gimbal_config->gimbal_offset.yaw_offset);
+    *yaw_rad = gimbal_config->big_yaw_sign * relative * DEGREE_2_RAD;
+    *pitch_rad = gimbal_config->pitch_sign * ins.pitch_rad;
+    *source_ms = yaw_ms;
+    return 1u;
+}
+
 /* 计算三轴构型的大 yaw、小 yaw 参考；反馈不可用时返回 0。 */
 static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, uint32_t now_ms)
 {

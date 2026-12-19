@@ -26,8 +26,8 @@ include(cmake/mc02_dsp.cmake)
 
 set(MC02_PROFILE "bench_safe" CACHE STRING "固件运行配置")
 set_property(CACHE MC02_PROFILE PROPERTY STRINGS bench_safe commissioning robot)
-set(MC02_COMMISSIONING_TARGET "observe" CACHE STRING "上车调试目标：observe、chassis、gimbal、vision_gimbal、both、loader、friction、shooter、integrated 或 integrated_vision")
-set_property(CACHE MC02_COMMISSIONING_TARGET PROPERTY STRINGS observe chassis gimbal vision_gimbal both loader friction shooter integrated integrated_vision)
+set(MC02_COMMISSIONING_TARGET "observe" CACHE STRING "上车调试目标：observe、chassis、gimbal、vision_gimbal、both、navigation、loader、friction、shooter、integrated 或 integrated_vision")
+set_property(CACHE MC02_COMMISSIONING_TARGET PROPERTY STRINGS observe chassis gimbal vision_gimbal both navigation loader friction shooter integrated integrated_vision)
 set(MC02_BOARD_ROLE "single" CACHE STRING "机器人板卡角色")
 set_property(CACHE MC02_BOARD_ROLE PROPERTY STRINGS single chassis gimbal)
 set(MC02_VISION_TRANSPORT "usb" CACHE STRING "视觉链路传输方式")
@@ -64,10 +64,10 @@ if(NOT MC02_PROFILE MATCHES "^(bench_safe|commissioning|robot)$")
     message(FATAL_ERROR "MC02_PROFILE 必须是 bench_safe、commissioning 或 robot")
 endif()
 if(MC02_PROFILE STREQUAL "commissioning")
-    if(NOT MC02_COMMISSIONING_TARGET MATCHES "^(observe|chassis|gimbal|vision_gimbal|both|loader|friction|shooter|integrated|integrated_vision)$")
+    if(NOT MC02_COMMISSIONING_TARGET MATCHES "^(observe|chassis|gimbal|vision_gimbal|both|navigation|loader|friction|shooter|integrated|integrated_vision)$")
         message(FATAL_ERROR "Commissioning target is invalid")
     endif()
-    if(MC02_COMMISSIONING_TARGET MATCHES "^(gimbal|vision_gimbal|both|integrated|integrated_vision)$")
+    if(MC02_COMMISSIONING_TARGET MATCHES "^(gimbal|vision_gimbal|both|navigation|integrated|integrated_vision)$")
         # 限位确认在读取车型声明后检查，见 mc02_configure_vehicle.cmake。
     endif()
     if(NOT MC02_BOARD_ROLE STREQUAL "single")
@@ -94,12 +94,20 @@ if(MC02_PROFILE STREQUAL "commissioning" AND MC02_COMMISSIONING_TARGET STREQUAL 
     add_compile_definitions(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL=1)
 endif()
 set(MC02_COMMISSIONING_VEHICLE FALSE)
-if(MC02_PROFILE STREQUAL "commissioning" AND MC02_COMMISSIONING_TARGET MATCHES "^(both|integrated|integrated_vision)$")
+if(MC02_PROFILE STREQUAL "commissioning" AND MC02_COMMISSIONING_TARGET MATCHES "^(both|navigation|integrated|integrated_vision)$")
     set(MC02_COMMISSIONING_VEHICLE TRUE)
     set(MC02_COMMISSIONING_CHASSIS TRUE)
     set(MC02_COMMISSIONING_GIMBAL TRUE)
     add_compile_definitions(MC02_PROFILE_COMMISSIONING_VEHICLE=1
         MC02_PROFILE_COMMISSIONING_CHASSIS=1 MC02_PROFILE_COMMISSIONING_GIMBAL=1 ONE_BOARD)
+endif()
+set(MC02_COMMISSIONING_NAVIGATION FALSE)
+if(MC02_COMMISSIONING_VEHICLE AND MC02_COMMISSIONING_TARGET STREQUAL "navigation")
+    if(NOT MC02_VISION_TRANSPORT STREQUAL "usb")
+        message(FATAL_ERROR "navigation 只使用单板 USB CDC")
+    endif()
+    set(MC02_COMMISSIONING_NAVIGATION TRUE)
+    add_compile_definitions(MC02_PROFILE_COMMISSIONING_NAVIGATION=1)
 endif()
 set(MC02_COMMISSIONING_INTEGRATED FALSE)
 set(MC02_COMMISSIONING_INTEGRATED_VISION FALSE)
@@ -290,7 +298,9 @@ if(MC02_BENCH_TIM5_DIAGNOSTICS OR MC02_FEATURE_CHASSIS)
 endif()
 # 源码清单读取已经解析并校验过的配置，确保协议和板级角色只编译所选实现。
 include(cmake/mc02_firmware_sources.cmake)
-if(MC02_COMMISSIONING_INTEGRATED_VISION)
+if(MC02_COMMISSIONING_NAVIGATION)
+    set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_commissioning_navigation")
+elseif(MC02_COMMISSIONING_INTEGRATED_VISION)
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_commissioning_integrated_vision")
 elseif(MC02_COMMISSIONING_VISION_GIMBAL)
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_commissioning_vision_gimbal")
@@ -453,6 +463,7 @@ set(MC02_OPTIONAL_PORTABLE_SOURCES
     modules/algorithm/math_utils.c # 标量数值工具。
     modules/algorithm/sample_filter.c # 有界采样滤波。
     modules/algorithm/vector3.c # 三维向量计算。
+    modules/master_machine/sentry_navigation.c # 独立 USB 导航，仅编入 navigation。
     modules/master_machine/vision_control.c # 视觉数据到控制命令的检查和换算。
     modules/master_machine/vision_protocol.c # SP 协议帧查找与校验。
     modules/master_machine/vision_protocol_observer.c # 只读字段检查和诊断期限。

@@ -16,6 +16,13 @@
 #include "robot_safety.h"
 #include "std_cmd_remote.h"
 #include "topics/robot_topics.h"
+#if defined(MC02_PROFILE_COMMISSIONING_NAVIGATION)
+#include "sentry_navigation.h"
+#include "sentinel_chassis_config.h"
+#define VEHICLE_CHASSIS_SOURCE ROBOT_CONTROL_SOURCE_NAVIGATION
+#else
+#define VEHICLE_CHASSIS_SOURCE ROBOT_CONTROL_SOURCE_MANUAL
+#endif
 #include <math.h>
 #include <string.h>
 #define VEHICLE_RAD_TO_DEG 57.29577951308232f
@@ -74,6 +81,9 @@ uint8_t CommissioningVehicleCmdInit(const RobotManualInputConfig_s *input)
     MessagePublisher_t *gp = MessagePublisherRegister(ROBOT_TOPIC_GIMBAL_COMMAND, ROBOT_TOPIC_ENDPOINT_COMMAND);
     MessageSubscriber_t *ps = MessageSubscriberRegister(ROBOT_TOPIC_GIMBAL_FEEDBACK, ROBOT_TOPIC_ENDPOINT_COMMAND);
     if (cp == NULL || gp == NULL || ps == NULL) return 0u;
+#if defined(MC02_PROFILE_COMMISSIONING_NAVIGATION)
+    if (!NavigationInit()) return 0u; // 登记失败不能带着空的接收入口运行。
+#endif
     chassis_pub = cp;
     gimbal_pub = gp;
     pose_sub = ps;
@@ -113,6 +123,55 @@ static uint8_t CommonLease(const StdCmdManualIntent_t *intent, const MessageFres
     return *max_age != 0u;
 }
 
+#if defined(MC02_PROFILE_COMMISSIONING_NAVIGATION)
+// 双下只负责人工使能。进入左下右上后必须收到新指令，不能重放使能期间的非零速度。
+static uint8_t ReadSelectedNavigation(const RemoteControlSnapshot_s *remote, uint32_t now,
+                                      NavigationCommand_t *command)
+{
+    static uint32_t selected_ms, switches, connection;
+    static uint8_t selected;
+    if (!remote->remote_online || !switch_is_down(remote->input.rc.switch_left) ||
+        !switch_is_up(remote->input.rc.switch_right))
+    {
+        selected = 0u;
+        return 0u;
+    }
+    if (!selected || switches != remote->gesture_switch_generation)
+    {
+        switches = remote->gesture_switch_generation; // 短暂离档又切回也要等新帧。
+        selected_ms = now;
+        connection = 0u;
+        selected = 1u;
+        return 0u;
+    }
+    if (!NavigationRead(command))
+    {
+        connection = 0u; // 本拍会撤销目标，重连后可从零速重新开始。
+        return 0u;
+    }
+    if (connection && connection != command->generation)
+    {
+        selected = 0u; // 两次任务间已重连并收到了新包，也要先撤销旧速度和积分。
+        return 0u;
+    }
+    connection = command->generation;
+    const uint32_t elapsed = command->received_ms - selected_ms;
+    return elapsed != 0u && elapsed <= INT32_MAX;
+}
+
+// 保留手动版的速度和加速度上限，超出平移上限时按同一比例缩小两个分量。
+static void SetNavigationVelocity(const NavigationCommand_t *cmd, VehicleManualInput_s *input)
+{
+    const float speed = hypotf(cmd->vx_m_s, cmd->vy_m_s);
+    const float scale = speed > SENTINEL_CHASSIS_LINEAR_SPEED_M_S ? SENTINEL_CHASSIS_LINEAR_SPEED_M_S / speed : 1.0f;
+    input->vx_m_s = cmd->vx_m_s * scale;
+    input->vy_m_s = cmd->vy_m_s * scale;
+    input->mode = VEHICLE_PLAN_CHASSIS; // /cmd_vel 已在车头系，不旋转平移，也不叠加跟随转速。
+    input->requested_wz_rad_s = fminf(SENTINEL_CHASSIS_ANGULAR_SPEED_RAD_S,
+                                      fmaxf(-SENTINEL_CHASSIS_ANGULAR_SPEED_RAD_S, cmd->wz_rad_s));
+}
+#endif
+
 void CommissioningVehicleCmdTask(void)
 {
     if (manual == NULL) return;
@@ -133,7 +192,13 @@ void CommissioningVehicleCmdTask(void)
     MessageFreshness_t pose = {0};
     const uint8_t pose_ok = MessageReadSnapshot(pose_sub, &feedback, sizeof(feedback), now, &pose) == MESSAGE_OK;
     (void)RobotControlFeedbackPoll(&pose); // 轮组及云台反馈由统一采集者按实际来源检查。
-    if (!radio_fresh || switched || StdCmdAdaptRemote(manual->map, &remote, now, &intent) != STD_CMD_OK ||
+#if defined(MC02_PROFILE_COMMISSIONING_NAVIGATION)
+    NavigationCommand_t nav;
+    const uint8_t selected = ReadSelectedNavigation(&remote, now, &nav);
+#else
+    const uint8_t selected = 1u; // 原整车版只由遥控输入适配器检查档位。
+#endif
+    if (!selected || !radio_fresh || switched || StdCmdAdaptRemote(manual->map, &remote, now, &intent) != STD_CMD_OK ||
         intent.source != STD_CMD_REMOTE || intent.frame != STD_CMD_FRAME_CHASSIS ||
         !pose_ok || !INSGetControlSnapshot(&ins) || !ins.valid || ins.sequence == 0u ||
         (uint32_t)(now - ins.timestamp_ms) > pose_max_age_ms)
@@ -144,7 +209,13 @@ void CommissioningVehicleCmdTask(void)
         (void)RobotCanRecoveryPoll(&remote, 1u, NULL);
         return;
     }
-    const RobotSafetyControlInputs_t inputs = {.mode = ROBOT_CONTROL_MANUAL,
+    const RobotSafetyControlInputs_t inputs = {
+#if defined(MC02_PROFILE_COMMISSIONING_NAVIGATION)
+        .mode = ROBOT_CONTROL_ASSIST,
+        .navigation = {nav.received_ms, NAVIGATION_MAX_AGE_MS, 1u}, // 无线心跳不能为 USB 速度续期。
+#else
+        .mode = ROBOT_CONTROL_MANUAL,
+#endif
         .manual = {intent.source_time_ms, intent.max_age_ms, 1u}};
     if (!RobotSafetyPublishControlInputs(&inputs))
     {
@@ -166,20 +237,25 @@ void CommissioningVehicleCmdTask(void)
     if (!lease_published || !RobotSafetyGetSnapshot(&safety) ||
         !RobotSafetyGetOutputPermitsForGeneration(now, safety.control_generation, &permits, &active) ||
         !active || permits.functions != VEHICLE_FUNCTIONS || permits.fire_allowed ||
-        permits.chassis_source != ROBOT_CONTROL_SOURCE_MANUAL || permits.gimbal_source != ROBOT_CONTROL_SOURCE_MANUAL)
+        permits.chassis_source != VEHICLE_CHASSIS_SOURCE || permits.gimbal_source != ROBOT_CONTROL_SOURCE_MANUAL)
     {
         ClearTargets(0u); // 任一功能未许可时，两组命令都不交付。
         return;
     }
     VehicleManualState_s pending = planner; // 发布全部成功后才保留本轮积分状态。
     VehicleManualOutput_s target;
-    const VehicleManualInput_s input = {
+    VehicleManualInput_s input = {
+#if !defined(MC02_PROFILE_COMMISSIONING_NAVIGATION)
         .vx_m_s = intent.axis[STD_CMD_VX], .vy_m_s = intent.axis[STD_CMD_VY],
         .yaw_stick = -remote.input.rc.rocker_l_, .pitch_stick = remote.input.rc.rocker_l1,
+#endif
         .yaw_deg = gimbal->yaw_sign * ins.yaw_total_rad * VEHICLE_RAD_TO_DEG,
         .pitch_deg = gimbal->pitch_sign * ins.pitch_rad * VEHICLE_RAD_TO_DEG,
         .big_raw_deg = (float)feedback.yaw_motor_single_round_angle,
         .now_ms = now, .generation = safety.control_generation};
+#if defined(MC02_PROFILE_COMMISSIONING_NAVIGATION)
+    SetNavigationVelocity(&nav, &input); // 两个云台摇杆保持零，沿用接管时的实际姿态。
+#endif
     if (!VehicleManualPlanStep(&pending, &planner_config, &input, &target))
     {
         ClearTargets(1u);
@@ -194,7 +270,20 @@ void CommissioningVehicleCmdTask(void)
         CommonLease(&intent, &pose, publish_ms, &source, &max_age) &&
         RobotSafetyGetOutputPermitsForGeneration(publish_ms, safety.control_generation, &permits, &active) &&
         active && permits.functions == VEHICLE_FUNCTIONS && !permits.fire_allowed &&
-        permits.chassis_source == ROBOT_CONTROL_SOURCE_MANUAL && permits.gimbal_source == ROBOT_CONTROL_SOURCE_MANUAL;
+        permits.chassis_source == VEHICLE_CHASSIS_SOURCE && permits.gimbal_source == ROBOT_CONTROL_SOURCE_MANUAL;
+#if defined(MC02_PROFILE_COMMISSIONING_NAVIGATION)
+    allowed = allowed && NavigationCurrent(&nav, publish_ms); // 计算期间拔线也不能交付旧命令。
+    if (allowed)
+    {
+        const uint32_t nav_age = publish_ms - nav.received_ms;
+        const uint32_t nav_left = NAVIGATION_MAX_AGE_MS - nav_age;
+        const uint32_t age = publish_ms - source;
+        const uint32_t left = nav_left < max_age - age ? nav_left : max_age - age;
+        if (nav_age > age) source = nav.received_ms; // 记录三路输入里最早的原始时刻。
+        max_age = (publish_ms - source) + left; // 截止时间取无线、姿态、USB 三者最早的一项。
+        if (max_age == 0u) allowed = 0u; // 消息中心用零表示没有来源期限，不能传零冒充有效。
+    }
+#endif
     if (allowed)
     {
         const Chassis_Ctrl_Cmd_s chassis = {.vx = target.vx_m_s * 1000.0f, .vy = -target.vy_m_s * 1000.0f,

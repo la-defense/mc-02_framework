@@ -19,7 +19,9 @@ from pathlib import Path
 
 PRODUCTS = {
     "main": ("framework", "none"),
-    "sentry": ("vehicle", "single"),
+    "sentry": ("vehicle", "single"),  # 历史固件仍用旧名。
+    "sentry-vision": ("vehicle", "single"),
+    "sentry-导航分支": ("vehicle", "single"),
     "infantry-gimbal": ("vehicle", "gimbal"),
     "infantry-chassis": ("vehicle", "chassis"),
 }
@@ -65,7 +67,7 @@ def check(root: Path, *, skip_git: bool = False) -> list[str]:
 
     branch = product.get("branch")
     if not isinstance(branch, str) or branch not in PRODUCTS:
-        errors.append("branch 必须是 main、sentry、infantry-gimbal 或 infantry-chassis")
+        errors.append("branch 必须是 " + "、".join(PRODUCTS))
     else:
         kind, role = PRODUCTS[branch]
         if product.get("kind") != kind:
@@ -89,7 +91,7 @@ def check(root: Path, *, skip_git: bool = False) -> list[str]:
             errors.append("main 必须保持 configured=false")
         if sentinel.exists() or sentinel.is_symlink():
             errors.append("main 不得保留活动目录 application/config/sentinel_robot")
-    if branch == "sentry" and configured is True:
+    if branch in ("sentry", "sentry-vision", "sentry-导航分支") and configured is True:
         for name in SENTINEL_FILES:
             path = sentinel / name
             try:

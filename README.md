@@ -1,11 +1,16 @@
-# MC-02 哨兵开发固件
+# MC-02 哨兵 · USB 导航版
 
-本仓库面向 STM32H723／达妙 MC-02。当前 `sentry` 保留哨兵实际配置、三轴滑模、USB/SP 自瞄、整车运动和空仓发射调试源码。默认构建为 `commission-integrated-vision-rel`；带弹发射和板上联动尚未验收。
+本分支 `sentry-导航分支` 对接 ROS 2 的 `sentry_serial_bridge`。用 `commission-navigation-rel` 构建单板固件，USB CDC 只跑导航，未编入 SP 视觉和发射模块。**这是受限整车候选版，不是无输出裸板固件。尚未烧录或实车验证。**
+
+- 下行：100 Hz 的 `0x01` 只取车头系速度。合平移限 1 m/s，角速度限 90°/s；不接管云台目标。
+- 上行：收到合法下行后，每 5 ms 尝试回传大 yaw 关节角 `0x1D` 和轮速估计 `0x1E`。遥控未使能也能读反馈。先看[协议与检查方法](docs/学习笔记/20-SP固定帧与CRC校验.md)。
+- 运动授权：双下保持 1 秒仅请求使能，左下右上且有切档后的新帧才允许导航。离档、断线或超过 50 ms 没有有效指令就撤销目标，不回退为摇杆或自旋。首次运动须由现场人员确认四轮架空、电源限流、发射机构物理断电。
 
 | 长期分支 | 用途 | 固件入口 |
 |---|---|---|
 | [main](https://github.com/la-defense/mc-02_framework/tree/main) | 通用框架、驱动、算法、协议与测试 | 无；`framework-unconfigured` 会明确拒绝构建 |
-| [sentry](https://github.com/la-defense/mc-02_framework/tree/sentry) | 哨兵最新开发源码与实际配置 | 查看该分支 `repository/product.json` 和 `firmware/latest/` 清单 |
+| [sentry-vision](https://github.com/la-defense/mc-02_framework/tree/sentry-vision) | 原 sentry 视觉开发线 | `commission-integrated-vision-rel` |
+| sentry-导航分支 | 独立 USB 导航 | [固件清单](firmware/latest/manifest.json) |
 | [infantry-gimbal](https://github.com/la-defense/mc-02_framework/tree/infantry-gimbal) | 步兵云台板开发 | 当前尚无已实现配置，不提供可烧固件 |
 | [infantry-chassis](https://github.com/la-defense/mc-02_framework/tree/infantry-chassis) | 步兵底盘板开发 | 当前尚无已实现配置，不提供可烧固件 |
 
@@ -18,9 +23,9 @@ python3 tools/workflow/verify.py --fast
 python3 tools/workflow/verify.py --host
 ```
 
-在 WSL 仓库目录运行 `cmake --preset commission-integrated-vision-rel` 和 `cmake --build --preset commission-integrated-vision-rel`。交付固件放在 `firmware/latest/`，以清单中的源码 SHA、Build ID、SHA256 和验证范围为准；它不代表已烧录或可带弹运行。
+在 WSL 仓库目录运行 `cmake --preset commission-navigation-rel` 和 `cmake --build --preset commission-navigation-rel`。构建输出位于 `build/wsl/commission-navigation-rel/`，已归档的候选固件放在 [firmware/latest/](firmware/latest/)。
 
-- [四分支布局与版本管理规则](docs/workflow/specs/four-branch-layout.md)
+- [分支布局与版本管理规则](docs/workflow/specs/four-branch-layout.md)
 - [任务清单](.Doc/TODO.md) · [文档导航](docs/README.md) · [学习笔记](docs/学习笔记/README.md)
 - [框架移植与上游历史说明](docs/README-legacy.md)（保留原README正文、来源及许可说明）
 

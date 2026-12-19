@@ -203,8 +203,35 @@ static int IntegratedVisionPolicy(void)
     return 0;
 }
 
+// 导航不能自行使能。两组来源、两组反馈或任一总禁止都能让两轴退出。
+static int NavigationPolicy(void)
+{
+    const uint32_t both = ROBOT_CONTROL_CHASSIS | ROBOT_CONTROL_GIMBAL;
+    RobotControlPolicy_t policy = {both, 1u, 0u, ROBOT_COMMISSIONING_NAVIGATION};
+    RobotControlFacts_t f = Facts();
+    RobotControlPermits_t p;
+    CHECK(RobotControlEvaluate(&policy, &f, 1000u, &p) == ROBOT_CONTROL_OK && !p.functions);
+    f.mode = ROBOT_CONTROL_ASSIST;
+    CHECK(RobotControlEvaluate(&policy, &f, 1050u, &p) == ROBOT_CONTROL_OK && p.functions == both);
+    CHECK(p.chassis_source == ROBOT_CONTROL_SOURCE_NAVIGATION && p.gimbal_source == ROBOT_CONTROL_SOURCE_MANUAL);
+    CHECK(!p.fire_allowed && !p.friction_test_only && !p.loader_test_only);
+    CHECK(RobotControlEvaluate(&policy, &f, 1051u, &p) == ROBOT_CONTROL_OK && !p.functions);
+    f.manual_enabled = 0u;
+    CHECK(RobotControlEvaluate(&policy, &f, 1000u, &p) == ROBOT_CONTROL_OK && !p.functions);
+    f.manual_enabled = 1u;
+    f.manual.valid = 0u;
+    CHECK(RobotControlEvaluate(&policy, &f, 1000u, &p) == ROBOT_CONTROL_OK && !p.functions);
+    f.manual.valid = 1u;
+    f.feedback_valid_functions = ROBOT_CONTROL_CHASSIS;
+    CHECK(RobotControlEvaluate(&policy, &f, 1000u, &p) == ROBOT_CONTROL_OK && !p.functions);
+    policy.enabled_functions = ROBOT_CONTROL_ALL;
+    CHECK(RobotControlEvaluate(&policy, &f, 1000u, &p) == ROBOT_CONTROL_BAD_CONFIG);
+    return 0;
+}
+
 int main(void)
 {
+    CHECK(NavigationPolicy() == 0);
     RobotControlPolicy_t integrated={ROBOT_CONTROL_ALL,1u,0u,5u};
     RobotControlFacts_t i_facts=Facts();RobotControlPermits_t i_out;
     i_facts.manual_fire_requested=1u;i_facts.vision_fire_requested=1u;

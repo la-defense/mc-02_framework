@@ -116,6 +116,7 @@ OPTIONAL_PORTABLE_FRAMEWORK_SOURCES = {
     "application/cmd/commissioning_integrated_cmd.c",
     "application/cmd/integrated_rc_mode.c",
     "application/cmd/commissioning_vehicle_cmd.c",
+    "modules/master_machine/sentry_navigation.c",  # 独立 USB 导航收发。
     "application/cmd/commissioning_vehicle_plan.c",
     "application/cmd/robot_manual_motion.c",  # 人工目标到旧应用单位的转换。
     "modules/algorithm/QuaternionEKF.c",  # 四元数姿态估计。
@@ -218,7 +219,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
     parser.add_argument("--profile", choices=("bench_safe", "commissioning", "robot"), required=True)
-    parser.add_argument("--commissioning-target", choices=("observe", "chassis", "gimbal", "vision_gimbal", "both", "loader", "friction", "shooter", "integrated", "integrated_vision"), default="observe")
+    parser.add_argument("--commissioning-target", choices=("observe", "chassis", "gimbal", "vision_gimbal", "both", "navigation", "loader", "friction", "shooter", "integrated", "integrated_vision"), default="observe")
     parser.add_argument("--role", choices=("single", "chassis", "gimbal"), default="single")
     parser.add_argument("--vision-transport", choices=("usb", "uart"), default="usb")
     parser.add_argument("--ui-disabled", action="store_true", help="确认裁判UI源码未进入本配置")
@@ -229,12 +230,13 @@ def main():
     parser.add_argument("--usb-diagnostics", action="store_true")
     parser.add_argument("--motor-ident", action="store_true", help="确认只读电机识别固件不含控制入口")
     args = parser.parse_args()
+    navigation = args.profile == "commissioning" and args.commissioning_target == "navigation"
     integrated_vision_commissioning = args.profile == "commissioning" and args.commissioning_target == "integrated_vision"
     integrated_commissioning = args.profile == "commissioning" and args.commissioning_target in ("integrated", "integrated_vision")
     shooter_commissioning = args.profile == "commissioning" and args.commissioning_target == "shooter"
     friction_commissioning = args.profile == "commissioning" and args.commissioning_target in ("friction", "shooter")
     loader_commissioning = args.profile == "commissioning" and args.commissioning_target == "loader"
-    vehicle_commissioning = args.profile == "commissioning" and args.commissioning_target in ("both", "integrated", "integrated_vision")
+    vehicle_commissioning = args.profile == "commissioning" and args.commissioning_target in ("both", "navigation", "integrated", "integrated_vision")
     chassis_commissioning = args.profile == "commissioning" and args.commissioning_target == "chassis"
     gimbal_commissioning = args.profile == "commissioning" and args.commissioning_target == "gimbal"
     vision_gimbal_commissioning = args.profile == "commissioning" and args.commissioning_target == "vision_gimbal"
@@ -253,7 +255,8 @@ def main():
     if args.motor_ident and (args.profile != "bench_safe" or args.role != "single" or "_ident_" not in args.elf.name or
                              args.rc_diagnostics or args.referee_diagnostics or args.usb_diagnostics):
         parser.error("motor identification requires the separate named bench_safe/single artifact")
-    expected_suffix = ("_commissioning_integrated_vision.elf" if integrated_vision_commissioning else "_commissioning_vision_gimbal.elf" if vision_gimbal_commissioning else "_commissioning_integrated.elf" if integrated_commissioning else "_commissioning_shooter.elf" if shooter_commissioning else "_commissioning_friction.elf" if friction_commissioning else "_commissioning_loader.elf" if loader_commissioning else
+    expected_suffix = ("_commissioning_navigation.elf" if navigation else
+                       "_commissioning_integrated_vision.elf" if integrated_vision_commissioning else "_commissioning_vision_gimbal.elf" if vision_gimbal_commissioning else "_commissioning_integrated.elf" if integrated_commissioning else "_commissioning_shooter.elf" if shooter_commissioning else "_commissioning_friction.elf" if friction_commissioning else "_commissioning_loader.elf" if loader_commissioning else
                        "_commissioning_vehicle.elf" if vehicle_commissioning else
                        "_commissioning_chassis.elf" if chassis_commissioning else
                        "_commissioning_gimbal.elf" if gimbal_commissioning else
@@ -276,7 +279,10 @@ def main():
         missing -= {"USBTransportProcess", "USBTransportProcessRx"}
         missing |= (COMMISSIONING_LOADER_ACTUATORS | {"RobotCommissioningLoaderCycle"}) - functions
     elif vehicle_commissioning:
-        if not integrated_vision_commissioning:
+        if navigation:
+            missing |= {"NavigationInit", "NavigationRead", "NavigationSend", "GimbalReadNavigationJoint",
+                        "MX_USB_DEVICE_Init", "USBTransportSubmit"} - functions
+        elif not integrated_vision_commissioning:
             missing -= {"USBTransportProcess", "USBTransportProcessRx"}
         allowed_vehicle = COMMISSIONING_INTEGRATED_VISION_ACTUATORS if integrated_vision_commissioning else COMMISSIONING_INTEGRATED_ACTUATORS if integrated_commissioning else COMMISSIONING_VEHICLE_ACTUATORS
         missing |= (allowed_vehicle | {"RobotCommissioningVehicleCycle",
@@ -376,12 +382,13 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
     if (f"profile={profile}" not in lines or f"role={role}" not in lines
             or f"vision={vision_transport}" not in lines):
         raise SystemExit("selected-source report does not match the requested profile and role")
+    navigation = profile == "commissioning" and commissioning_target == "navigation"
     integrated_vision_commissioning = profile == "commissioning" and commissioning_target == "integrated_vision"
     integrated_commissioning = profile == "commissioning" and commissioning_target in ("integrated", "integrated_vision")
     shooter_commissioning = profile == "commissioning" and commissioning_target == "shooter"
     friction_commissioning = profile == "commissioning" and commissioning_target in ("friction", "shooter")
     loader_commissioning = profile == "commissioning" and commissioning_target == "loader"
-    vehicle_commissioning = profile == "commissioning" and commissioning_target in ("both", "integrated", "integrated_vision")
+    vehicle_commissioning = profile == "commissioning" and commissioning_target in ("both", "navigation", "integrated", "integrated_vision")
     chassis_commissioning = profile == "commissioning" and commissioning_target == "chassis"
     gimbal_commissioning = profile == "commissioning" and commissioning_target == "gimbal"
     vision_gimbal_commissioning = profile == "commissioning" and commissioning_target == "vision_gimbal"
@@ -390,7 +397,7 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
         config = (build_dir / "generated" / "mc02_build_config.h").read_text(encoding="utf-8")
         if f"commissioning_target={commissioning_target}" not in lines:
             raise SystemExit("commissioning target does not match the selected-source report")
-        identity = "integrated_vis" if integrated_vision_commissioning else "integrated_car" if integrated_commissioning else "shooter_test" if shooter_commissioning else "friction_test" if friction_commissioning else "loader_test" if loader_commissioning else "commission_car" if vehicle_commissioning else "commission_base" if chassis_commissioning else "commissioning"
+        identity = "usb_navigation" if navigation else "integrated_vis" if integrated_vision_commissioning else "integrated_car" if integrated_commissioning else "shooter_test" if shooter_commissioning else "friction_test" if friction_commissioning else "loader_test" if loader_commissioning else "commission_car" if vehicle_commissioning else "commission_base" if chassis_commissioning else "commissioning"
         if f'#define MC02_BUILD_ROLE_NAME "{identity}"' not in config:
             raise SystemExit("commissioning build identity is missing")
         motion = ("COMMAND", "CHASSIS", "MOTOR_CONTROL")
@@ -487,6 +494,8 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
             required_vehicle_sources |= {"modules/master_machine/master_process.c",
                                          "modules/master_machine/vision_control.c",
                                          "modules/master_machine/vision_protocol.c"}
+        if navigation:
+            required_vehicle_sources.add("modules/master_machine/sentry_navigation.c")
         missing |= required_vehicle_sources - compiled
         forbidden_vehicle_sources = {"application/cmd/commissioning_chassis_cmd.c",
                                      "application/cmd/commissioning_gimbal_cmd.c",
@@ -540,6 +549,8 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
                        "application/cmd/robot_cmd.c"}) & compiled
     else:
         unexpected |= (role_sources[role] | commissioning_sources) & compiled
+    if not navigation:
+        unexpected |= {"modules/master_machine/sentry_navigation.c"} & compiled
     if not vehicle_commissioning:
         unexpected |= {"application/cmd/commissioning_vehicle_cmd.c", "application/cmd/commissioning_vehicle_plan.c"} & compiled
     selected_vision_macro = "VISION_USE_VCP" if vision_transport == "usb" else "VISION_USE_UART"

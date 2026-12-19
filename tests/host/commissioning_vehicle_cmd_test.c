@@ -17,8 +17,30 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#define REQUIRE(x) do {if(!(x)){fprintf(stderr,"line %d: %s\n",__LINE__,#x);exit(1);}} while(0)
 static uint32_t tick=1000u, irq, generation=7u;
+#if defined(MC02_PROFILE_COMMISSIONING_NAVIGATION)
+#include "usb_transport.h"
+#include "sentry_navigation.h"
+#include <math.h>
+static USBTransportConfig_t usb;
+static uint32_t connection = 1u, usb_sequence, nav_ms;
+USBStatus_t USBTransportInit(const USBTransportConfig_t *config) {usb = *config;return USB_OK;}
+uint8_t USBTransportGenerationIsCurrent(uint32_t id) {return id == connection;}
+void USBTransportReportValidCommand(uint32_t id, uint32_t ms) {(void)id;nav_ms = ms;}
+USBStatus_t USBTransportSubmit(const uint8_t *data, size_t n, uint32_t *id)
+{(void)data;(void)n;(void)id;return USB_BUSY;}
+// 使用上位机 buildFrame 实际生成的 0.3、0.4、-0.5 指令，云台回填角为 1.2 和 -1 rad。
+static void Feed(uint32_t ms)
+{
+    static const uint8_t bytes[49] = {
+        0x5a,0x2b,0x01,0x7f,0x78,0x56,0x34,0x12,0x9a,0x99,0x99,0x3e,0xcd,0xcc,0xcc,0x3e,
+        0,0,0,0xbf, [36]=0x9a,0x99,0x99,0x3f,0,0,0x80,0xbf,0,0,0,0x63,0x02};
+    tick = ms;
+    USBRxBlock_t block = {bytes, sizeof(bytes), ms, ++usb_sequence, connection};
+    usb.receive(NULL, &block);
+}
+#endif
+#define REQUIRE(x) do {if(!(x)){fprintf(stderr,"line %d: %s\n",__LINE__,#x);exit(1);}} while(0)
 static RemoteControlSnapshot_s radio;
 static INS_Control_Snapshot_s ins;
 static Gimbal_Config_s gimbal;
@@ -58,11 +80,25 @@ void RobotSafetySetRcOnline(uint8_t online){(void)online;}
 void RobotSafetyUpdate(void){REQUIRE(irq==0u);}
 void RobotSafetyRequestDisable(void){++enables_stopped;}
 uint8_t RobotSafetyPublishControlInputs(const RobotSafetyControlInputs_t *p)
-{if(p==NULL){++revokes;return 1u;} REQUIRE(p->mode==ROBOT_CONTROL_MANUAL && p->manual.valid);return !reject_lease;}
+{
+ if(p==NULL){++revokes;return 1u;}
+#if defined(MC02_PROFILE_COMMISSIONING_NAVIGATION)
+ REQUIRE(p->mode==ROBOT_CONTROL_ASSIST && p->navigation.valid && p->navigation.source_time_ms==nav_ms);
+ REQUIRE(p->navigation.max_age_ms==NAVIGATION_MAX_AGE_MS);
+#else
+ REQUIRE(p->mode==ROBOT_CONTROL_MANUAL);
+#endif
+ REQUIRE(p->manual.valid);return !reject_lease;
+}
 uint8_t RobotSafetyGetSnapshot(RobotSafetySnapshot_t *p){memset(p,0,sizeof(*p));p->control_generation=generation;return 1u;}
 uint8_t RobotSafetyGetOutputPermitsForGeneration(uint32_t now,uint32_t gen,RobotControlPermits_t *p,uint8_t *active)
 {(void)now;REQUIRE(gen==generation);*active=1u;*p=(RobotControlPermits_t){.functions=permitted,
- .chassis_source=ROBOT_CONTROL_SOURCE_MANUAL,.gimbal_source=ROBOT_CONTROL_SOURCE_MANUAL,.fire_allowed=unexpected_fire};return 1u;}
+#if defined(MC02_PROFILE_COMMISSIONING_NAVIGATION)
+ .chassis_source=ROBOT_CONTROL_SOURCE_NAVIGATION,
+#else
+ .chassis_source=ROBOT_CONTROL_SOURCE_MANUAL,
+#endif
+ .gimbal_source=ROBOT_CONTROL_SOURCE_MANUAL,.fire_allowed=unexpected_fire};return 1u;}
 MessageStatus_t MessageTopicGetDescriptor(MessageTopicId_t topic,MessageTopicDescriptor_t *d)
 {REQUIRE(topic==ROBOT_TOPIC_GIMBAL_FEEDBACK);memset(d,0,sizeof(*d));d->max_age_ms=5u;d->source_clock=MESSAGE_CLOCK_LOCAL;return MESSAGE_OK;}
 MessagePublisher_t *MessagePublisherRegister(MessageTopicId_t topic,MessageEndpointId_t e)
@@ -104,6 +140,29 @@ int main(void)
  radio.remote_online=1u;radio.input.rc.switch_left=2u;radio.input.rc.switch_right=2u;radio.input.rc.rocker_r1=330;
  ins.valid=1u;ins.sequence=1u;
  REQUIRE(CommissioningVehicleCmdInit(&manual));
+#if defined(MC02_PROFILE_COMMISSIONING_NAVIGATION)
+ REQUIRE(usb.receive != NULL);
+ Feed(1000u);Cycle(1001u,1001u);REQUIRE(!pubs); // 双下仍然不能移动。
+ radio.input.rc.switch_right=RC_SW_UP;
+ Cycle(1002u,1002u);Cycle(1003u,1003u);REQUIRE(!pubs); // 切档前的速度不可重放。
+ big_angle=178u;Feed(1004u);Cycle(1005u,1005u);REQUIRE(pubs==2u && last_chassis.vx==0.0f);
+ Cycle(1015u,1015u);REQUIRE(pubs==2u && last_chassis.chassis_mode==CHASSIS_NO_FOLLOW);
+ REQUIRE(fabsf(last_chassis.vx-9.0f)<0.01f && fabsf(last_chassis.vy+12.0f)<0.01f);
+ REQUIRE(last_chassis.offset_angle==0.0f && fabsf(last_chassis.wz+1.71887f)<0.01f);
+ REQUIRE(last_aim.yaw==0.0f && last_aim.pitch==0.0f); // 忽略云台回填和手动摇杆。
+ Cycle(1030u,1030u);Cycle(1045u,1045u);Cycle(1053u,1053u);
+ REQUIRE(pubs==2u && last_source==1004u && last_source+last_age==1054u); // 新方向或遥控不能为 USB 续期。
+ Cycle(1055u,1055u);REQUIRE(!pubs && !queued[0] && !queued[1] && revokes);
+ Feed(1060u);Cycle(1061u,1061u);REQUIRE(pubs==2u && last_chassis.vx==0.0f);
+ ++connection;Cycle(1062u,1062u);REQUIRE(!pubs && !queued[0] && !queued[1]);
+ Feed(1063u);Cycle(1064u,1064u);REQUIRE(pubs==2u);
+ radio.input.rc.switch_right=RC_SW_MID;Cycle(1065u,1065u);REQUIRE(!pubs && !queued[0]);
+ radio.input.rc.switch_right=RC_SW_UP;Cycle(1066u,1066u);Feed(1067u);
+ radio.remote_online=0u;Cycle(1068u,1068u);REQUIRE(!pubs);
+ radio.remote_online=1u;Cycle(1069u,1069u);Feed(1070u);Cycle(1071u,1071u);REQUIRE(pubs==2u);
+ ++connection;Feed(1072u);Cycle(1073u,1073u);REQUIRE(!pubs && !queued[0] && !queued[1]);
+ return 0;
+#else
  Cycle(1000u,1000u);REQUIRE(pubs==2u && queued[0] && queued[1] && gestures_calls==1u);
  REQUIRE(last_source==980u && last_age==25u && last_chassis.vx==0.0f); // 较早的无线时刻加25ms，仍只到方向来源的1005ms。
  big_angle=108u;Cycle(1001u,1000u);REQUIRE(pubs==2u && last_source+last_age==1005u && last_chassis.vx>0.0f && last_chassis.wz>0.0f);
@@ -133,4 +192,5 @@ int main(void)
  radio.input.rc.rocker_l_=-660;Cycle(2042u,2042u);float reversed=last_aim.yaw;
  REQUIRE(reversed<yaw_start && reversed>yaw_start-120.01f);
  puts("vehicle paired publication checks passed");return 0;
+#endif
 }

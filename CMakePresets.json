@@ -297,6 +297,13 @@
       "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo"}
     },
     {
+      "name": "commission-navigation-rel",
+      "inherits": "commission-vehicle-rel",
+      "displayName": "哨兵 USB CDC 导航（遥控授权，禁发射）",
+      "binaryDir": "${sourceDir}/build/wsl/commission-navigation-rel",
+      "cacheVariables": {"MC02_COMMISSIONING_TARGET": "navigation"}
+    },
+    {
       "name": "commission-loader-rel",
       "inherits": "commission-vehicle-rel",
       "displayName": "空仓拨弹盘正反测试（摩擦轮关闭）",
@@ -366,6 +373,7 @@
       "configurePreset": "commission-vehicle-debug"
     },
     {"name": "commission-vehicle-rel", "configurePreset": "commission-vehicle-rel", "jobs": 4},
+    {"name": "commission-navigation-rel", "configurePreset": "commission-navigation-rel", "jobs": 4},
     {"name": "commission-loader-rel", "configurePreset": "commission-loader-rel", "jobs": 4},
     {"name": "commission-friction-rel", "configurePreset": "commission-friction-rel", "jobs": 4},
     {"name": "commission-shooter-rel", "configurePreset": "commission-shooter-rel", "jobs": 4},

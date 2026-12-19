@@ -93,6 +93,11 @@ void MotorIdentTask(void);    // 周期刷新只读记录。
 #include "commissioning_integrated_cmd.h"
 #else
 #include "commissioning_vehicle_cmd.h"
+#if defined(MC02_PROFILE_COMMISSIONING_NAVIGATION)
+#include "sentry_navigation.h"
+#include "chassis_feedback.h"
+#include "gimbal.h"
+#endif
 #endif
 #include "chassis/chassis_motion_diag.h"
 #elif defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
@@ -398,7 +403,12 @@ uint8_t RobotInit(void)
 #endif
 #else
         .enabled_functions = ROBOT_CONTROL_CHASSIS | ROBOT_CONTROL_GIMBAL,
-        .configured = 1u, .formal_autonomous = 0u, .commissioning = 1u};
+        .configured = 1u, .formal_autonomous = 0u,
+#if defined(MC02_PROFILE_COMMISSIONING_NAVIGATION)
+        .commissioning = ROBOT_COMMISSIONING_NAVIGATION};
+#else
+        .commissioning = 1u};
+#endif
 #endif
     RobotCanMotorPlan_t vehicle_feedback = {0};
     if (!RobotCommissioningChassisInputFitsPeriod(&robot_config->manual_input, command_timing->period_us) ||
@@ -749,6 +759,25 @@ init_failed:
     return 0u;
 }
 
+#if defined(MC02_PROFILE_COMMISSIONING_NAVIGATION)
+// 5 ms 诊断拍点独立于运动授权。失能手转大 yaw 时也能检查 ROS 关节方向。
+static void SendNavigationFeedback(void)
+{
+    NavigationFeedback_t feedback = {0};
+    feedback.joint_valid = GimbalReadNavigationJoint(&feedback.pitch_rad, &feedback.yaw_rad, &feedback.joint_ms);
+    ChassisVelocityFeedback_t velocity;
+    if (Chassis_GetVelocityFeedback(&velocity)) // 只发四轮实测值，不能把目标速度当作反馈。
+    {
+        feedback.motion_valid = 1u;
+        feedback.motion_ms = velocity.source_time_ms;
+        feedback.vx_m_s = velocity.twist.vx_m_s;
+        feedback.vy_m_s = velocity.twist.vy_m_s;
+        feedback.wz_rad_s = velocity.twist.wz_rad_s;
+    }
+    (void)NavigationSend(&feedback);
+}
+#endif
+
 void RobotTask()
 {
     // 已有启动失败时不再运行任何控制应用，只维护可读取的诊断结果。
@@ -784,7 +813,11 @@ void RobotTask()
 #endif
 #else
 #if defined(MC02_CONFIG_GENERATED)
-#if defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+#if defined(MC02_PROFILE_COMMISSIONING_NAVIGATION)
+    if (RobotBuildModuleStarted(ROBOT_MODULE_COMMAND) && RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL) &&
+        RobotBuildModuleStarted(ROBOT_MODULE_CHASSIS))
+        SendNavigationFeedback();
+#elif defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
     // 上位机先送 mode 0 握手；没有新鲜合法帧时不主动占用 USB IN 端点。
     if (RobotBuildModuleStarted(ROBOT_MODULE_VISION))
     {
