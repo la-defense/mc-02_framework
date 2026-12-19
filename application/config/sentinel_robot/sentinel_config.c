@@ -10,12 +10,21 @@
 
 #define SENTINEL_WHEEL_GEAR_RATIO SENTINEL_WHEEL_REDUCTION_RATIO // 减速比只在底盘配置模块里维护。
 
-#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && !defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL) && !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
-// 用户要求增强四连杆pitch的保持与跟踪；静态配平仍以现场反馈力矩校准。
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && !defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
+// 综合版与原整车版使用同一套四连杆行程和配平。仅云台视觉诊断版仍用下方保守设置。
 #define SENTINEL_PITCH_MIN_DEG (-35.0f)
 #define SENTINEL_PITCH_MAX_DEG 25.0f
 #define SENTINEL_PITCH_TORQUE_LIMIT 3.6f
 #define SENTINEL_PITCH_GRAVITY_OFFSET 1.8f
+#else
+#define SENTINEL_PITCH_MIN_DEG (-25.0f)
+#define SENTINEL_PITCH_MAX_DEG 10.0f
+#define SENTINEL_PITCH_TORQUE_LIMIT 2.0f
+#define SENTINEL_PITCH_GRAVITY_OFFSET 0.0f
+#endif
+
+// 本次只恢复滑模所用的机械参数，不切换综合视觉版的备用 PID 参数。
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && !defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL) && !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
 #define SENTINEL_PITCH_ANGLE_KP 10.0f
 #define SENTINEL_PITCH_ANGLE_KD 0.0f
 #define SENTINEL_PITCH_SPEED_LIMIT_RAD_S 1.5f
@@ -25,10 +34,6 @@
 #define SENTINEL_PITCH_SPEED_IMPROVE (PID_Derivative_On_Measurement | PID_Integral_Limit | PID_Trapezoid_Intergral | PID_OutputFilter)
 #define SENTINEL_PITCH_OUTPUT_FILTER_S 0.005f
 #else
-#define SENTINEL_PITCH_MIN_DEG (-25.0f)
-#define SENTINEL_PITCH_MAX_DEG 10.0f
-#define SENTINEL_PITCH_TORQUE_LIMIT 2.0f
-#define SENTINEL_PITCH_GRAVITY_OFFSET 0.0f
 #define SENTINEL_PITCH_ANGLE_KP 10.0f
 #define SENTINEL_PITCH_ANGLE_KD 0.3f
 #define SENTINEL_PITCH_SPEED_LIMIT_RAD_S 10.0f
@@ -250,7 +255,7 @@ const Robot_Config_s *SentinelConfigInit(void)
 
             .wheel_type = OMNI_WHEEL,
             .motion_limits = {0}, // 首次调用时由 SentinelChassisMotionLimits() 覆盖。
-            .omni_geometry = {0}, // 首次调用时由 SentinelChassisGeometry() 覆盖。
+            // 静态模板的轮组几何默认为零，首次调用时由 SentinelChassisGeometry() 填入。
             .odometry_max_gap_ms = 0u, // 轮速来源间隔待实测；0 关闭本地里程计。
             .chassis_motor_config = {
                 .dji_chassis_output_limit_raw = SENTINEL_WHEEL_OUTPUT_LIMIT_RAW, // 约定的保守电流上限。
@@ -399,7 +404,7 @@ const Robot_Config_s *SentinelConfigInit(void)
             .pitch_control = {
                 .torque_limit = SENTINEL_PITCH_TORQUE_LIMIT, // 不同调试入口分别采用已确认的力矩上限，闭环输出仍受此值约束。
                 .gravity_gain = 0.0f, // 前馈增益待台架标定。
-                .gravity_offset = SENTINEL_PITCH_GRAVITY_OFFSET, // 增强分支保留补偿；综合视觉版使用零偏置基线。
+                .gravity_offset = SENTINEL_PITCH_GRAVITY_OFFSET, // 静止时由常值配平承重，滑模只需修正剩余误差。
                 .angle_pid = {
                     .DtMin_s = MOTOR_PID_DT_MIN_S,
                     .DtMax_s = MOTOR_PID_DT_MAX_S,

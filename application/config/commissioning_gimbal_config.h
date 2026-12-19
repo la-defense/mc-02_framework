@@ -1,10 +1,14 @@
 /** @file commissioning_gimbal_config.h
- * @brief 受限云台手柄点动的速率、死区和命令期限。
+ * @brief 受限云台的手动速率、死区、命令期限和综合版视觉接管范围。
  */
 #ifndef MC02_COMMISSIONING_GIMBAL_CONFIG_H
 #define MC02_COMMISSIONING_GIMBAL_CONFIG_H
 
 #include <stdint.h>
+
+// 综合版的视觉目标只允许在原调试范围内，单位度，物理抬头为正。遥控行程另读车型配置。
+#define COMMISSIONING_VISION_PITCH_MIN_DEG (-25.0f)
+#define COMMISSIONING_VISION_PITCH_MAX_DEG 10.0f
 
 /** @brief 云台调试人工输入参数；默认值来自现场约定。 */
 typedef struct

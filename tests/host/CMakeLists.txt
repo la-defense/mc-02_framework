@@ -3463,6 +3463,18 @@ target_compile_definitions(commissioning_integrated_vision_cmd_test PRIVATE ONE_
 target_compile_options(commissioning_integrated_vision_cmd_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(commissioning_integrated_vision_cmd_test PRIVATE m)
 add_test(NAME production_integrated_vision_command COMMAND commissioning_integrated_vision_cmd_test)
+# 只有活动哨兵配置能验证实车的 pitch 参数，不能用 main 留存的历史样例代替。
+if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/../../application/config/sentinel_robot/sentinel_config.c")
+    target_sources(commissioning_integrated_vision_cmd_test PRIVATE
+        ${MC02_HOST_SENTINEL_CONFIG_DIR}/sentinel_config.c
+        ${MC02_HOST_SENTINEL_CONFIG_DIR}/sentinel_chassis_config.c
+        ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_smc.c
+        ../../modules/algorithm/controller.c)
+    # 车型配置使用完整的角度单位换算，优先于电机替身的简化 general_def.h。
+    target_include_directories(commissioning_integrated_vision_cmd_test BEFORE PRIVATE ../../modules)
+    target_compile_definitions(commissioning_integrated_vision_cmd_test PRIVATE MC02_HOST_SENTINEL_PITCH=1)
+    add_test(NAME production_sentry_manual_pitch COMMAND commissioning_integrated_vision_cmd_test pitch)
+endif()
 add_executable(commissioning_vision_gimbal_cmd_test commissioning_vision_gimbal_cmd_test.c
     ../../application/cmd/commissioning_vision_gimbal_cmd.c
     ../../modules/master_machine/vision_control.c ../../modules/remote/remote_safety.c)
@@ -3503,7 +3515,7 @@ target_compile_definitions(integrated_quad_dispatch_test PRIVATE DM_TEST_GIMBAL_
 target_compile_options(integrated_quad_dispatch_test PRIVATE -Wall -Wextra -Werror -Wno-type-limits -ffunction-sections -fdata-sections)
 target_link_options(integrated_quad_dispatch_test PRIVATE -Wl,--gc-sections)
 add_test(NAME production_integrated_quad_can_dispatch COMMAND integrated_quad_dispatch_test integrated-quad)
-foreach(target IN ITEMS integrated_rc_mode_test integrated_shooter_test commissioning_integrated_cmd_test integrated_remote_test integrated_gimbal_test integrated_quad_dispatch_test)
+foreach(target IN ITEMS integrated_rc_mode_test integrated_shooter_test commissioning_integrated_cmd_test commissioning_integrated_vision_cmd_test integrated_remote_test integrated_gimbal_test integrated_quad_dispatch_test)
     mc02_apply_format_diagnostics(${target})
 endforeach()
 

@@ -15,6 +15,10 @@
 #include "robot_safety.h"
 #include "std_cmd_remote.h"
 #include "topics/robot_topics.h"
+#if defined(MC02_HOST_SENTINEL_PITCH)
+#include "sentinel_config.h"
+#include "gimbal_pitch.h"
+#endif
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
 #include "master_process.h"
 extern volatile uint8_t integrated_vision_mode_diag,integrated_vision_selected_diag;
@@ -159,6 +163,26 @@ static void VisualFrame(uint8_t mode)
 static void VisualTakeoverTest(void)
 {
  Ready();Switch(3u,3u);Cycle(tick+10u,tick+10u); // 入工作档先丢弃旧帧。
+#if defined(MC02_HOST_SENTINEL_PITCH)
+ // 这些角度在遥控行程内，但不允许用视觉接管。只改主机替身，不发送串口帧。
+ const float rad_per_deg = 0.01745329252f;
+ VisualFrame(1u);
+ vision_frame.pitch = -11.0f * rad_per_deg; // IMU 为负，对应物理抬头 11°。
+ Cycle(tick + 10u, tick + 10u);
+ REQUIRE(selected_mode == ROBOT_CONTROL_MANUAL && !integrated_vision_selected_diag && !shooter_running);
+ VisualFrame(1u);
+ vision_frame.pitch = 26.0f * rad_per_deg; // 低头 26° 同样超出视觉范围。
+ Cycle(tick + 10u, tick + 10u);
+ REQUIRE(selected_mode == ROBOT_CONTROL_MANUAL && !integrated_vision_selected_diag && !shooter_running);
+ ins.pitch_rad = -18.0f * rad_per_deg; // 手动已抬过视觉上界，不能从此角度建立视觉目标。
+ VisualFrame(1u);
+ Cycle(tick + 10u, tick + 10u);
+ REQUIRE(selected_mode == ROBOT_CONTROL_MANUAL && !integrated_vision_selected_diag && !shooter_running);
+ ins.pitch_rad = 0.0f;
+ Cycle(tick + 10u, tick + 10u); // 回到范围后仍等待一帧新数据。
+ REQUIRE(selected_mode == ROBOT_CONTROL_MANUAL && !shooter_running);
+ REQUIRE(visual_shooter_steps == 0u);
+#endif
  VisualFrame(1u);Cycle(tick+10u,tick+10u);
  REQUIRE(selected_mode==ROBOT_CONTROL_ASSIST && visual_shooter_mode==1u && queued[0] && queued[1]);
  REQUIRE(integrated_vision_selected_diag==1u && visual_shooter_steps>0u);
@@ -181,7 +205,64 @@ static void VisualTakeoverTest(void)
  REQUIRE(!integrated_vision_selected_diag && !queued[0] && !queued[1] && !shooter_running);
 }
 #endif
-int main(void)
+#if defined(MC02_HOST_SENTINEL_PITCH)
+// 保持水平反馈，观察遥控上推后可持续提供的力矩；不把它当作真实机械运动。
+static void ManualPitchTest(void)
+{
+    const Gimbal_Pitch_Control_s *p = &gimbal.pitch_control;
+    const GimbalPitchConfig_s pitch = {
+        .min_deg = gimbal.gimbal_offset.pitch_min_angle, // 真实车型的物理行程下限。
+        .max_deg = gimbal.gimbal_offset.pitch_max_angle, // 物理抬头为正。
+        .torque_limit = p->torque_limit, // 加配平后仍受这个总上限限制。
+        .gravity_gain = p->gravity_gain,
+        .gravity_offset = p->gravity_offset,
+        .angle_pid = p->angle_pid,
+        .speed_pid = p->speed_pid,
+        .feedback_max_age_ms = p->feedback_max_age_ms,
+        .smc_enabled = p->smc_enabled,
+    };
+    REQUIRE(gimbal.pitch_sign == -1 && p->smc_enabled && GimbalPitchInit(&pitch));
+    Ready();
+    Switch(3u, 3u); // 跟随档，无视觉帧，右开关保持中位。
+    Cycle(tick + 2u, tick + 2u);
+    REQUIRE(queued[1] && last_aim.pitch == 0.0f);
+    GimbalPitchSetTargetDeg(0.0f);
+    GimbalPitchSetEnabled(1u);
+    REQUIRE(GimbalPitchUpdate(0.0f, 0.0f, tick, tick) == 0.0f); // 使能首拍不出力。
+    Cycle(tick + 2u, tick + 2u);
+    const float hold = GimbalPitchUpdate(0.0f, 0.0f, tick, tick);
+    radio.input.rc.rocker_l1 = 330; // 半幅上推一秒，足以越过旧版的 +10° 限制。
+    float torque = 0.0f;
+    for (unsigned i = 0; i < 500u; ++i)
+    {
+        Cycle(tick + 2u, tick + 2u);
+        REQUIRE(queued[1] && selected_mode == ROBOT_CONTROL_MANUAL && !shooter_running);
+        const float target = gimbal.pitch_sign * last_aim.pitch; // 话题为 IMU 方向，转回物理方向。
+        REQUIRE(target >= 0.0f && target <= 25.0f);
+        GimbalPitchSetTargetDeg(target);
+        torque = GimbalPitchUpdate(0.0f, 0.0f, tick, tick);
+        REQUIRE(isfinite(torque) && fabsf(torque) <= 3.6f);
+    }
+    printf("level hold=%.4f, upward target=%.3f deg, torque=%.4f\n",
+           hold, gimbal.pitch_sign * last_aim.pitch, torque);
+    REQUIRE(torque > 1.8f); // 水平位置上推时，输出必须大于已测配平量。
+    REQUIRE(fabsf(hold - 1.8f) < 1e-5f && fabsf(torque - 3.6f) < 1e-5f);
+    REQUIRE(fabsf(last_aim.pitch + 25.0f) < 1e-5f);
+    Cycle(tick + 2u, tick + 2u);
+    REQUIRE(GimbalPitchUpdate(0.0f, 0.0f, tick - 21u, tick) == 0.0f); // 只有反馈过期，计算间隔仍为 2 ms。
+    REQUIRE(GimbalPitchUpdate(0.0f, 0.0f, tick, tick) == 0.0f); // 过期后不得重放支撑力矩。
+    radio.input.rc.rocker_l1 = -660;
+    Cycle(tick + 2u, tick + 2u);
+    REQUIRE(last_aim.pitch > -25.0f); // 到界清掉向外速度，反向第一拍就离开上限。
+    for (unsigned i = 0; i < 550u; ++i)
+        Cycle(tick + 2u, tick + 2u);
+    REQUIRE(queued[1] && fabsf(last_aim.pitch - 35.0f) < 1e-5f);
+    Switch(2u, 3u);
+    Cycle(tick + 2u, tick + 2u);
+    REQUIRE(!queued[1] && !shooter_running);
+}
+#endif
+int main(int argc, char **argv)
 {
  for(unsigned i=0u;i<STD_CMD_AXIS_COUNT;++i){map.remote_map.axis[i].input_limit=660.0f;map.keyboard_map.axis[i].input_limit=1.0f;}
  map.remote_map.axis[STD_CMD_VX]=(StdCmdAxisMap_t){660.0f,1.0f/660.0f,1.0f};
@@ -192,9 +273,17 @@ int main(void)
  map.remote_map.allowed_frames=1u<<STD_CMD_FRAME_CHASSIS;map.keyboard_map.allowed_frames=1u<<STD_CMD_FRAME_CHASSIS;
  map.remote_frame=STD_CMD_FRAME_CHASSIS;map.keyboard_frame=STD_CMD_FRAME_CHASSIS;
  manual=(RobotManualInputConfig_s){.map=&map,.max_dt_ms=20u,.commissioning_linear_accel_m_s2=1.5f,.commissioning_angular_accel_rad_s2=1.57f};
+#if defined(MC02_HOST_SENTINEL_PITCH)
+ gimbal=SentinelConfigInit()->gimbal_param; // 不用测试中手填的行程掩盖综合固件的配置错误。
+#else
+ (void)argc;(void)argv;
  gimbal.gimbal_offset.pitch_min_angle=-35.0f;gimbal.gimbal_offset.pitch_max_angle=25.0f;gimbal.gimbal_offset.yaw_offset=88.24f;
  gimbal.pitch_sign=-1;gimbal.yaw_sign=1;gimbal.big_yaw_sign=1;gimbal.directions_confirmed=1u;
+#endif
  radio.remote_online=1u;ins.valid=1u;ins.sequence=1u;REQUIRE(CommissioningIntegratedCmdInit(&manual));
+#if defined(MC02_HOST_SENTINEL_PITCH)
+ if(argc==2 && strcmp(argv[1],"pitch")==0){ManualPitchTest();return 0;}
+#endif
  Switch(1u,1u);Cycle(tick+10u,tick+10u);REQUIRE(!requested_enable && !shooter_running && !pubs && !enables);
  Ready();REQUIRE(enables==1u && !gestures_calls);
  Switch(3u,2u);radio.input.rc.rocker_l_=-330;radio.input.rc.rocker_r1=330;

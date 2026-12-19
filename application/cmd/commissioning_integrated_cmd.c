@@ -98,6 +98,12 @@ uint8_t CommissioningIntegratedCmdInit(const RobotManualInputConfig_s *input)
         .yaw_stop_deg=70.0f}; // 小陀螺模式跳过这项朝车头的限制。
     if (input->max_dt_ms<c.gimbal.max_dt_ms) c.gimbal.max_dt_ms=input->max_dt_ms;
     if (!VehicleManualConfigValid(&c)) return 0u;
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    // 视觉范围不能随遥控行程扩大，也不能超出车型实际行程。
+    const float lower = fmaxf(c.pitch_min_deg, COMMISSIONING_VISION_PITCH_MIN_DEG);
+    const float upper = fminf(c.pitch_max_deg, COMMISSIONING_VISION_PITCH_MAX_DEG);
+    if (lower >= upper) return 0u; // 两段没有可用交集时，在登记话题前拒绝启动。
+#endif
     MessageTopicDescriptor_t descriptor;
     if (MessageTopicGetDescriptor(ROBOT_TOPIC_GIMBAL_FEEDBACK,&descriptor)!=MESSAGE_OK ||
         descriptor.source_clock!=MESSAGE_CLOCK_LOCAL || descriptor.max_age_ms==0u) return 0u;
@@ -107,8 +113,9 @@ uint8_t CommissioningIntegratedCmdInit(const RobotManualInputConfig_s *input)
     if (!chassis_pub || !gimbal_pub || !pose_sub) return 0u;
     manual=input;gimbal=g;config=c;pose_max_age=descriptor.max_age_ms; // 全部准备好才放行周期入口。
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
-    const float pitch_low=g->pitch_sign*g->gimbal_offset.pitch_min_angle;
-    const float pitch_high=g->pitch_sign*g->gimbal_offset.pitch_max_angle;
+    // 视觉帧使用 IMU 方向；哨兵抬头为负，换算两个端点后要重新排序。
+    const float pitch_low = g->pitch_sign * lower;
+    const float pitch_high = g->pitch_sign * upper;
     vision_limits=(VisionControlLimits_s){.configured=1u,.yaw_constraint=VISION_YAW_BOUNDED,
         .yaw_min_deg=-180.0f,.yaw_max_deg=180.0f,
         .pitch_min_deg=fminf(pitch_low,pitch_high),.pitch_max_deg=fmaxf(pitch_low,pitch_high)};
@@ -166,11 +173,15 @@ void CommissioningIntegratedCmdTask(void)
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
     Vision_Recv_s vision_frame={0};Vision_Status_t vision={0};
     VisionGetSnapshot(&vision_frame,&vision); // 帧、代次和期限来自同一次读取。
-    if (!was_ready || mode.motion!=last_motion) vision_resume_after_rx_count=vision.rx_count;
     INS_Control_Snapshot_s vision_ins={0};
     const uint8_t vision_pose_ok=INSGetControlSnapshot(&vision_ins) && vision_ins.valid &&
         vision_ins.sequence!=0u && now-vision_ins.timestamp_ms<=pose_max_age &&
         isfinite(vision_ins.yaw_total_rad) && isfinite(vision_ins.pitch_rad);
+    // 手动可抬到 +25°。实际姿态仍在视觉范围外时，不跳到边界，也不缓存接管请求。
+    const float seed_pitch_deg = vision_ins.pitch_rad * RAD_TO_DEG;
+    if (!was_ready || mode.motion != last_motion || !vision_pose_ok ||
+        seed_pitch_deg < vision_limits.pitch_min_deg || seed_pitch_deg > vision_limits.pitch_max_deg)
+        vision_resume_after_rx_count = vision.rx_count; // 回到范围后只接受新帧。
     const VisionControlInput_s visual_input={.online=(uint8_t)(vision.online && vision.has_valid_frame),
         .mode=vision_frame.mode,.last_rx_ms=vision.last_rx_ms,.now_ms=now,
         .max_age_ms=VISION_CONTROL_MAX_AGE_MS,.yaw=vision_frame.yaw,.yaw_vel=vision_frame.yaw_vel,
@@ -243,8 +254,9 @@ void CommissioningIntegratedCmdTask(void)
         {
             if (!vision_target_valid || vision_target_generation!=safety.control_generation)
             {
-                vision_yaw_target_deg=ins.yaw_total_rad*RAD_TO_DEG;
-                vision_pitch_target_deg=ins.pitch_rad*RAD_TO_DEG;
+                // 使用刚才检查范围的同一帧姿态，避免两次读取之间越过边界。
+                vision_yaw_target_deg=vision_ins.yaw_total_rad*RAD_TO_DEG;
+                vision_pitch_target_deg=seed_pitch_deg;
                 vision_target_time_ms=now;vision_target_generation=safety.control_generation;vision_target_valid=1u;
             }
             const uint32_t dt_ms=now-vision_target_time_ms;
