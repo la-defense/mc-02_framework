@@ -660,23 +660,12 @@ if(UNIX AND NOT APPLE)
     set_tests_properties(production_daemon_${scenario} PROPERTIES TIMEOUT 10)
   endforeach()
 
-  add_executable(usb_diagnostic_test usb_backend_test.c ../../bsp/usb/usb_transport.c
-    ../../bsp/usb/usb_transport_port_stm32.c ../../bsp/usb/usb_diagnostic.c
-    ../../USB_DEVICE/App/usbd_cdc_if.c)
-  target_include_directories(usb_diagnostic_test BEFORE PRIVATE usb_backend_fakes)
-  target_include_directories(usb_diagnostic_test PRIVATE ../../bsp/usb ../../USB_DEVICE/App)
-  target_compile_definitions(usb_diagnostic_test PRIVATE MC02_BENCH_USB_DIAGNOSTICS=1
-    MC02_PROFILE_BENCH_SAFE=1 MC02_HEATER_ENABLED=0)
-  target_compile_options(usb_diagnostic_test PRIVATE -Wall -Wextra -Werror)
-  add_test(NAME production_usb_diagnostic_finite_recovery COMMAND usb_diagnostic_test diagnostic)
-  set_tests_properties(production_usb_diagnostic_finite_recovery PROPERTIES TIMEOUT 10)
-
   add_executable(usb_backend_test usb_backend_test.c ../../bsp/usb/usb_transport.c
     ../../bsp/usb/usb_transport_port_stm32.c ../../USB_DEVICE/App/usbd_cdc_if.c)
   target_include_directories(usb_backend_test BEFORE PRIVATE usb_backend_fakes)
   target_include_directories(usb_backend_test PRIVATE ../../bsp/usb ../../USB_DEVICE/App)
   target_compile_options(usb_backend_test PRIVATE -Wall -Wextra -Werror)
-  foreach(scenario completion fifo-failure stop rearm-error)
+  foreach(scenario completion waiting rearm-error)
     add_test(NAME production_usb_backend_${scenario} COMMAND usb_backend_test ${scenario})
     set_tests_properties(production_usb_backend_${scenario} PROPERTIES TIMEOUT 10)
   endforeach()
@@ -726,8 +715,8 @@ if(UNIX AND NOT APPLE)
   target_link_libraries(usb_transport_test PRIVATE Threads::Threads)
   target_compile_options(usb_transport_test PRIVATE -Wall -Wextra -Werror)
   target_link_options(usb_transport_test PRIVATE -Wl,--wrap=malloc -Wl,--wrap=calloc -Wl,--wrap=free)
-  foreach(scenario arguments queue time-generation sending timeout stop-failure start-error exhaustion retry
-      late-completion cancel-resume transfer-error init-failure enumeration wrap transmit-only receive-only stable-gap threads)
+  foreach(scenario arguments queue time-generation sending wait-for-reader late-completion submit-error
+      transfer-error link-reconnect time-wrap cancel-resume init-failure threads)
     add_test(NAME production_usb_transport_${scenario} COMMAND usb_transport_test ${scenario})
     set_tests_properties(production_usb_transport_${scenario} PROPERTIES TIMEOUT 10)
   endforeach()

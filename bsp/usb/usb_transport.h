@@ -1,5 +1,5 @@
 /** @file usb_transport.h
- * @brief USB单CDC的复制收发和有限重建；初始化后由一个普通任务推进。
+ * @brief USB单CDC的复制收发；已提交发送等待完成，不按时间中止或自动重建。
  * @note 不包含ST/HAL类型；接收解析和完成通知都在普通任务中执行。
  * @copyright Copyright (c) 2023; MC-02 contributors改造原USB公开入口。
  */
@@ -13,9 +13,6 @@
 #define USB_MAX_BYTES 128u
 #define USB_RX_BUDGET 4u
 #define USB_SOURCE_MAX_AGE_MS 50u
-#define USB_TX_TIMEOUT_MS 100u
-#define USB_RESTART_LIMIT 3u
-#define USB_STABLE_MS 60000u
 #define USB_TRANSPORT_TASK_STACK_WORDS 1280u /* 默认任务还需容纳启动协调和 INS 初始化调用。 */
 
 typedef enum {
@@ -70,6 +67,7 @@ typedef struct {
     USBLinkReason_t last_link_reason;
     USBStatus_t last_error;
     USBTxEvent_t last_tx;
+    // restart_* 与 stable_* 保留旧诊断字段的位置；MC02-0185 起传输层不再重启，也不再更新这些字段。
     uint32_t generation, restart_attempts, restart_total, restart_exhausted;
     uint32_t accepted, completed, rejected, cancelled, timeouts, tx_errors;
     uint32_t rx_blocks, rx_dropped, rx_oversized, rx_expired, rx_dispatched;
@@ -93,9 +91,9 @@ USBStatus_t USBTransportInit(const USBTransportConfig_t *config);
  */
 USBStatus_t USBTransportSubmit(const uint8_t *data, size_t length, uint32_t *id);
 
-/** @brief 唯一生命周期任务每轮调用，最多一次后端操作及一次完成／连接通知。
+/** @brief 唯一生命周期任务每轮调用；负责一次启动、一次完成／连接通知和状态发布。
  * @return USB_OK正常；重入返回USB_BUSY，ISR返回USB_CONTEXT_ERROR。
- * @note 不执行协议解析；重建等待跨多轮进行，停止失败保持隔离。
+ * @note 不执行协议解析；发送不等超时，不自动停止或重启USB。真实连接事件由USB栈送入。
  */
 USBStatus_t USBTransportProcess(void);
 
@@ -115,12 +113,5 @@ USBStatus_t USBTransportGetState(USBTransportState_t *output);
  * @return 1表示当前连接仍可使用，0表示必须撤销旧数据。
  */
 uint8_t USBTransportGenerationIsCurrent(uint32_t generation);
-
-/** @brief 业务完整合法帧发布后报告原时间，用于判断60秒双向通信。
- * @param[in] generation 接收块的连接代号。
- * @param[in] received_ms 原接收毫秒值，0合法；本接口不替业务延长期限。
- * @note 仅任务调用；过期或旧连接报告忽略，不产生新命令。
- */
-void USBTransportReportValidCommand(uint32_t generation, uint32_t received_ms);
 
 #endif

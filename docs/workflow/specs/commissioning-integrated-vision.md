@@ -16,7 +16,7 @@
 
 ## 状态上行
 
-[MC02-0184](../tickets/MC02-0184-evidence/README.md) 把综合视觉的 SP 状态上行改为自动发送：视觉模块启动且 USB 配置完成后，`RobotTask` 每个 5 ms 诊断拍点调用一次 `VisionSend()`，不再要求先前收到 PC 帧、`has_valid_frame` 或在线。每次仍发同一份 43 字节 SP 状态帧；USB 未配置时由 `USBTransportSubmit()` 拒绝提交。删除的只是 `application/robot.c` 中收帧门控，接收校验、50 ms 目标期限、来源接管和失能规则不变；`MC02_BENCH_PROTOCOL_OBSERVER` 专有的收帧门控仍保留在观察器构建。自动上行取消了为避免无人读串口重复 IN 超时而设的旧保护；100 ms 发送超时和三次 USB 重建上限保持不变，待现场复核。
+[MC02-0184](../tickets/MC02-0184-evidence/README.md) 把综合视觉的 SP 状态上行改为自动发送：视觉模块启动且 USB 配置完成后，`RobotTask` 每个 5 ms 诊断拍点调用一次 `VisionSend()`，不再要求先前收到 PC 帧、`has_valid_frame` 或在线。每次仍发同一份 43 字节 SP 状态帧；USB 未配置时由 `USBTransportSubmit()` 拒绝提交。删除的只是 `application/robot.c` 中收帧门控，接收校验、50 ms 目标期限、来源接管和失能规则不变；`MC02_BENCH_PROTOCOL_OBSERVER` 专有的收帧门控仍保留在观察器构建。首次上板在无人打开上位机读取的复位场景中看到 4 次提交后 4 次超时、3 次重建并进入 exhausted；[MC02-0185](../tickets/MC02-0185-evidence/README.md) 因此暂时取消 USBTransport 的发送超时和自动重建：已接受的发送原地等待真正完成，后续提交得到 `USB_BUSY`，不再按时间停止或重启。真实 USB 链路事件仍会失效旧连接代号；上位机实际读取后的到达率仍待现场确认。
 
 ## 来源选择
 

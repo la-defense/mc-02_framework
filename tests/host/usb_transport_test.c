@@ -1,5 +1,5 @@
 /** @file usb_transport_test.c
- * @brief 生产USB核心的容量、缓冲归属、超时、连接变化及有限恢复回归。
+ * @brief 生产USB核心的容量、缓冲归属、等待完成和连接变化回归。
  * @note 每个场景独立进程；替换端点和时钟，测试不接触实际USB或复位开发板。
  */
 #define _GNU_SOURCE
@@ -88,26 +88,6 @@ static uint32_t Send(void)
     return id;
 }
 static void Tick(uint32_t value) { atomic_store(&now_ms, value); }
-static void Timeout(void)
-{
-    USBTransportState_t before = State();
-    Tick(before.last_tx.submitted_ms + USB_TX_TIMEOUT_MS);
-    TEST_CHECK(USBTransportProcess() == USB_OK);
-    TEST_CHECK(State().last_tx.result == USB_TX_TIMEOUT);
-}
-static void ReconfigureAfterRestart(void)
-{
-    TEST_CHECK(State().phase == USB_PHASE_DISCONNECT_WAIT);
-    uint32_t stopped_at = USBPortNowMs();
-    unsigned old_starts = starts;
-    Tick(stopped_at + 249u);
-    TEST_CHECK(USBTransportProcess() == USB_OK && starts == old_starts);
-    Tick(stopped_at + 250u);
-    TEST_CHECK(USBTransportProcess() == USB_OK && starts == old_starts + 1u);
-    TEST_CHECK(State().phase == USB_PHASE_WAIT_CONFIGURATION);
-    USBTransportOnLink(USB_LINK_CONFIGURED, 1u);
-    TEST_CHECK(USBTransportProcess() == USB_OK && leases == 0u);
-}
 
 static void Arguments(void)
 {
@@ -191,78 +171,7 @@ static void Sending(void)
     USBTxEvent_t after = State().last_tx;
     TEST_CHECK(memcmp(&old,&after,sizeof(old)) == 0);
 }
-static void TimeoutRecovery(void)
-{
-    Init(); uint32_t id=Send();
-    Tick(99u); USBTransportProcess(); TEST_CHECK(stops == 0u);
-    Tick(100u); USBTransportProcess();
-    TEST_CHECK(stops == 1u && State().restart_attempts == 1u && completions == 1u);
-    TEST_CHECK(completed_event.id == id && completed_event.result == USB_TX_TIMEOUT);
-    TEST_CHECK(leases == 1u && !State().tx_buffer_held);
-    USBTransportOnTxComplete(); USBTransportProcess(); TEST_CHECK(completions == 1u);
-    ReconfigureAfterRestart();
-    TEST_CHECK(State().restart_attempts == 1u && State().phase == USB_PHASE_READY);
-}
-static void StopFailure(void)
-{
-    Init(); Send(); stop_status=USB_SEND_ERROR;
-    Tick(100u); TEST_CHECK(USBTransportProcess() == USB_SEND_ERROR);
-    TEST_CHECK(State().phase == USB_PHASE_ISOLATED && State().tx_buffer_held && leases == 2u);
-    USBTransportOnLink(USB_LINK_CONFIGURED,1u); USBTransportOnTxComplete();
-    Tick(10000u); USBTransportProcess();
-    TEST_CHECK(State().phase == USB_PHASE_ISOLATED && leases == 2u && completions == 1u && starts == 1u);
-}
-static void StartError(void)
-{
-    Init(); uint8_t byte=0x53u; uint32_t id=91u;
-    submit_status=USB_SEND_ERROR;
-    TEST_CHECK(USBTransportSubmit(&byte,1u,&id)==USB_SEND_ERROR && id==91u);
-    // 报错时底层也可能已经取得数组；确认停止前不能立即复用，更不能通知未接受的编号。
-    TEST_CHECK(State().tx_buffer_held && leases==1u && State().accepted==0u);
-    byte=0xeeu; TEST_CHECK(borrowed!=NULL && borrowed[0]==0x53u);
-    TEST_CHECK(USBTransportProcess()==USB_OK);
-    TEST_CHECK(!State().tx_buffer_held && leases==1u && completions==0u);
-    ReconfigureAfterRestart();
-    TEST_CHECK(completions==0u && State().accepted==0u);
-}
-static void Exhaustion(void)
-{
-    Init();
-    for(unsigned attempt=1u;attempt<=3u;++attempt)
-    {
-        Tick(attempt*2000u); Send(); Timeout();
-        TEST_CHECK(State().restart_attempts == attempt);
-        ReconfigureAfterRestart();
-    }
-    Tick(8000u); Send(); Timeout();
-    TEST_CHECK(State().phase == USB_PHASE_EXHAUSTED && State().restart_attempts == 3u && stops == 3u);
-    TEST_CHECK(State().tx_buffer_held && leases == 1u);
-    USBTransportOnLink(USB_LINK_CONFIGURED,1u); USBTransportProcess();
-    TEST_CHECK(State().phase == USB_PHASE_READY && State().restart_attempts == 3u && leases == 0u);
-    uint32_t base=USBPortNowMs();
-    for(uint32_t elapsed=0u;elapsed<=60000u;elapsed+=20u)
-    {
-        Tick(base+elapsed); Send(); USBTransportOnTxComplete();
-        USBTransportReportValidCommand(State().generation,USBPortNowMs()); USBTransportProcess();
-        if(elapsed<60000u) TEST_CHECK(State().restart_attempts == 3u);
-    }
-    TEST_CHECK(State().restart_attempts == 0u && State().restart_total == 3u);
-}
-static void WaitAndRetry(void)
-{
-    Init(); Tick(100000u); USBTransportProcess(); TEST_CHECK(stops == 0u);
-    Send(); Timeout(); ReconfigureAfterRestart();
-    Send(); Timeout();
-    TEST_CHECK(State().phase == USB_PHASE_RETRY_WAIT && State().restart_attempts == 1u);
-    Tick(101099u); USBTransportProcess(); TEST_CHECK(stops == 1u);
-    Tick(101100u); USBTransportProcess(); TEST_CHECK(stops == 2u);
-}
-static void LateCompletion(void)
-{
-    Init(); Send(); Tick(100u); USBTransportOnTxComplete();
-    TEST_CHECK(State().last_tx.result==USB_TX_TIMEOUT && completions==0u && leases==0u);
-    USBTransportProcess(); TEST_CHECK(completions==1u && completed_event.result==USB_TX_TIMEOUT);
-}
+
 static void CancelAndResume(void)
 {
     Init(); uint32_t id=Send();
@@ -278,15 +187,7 @@ static void CancelAndResume(void)
     USBTransportOnLink(USB_LINK_RESUMED,1u); USBTransportProcess();
     TEST_CHECK(State().phase==USB_PHASE_READY && State().generation!=generation && leases==0u);
 }
-static void TransferError(void)
-{
-    Init(); uint32_t id=Send();
-    USBTransportOnLink(USB_LINK_TRANSFER_ERROR,0u);
-    TEST_CHECK(State().tx_buffer_held && leases==1u);
-    USBTransportProcess();
-    TEST_CHECK(completions==1u && completed_event.id==id && completed_event.result==USB_TX_ERROR);
-    TEST_CHECK(State().tx_errors==1u && State().cancelled==0u && State().restart_attempts==1u);
-}
+
 static void InitFailure(void)
 {
     start_status=USB_SEND_ERROR;
@@ -294,58 +195,102 @@ static void InitFailure(void)
     TEST_CHECK(State().phase==USB_PHASE_EXHAUSTED && leases==0u);
     Tick(100000u); USBTransportProcess(); TEST_CHECK(starts==1u && stops==0u);
 }
-static void Enumeration(void)
+
+static void WaitForReader(void)
 {
-    Init(); Send(); Timeout();
-    for(unsigned attempt=1u;attempt<=3u;++attempt)
+    Init();
+    uint32_t id = Send();
+    uint32_t generation = State().generation;
+    // 原100ms边界及其后数秒都不允许判超时或停止USB。
+    for (uint32_t elapsed = 100u; elapsed <= 5000u; elapsed += 100u)
     {
-        TEST_CHECK(State().phase==USB_PHASE_DISCONNECT_WAIT);
-        Tick(USBPortNowMs()+250u); USBTransportProcess();
-        TEST_CHECK(State().phase==USB_PHASE_WAIT_CONFIGURATION);
-        Tick(USBPortNowMs()+4999u); USBTransportProcess();
-        TEST_CHECK(State().phase==USB_PHASE_WAIT_CONFIGURATION);
-        Tick(USBPortNowMs()+1u); USBTransportProcess();
-        TEST_CHECK(State().phase==USB_PHASE_RETRY_WAIT);
-        Tick(USBPortNowMs()+1000u); USBTransportProcess();
+        Tick(elapsed);
+        TEST_CHECK(USBTransportProcess() == USB_OK);
+        USBTransportState_t state = State();
+        TEST_CHECK(state.phase == USB_PHASE_READY && state.generation == generation);
+        TEST_CHECK(state.tx_buffer_held && state.timeouts == 0u && state.restart_attempts == 0u &&
+                   state.restart_total == 0u && state.last_tx.result == USB_TX_NONE);
     }
-    TEST_CHECK(State().phase==USB_PHASE_EXHAUSTED && State().restart_attempts==3u &&
-               stops==3u && leases==0u);
-    USBTransportOnLink(USB_LINK_CONFIGURED,1u); USBTransportProcess();
-    TEST_CHECK(State().phase==USB_PHASE_READY && State().restart_attempts==3u);
+    TEST_CHECK(starts == 1u && stops == 0u);
+    uint8_t byte = 0x53u; uint32_t blocked = 0u;
+    TEST_CHECK(USBTransportSubmit(&byte,1u,&blocked) == USB_BUSY && blocked == 0u);
+    Tick(5001u);
+    USBTransportOnTxComplete();
+    TEST_CHECK(State().last_tx.id == id && State().last_tx.result == USB_TX_COMPLETE);
+    USBTransportProcess();
+    TEST_CHECK(completions == 1u && completed_event.id == id &&
+               completed_event.result == USB_TX_COMPLETE);
+    TEST_CHECK(!State().tx_buffer_held && leases == 0u && State().phase == USB_PHASE_READY);
+    uint32_t next_id = 0u;
+    TEST_CHECK(USBTransportSubmit(&byte,1u,&next_id) == USB_ACCEPTED && next_id != id);
 }
+
+static void LateCompletion(void)
+{
+    Init(); uint32_t id = Send();
+    Tick(State().last_tx.submitted_ms + 60000u);
+    USBTransportProcess();
+    TEST_CHECK(State().last_tx.result == USB_TX_NONE && State().timeouts == 0u && stops == 0u);
+    USBTransportOnTxComplete(); USBTransportProcess();
+    TEST_CHECK(completions == 1u && completed_event.id == id &&
+               completed_event.result == USB_TX_COMPLETE);
+}
+
+static void SubmitError(void)
+{
+    Init(); uint8_t byte = 0x53u; uint32_t id = 91u;
+    submit_status = USB_SEND_ERROR;
+    TEST_CHECK(USBTransportSubmit(&byte,1u,&id) == USB_SEND_ERROR && id == 91u);
+    TEST_CHECK(State().tx_buffer_held && leases == 1u && State().accepted == 0u);
+    Tick(1000u);
+    TEST_CHECK(USBTransportProcess() == USB_OK);
+    TEST_CHECK(State().phase == USB_PHASE_READY && State().tx_buffer_held && leases == 1u);
+    TEST_CHECK(State().timeouts == 0u && State().restart_attempts == 0u && stops == 0u);
+    USBTransportOnLink(USB_LINK_DECONFIGURED,1u); USBTransportProcess();
+    TEST_CHECK(!State().tx_buffer_held && leases == 0u && State().phase == USB_PHASE_WAIT_CONFIGURATION);
+    USBTransportOnLink(USB_LINK_CONFIGURED,1u); USBTransportProcess();
+    TEST_CHECK(State().phase == USB_PHASE_READY);
+}
+
+static void TransferError(void)
+{
+    Init(); uint32_t id = Send();
+    uint32_t generation = State().generation;
+    USBTransportOnLink(USB_LINK_TRANSFER_ERROR,0u);
+    TEST_CHECK(State().phase == USB_PHASE_WAIT_CONFIGURATION &&
+               State().tx_buffer_held && leases == 1u);
+    USBTransportProcess();
+    TEST_CHECK(completions == 1u && completed_event.id == id &&
+               completed_event.result == USB_TX_ERROR);
+    TEST_CHECK(State().tx_errors == 1u && State().cancelled == 0u &&
+               State().restart_attempts == 0u && State().generation != generation);
+    USBTransportOnLink(USB_LINK_CONFIGURED,1u); USBTransportProcess();
+    TEST_CHECK(State().phase == USB_PHASE_READY && !State().tx_buffer_held && leases == 0u);
+}
+
+static void LinkReconnect(void)
+{
+    Init(); uint32_t generation = State().generation;
+    USBTransportOnLink(USB_LINK_DISCONNECTED,1u);
+    TEST_CHECK(State().phase == USB_PHASE_WAIT_CONFIGURATION && State().generation != generation);
+    USBTransportProcess();
+    USBTransportOnLink(USB_LINK_CONFIGURED,1u);
+    TEST_CHECK(State().phase == USB_PHASE_READY);
+    USBTransportProcess();
+    TEST_CHECK(starts == 1u && stops == 0u && leases == 0u);
+}
+
 static void TimeWrap(void)
 {
     Init(); Tick(UINT32_MAX-50u); Send(); Tick(48u); USBTransportProcess();
-    TEST_CHECK(stops==0u);
-    Tick(49u); USBTransportProcess(); TEST_CHECK(stops==1u && State().timeouts==1u);
-    ReconfigureAfterRestart();
+    TEST_CHECK(stops == 0u && State().tx_buffer_held);
+    Tick(49u); USBTransportProcess();
+    TEST_CHECK(stops == 0u && State().timeouts == 0u && State().phase == USB_PHASE_READY);
+    USBTransportOnTxComplete(); USBTransportProcess();
+    TEST_CHECK(State().last_tx.result == USB_TX_COMPLETE && completions == 1u);
 }
-static void StableNeedsBoth(uint8_t transmit_only)
-{
-    Init(); Send(); Timeout(); ReconfigureAfterRestart();
-    uint32_t base=USBPortNowMs();
-    for(uint32_t elapsed=0u;elapsed<=70000u;elapsed+=20u)
-    {
-        Tick(base+elapsed);
-        if(transmit_only) { Send(); USBTransportOnTxComplete(); }
-        else USBTransportReportValidCommand(State().generation,USBPortNowMs());
-        USBTransportProcess();
-    }
-    TEST_CHECK(State().restart_attempts==1u && !State().stable_tracking);
-}
-static void StableGap(void)
-{
-    Init(); Send(); Timeout(); ReconfigureAfterRestart();
-    uint32_t base=USBPortNowMs();
-    for(uint32_t elapsed=0u;elapsed<=90100u;elapsed+=20u)
-    {
-        if(elapsed>30000u && elapsed<30080u) continue;
-        Tick(base+elapsed); Send(); USBTransportOnTxComplete();
-        USBTransportReportValidCommand(State().generation,USBPortNowMs()); USBTransportProcess();
-        if(elapsed<90080u) TEST_CHECK(State().restart_attempts==1u);
-    }
-    TEST_CHECK(State().restart_attempts==0u);
-}
+
+
 static void *Producer(void *unused)
 {
     (void)unused; uint8_t data[8];
@@ -368,6 +313,7 @@ static void Threads(void)
     TEST_CHECK(pthread_join(producer,NULL) == 0);
     USBTransportProcessRx(); USBTransportProcessRx(); TEST_CHECK(State().rx_used == 0u);
 }
+
 int main(int argc,char **argv)
 {
     TEST_CHECK(argc == 2);
@@ -375,20 +321,14 @@ int main(int argc,char **argv)
     else if(strcmp(argv[1],"queue")==0) Queue();
     else if(strcmp(argv[1],"time-generation")==0) TimeAndGeneration();
     else if(strcmp(argv[1],"sending")==0) Sending();
-    else if(strcmp(argv[1],"timeout")==0) TimeoutRecovery();
-    else if(strcmp(argv[1],"stop-failure")==0) StopFailure();
-    else if(strcmp(argv[1],"start-error")==0) StartError();
-    else if(strcmp(argv[1],"exhaustion")==0) Exhaustion();
-    else if(strcmp(argv[1],"retry")==0) WaitAndRetry();
+    else if(strcmp(argv[1],"wait-for-reader")==0) WaitForReader();
     else if(strcmp(argv[1],"late-completion")==0) LateCompletion();
-    else if(strcmp(argv[1],"cancel-resume")==0) CancelAndResume();
+    else if(strcmp(argv[1],"submit-error")==0) SubmitError();
     else if(strcmp(argv[1],"transfer-error")==0) TransferError();
+    else if(strcmp(argv[1],"link-reconnect")==0) LinkReconnect();
+    else if(strcmp(argv[1],"time-wrap")==0) TimeWrap();
+    else if(strcmp(argv[1],"cancel-resume")==0) CancelAndResume();
     else if(strcmp(argv[1],"init-failure")==0) InitFailure();
-    else if(strcmp(argv[1],"enumeration")==0) Enumeration();
-    else if(strcmp(argv[1],"wrap")==0) TimeWrap();
-    else if(strcmp(argv[1],"transmit-only")==0) StableNeedsBoth(1u);
-    else if(strcmp(argv[1],"receive-only")==0) StableNeedsBoth(0u);
-    else if(strcmp(argv[1],"stable-gap")==0) StableGap();
     else if(strcmp(argv[1],"threads")==0) Threads();
     else TEST_CHECK(0);
     return 0;

@@ -1,5 +1,5 @@
 /** @file usb_transport.c
- * @brief 固定USB接收队列、唯一在途发送和最多三次重建；后端负责实际停止确认。
+ * @brief 固定USB接收队列和唯一在途发送；发送等待真实完成，不按时间中止或自动重建。
  * @note USBTransportProcess由唯一普通任务调用，协议解析另由唯一接收任务执行。
  * @copyright Copyright (c) 2023; MC-02 contributors改造原USB接收队列。
  */
@@ -7,10 +7,6 @@
 #include <limits.h>
 #include <string.h>
 #include <stdatomic.h>
-
-#define USB_DETACH_MS 250u
-#define USB_RETRY_MS 1000u
-#define USB_ENUMERATION_MS 5000u
 
 typedef struct {
     uint8_t bytes[USB_MAX_BYTES];
@@ -25,10 +21,7 @@ static struct {
     uint8_t tx[USB_MAX_BYTES] __attribute__((aligned(32)));
     uint8_t head, tail, rx_processing, processing;
     uint8_t tx_done, tx_notify, tx_lease, service_lease, link_notify;
-    uint8_t recover_requested, recovery_cycle, port_stopping;
-    uint8_t have_command, have_completion;
-    uint32_t rx_sequence, next_id, phase_since_ms;
-    uint32_t command_ms, completion_ms, restart_ms;
+    uint32_t rx_sequence, next_id;
 } usb;
 static volatile USBTransportObservation_t usb_observation __attribute__((aligned(32)));
 _Static_assert(sizeof(USBTransportObservation_t) == 31u * sizeof(uint32_t), "USB只读发布长度改变");
@@ -87,9 +80,6 @@ static void PublishObservation(uint32_t now)
 // 计数达到上限后保持，避免故障很多时回到0被误认为没有故障。
 static void Count(uint32_t *value) { if (*value != UINT32_MAX) ++*value; }
 static uint32_t Next(uint32_t value) { return USBTransportNextNonzero(value); }
-static uint8_t Due(uint32_t now, uint32_t start, uint32_t duration)
-{ return (uint8_t)((uint32_t)(now - start) >= duration); }
-
 // 仅在已确认硬件不再借用发送数组后释放；调用者已进入短临界区。
 static void ReleaseTx(void)
 {
@@ -124,7 +114,7 @@ static void Invalidate(USBLinkReason_t reason)
     else
         usb.state.rx_dropped += usb.state.rx_used;
     usb.head = usb.tail = usb.state.rx_used = 0u;
-    usb.have_command = usb.have_completion = usb.state.stable_tracking = 0u;
+    usb.state.stable_tracking = 0u;
     usb.link_notify = 1u;
 }
 
@@ -157,25 +147,9 @@ uint8_t USBTransportGenerationIsCurrent(uint32_t generation)
 {
     uint32_t saved = USBPortEnter();
     uint8_t valid = (uint8_t)(usb.state.initialized && usb.state.phase == USB_PHASE_READY &&
-        !usb.recover_requested && generation == usb.state.generation);
+        generation == usb.state.generation);
     USBPortExit(saved);
     return valid;
-}
-
-void USBTransportReportValidCommand(uint32_t generation, uint32_t received_ms)
-{
-    if (USBPortInISR()) return;
-    uint32_t saved = USBPortEnter();
-    if (USBTransportGenerationIsCurrent(generation) &&
-        (uint32_t)(USBPortNowMs() - received_ms) <= USB_SOURCE_MAX_AGE_MS)
-    {
-        // 新命令到来前已有过空档，就不能把前后的正常时间拼成连续60秒。
-        if (!usb.have_command || (uint32_t)(received_ms - usb.command_ms) > USB_SOURCE_MAX_AGE_MS)
-            usb.state.stable_tracking = 0u;
-        usb.command_ms = received_ms;
-        usb.have_command = 1u;
-    }
-    USBPortExit(saved);
 }
 
 USBStatus_t USBTransportSubmit(const uint8_t *data, size_t length, uint32_t *id)
@@ -187,7 +161,7 @@ USBStatus_t USBTransportSubmit(const uint8_t *data, size_t length, uint32_t *id)
     USBStatus_t result = USB_ACCEPTED;
     if (!usb.state.initialized) result = USB_NOT_INITIALIZED;
     else if (usb.state.phase == USB_PHASE_ISOLATED) result = USB_ISOLATED;
-    else if (usb.state.phase != USB_PHASE_READY || usb.recover_requested) result = USB_NOT_CONFIGURED;
+    else if (usb.state.phase != USB_PHASE_READY) result = USB_NOT_CONFIGURED;
     else if (usb.state.tx_buffer_held || usb.tx_notify) result = USB_BUSY;
     else if (!USBPortAcquireTick()) result = USB_TIMEBASE_ERROR;
     if (result != USB_ACCEPTED)
@@ -217,16 +191,13 @@ USBStatus_t USBTransportSubmit(const uint8_t *data, size_t length, uint32_t *id)
             ReleaseTx();
         else
         {
-            // 后端报错不证明端点从未启动；保留数组直到停止确认。
+            // 后端报错不证明端点从未启动；保留数组直到完成或真实链路事件。
             // 本次提交未被接受，因此不生成编号或完成通知。
             usb.tx_done = 1u;
         }
         usb.state.last_tx = previous;
         Count(&usb.state.rejected);
         usb.state.last_error = result;
-        usb.state.stable_tracking = 0u;
-        if (result != USB_BUSY && result != USB_NOT_CONFIGURED)
-            usb.recover_requested = 1u;
     }
     USBPortExit(saved);
     return result;
@@ -238,7 +209,7 @@ void USBTransportOnReceive(const uint8_t *data, size_t length)
     if (!usb.state.initialized || length == 0u) { USBPortExit(saved); return; }
     ++usb.rx_sequence;
     if (data == NULL || length > USB_MAX_BYTES || usb.state.phase != USB_PHASE_READY ||
-        usb.recover_requested || usb.state.rx_used == USB_RX_CAPACITY)
+        usb.state.rx_used == USB_RX_CAPACITY)
     {
         Count(&usb.state.rx_dropped);
         if (length > USB_MAX_BYTES) Count(&usb.state.rx_oversized);
@@ -264,20 +235,8 @@ void USBTransportOnTxComplete(void)
     if (usb.state.tx_buffer_held && !usb.tx_done && usb.state.phase == USB_PHASE_READY &&
         usb.state.last_tx.generation == usb.state.generation)
     {
-        if (Due(now, usb.state.last_tx.submitted_ms, USB_TX_TIMEOUT_MS))
-        {
-            FinishTx(USB_TX_TIMEOUT, now, 1u);
-            usb.recover_requested = 1u;
-            usb.state.stable_tracking = 0u;
-        }
-        else
-        {
-            if (!usb.have_completion || Due(now, usb.completion_ms, USB_TX_TIMEOUT_MS))
-                usb.state.stable_tracking = 0u;
-            FinishTx(USB_TX_COMPLETE, now, 1u);
-            usb.completion_ms = now;
-            usb.have_completion = 1u;
-        }
+        // 主机可能很久以后才开始读；完成仍属于提交时那条连接，不按年龄判失败。
+        FinishTx(USB_TX_COMPLETE, now, 1u);
     }
     USBPortExit(saved);
 }
@@ -291,22 +250,14 @@ void USBTransportOnLink(USBLinkReason_t reason, uint8_t stopped)
     FinishTx(reason == USB_LINK_TRANSFER_ERROR ? USB_TX_ERROR : USB_TX_CANCELLED,
              USBPortNowMs(), stopped);
     if (reason == USB_LINK_TRANSFER_ERROR) usb.state.last_error = USB_SEND_ERROR;
-    if (!usb.port_stopping)
+    // 真实主机事件只切换连接是否可用：USB栈重新配置后回到 READY，不算内部重建。
+    if ((reason == USB_LINK_CONFIGURED || reason == USB_LINK_RESUMED) && stopped)
     {
-        if ((reason == USB_LINK_CONFIGURED || reason == USB_LINK_RESUMED) && stopped)
-        {
-            usb.state.phase = USB_PHASE_READY;
-            usb.recover_requested = usb.recovery_cycle = 0u;
-            ReleaseService();
-        }
-        else
-        {
-            if (usb.state.phase != USB_PHASE_EXHAUSTED)
-                usb.state.phase = USB_PHASE_WAIT_CONFIGURATION;
-            if (reason == USB_LINK_TRANSFER_ERROR || usb.state.tx_buffer_held)
-                usb.recover_requested = 1u;
-        }
+        usb.state.phase = USB_PHASE_READY;
+        ReleaseService();
     }
+    else if (usb.state.phase != USB_PHASE_EXHAUSTED)
+        usb.state.phase = USB_PHASE_WAIT_CONFIGURATION;
     USBPortExit(saved);
 }
 
@@ -347,22 +298,6 @@ USBStatus_t USBTransportProcessRx(void)
     return USB_OK;
 }
 
-// 普通数据停更不重启USB，仅停止累计正常时间；业务自己撤销过期目标。
-static void CheckStable(uint32_t now)
-{
-    if (usb.state.phase != USB_PHASE_READY || usb.recover_requested || !usb.have_command ||
-        !usb.have_completion || (uint32_t)(now - usb.command_ms) > USB_SOURCE_MAX_AGE_MS ||
-        Due(now, usb.completion_ms, USB_TX_TIMEOUT_MS))
-        usb.state.stable_tracking = 0u;
-    else if (!usb.state.stable_tracking)
-    {
-        usb.state.stable_tracking = 1u;
-        usb.state.stable_since_ms = now;
-    }
-    else if (Due(now, usb.state.stable_since_ms, USB_STABLE_MS))
-        usb.state.restart_attempts = 0u;
-}
-
 USBStatus_t USBTransportProcess(void)
 {
     if (USBPortInISR()) return USB_CONTEXT_ERROR;
@@ -370,57 +305,13 @@ USBStatus_t USBTransportProcess(void)
     if (!usb.state.initialized) { USBPortExit(saved); return USB_NOT_INITIALIZED; }
     if (usb.processing) { USBPortExit(saved); return USB_BUSY; }
     usb.processing = 1u;
-    uint32_t now = USBPortNowMs();
-    if (usb.state.tx_buffer_held && !usb.tx_done &&
-        Due(now, usb.state.last_tx.submitted_ms, USB_TX_TIMEOUT_MS))
-    {
-        FinishTx(USB_TX_TIMEOUT, now, 0u);
-        usb.recover_requested = 1u;
-    }
-    if (usb.state.phase == USB_PHASE_WAIT_CONFIGURATION && usb.recovery_cycle &&
-        Due(now, usb.phase_since_ms, USB_ENUMERATION_MS))
-    {
-        usb.state.phase = USB_PHASE_RETRY_WAIT;
-        usb.phase_since_ms = now;
-    }
-    if (usb.state.phase == USB_PHASE_RETRY_WAIT && Due(now, usb.phase_since_ms, USB_RETRY_MS))
-        usb.recover_requested = 1u;
-    if (usb.recover_requested)
-    {
-        usb.recover_requested = 0u;
-        if (usb.state.restart_attempts == USB_RESTART_LIMIT)
-        {
-            if (usb.state.phase != USB_PHASE_EXHAUSTED) Count(&usb.state.restart_exhausted);
-            usb.state.phase = USB_PHASE_EXHAUSTED;
-            ReleaseService();
-            // 不覆盖仍可能在途的数组；主机复位并确认旧端点停止后才允许恢复。
-        }
-        else if (usb.state.restart_attempts != 0u && !Due(now, usb.restart_ms, USB_RETRY_MS))
-        {
-            usb.state.phase = USB_PHASE_RETRY_WAIT;
-            usb.phase_since_ms = usb.restart_ms;
-        }
-        else
-        {
-            ++usb.state.restart_attempts;
-            Count(&usb.state.restart_total);
-            usb.restart_ms = now;
-            usb.recovery_cycle = 1u;
-            Invalidate(USB_LINK_RESTART);
-            usb.state.phase = USB_PHASE_STOPPING;
-        }
-    }
-    CheckStable(now);
     USBPhase_t phase = usb.state.phase;
-    uint8_t start = (uint8_t)(phase == USB_PHASE_STARTING ||
-        (phase == USB_PHASE_DISCONNECT_WAIT && Due(now, usb.phase_since_ms, USB_DETACH_MS)));
-    uint8_t stop = (uint8_t)(phase == USB_PHASE_STOPPING);
-    usb.port_stopping = stop;
+    uint8_t start = (uint8_t)(phase == USB_PHASE_STARTING);
     USBPortExit(saved);
 
-    // 后端可能等待寄存器或HAL，不放在临界区；每轮只调用一次启动或停止。
+    // 初始化时启动一次USB外设；之后的连接变化由USB栈的链路事件报告，不自动停开。
     USBStatus_t operation = USB_OK;
-    if (start || stop)
+    if (start)
     {
         saved = USBPortEnter();
         if (!usb.service_lease)
@@ -429,37 +320,19 @@ USBStatus_t USBTransportProcess(void)
             if (!usb.service_lease) operation = USB_TIMEBASE_ERROR;
         }
         USBPortExit(saved);
-        if (operation == USB_OK) operation = stop ? USBPortStop() : USBPortStart();
+        if (operation == USB_OK) operation = USBPortStart();
         saved = USBPortEnter();
-        usb.port_stopping = 0u;
-        now = USBPortNowMs();
-        usb.phase_since_ms = now;
-        if (stop)
-        {
-            if (operation != USB_OK)
-            {
-                usb.state.phase = USB_PHASE_ISOLATED;
-                usb.state.last_error = operation;
-                // 停止失败时保留所有lease和发送存储，不能借恢复动作悄悄释放。
-            }
-            else
-            {
-                ReleaseTx();
-                usb.state.phase = USB_PHASE_DISCONNECT_WAIT;
-            }
-        }
-        else if (operation != USB_OK)
+        if (operation != USB_OK)
         {
             usb.state.last_error = operation;
-            usb.state.phase = operation == USB_ISOLATED ? USB_PHASE_ISOLATED :
-                (usb.recovery_cycle ? USB_PHASE_RETRY_WAIT : USB_PHASE_EXHAUSTED);
-            if (!usb.recovery_cycle && operation != USB_ISOLATED) ReleaseService();
+            usb.state.phase = operation == USB_ISOLATED ? USB_PHASE_ISOLATED : USB_PHASE_EXHAUSTED;
+            if (operation != USB_ISOLATED) ReleaseService();
         }
         else
         {
             if (usb.state.phase != USB_PHASE_READY)
                 usb.state.phase = USB_PHASE_WAIT_CONFIGURATION;
-            if (!usb.recovery_cycle) ReleaseService();
+            ReleaseService();
         }
         USBPortExit(saved);
     }

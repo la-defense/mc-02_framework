@@ -136,7 +136,6 @@ static void VisionFrameReceived(void *context, const Vision_Recv_s *packet,
         vision_has_valid_frame = 1u;
 #ifdef VISION_USE_VCP
         vision_usb_generation = generation;
-        USBTransportReportValidCommand(generation, received_ms);
 #endif
         (void)DaemonReportAt(vision_daemon_instance, received_ms,
             DAEMON_REPORT_TRANSPORT_VALID | DAEMON_REPORT_DATA_PRESENT | DAEMON_REPORT_DATA_VALID);
@@ -323,9 +322,6 @@ static void VisionV2FrameReceived(void *context, const VisionV2Frame_t *frame)
     (void)DaemonReportAt(vision_daemon_instance, frame->received_time_ms,
         DAEMON_REPORT_TRANSPORT_VALID | DAEMON_REPORT_DATA_PRESENT | DAEMON_REPORT_DATA_VALID);
     PlatformTaskCriticalExit();
-#ifdef VISION_USE_VCP
-    USBTransportReportValidCommand(frame->generation, frame->received_time_ms);
-#endif
 }
 #endif
 

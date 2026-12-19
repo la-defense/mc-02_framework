@@ -221,12 +221,11 @@ uint8_t VehicleHealthSourceCapture(VehicleHealthSourceSnapshot_t *output)
         if (USBTransportGetState(&usb) == USB_OK)
         {
             candidate.usb_phase = (uint8_t)usb.phase;
-            candidate.usb_restart_quota_known = 1u;
-            candidate.usb_restart_limit = USB_RESTART_LIMIT;
-            candidate.usb_restart_attempts = (uint8_t)(usb.restart_attempts > UINT8_MAX ? UINT8_MAX : usb.restart_attempts);
-            candidate.usb_restart_remaining = (usb.restart_attempts >= USB_RESTART_LIMIT)
-                                                  ? 0u
-                                                  : (uint8_t)(USB_RESTART_LIMIT - usb.restart_attempts);
+            // 自动重启已取消，旧字段不再表示可用的恢复额度。
+            candidate.usb_restart_quota_known = 0u;
+            candidate.usb_restart_limit = 0u;
+            candidate.usb_restart_attempts = 0u;
+            candidate.usb_restart_remaining = 0u;
             if (usb.phase == USB_PHASE_READY)
                 MarkAvailable(&candidate, VEHICLE_HEALTH_MODULE_USB);
             else
@@ -234,9 +233,10 @@ uint8_t VehicleHealthSourceCapture(VehicleHealthSourceSnapshot_t *output)
         }
         else
         {
-            candidate.usb_restart_limit = UINT8_MAX;
-            candidate.usb_restart_attempts = UINT8_MAX;
-            candidate.usb_restart_remaining = UINT8_MAX;
+            candidate.usb_restart_quota_known = 0u;
+            candidate.usb_restart_limit = 0u;
+            candidate.usb_restart_attempts = 0u;
+            candidate.usb_restart_remaining = 0u;
             MarkDegraded(&candidate, VEHICLE_HEALTH_MODULE_USB);
         }
     }

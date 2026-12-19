@@ -19,7 +19,6 @@
 static uint32_t now_ms;
 static USBTransportConfig_t usb_config;
 static uint32_t current_generation = 1u;
-static uint32_t valid_command_reports;
 static uint32_t daemon_reloads;
 static USBStatus_t next_submit_status = USB_ACCEPTED;
 static Daemon_Init_Config_s daemon_config;
@@ -73,12 +72,7 @@ uint8_t USBTransportGenerationIsCurrent(uint32_t generation)
     return (uint8_t)(generation == current_generation);
 }
 
-void USBTransportReportValidCommand(uint32_t generation, uint32_t received_ms)
-{
-    if (generation == current_generation &&
-        (uint32_t)(now_ms - received_ms) <= USB_SOURCE_MAX_AGE_MS)
-        ++valid_command_reports;
-}
+
 
 DaemonInstance *DaemonRegister(const Daemon_Init_Config_s *config)
 {
@@ -216,7 +210,7 @@ static int CheckInboundTopics(void)
     InjectFrame(frame, 7u, now_ms, 1u, current_generation);
     now_ms = 3u;
     InjectFrame(&frame[7], frame_length - 7u, now_ms, 2u, current_generation);
-    TEST_CHECK(daemon_reloads == 1u && valid_command_reports == 1u);
+    TEST_CHECK(daemon_reloads == 1u);
     Vision_Status_t status;
     VisionGetStatus(&status);
     TEST_CHECK(status.online != 0u && status.rx_count == 1u && status.last_rx_ms == 0u);
@@ -379,7 +373,6 @@ static int CheckOutboundReports(void)
     VisionV2Frame_t sent_frame = {0};
     VisionV2TimeSyncProbe_t probe = {0};
     uint32_t mapped_local_ms = 0xdeadbeefu;
-    const uint32_t reports_before = valid_command_reports;
     const uint32_t reloads_before = daemon_reloads;
 
     now_ms = 100u;
@@ -412,7 +405,7 @@ static int CheckOutboundReports(void)
     VisionGetStatus(&status_after);
     TEST_CHECK(status_after.rx_count == status_before.rx_count &&
         status_after.last_rx_ms == status_before.last_rx_ms &&
-        valid_command_reports == reports_before && daemon_reloads == reloads_before);
+        daemon_reloads == reloads_before);
 
     // 三个500ms周期的低RTT样本建立映射，偏差定义为PC时钟减MCU时钟。
     for (uint32_t sample = 1u; sample < TIME_MAPPING_REQUIRED_SAMPLES; ++sample)
@@ -537,8 +530,7 @@ static int CheckOutboundReports(void)
     TEST_CHECK(sent_frame.type == VISION_V2_POSTURE_STATUS ||
         sent_frame.type == VISION_V2_REFEREE_SUMMARY);
 
-    TEST_CHECK(valid_command_reports == reports_before &&
-        daemon_reloads == reloads_before);
+    TEST_CHECK(daemon_reloads == reloads_before);
 
     // V2轮询应把INS样本序号和源时刻原样送入独立IMU状态帧。
     VisionIMUSample_t sample = {0};

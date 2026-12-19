@@ -5,7 +5,6 @@
 #include "usb_transport_port_stm32.h"
 #include "usb_hardware_model.h"
 #include "usbd_cdc_if.h"
-#include "usb_diagnostic.h"
 #include "test_check.h"
 #include <string.h>
 
@@ -85,64 +84,12 @@ static void Configured(void)
     ipsr=1u; TEST_CHECK(USBD_Interface_fops_HS.Init()==USBD_OK); ipsr=0u;
     TEST_CHECK(USBTransportProcess()==USB_OK);
 }
-#if MC02_BENCH_USB_DIAGNOSTICS
-// 通过真实CDC完成入口产生或丢弃通知，不直接改生产核心的计数或恢复状态。
-static void HardwareCompleted(void)
-{
-    uint32_t length=(uint32_t)cdc.length;
-    cdc.TxState=0u; hardware.in[1].DIEPCTL=0u;
-    ipsr=1u; TEST_CHECK(USBD_Interface_fops_HS.TransmitCplt(NULL,&length,CDC_IN_EP)==USBD_OK); ipsr=0u;
-}
-static void HealthyCycle(void)
-{
-    const uint8_t byte=0u; uint32_t id;
-    TEST_CHECK(USBTransportSubmit(&byte,1u,&id)==USB_ACCEPTED);
-    USBTransportReportValidCommand(State().generation,now_ms);
-    HardwareCompleted(); TEST_CHECK(USBTransportProcess()==USB_OK);
-    USBTransportDiagnosticPoll();
-}
-static void Diagnostic(void)
-{
-    // 5秒双向正常前不注入；每次运行只登记一轮四个丢失通知。
-    for(now_ms=0u;now_ms<=5000u;now_ms+=20u) HealthyCycle();
-    TEST_CHECK(usb_diagnostic_record.phase==USB_DIAG_INJECTING && usb_diagnostic_record.remaining==4u);
-    for(unsigned failure=0u;failure<4u;++failure)
-    {
-        now_ms+=1000u;
-        const uint8_t byte=0u; uint32_t id;
-        TEST_CHECK(USBTransportSubmit(&byte,1u,&id)==USB_ACCEPTED);
-        HardwareCompleted(); USBTransportDiagnosticPoll();
-        TEST_CHECK(State().tx_buffer_held && usb_diagnostic_record.suppressed==failure+1u);
-        now_ms+=100u; USBTransportProcess(); USBTransportDiagnosticPoll();
-        if(failure<3u)
-        {
-            TEST_CHECK(State().phase==USB_PHASE_DISCONNECT_WAIT && State().restart_attempts==failure+1u);
-            now_ms+=250u; USBTransportProcess(); Configured(); USBTransportDiagnosticPoll();
-        }
-    }
-    TEST_CHECK(usb_diagnostic_record.phase==USB_DIAG_WAIT_RECONFIGURE &&
-               State().phase==USB_PHASE_EXHAUSTED && State().restart_total==3u);
-    Configured(); USBTransportDiagnosticPoll();
-    TEST_CHECK(State().restart_attempts==3u && usb_diagnostic_record.phase==USB_DIAG_WAIT_QUOTA);
-    uint32_t base=now_ms;
-    for(uint32_t elapsed=0u;elapsed<=65000u;elapsed+=20u)
-    { now_ms=base+elapsed; HealthyCycle(); }
-    TEST_CHECK(State().restart_attempts==0u && usb_diagnostic_record.phase==USB_DIAG_COMPLETE);
-    TEST_CHECK(usb_diagnostic_record.suppressed==4u && usb_diagnostic_record.remaining==0u);
-    TEST_CHECK(usb_diagnostic_record.magic==USB_DIAGNOSTIC_MAGIC &&
-               usb_diagnostic_record.size_bytes==sizeof(USBDiagnosticRecord_t) &&
-               (usb_diagnostic_record.publication_generation&1u)==0u && leases==0u);
-}
-#endif
 int main(int argc,char **argv)
 {
     TEST_CHECK(argc==2);
     USBTransportConfig_t config={Received,Completed,NULL,NULL};
     TEST_CHECK(USBTransportInit(&config)==USB_OK && USBTransportProcess()==USB_OK);
     Configured();
-#if MC02_BENCH_USB_DIAGNOSTICS
-    if(strcmp(argv[1],"diagnostic")==0) { Diagnostic(); return 0; }
-#endif
     if(strcmp(argv[1],"completion")==0)
     {
         uint8_t bytes[4]={0x53u,0x50u,0u,0u}; uint32_t length=4u;
@@ -157,26 +104,32 @@ int main(int argc,char **argv)
         TEST_CHECK(notifications==0u && leases==0u); USBTransportProcess();
         TEST_CHECK(notifications==1u && notified.result==USB_TX_COMPLETE);
     }
-    else if(strcmp(argv[1],"fifo-failure")==0 || strcmp(argv[1],"stop")==0)
+    else if(strcmp(argv[1],"waiting")==0)
     {
-        uint32_t id; const uint8_t byte=1u;
-        TEST_CHECK(USBTransportSubmit(&byte,1u,&id)==USB_ACCEPTED);
-        if(strcmp(argv[1],"fifo-failure")==0) fifo_status=HAL_TIMEOUT;
-        now_ms=100u; USBStatus_t result=USBTransportProcess();
-        if(fifo_status==HAL_TIMEOUT)
-            TEST_CHECK(result==USB_ISOLATED && deinitializations==0u && irq_cleared==0u &&
-                       State().phase==USB_PHASE_ISOLATED && State().tx_buffer_held && leases==2u);
-        else
-            TEST_CHECK(result==USB_OK && deinitializations==1u && irq_cleared==1u &&
-                       State().phase==USB_PHASE_DISCONNECT_WAIT && !State().tx_buffer_held && leases==1u);
-        TEST_CHECK(notifications==1u && notified.result==USB_TX_TIMEOUT);
+        const uint8_t byte=0x53u; uint32_t id=0u;
+        now_ms=5000u; TEST_CHECK(USBTransportSubmit(&byte,1u,&id)==USB_ACCEPTED);
+        now_ms=5100u; TEST_CHECK(USBTransportProcess()==USB_OK);
+        // 原来100ms会停止；现在必须保持同一连接和同一在途帧。
+        TEST_CHECK(State().phase==USB_PHASE_READY && State().tx_buffer_held &&
+                   State().timeouts==0u && State().restart_attempts==0u && notifications==0u &&
+                   deinitializations==0u && fifo_stops==0u && irq_disabled==0u);
+        now_ms=10000u; TEST_CHECK(USBTransportProcess()==USB_OK);
+        TEST_CHECK(State().phase==USB_PHASE_READY && State().tx_buffer_held && notifications==0u);
+        cdc.TxState=0u; hardware.in[1].DIEPCTL=0u;
+        uint32_t length=(uint32_t)cdc.length;
+        ipsr=1u; TEST_CHECK(USBD_Interface_fops_HS.TransmitCplt(NULL,&length,CDC_IN_EP)==USBD_OK); ipsr=0u;
+        USBTransportProcess();
+        TEST_CHECK(notifications==1u && notified.result==USB_TX_COMPLETE && !State().tx_buffer_held);
     }
     else if(strcmp(argv[1],"rearm-error")==0)
     {
         uint8_t bytes[4]={0x53u}; uint32_t length=4u; receive_status=USBD_FAIL;
+        uint32_t generation=State().generation;
         ipsr=1u; TEST_CHECK(USBD_Interface_fops_HS.Receive(bytes,&length)==USBD_FAIL); ipsr=0u;
-        TEST_CHECK(!USBTransportGenerationIsCurrent(1u));
-        USBTransportProcess(); TEST_CHECK(State().restart_attempts==1u && frames==0u);
+        TEST_CHECK(!USBTransportGenerationIsCurrent(generation));
+        TEST_CHECK(State().phase==USB_PHASE_WAIT_CONFIGURATION &&
+                   State().restart_attempts==0u && State().rx_used==0u);
+        USBTransportProcess(); TEST_CHECK(State().restart_attempts==0u && frames==0u);
     }
     else TEST_CHECK(0);
     return 0;
