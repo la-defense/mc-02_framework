@@ -1,0 +1,4 @@
+# 固定补丁和校验表的换行，避免 Windows 检出后改变补丁内容和散列。
+sentry-imu.patch text eol=lf
+turns.csv text eol=lf
+summary.json text eol=lf

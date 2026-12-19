@@ -1,0 +1,9 @@
+--- a/configs/sentry.yaml
++++ b/configs/sentry.yaml
+@@ -96,5 +96,5 @@
+
+ #####-----工业相机标定参数-----#####
+-R_gimbal2imubody: [1, 0, 0, 0, 1, 0, 0, 0, 1]
++R_gimbal2imubody: [0, 1, 0, -1, 0, 0, 0, 0, 1]
+
+ # 重投影误差: 0.1833px

@@ -1,0 +1,360 @@
+{
+  "ticket": "MC02-0189",
+  "evidence": "offline-reproduced",
+  "sources": {
+    "short": {
+      "file": "2026-12-19_22-27-43.log",
+      "sha256": "641957d46db36c5f979cb84b8a9bc2bb8ad5e46b8f2e1abda69e5b6f606b2670",
+      "rx": 1321,
+      "orientation_file": "rx-short.txt",
+      "orientation_sha256": "fcb1a5565d5ba9984ce470f1f446ae354259b75a84fb33e16da5de10bc94465c",
+      "max_abs_difference": [
+        0.0,
+        4.998224056862455e-13,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "full": {
+      "file": "2026-12-19_22-27-53.log",
+      "sha256": "57acfbc2647bd9c78d9cf1ce1ba09aca714288aa1f17df876d811228aca774b7",
+      "rx": 9854,
+      "orientation_file": "rx-orientation.txt",
+      "orientation_sha256": "f38135713ad61df5040564da716891c159772750d843ec9d2c9bd93fdbbf7d11",
+      "max_abs_difference": [
+        0.0,
+        5.000444502911705e-13,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "attachments": {
+    "sentry.yaml": "38db2c39f541e3e02e964ca85a615e293c7e71c8ac5cbd732fa7c6398212c262",
+    "gimbal.cpp": "75a6068377286d9072898072fa5adba3e47cb25aaa30dbada48b18a99ab2196b",
+    "solver.cpp": "55281b4c23c19ebff1e49a90c59f8d451be85fe848e8267dadcac47ff09a76a3"
+  },
+  "gimbal_axes_in_imu": [
+    "-Y",
+    "+X",
+    "+Z"
+  ],
+  "R_gimbal2imubody": [
+    0,
+    1,
+    0,
+    -1,
+    0,
+    0,
+    0,
+    0,
+    1
+  ],
+  "synthetic": {
+    "before": {
+      "cases": 210,
+      "failed": 196,
+      "max_abs_error": 0.821264390947,
+      "pure_yaw": 1.60812264968e-16,
+      "pure_pitch": 0.573576436351,
+      "pure_roll": 0.121869343405
+    },
+    "after": {
+      "cases": 210,
+      "failed": 0,
+      "max_abs_error": 4.4408920985e-16,
+      "pure_yaw": 1.60812264968e-16,
+      "pure_pitch": 1.11022302463e-16,
+      "pure_roll": 1.38777878078e-17
+    },
+    "opposite": {
+      "cases": 210,
+      "failed": 196,
+      "max_abs_error": 1.1471528727,
+      "pure_yaw": 1.60812264968e-16,
+      "pure_pitch": 1.1471528727,
+      "pure_roll": 0.24373868681
+    },
+    "local-before": {
+      "cases": 210,
+      "failed": 196,
+      "max_abs_error": 0.821264390947,
+      "pure_yaw": 1.60812264968e-16,
+      "pure_pitch": 0.573576436351,
+      "pure_roll": 0.121869343405
+    },
+    "local-after": {
+      "cases": 210,
+      "failed": 0,
+      "max_abs_error": 4.4408920985e-16,
+      "pure_yaw": 1.60812264968e-16,
+      "pure_pitch": 1.11022302463e-16,
+      "pure_roll": 1.38777878078e-17
+    }
+  },
+  "window": {
+    "start": "22:28:02.000",
+    "end_exclusive": "22:28:14.000",
+    "rx": 2400,
+    "reported_up": {
+      "span_deg": 21.298264128401,
+      "min_deg": -4.250161619376,
+      "max_deg": 17.048102509025
+    },
+    "reference_pairs": 38,
+    "first_pair": {
+      "start": "22:28:02.423",
+      "end": "22:28:02.707",
+      "lines": [
+        2285,
+        2357
+      ],
+      "reported_up_delta_deg": 17.058031867615
+    },
+    "baseline": {
+      "optical": {
+        "span_deg": 1.0764677533773601,
+        "min_deg": -1.9715574042465,
+        "max_deg": -0.89508965086914
+      },
+      "same_sign": 0,
+      "turn_delta_difference": {
+        "mean_abs_deg": 15.375491413388024,
+        "p95_abs_deg": 18.19785024696771,
+        "max_abs_deg": 19.1663394673298
+      },
+      "optical_minus_reported_up": {
+        "mean_abs_deg": 7.660972672129762,
+        "p95_abs_deg": 15.506888896786462,
+        "max_abs_deg": 18.8949483855625
+      },
+      "first_pair_optical_delta_deg": -0.5266754530052,
+      "max_delta_difference_pair_1based": 26
+    },
+    "candidate": {
+      "optical": {
+        "span_deg": 21.210922036044,
+        "min_deg": -4.253914515224,
+        "max_deg": 16.95700752082
+      },
+      "same_sign": 38,
+      "turn_delta_difference": {
+        "mean_abs_deg": 0.0622844591842294,
+        "p95_abs_deg": 0.07374963905744725,
+        "max_abs_deg": 0.07704797258369922
+      },
+      "optical_minus_reported_up": {
+        "mean_abs_deg": 0.04335235277147463,
+        "p95_abs_deg": 0.0780784079549996,
+        "max_abs_deg": 0.09176202085599883
+      },
+      "first_pair_optical_delta_deg": 16.9854057657501,
+      "max_delta_difference_pair_1based": 26
+    },
+    "local": {
+      "optical": {
+        "span_deg": 21.210922036044,
+        "min_deg": -4.253914515224,
+        "max_deg": 16.95700752082
+      },
+      "same_sign": 38,
+      "turn_delta_difference": {
+        "mean_abs_deg": 0.0622844591842294,
+        "p95_abs_deg": 0.07374963905744725,
+        "max_abs_deg": 0.07704797258369922
+      },
+      "optical_minus_reported_up": {
+        "mean_abs_deg": 0.04335235277147463,
+        "p95_abs_deg": 0.0780784079549996,
+        "max_abs_deg": 0.09176202085599883
+      },
+      "first_pair_optical_delta_deg": 16.9854057657501,
+      "max_delta_difference_pair_1based": 26
+    },
+    "opposite": {
+      "optical": {
+        "span_deg": 21.2109259706882,
+        "min_deg": -16.94486281724,
+        "max_deg": 4.2660631534482
+      },
+      "same_sign": 0,
+      "turn_delta_difference": {
+        "mean_abs_deg": 29.71614294729031,
+        "p95_abs_deg": 35.15092065102375,
+        "max_abs_deg": 36.9665230681933
+      },
+      "optical_minus_reported_up": {
+        "mean_abs_deg": 12.869001825574076,
+        "p95_abs_deg": 27.511264094593592,
+        "max_abs_deg": 33.992965326265
+      },
+      "first_pair_optical_delta_deg": -16.9854096131575,
+      "max_delta_difference_pair_1based": 26
+    }
+  },
+  "versions": {
+    "python": "3.14.4",
+    "numpy": "2.5.1",
+    "scipy": "1.18.0",
+    "yaml": "6.0.3"
+  },
+  "scope": "同一 IMU 的回传俯仰和光轴仰角换算。没有运动复测或独立测量。",
+  "baseline": {
+    "mc02": "69249be907811bfbb48eca063f5d9001756c8516",
+    "vision": "e67c4d28ced2387d9db215ea675f19cf4fec67bd",
+    "firmware_build_id": "7f6aeba0f6d555a24ad9e6f6d44106a593d6fc17"
+  },
+  "changes": {
+    "field": {
+      "original_sha256": "38db2c39f541e3e02e964ca85a615e293c7e71c8ac5cbd732fa7c6398212c262",
+      "corrected_sha256": "a672f1bec9d6792620458e71fe3f7c9f2e5a6e8026960e5edb1c1af73bf2b9b4",
+      "yaml_keys": 70,
+      "changed": [
+        "R_gimbal2imubody"
+      ],
+      "line": 98,
+      "crlf": 0
+    },
+    "local": {
+      "original_sha256": "a0c994d19c16464df7a2f4da231a32343296e934410c97bef5f49e3742ecfe23",
+      "corrected_sha256": "c233d261aa9154e9241666dd454d4856c2f0ed349ec8ea8b1ece982cd3e56b5e",
+      "yaml_keys": 72,
+      "changed": [
+        "R_gimbal2imubody"
+      ],
+      "line": 106,
+      "crlf": 116
+    }
+  },
+  "predeclared_checks": {
+    "same_sign_required": 38,
+    "max_delta_difference_deg_exclusive": 1.0,
+    "matrix_tolerance": 1e-08,
+    "max_crosscheck_deg": 1e-05
+  },
+  "fixed_input_sha256": {
+    "axis-turns.csv": "e7939abc5d58e37de30cab358543a97f3b153f1718a11665befc913aa6fc193e",
+    "elevation_check.cpp": "4ca741235f7c1d8044009525dbef00659ec9f683bc70469840b716afef466725",
+    "orientation-pair.txt": "e2892a89b506b29013a378b22005ca6498c250c5832833780ced18131f1ff4af",
+    "rx-orientation.txt": "f38135713ad61df5040564da716891c159772750d843ec9d2c9bd93fdbbf7d11",
+    "summary.json": "9fbfc6bf663d320f8d720d53271110e9cc89cc749a65019f972bf7cd1f9feefa"
+  },
+  "axis_time_table_sha256": "3f48daac66e6670265bad127bbc15f940f82525b9d42b8201340c5c9f8482d68",
+  "outputs_sha256": {
+    "sentry-imu.patch": "0669da5adc005398ce36566fe3b966ef8190f9c95d35b43488e3edd5035c734d",
+    "pitch-imu-frame.png": "ae3c56a6c65d6fe00c0db32458642ac53a7470ffd08547d70280057055813c37",
+    "turns.csv": "72f3f8a5367a5d53fe8ef4daea245c15ffa8d709139ddc5c44181e452b473e14"
+  },
+  "release_sha256": "3d11f3e49589c7d56ba2d48f7d7c62590ea10e225c9e62adaf75ecfd4df54a88",
+  "roundtrip": {
+    "local": {
+      "original": "a0c994d19c16464df7a2f4da231a32343296e934410c97bef5f49e3742ecfe23",
+      "after": "c233d261aa9154e9241666dd454d4856c2f0ed349ec8ea8b1ece982cd3e56b5e",
+      "restored": "a0c994d19c16464df7a2f4da231a32343296e934410c97bef5f49e3742ecfe23",
+      "patch": "13a079d4d054ed1b1f8c57d51d3530fd987a97ded4b9aaebc06aedb571e931c5",
+      "duplicate_exit": 1
+    },
+    "field-lf": {
+      "original": "38db2c39f541e3e02e964ca85a615e293c7e71c8ac5cbd732fa7c6398212c262",
+      "after": "a672f1bec9d6792620458e71fe3f7c9f2e5a6e8026960e5edb1c1af73bf2b9b4",
+      "restored": "38db2c39f541e3e02e964ca85a615e293c7e71c8ac5cbd732fa7c6398212c262",
+      "patch": "0669da5adc005398ce36566fe3b966ef8190f9c95d35b43488e3edd5035c734d",
+      "duplicate_exit": 1
+    },
+    "local-lf": {
+      "original": "39a762f4bc9483b86d07e348a01717d8bcc346e4fbdb723e242c2de0c54d5c6b",
+      "after": "ed5cdfb0c153b66a068f9e551042c6a1ba0d3cb3cf58a8773c065bfbbc5a72df",
+      "restored": "39a762f4bc9483b86d07e348a01717d8bcc346e4fbdb723e242c2de0c54d5c6b",
+      "patch": "0669da5adc005398ce36566fe3b966ef8190f9c95d35b43488e3edd5035c734d",
+      "duplicate_exit": 1
+    }
+  },
+  "checks": {
+    "standard_mpc_compile_only": true,
+    "distribution_test_file_sha256": "4d9192d87ebc11340ecd1a163a7530967c8ffef49b43aeb8f27b9c465c474249",
+    "configuration_controls_rejected": 8,
+    "candidate_copies_passing": 2,
+    "rx_count": 11175,
+    "standard_mpc_executed": false
+  },
+  "short": {
+    "rx": 1321,
+    "reported_up": {
+      "span_deg": 0.06843150647000001,
+      "min_deg": -0.328101399404,
+      "max_deg": -0.259669892934
+    },
+    "baseline": {
+      "optical": {
+        "span_deg": 0.06628052839129994,
+        "min_deg": -1.5186523811905,
+        "max_deg": -1.4523718527992
+      },
+      "absolute_difference_from_reported_up": {
+        "mean_abs_deg": 1.2057625837930674,
+        "p95_abs_deg": 1.2439349633119,
+        "max_abs_deg": 1.2562398882605
+      },
+      "max_vs_scipy_deg": 4.9960036108132044e-14,
+      "output_sha256": "d625e76e255c09a16b1eb17a244c4e91b3f9449ca666b97abf864ddb9c374ea1",
+      "runs_identical": 3
+    },
+    "candidate": {
+      "optical": {
+        "span_deg": 0.06752907675791003,
+        "min_deg": -0.34938939800444,
+        "max_deg": -0.28186032124653
+      },
+      "absolute_difference_from_reported_up": {
+        "mean_abs_deg": 0.02178470763767922,
+        "p95_abs_deg": 0.022263432470309985,
+        "max_abs_deg": 0.02240028029437996
+      },
+      "max_vs_scipy_deg": 5.051514762044462e-15,
+      "output_sha256": "832496002214d3e944f87617a0c07dd23d0f5a1bdef4fa054a3f1f9e8e010fee",
+      "runs_identical": 3
+    }
+  },
+  "full": {
+    "rx": 9854,
+    "reported_up": {
+      "span_deg": 21.298264128401,
+      "min_deg": -4.250161619376,
+      "max_deg": 17.048102509025
+    },
+    "baseline": {
+      "optical": {
+        "span_deg": 2.67233139848363,
+        "min_deg": -1.9715574042465,
+        "max_deg": 0.70077399423713
+      },
+      "absolute_difference_from_reported_up": {
+        "mean_abs_deg": 5.661188129568592,
+        "p95_abs_deg": 13.563268517542408,
+        "max_abs_deg": 18.8949483855625
+      },
+      "max_vs_scipy_deg": 5.084821452783217e-14,
+      "output_sha256": "c411b0ca3ff630a6c3bef574c1c14c0497e174bb6215a041f0dad2d3003ca2de",
+      "runs_identical": 3
+    },
+    "candidate": {
+      "optical": {
+        "span_deg": 21.210922036044,
+        "min_deg": -4.253914515224,
+        "max_deg": 16.95700752082
+      },
+      "absolute_difference_from_reported_up": {
+        "mean_abs_deg": 0.026462358713477806,
+        "p95_abs_deg": 0.06729435562179946,
+        "max_abs_deg": 0.09176202085599883
+      },
+      "max_vs_scipy_deg": 5.009326287108706e-13,
+      "output_sha256": "6ca1a628ab4b8fef81866d959ec279673cf598818c3f5778139d35297487c8f6",
+      "runs_identical": 3
+    }
+  }
+}
