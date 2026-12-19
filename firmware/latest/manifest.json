@@ -3,69 +3,68 @@
   "product": "sentry",
   "board_role": "single",
   "status": "commissioning-candidate",
-  "flashed": true,
-  "source_commit": "edba5d4594b388c92d4c11e3fc90aab18b4444b0",
   "preset": "commission-integrated-vision-rel",
-  "build_id": "8e5e529f978a56ce160a397d059efe19c19d455d",
   "toolchain": {
     "environment": "WSL Ubuntu-22.04",
     "compiler": "arm-none-eabi-gcc 10.3.1 20210621",
     "cmake": "3.22.1",
     "ninja": "1.10.1"
   },
+  "flashed": true,
+  "source_commit": "b9adfbbcc9e5bf1c141798fbc73886fe03015f29",
+  "build_id": "a41ba1100ba8fb947567931f882c02039640fba8",
   "artifacts": {
     "Basic_Framework_MC02_commissioning_integrated_vision.elf": {
-      "sha256": "2e0bac130a467108d7454f490df371fd89209665a7a634680b4772d22dd949c4",
-      "size": 3736892
+      "sha256": "60312f30de26dbce39d7d031fdab95654cde8003a61adc61300dacdb16a7c86c",
+      "size": 3737220
     },
     "Basic_Framework_MC02_commissioning_integrated_vision.bin": {
-      "sha256": "6b0d1f0e5323ec9659e7b4510ea2b33034a00e76ecf0548e11a1bbfc519fccb3",
-      "size": 304824
+      "sha256": "141f2c1cb978165fa1607cc72eee88b318a43f0b21365ecb96799e314d87347d",
+      "size": 304952
     }
   },
   "memory": {
-    "flash_used_bytes": 304824,
+    "flash_used_bytes": 304952,
     "flash_region_bytes": 786432,
     "ram_used_bytes": 124784,
     "ram_region_bytes": 131072,
-    "flash_load_end_exclusive": "0x0804A6B8",
+    "flash_load_end_exclusive": "0x0804A738",
     "parameter_region_start": "0x080C0000"
   },
   "validation": {
+    "ticket": "MC02-0180",
     "configure_exit_code": 0,
     "build_exit_code": 0,
     "firmware_profile_check_exit_code": 0,
-    "product_layout_check_exit_code": 0,
-    "documentation_links_check_exit_code": 0,
-    "git_staged_artifact_blobs_match_disk": true,
-    "runtime_source_reference": "7c79bc01e7fab5a330e7d972973be16a226b4a92",
+    "fast_exit_code": 0,
+    "tool_tests": 246,
+    "tool_skipped": 4,
+    "host_debug_passed": 946,
+    "host_release_passed": 946,
+    "bench_debug_exit_code": 0,
     "runtime_source_and_parameter_diff_exit_code": 0,
-    "normalized_compile_commands_compared": 244,
-    "normalized_compile_command_differences": 0,
-    "generated_build_config_identical": true,
-    "scope": "本次重新配置、完整 ARM 编译、ELF 源码和符号检查、Build ID/LOAD 段读取及产物 SHA-256/大小检查；未连接硬件、未烧录、未发送视觉命令。",
-    "historical_host_tests": "MC02-0176 的 Debug/Release 各 944 项通过；本产物打包步骤不将它冒称为本次新跑的主机测试。",
-    "historical_fast_check": "MC02-0176 的 --fast 未全过：缺少独立目录 tools/referee_sim/referee_sim_app 导致导入失败；本次产物打包不据此声称旧 --fast 已通过。",
-    "build_warnings": "sentinel_config.c 初始化器仍有 -Wmissing-braces 告警，编译退出 0。",
-    "limitations": "仅空仓综合调试候选，正式 fire_allowed=0；未验收带弹、裁判热量、真实弹速或卡弹恢复。RAM 使用 95.20%，仍需现场检查栈余量和实时行为。"
+    "elf_load_matches_bin": true,
+    "limitations": "仅调试候选。实车越水平、反向下放、端点及任务栈余量未验收；没有进行带弹测试。",
+    "product_layout_check_exit_code": 0,
+    "evidence": "docs/workflow/tickets/MC02-0180-evidence/README.md"
   },
   "last_flash": {
-    "ticket": "MC02-0178",
-    "utc": "2026-12-19T06:29:36.770923+00:00",
-    "source_commit": "edba5d4594b388c92d4c11e3fc90aab18b4444b0",
-    "build_id": "8e5e529f978a56ce160a397d059efe19c19d455d",
-    "elf_sha256": "2e0bac130a467108d7454f490df371fd89209665a7a634680b4772d22dd949c4",
+    "ticket": "MC02-0180",
+    "utc": "2026-12-19T07:13:04.762365+00:00",
+    "source_commit": "b9adfbbcc9e5bf1c141798fbc73886fe03015f29",
+    "build_id": "a41ba1100ba8fb947567931f882c02039640fba8",
+    "elf_sha256": "60312f30de26dbce39d7d031fdab95654cde8003a61adc61300dacdb16a7c86c",
     "probe": "Horco CMSIS-DAP v2",
     "probe_serial": "507211307360",
     "adapter_speed_khz": 100,
     "openocd_exit_code": 0,
     "verified": true,
     "reset": true,
-    "previous_build_id": "03954a8f9fae777dfeaa251abb99320e868af040",
-    "expected_erase_end_exclusive": "0x8060000",
+    "previous_build_id": "8e5e529f978a56ce160a397d059efe19c19d455d",
+    "expected_erase_end_exclusive": "0x08060000",
     "actual_extra_erase_ranges": [
       {
-        "start": "0x0804a6c0",
+        "start": "0x0804a740",
         "end_inclusive": "0x0805ffff"
       }
     ],
@@ -75,17 +74,25 @@
       "samples": 3,
       "new_build_id_matches": true,
       "disabled_and_outputs_zero": true,
-      "tick_start": 78576,
-      "tick_end": 80023,
+      "tick_start": 8984,
+      "tick_end": 9921,
       "init_failed": 0,
       "fault_flags": 0,
       "imu_valid": 1,
       "state": 3,
-      "no_halt_or_reset_or_ram_write_in_inspection": true
+      "no_halt_or_reset_or_ram_write_in_inspection": true,
+      "pitch": {
+        "smc": 1,
+        "drive_gain": 0.2,
+        "min_deg": -35.0,
+        "max_deg": 25.0,
+        "offset": 1.8,
+        "limit": 3.6
+      }
     },
-    "scope": "仅烧录、校验、复位与失能只读检查；没有视觉发包或机构运动测试。",
-    "evidence": "docs/workflow/tickets/MC02-0178-evidence/README.md",
-    "raw_log_directory": "build/MC02-0178-flash-20261219-152603",
-    "program_log_sha256": "28abe577f2a60c523cc9b6af12fd533b6b372c75a494c4c100ae4eaac067ed44"
+    "scope": "仅烧录、校验、复位与失能只读检查。没有发送视觉命令或操作机构。",
+    "evidence": "docs/workflow/tickets/MC02-0180-evidence/README.md",
+    "raw_log_directory": "build/MC02-0180-pitch",
+    "program_log_sha256": "ca77f956f0308c5e7187058ab22a5f0b6c856aee63c096d5a2e9361389c83bfd"
   }
 }

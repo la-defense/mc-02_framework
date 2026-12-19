@@ -41,3 +41,15 @@
 新 Build ID `a41ba1100ba8fb947567931f882c02039640fba8`，ELF SHA-256 `60312f30de26dbce39d7d031fdab95654cde8003a61adc61300dacdb16a7c86c`。两个有数据的 LOAD 段与 BIN 逐字节一致，结束地址（不含）为 `0x0804A738`，预计擦除止于 `0x0805FFFF`，参数区始于 `0x080C0000`。
 
 操作者确认上次烧录后没有写参，沿用 MC02-0178 的 256 KiB 参数备份。旧 ELF、map 和参数已复制到本机 `backup/` 子目录，哈希见 `backup/index.json`。需要回退时，先按[上车手册](../../../development/哨兵实车上车调试.md)重新确认现场、身份和参数状态，再用 `backup/previous.elf`（SHA-256 `2e0bac130a467108d7454f490df371fd89209665a7a634680b4772d22dd949c4`）恢复应用，校验并复核旧 Build ID 和失能状态。不要随应用回退覆盖参数。
+
+## 烧录和失能启动
+
+源码提交 `b9adfbbcc9e5bf1c141798fbc73886fe03015f29`。提交后增量构建没有需要重编的对象，ELF 和 BIN 哈希不变。烧录前后均用 `python tools/workflow/check_product_layout.py --root .` 核对[产物清单](../../../../firmware/latest/manifest.json)，退出 0。
+
+操作者确认左下／右中、电机卸力、四轮离地、限流、发射机构物理断电、无上位机命令。烧录前按旧 ELF 解析地址，连续三次核对板上身份和 38 个字段。旧版仍保留 READY 资格，但开关为 2/3，底盘与发射请求、功能许可、两条 yaw 输出、pitch 力矩和发射参考均为 0。详见 `preflash-idle.json`。
+
+2026-12-19 07:12:54 UTC，关闭只读会话后，用 Horco CMSIS-DAP v2（序列号 507211307360）在 100 kHz 下执行一次 `program {…/build/MC02-0180-pitch/candidate.elf} verify reset exit`。OpenOCD 耗时 10.68 秒，依次报告 `Programming Finished`、`Verified OK`、`Resetting Target`，退出 0。对齐填充 8 字节，额外擦除 `0x0804A740..0x0805FFFF`，未触及参数区。本次没有回读参数区，不作逐字节一致声明。完整命令、输出和退出码见 `program-command.json`、`program-openocd.log`、`program-exit.txt`。
+
+复位后换用新 ELF 解析地址，通过 `tools/openocd_running_inspection.cfg` 只读检查。三个样本都匹配新 Build ID，`uwTick` 从 8984 推进到 9921 ms，遥控有效帧从 615 增至 682。开关 2/3、SAFE、READY=0、故障 0、IMU 有效、许可与输出参考均为 0。板上读到滑模启用、增益 0.2、行程 −35°～+25°、配平 1.8、力矩上限 3.6。详见 `postflash-idle.json`。只读会话已关闭，COM14 仍可见。
+
+没有发送视觉命令或驱动机构。操作者还需复测低幅抬升能否越过水平、反向下放及失能卸力。没有修复后的运动波形。
