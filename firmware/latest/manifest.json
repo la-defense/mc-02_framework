@@ -3,112 +3,46 @@
   "product": "sentry",
   "board_role": "single",
   "status": "commissioning-candidate",
-  "preset": "commission-integrated-vision-rel",
+  "preset": "commission-navigation-rel",
   "toolchain": {
     "environment": "WSL Ubuntu-22.04",
     "compiler": "arm-none-eabi-gcc 10.3.1 20210621",
     "cmake": "3.22.1",
     "ninja": "1.10.1"
   },
-  "flashed": true,
-  "source_commit": "98b6d252dd59732afa6c22057e5c3e15a9571653",
-  "build_id": "54724881e46f68275ffc63474a8a4a453b309d26",
+  "flashed": false,
+  "source_commit": "a5a5c142b3193739896e92dc26efb81125dbe8ec",
+  "build_id": "a0f2057f59a48c2fb58d70bf60048f898e879ac1",
   "artifacts": {
-    "Basic_Framework_MC02_commissioning_integrated_vision.elf": {
-      "sha256": "38269aa506639de80046cdab91c2fd8bc98365b5eea9efb0cd79f4c19ce0c7fb",
-      "size": 3737124
+    "Basic_Framework_MC02_commissioning_navigation.bin": {
+      "sha256": "0acf183354dda3b9af255b90c424ee1eb3e14cc30f57608a0a78d6ea7a0c0565",
+      "size": 301060
     },
-    "Basic_Framework_MC02_commissioning_integrated_vision.bin": {
-      "sha256": "d0d9050e1dd0162f73fa78e83268b1970970493cfa979c8e04a86b0b87e3d6f0",
-      "size": 304904
+    "Basic_Framework_MC02_commissioning_navigation.elf": {
+      "sha256": "f5944bc5ea78e254260155e8f975992debb24b2de591113a6a2cca42adf953e5",
+      "size": 3696324
     }
   },
   "memory": {
-    "flash_used_bytes": 304904,
+    "flash_used_bytes": 301060,
     "flash_region_bytes": 786432,
-    "ram_used_bytes": 124784,
+    "ram_used_bytes": 124592,
     "ram_region_bytes": 131072,
-    "flash_load_end_exclusive": "0x0804A708",
+    "flash_load_end_exclusive": "0x08049804",
     "parameter_region_start": "0x080C0000"
   },
   "validation": {
-    "ticket": "MC02-0182",
-    "evidence": "docs/workflow/tickets/MC02-0182-evidence/README.md",
+    "ticket": "MC02-0184",
+    "evidence": "docs/workflow/tickets/MC02-0184-evidence/README.md",
     "configure_exit_code": 0,
     "build_exit_code": 0,
     "firmware_profile_check_exit_code": 0,
     "fast_exit_code": 0,
     "tool_tests": 246,
-    "tool_skipped": 4,
+    "tool_skipped": 5,
     "host_debug_passed": 946,
     "host_release_passed": 946,
-    "product_layout_check_exit_code": 0,
-    "post_commit_artifacts_match": true,
-    "elf_load_matches_bin": true,
-    "on_board_tested": true,
-    "limitations": "烧录并经 OpenOCD 校验、复位；复位后 3 个失能只读样本匹配新 Build ID，state=3，功能许可、视觉接收计数和各输出参考均为零。未验证视觉闭环、机械端点、温升、发射、任务栈余量或整车验收。"
-  },
-  "last_flash": {
-    "ticket": "MC02-0182",
-    "utc": "2026-12-19T09:14:54.277105+00:00",
-    "source_commit": "98b6d252dd59732afa6c22057e5c3e15a9571653",
-    "build_id": "54724881e46f68275ffc63474a8a4a453b309d26",
-    "elf_sha256": "38269aa506639de80046cdab91c2fd8bc98365b5eea9efb0cd79f4c19ce0c7fb",
-    "probe": "Horco CMSIS-DAP v2",
-    "probe_serial": "507211307360",
-    "adapter_speed_khz": 100,
-    "openocd_exit_code": 0,
-    "verified": true,
-    "reset": true,
-    "previous_build_id": "7245ec16799b46645c1c85cdb6d95a0909087d2b",
-    "expected_erase_end_exclusive": "0x08060000",
-    "actual_extra_erase_ranges": [
-      {
-        "start": "0x0804a720",
-        "end_inclusive": "0x0805ffff"
-      }
-    ],
-    "parameters_re_read": false,
-    "parameter_backup_sha256": "413f4da1afa9483a6bf156cb7124f05276927eb843ce5d040c85725257120de4",
-    "postflash": {
-      "samples": 3,
-      "new_build_id_matches": true,
-      "disabled_and_outputs_zero": true,
-      "tick_start": 8093,
-      "tick_end": 9549,
-      "init_failed": 0,
-      "fault_flags": 0,
-      "imu_valid": 1,
-      "state": 3,
-      "no_halt_or_reset_or_ram_write_in_inspection": true,
-      "pitch": {
-        "smc": 1,
-        "drive_gain": 0.2,
-        "min_deg": -35.0,
-        "max_deg": 25.0,
-        "offset": 1.2,
-        "limit": 3.6
-      },
-      "vision_limits": {
-        "pitch_min_deg": -25.0,
-        "pitch_max_deg": 35.0
-      }
-    },
-    "scope": "一次烧录、校验和复位，随后读取三个失能只读样本。未发送视觉或发射命令。",
-    "evidence": "docs/workflow/tickets/MC02-0182-evidence/README.md",
-    "raw_log_directory": "build/MC02-0182-flash",
-    "program_log_sha256": "cd3bb21729c9badaf2a9331bab4e7e3789c3b6d9997dd339163b59366b7ada60",
-    "preflight_state_sha256": "a171ef28e939352fc8e8eef5a1ddf39f347aab3e08cd35bcb2aec86640723d91",
-    "after_state_sha256": "eeee28e391d87e7bc382d1c1b69375681aa816eb22d7194fcd3732f464a1dcfc"
-  },
-  "pitch": {
-    "gravity_offset": 1.2,
-    "gravity_gain": 0.0,
-    "drive_gain": 0.2,
-    "manual_min_deg": -35.0,
-    "manual_max_deg": 25.0,
-    "vision_min_deg": -35.0,
-    "vision_max_deg": 25.0,
-    "torque_limit": 3.6
+    "serial_bridge_interop_exit_code": 0,
+    "hardware_tested": false
   }
 }

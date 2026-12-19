@@ -2,7 +2,7 @@ name: MC-02 firmware and host CI
 
 on:
   push:
-    branches: [main, sentry, infantry-gimbal, infantry-chassis]
+    branches: [main, sentry-vision, "sentry-导航分支", infantry-gimbal, infantry-chassis]
   pull_request:
 
 permissions:
@@ -109,6 +109,14 @@ jobs:
             python3 tools/workflow/check_firmware_profile.py --profile bench_safe --role single --build-dir "build/wsl/bench-${level}" "build/wsl/bench-${level}/Basic_Framework_MC02_bench_safe.elf"
             python3 tools/workflow/check_firmware_profile.py --profile bench_safe --role single --rc-diagnostics --build-dir "build/wsl/rcdiag-${level}" "build/wsl/rcdiag-${level}/Basic_Framework_MC02_rcdiag_bench_safe.elf"
           done
+
+      - name: 检查独立 USB 导航固件及禁发射配置
+        if: steps.product.outputs.configured == 'true' && github.ref_name == 'sentry-导航分支'
+        run: |
+          cmake --preset commission-navigation-rel
+          cmake --build --preset commission-navigation-rel --parallel 2
+          dir=build/wsl/commission-navigation-rel
+          python3 tools/workflow/check_firmware_profile.py "$dir/Basic_Framework_MC02_commissioning_navigation.elf" --build-dir "$dir" --profile commissioning --commissioning-target navigation --role single --vision-transport usb --ui-disabled
 
       - name: Create downloadable firmware archives
         if: steps.product.outputs.configured == 'true'

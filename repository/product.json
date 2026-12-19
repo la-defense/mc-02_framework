@@ -3,8 +3,8 @@
   "product": "sentinel",
   "configured": true,
   "role": "single",
-  "firmware_preset": "commission-integrated-vision-rel",
-  "branch": "sentry",
+  "firmware_preset": "commission-navigation-rel",
+  "branch": "sentry-导航分支",
   "kind": "vehicle",
   "board_role": "single"
 }
