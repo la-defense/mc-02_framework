@@ -11,15 +11,15 @@
     "ninja": "1.10.1"
   },
   "flashed": true,
-  "source_commit": "dd5b00b90ca40e1fdda02fc93263186e001e9fd5",
-  "build_id": "9a8013f5854a91241d637d03303d1c06f3d857c9",
+  "source_commit": "e882b499a318aadd2041e0f0104e541f0280a868",
+  "build_id": "7f6aeba0f6d555a24ad9e6f6d44106a593d6fc17",
   "artifacts": {
     "Basic_Framework_MC02_commissioning_integrated_vision.elf": {
-      "sha256": "2e5186116df81b694dba2a8892ffd95c399589915fa9c537dbff70944fe23021",
+      "sha256": "687fe83c6caa22c8ec839c85ecd9d815bf129af1659852e071a73072192028e0",
       "size": 3729944
     },
     "Basic_Framework_MC02_commissioning_integrated_vision.bin": {
-      "sha256": "29e7ce63d17e0e539a54f5239510e3f00c317046339918bd2f1fc119b158bae9",
+      "sha256": "6804f77fa5102af1020f2cbe28a25f0ab48b5d0e36d4cca4fa946057f6d959b1",
       "size": 303784
     }
   },
@@ -32,8 +32,8 @@
     "parameter_region_start": "0x080C0000"
   },
   "validation": {
-    "ticket": "MC02-0185",
-    "evidence": "docs/workflow/tickets/MC02-0185-evidence/README.md",
+    "ticket": "MC02-0187",
+    "evidence": "docs/workflow/tickets/MC02-0187-evidence/README.md",
     "configure_exit_code": 0,
     "build_exit_code": 0,
     "firmware_profile_check_exit_code": 0,
@@ -46,21 +46,21 @@
     "post_commit_artifacts_match": true,
     "elf_load_matches_bin": true,
     "on_board_tested": true,
-    "limitations": "已烧录并经 OpenOCD 校验、复位；复位后 3 个失能只读样本匹配新 Build ID，state=3，功能许可和各输出为零，vision_limits 仍为 −25°～+35°。无上位机读取时 usb_phase=ready、usb_accepted=1、usb_completed=0、usb_timeouts=0、usb_restart_attempts=0、usb_exhausted=0、tx_buffer_held=1；超过 105 s 仍保持 vision_tx_count=1，说明等待完成/无超时路径在板上生效。但复位后 Windows 未出现 ST VCP 端口，无法验证主机读取后的完成和 200 Hz 连续到达；需重新枚举或重插 USB 后再测。视觉闭环、机械端点、温升、发射、任务栈余量也未验收。"
+    "limitations": "仅更新上行 pitch_vel 的取数轴，主机测试覆盖 X 轴正负值及失效清零。USB 单独供电时烧录、校验和复位通过，3 个失能样本匹配新 Build ID；Windows 识别 COM14。本次未打开串口核对实收帧，未测视觉闭环、整车上电后的 CAN、机械端点、发射、温升和任务栈余量。"
   },
   "last_flash": {
-    "ticket": "MC02-0185",
-    "utc": "2026-12-19T13:07:14.606987+00:00",
-    "source_commit": "dd5b00b90ca40e1fdda02fc93263186e001e9fd5",
-    "build_id": "9a8013f5854a91241d637d03303d1c06f3d857c9",
-    "elf_sha256": "2e5186116df81b694dba2a8892ffd95c399589915fa9c537dbff70944fe23021",
+    "ticket": "MC02-0187",
+    "utc": "2026-12-19T14:01:49.247563+00:00",
+    "source_commit": "e882b499a318aadd2041e0f0104e541f0280a868",
+    "build_id": "7f6aeba0f6d555a24ad9e6f6d44106a593d6fc17",
+    "elf_sha256": "687fe83c6caa22c8ec839c85ecd9d815bf129af1659852e071a73072192028e0",
     "probe": "Horco CMSIS-DAP v2",
     "probe_serial": "507211307360",
     "adapter_speed_khz": 100,
     "openocd_exit_code": 0,
     "verified": true,
     "reset": true,
-    "previous_build_id": "60460fd1c97ba643d1fd5c569abbe36f6d21e951",
+    "previous_build_id": "9a8013f5854a91241d637d03303d1c06f3d857c9",
     "expected_erase_end_exclusive": "0x08060000",
     "actual_extra_erase_ranges": [
       {
@@ -74,8 +74,8 @@
       "samples": 3,
       "new_build_id_matches": true,
       "disabled_and_outputs_zero": true,
-      "tick_start": 7662,
-      "tick_end": 9142,
+      "tick_start": 6889,
+      "tick_end": 8134,
       "init_failed": 0,
       "fault_flags": 0,
       "imu_valid": 1,
@@ -93,30 +93,21 @@
         "pitch_min_deg": -25.0,
         "pitch_max_deg": 35.0
       },
-      "auto_uplink_wait": {
-        "vision_rx_count": 0,
-        "vision_tx_count": 1,
-        "vision_tx_drop_count": 21090,
-        "vision_crc_error_count": 0,
-        "usb_phase": "ready",
-        "usb_accepted": 1,
-        "usb_completed": 0,
-        "usb_timeouts": 0,
-        "usb_restart_attempts": 0,
-        "usb_exhausted": 0,
-        "usb_tx_buffer_held": 1,
-        "observation_tick_ms": 105735,
-        "host_vcp_present": false,
-        "host_read_tested": false
-      }
+      "vision_rx_count": 0,
+      "vision_crc_errors": 0,
+      "vision_tx_count": 1,
+      "host_vcp_present": true,
+      "host_vcp_name": "COM14",
+      "host_read_tested": false
     },
-    "scope": "一次烧录、校验和复位；随后 3 个失能只读样本、vision_limits，以及无主机读取时等待 1 帧的只读记录（tick 104274→105735，vision_tx_count 保持 1，timeout/restart/exhausted 均为 0）。未发送视觉或发射命令，未使能机构。复位后 Windows 未出现 ST VCP COM，未能实测主机读取后的完成。",
-    "evidence": "docs/workflow/tickets/MC02-0185-evidence/README.md",
-    "raw_log_directory": "build/MC02-0185-flash",
-    "program_log_sha256": "5f51c4e85fb3c38f48bf1546ef184cb7eea5d88833585e8a6a029833c1ffa60b",
-    "preflight_state_sha256": "7655ea73b892435cb7f4596dfe52346617f84eba004ce5455a8502c4cbab1402",
-    "after_state_sha256": "014fbded06aed4cb48be7b00293f9744c24fed22834e7387228fb83dcede7acc",
-    "after_usb_state_sha256": "79c6bc4d3b5a2773c6dac9617e84d1d19b67e42cff6bbfa812073f6129a0f479"
+    "scope": "首次预检发现 0x08，未写板。操作者在整车断电下单独重新给主控上电，三次预检故障和 CAN 事件计数均为零。一次烧录、校验、复位，随后三次失能检查。未操作执行器，未打开串口或发送指令。",
+    "evidence": "docs/workflow/tickets/MC02-0187-evidence/README.md",
+    "raw_log_directory": "build/MC02-0187-pitch-vel-x",
+    "program_log_sha256": "52e15ca907d8815850ef3d3ca7874f0fec69fd0c4b1aa9af04e68d039d37e05a",
+    "preflight_state_sha256": "d1451b535a00436353a7ced01aa776fd230453b68b13ba0e432b14b710452250",
+    "after_state_sha256": "a7a15666fae8bc4f1b565693238b4b695b4bd3252be1cfc9d989089c38cb9e54",
+    "initial_stop_state_sha256": "66d642eb1a82ccb5eba57c344a2493c9144c1eae7a4332c33c521a59e9d7618f",
+    "host_pnp_sha256": "49c4c80a7015d8330c194234ea5032e1f1c430990b6ddd1183ee04ef97d1c627"
   },
   "pitch": {
     "gravity_offset": 1.2,
@@ -127,5 +118,11 @@
     "vision_min_deg": -35.0,
     "vision_max_deg": 25.0,
     "torque_limit": 3.6
+  },
+  "uplink": {
+    "pitch_vel_source": "INS.Gyro[X]",
+    "pitch_vel_unit": "rad/s",
+    "pitch_vel_sign": "IMU",
+    "yaw_vel_source": "INS.Gyro[Z]"
   }
 }
