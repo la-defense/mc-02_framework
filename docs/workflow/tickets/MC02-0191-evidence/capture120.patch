@@ -1,0 +1,90 @@
+--- a/capture120.py
++++ b/capture120.py
+@@ -1,2 +1,2 @@
+-"""MC02-0190：从首条完整读数开始，保留 120 秒只读记录。只读经 ELF 核对的 RAM，不控制主板。"""
++"""MC02-0191：从首条完整读数开始，保留 120 秒只读记录。只读经 ELF 核对的 RAM，不控制主板。"""
+ from pathlib import Path
+@@ -7,2 +7,3 @@
+ from tools import probe_snapshot_live as live
++from tools import sentry_pitch_observer as observer
+ base=Path(__file__).resolve().parent
+@@ -25,2 +26,3 @@
+ log=out/'openocd.log'
++need(sha(observer.__file__)=='140240451b9b4a8cd1f277ab9657bac42f8b7c1627d5838ce97aef646929ff25','离线验证过的记录逻辑已变更')
+ need(sha(cfg)=='744be13846f882cabd2ce8d8c0075555d483d3321cec0ea330d21333cb2668c4','只读配置改动')
+@@ -103,3 +105,3 @@
+ def collect():
+-    """首条读数与末条读数至少间隔 120 秒。失能、等待、接管和停发都记下，故障仍立即停。"""
++    """预检后只读 120 秒。禁火告警先停止试验，继续保存停机读数；读取失败不重试。"""
+     b=idle('before')
+@@ -108,47 +110,22 @@
+     fields['dm']=live.SnapshotField('dm_pitch_motor->measure','mdw',32,7)
+-    keys=['fault_flags','mode_words','tick_ms','smc_words','angle_rate','ref','dm','rx','frame','stage','loader_ref','now_end']
++    keys=['fault_flags','mode_words','tick_ms','smc_words','angle_rate','ref','dm','rx','frame',
++          'vision_rx_count','vision_crc_errors','stage','loader_ref','now_end']
+     live._validate_snapshot_addresses({k:addr[k]for k in keys},{k:fields[k]for k in keys},bounds)
+-    base_count=b['vision_rx_count']
+-    start=stamp()
+-    rowno=active=seen=0
+-    first=None;origin=None;last_report=None
+-    tick=b['tick_ms']
+     print('ELF_MATCH',bid,'UTC',now(),flush=True)
+-    with (out/'samples.jsonl').open('x',encoding='utf8')as fp:
+-        while origin is None or (stamp_last-origin)<120_000_000_000:
+-            need(proc.poll() is None and b'Error:' not in log.read_bytes(),'OpenOCD 服务异常')
+-            r,spans=timed_read(keys)
+-            d=decode(r)
+-            # 记录主控留存的中间目标和有效标志。逐字段读取，不视作原子帧。
+-            stage=r['stage']
+-            d.update(stage_deg=-fl(stage[0]),stage_t=stage[3],stage_valid=byte(stage[4],0))
+-            # 用实际读取 IMU 的时刻计时。启停遥控或上位机均不让计时重新开始。
+-            stamp_last=sum(spans['angle_rate'])//2
+-            if origin is None:origin=stamp_last
+-            elapsed=(stamp_last-origin)/1e9
+-            rowno+=1
+-            fp.write(json.dumps(dict(idx=rowno,elapsed=elapsed,raw=r,d=d,span_ns=spans),allow_nan=False)+'\n')
+-            fp.flush()
+-            need(d['tick']>tick and d['end']>=d['tick'],'MCU 时钟异常')
+-            tick=d['tick']
+-            need(not d['fault'],'主控故障，立即停止')
+-            need(not d['shoot'] and not d['loader'] and d['mode']!=2 and not(d['rx']!=base_count and d['rx_mode']==2),'观察到发射请求或拨弹参考，停止')
+-            need(d['motion']!=3,'意外进入旋转档')
+-            need(abs(d['torque'])<3.601,'力矩参考越界')
+-            if rowno<=5:
+-                need(d['rx']==base_count and not d['on'] and not d['func'] and not d['motion'] and not d['vis'] and not d['torque'],'预检发生变化')
+-            if d['on']:
+-                active+=1
+-                if first is None:
+-                    first=elapsed
+-                    print('ACTIVE',round(elapsed,3),'s',flush=True)
+-            if d['vis'] and d['on']:seen+=1
+-            if rowno==5 or (last_report is not None and elapsed-last_report>=2.0):
+-                last_report=elapsed
+-                outstate=dict(utc=now(),elapsed=elapsed,rows=rowno,active=active,visual=seen,last=d)
+-                save('live.json',outstate)
+-                print('CAPTURE_READY' if rowno==5 else 'STATUS',round(elapsed,2),rowno,'on',active,'vis',seen,'rx',d['rx'],'now',d['on'],d['mode'],'goal/act/T',round(d['goal'],2),round(d['angle'],2),round(d['torque'],2),flush=True)
+-    save('summary.json',dict(start_ns=start,origin_ns=origin,utc=now(),elapsed=elapsed,rows=rowno,active=active,visual=seen,last=d))
+-    print('FINISHED',rowno,'on',active,'vis',seen,'rx',d['rx'],'last on/func/motion',d['on'],d['func'],d['motion'],flush=True)
+-    need(not d['on'] and not d['func'] and not d['motion'] and not d['torque'],'结束时仍有动作许可，需现场立即失能')
++
++    def read_sample():
++        """只读原有字段表；先后读两次收帧计数，供分析时标记跨帧。"""
++        need(proc.poll() is None and b'Error:' not in log.read_bytes(),'OpenOCD 服务异常')
++        r,spans=timed_read(keys)
++        d=decode(r)
++        stage=r['stage']
++        d.update(stage_deg=-fl(stage[0]),stage_t=stage[3],stage_valid=byte(stage[4],0))
++        d.update(rx_after=r['vision_rx_count'],crc_errors=r['vision_crc_errors'])
++        return r,d,spans
++
++    # 只将已经核对身份的读取函数交给记录器。禁火告警后即使正常读完也抛错，不进入补读。
++    result=observer.record_window(out,read_sample,initial_tick=b['tick_ms'],initial_rx=b['vision_rx_count'])
++    active=result['active']
++    d=result['last']
++    print('FINISHED',result['rows'],'on',active,'vis',result['visual'],'rx',d['rx'],flush=True)
+     a=idle('after')
+@@ -175,3 +152,3 @@
+ need(get(Path('build/MC02-0187-pitch-vel-x/post-state.json'))['argv']==cmd,'OpenOCD 与上次不符')
+-session=dict(utc=now(),argv=cmd,build_id=bid,reader=sha(__file__),ok=False)
++session=dict(utc=now(),argv=cmd,build_id=bid,reader=sha(__file__),observer=sha(observer.__file__),ok=False)
+ with log.open('xb')as stream:

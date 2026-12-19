@@ -1,0 +1,572 @@
+{
+  "ticket": "MC02-0191",
+  "evidence": "offline-reproduced",
+  "raw_sha256": {
+    "upper.log": "4fd46a4d3f538168987407cb3f99492a8b31ba71c9ba91b2c3b7d5ee9c675294",
+    "board.jsonl": "10b0cddb4ae8964ff25bb212526903178c5fce1352f2f25342bda1d2dd6ff4ad"
+  },
+  "sign": "抬头为正。TX 0 不作零度目标。DAP 独立计时，字段依次轮询。",
+  "host": {
+    "date": "2026-12-20",
+    "t_origin": "01:43:40.000",
+    "lines": 655,
+    "missing_opening_bracket": [
+      303
+    ],
+    "other_lines": [
+      1,
+      2,
+      3,
+      5,
+      6,
+      11,
+      16,
+      651,
+      652,
+      653,
+      655
+    ],
+    "start": "01:43:40.209",
+    "end": "01:44:16.067",
+    "elapsed_ms": 35858,
+    "tx": {
+      "count": 300,
+      "modes": {
+        "0": 89,
+        "2": 211
+      },
+      "requests_deg": {
+        "n": 211,
+        "low": 3.131501,
+        "median": 12.789736,
+        "high": 37.444625,
+        "mean": 15.916325,
+        "span": 34.313124
+      },
+      "first_nonzero": {
+        "line": 18,
+        "local_time": "01:43:40.881",
+        "t_ms": 881,
+        "kind": "TX",
+        "mode": 2,
+        "up_deg": 9.921509,
+        "up_dps": 0.0
+      },
+      "peak": {
+        "line": 404,
+        "local_time": "01:44:01.986",
+        "t_ms": 21986,
+        "kind": "TX",
+        "mode": 2,
+        "up_deg": 37.444625,
+        "up_dps": 15.403569
+      },
+      "gap": {
+        "median_ms": 111,
+        "max_ms": 675,
+        "previous": {
+          "line": 643,
+          "local_time": "01:44:15.027",
+          "t_ms": 35027,
+          "kind": "TX",
+          "mode": 0,
+          "up_deg": null,
+          "up_dps": null
+        },
+        "following": {
+          "line": 645,
+          "local_time": "01:44:15.702",
+          "t_ms": 35702,
+          "kind": "TX",
+          "mode": 2,
+          "up_deg": 33.157411,
+          "up_dps": 21.518175
+        }
+      },
+      "over_count": 34,
+      "over_runs": [
+        {
+          "first_line": 103,
+          "last_line": 107,
+          "start": "01:43:45.446",
+          "end": "01:43:45.681",
+          "count": 3,
+          "low": 26.378404,
+          "high": 29.318537
+        },
+        {
+          "first_line": 117,
+          "last_line": 130,
+          "start": "01:43:46.216",
+          "end": "01:43:46.896",
+          "count": 7,
+          "low": 26.529837,
+          "high": 35.134001
+        },
+        {
+          "first_line": 255,
+          "last_line": 259,
+          "start": "01:43:53.661",
+          "end": "01:43:53.886",
+          "count": 3,
+          "low": 25.065586,
+          "high": 27.480775
+        },
+        {
+          "first_line": 321,
+          "last_line": 326,
+          "start": "01:43:57.456",
+          "end": "01:43:57.676",
+          "count": 3,
+          "low": 25.359685,
+          "high": 26.183083
+        },
+        {
+          "first_line": 393,
+          "last_line": 411,
+          "start": "01:44:01.352",
+          "end": "01:44:02.381",
+          "count": 9,
+          "low": 26.025233,
+          "high": 37.444625
+        },
+        {
+          "first_line": 500,
+          "last_line": 515,
+          "start": "01:44:07.202",
+          "end": "01:44:07.973",
+          "count": 8,
+          "low": 25.052923,
+          "high": 37.349171
+        },
+        {
+          "first_line": 645,
+          "last_line": 645,
+          "start": "01:44:15.702",
+          "end": "01:44:15.702",
+          "count": 1,
+          "low": 33.157411,
+          "high": 33.157411
+        }
+      ],
+      "mode0_runs": 16,
+      "mode_changes": 30
+    },
+    "rx": {
+      "count": 344,
+      "modes": {
+        "1": 344
+      },
+      "measured_deg": {
+        "n": 344,
+        "low": -2.512764,
+        "median": 12.155929,
+        "high": 27.159632,
+        "mean": 13.00233,
+        "span": 29.672396
+      },
+      "below_horizontal": 22,
+      "first": {
+        "line": 4,
+        "local_time": "01:43:40.216",
+        "t_ms": 216,
+        "kind": "RX",
+        "mode": 1,
+        "up_deg": -0.151834,
+        "up_dps": -0.305157
+      },
+      "last": {
+        "line": 654,
+        "local_time": "01:44:16.067",
+        "t_ms": 36067,
+        "kind": "RX",
+        "mode": 1,
+        "up_deg": 26.220554,
+        "up_dps": -1.831059
+      },
+      "peak": {
+        "line": 323,
+        "local_time": "01:43:57.561",
+        "t_ms": 17561,
+        "kind": "RX",
+        "mode": 1,
+        "up_deg": 27.159632,
+        "up_dps": -1.525901
+      },
+      "low": {
+        "line": 203,
+        "local_time": "01:43:50.856",
+        "t_ms": 10856,
+        "kind": "RX",
+        "mode": 1,
+        "up_deg": -2.512764,
+        "up_dps": 44.128407
+      },
+      "first_above_20": {
+        "line": 97,
+        "local_time": "01:43:45.131",
+        "t_ms": 5131,
+        "kind": "RX",
+        "mode": 1,
+        "up_deg": 23.235902,
+        "up_dps": 17.333979
+      },
+      "first_above_25": {
+        "line": 137,
+        "local_time": "01:43:47.286",
+        "t_ms": 7286,
+        "kind": "RX",
+        "mode": 1,
+        "up_deg": 26.83339,
+        "up_dps": 3.723137
+      },
+      "gap": {
+        "median_ms": 104,
+        "max_ms": 720,
+        "previous": {
+          "line": 642,
+          "local_time": "01:44:14.937",
+          "t_ms": 34937,
+          "kind": "RX",
+          "mode": 1,
+          "up_deg": 12.174723,
+          "up_dps": -2.62449
+        },
+        "following": {
+          "line": 644,
+          "local_time": "01:44:15.657",
+          "t_ms": 35657,
+          "kind": "RX",
+          "mode": 1,
+          "up_deg": 26.590914,
+          "up_dps": 0.427255
+        }
+      },
+      "over_count": 21,
+      "over_runs": [
+        {
+          "first_line": 137,
+          "last_line": 154,
+          "start": "01:43:47.286",
+          "end": "01:43:48.201",
+          "count": 10,
+          "low": 26.620135,
+          "high": 26.83339
+        },
+        {
+          "first_line": 316,
+          "last_line": 325,
+          "start": "01:43:57.151",
+          "end": "01:43:57.667",
+          "count": 6,
+          "low": 26.263583,
+          "high": 27.159632
+        },
+        {
+          "first_line": 644,
+          "last_line": 654,
+          "start": "01:44:15.657",
+          "end": "01:44:16.067",
+          "count": 5,
+          "low": 26.186578,
+          "high": 26.590914
+        }
+      ]
+    },
+    "from_first_printed_nonzero_to_first_rx_above_20_ms": 4250,
+    "from_first_printed_nonzero_to_first_rx_above_25_ms": 6405,
+    "in_range_tx_below_both_adjacent_rx_lines": [
+      136,
+      138,
+      140,
+      143,
+      145,
+      170,
+      172,
+      174,
+      176,
+      179,
+      181,
+      183,
+      217,
+      219,
+      221,
+      223,
+      225,
+      227,
+      284,
+      286,
+      288,
+      317,
+      319,
+      347,
+      349,
+      351,
+      371,
+      373,
+      374,
+      415,
+      418,
+      420,
+      422,
+      486,
+      488,
+      490,
+      492,
+      494
+    ],
+    "in_range_tx_bracketed_by_high_rx": [
+      {
+        "tx_line": 138,
+        "tx_time": "01:43:47.371",
+        "tx_deg": 19.58937,
+        "same_ms": false,
+        "prev_line": 137,
+        "prev_time": "01:43:47.286",
+        "prev_deg": 26.83339,
+        "next_line": 139,
+        "next_time": "01:43:47.391",
+        "next_deg": 26.784975
+      },
+      {
+        "tx_line": 140,
+        "tx_time": "01:43:47.486",
+        "tx_deg": 17.710355,
+        "same_ms": false,
+        "prev_line": 139,
+        "prev_time": "01:43:47.391",
+        "prev_deg": 26.784975,
+        "next_line": 141,
+        "next_time": "01:43:47.491",
+        "next_deg": 26.620135
+      },
+      {
+        "tx_line": 143,
+        "tx_time": "01:43:47.596",
+        "tx_deg": 16.293201,
+        "same_ms": true,
+        "prev_line": 142,
+        "prev_time": "01:43:47.596",
+        "prev_deg": 26.812419,
+        "next_line": 144,
+        "next_time": "01:43:47.696",
+        "next_deg": 26.796549
+      },
+      {
+        "tx_line": 145,
+        "tx_time": "01:43:47.706",
+        "tx_deg": 14.705936,
+        "same_ms": false,
+        "prev_line": 144,
+        "prev_time": "01:43:47.696",
+        "prev_deg": 26.796549,
+        "next_line": 146,
+        "next_time": "01:43:47.796",
+        "next_deg": 26.671071
+      },
+      {
+        "tx_line": 317,
+        "tx_time": "01:43:57.226",
+        "tx_deg": 24.456016,
+        "same_ms": false,
+        "prev_line": 316,
+        "prev_time": "01:43:57.151",
+        "prev_deg": 27.084746,
+        "next_line": 318,
+        "next_time": "01:43:57.252",
+        "next_deg": 26.674279
+      },
+      {
+        "tx_line": 319,
+        "tx_time": "01:43:57.356",
+        "tx_deg": 24.917362,
+        "same_ms": false,
+        "prev_line": 318,
+        "prev_time": "01:43:57.252",
+        "prev_deg": 26.674279,
+        "next_line": 320,
+        "next_time": "01:43:57.357",
+        "next_deg": 26.972618
+      }
+    ],
+    "window_30_to_33_s": {
+      "tx": {
+        "n": 26,
+        "low": 12.039161,
+        "median": 12.572385,
+        "high": 12.80469,
+        "mean": 12.540922,
+        "span": 0.765529
+      },
+      "rx": {
+        "n": 29,
+        "low": -1.049716,
+        "median": 0.498874,
+        "high": 2.524166,
+        "mean": 0.611253,
+        "span": 3.573882
+      }
+    },
+    "window_21352_to_22381_ms": {
+      "tx": {
+        "n": 9,
+        "low": 26.025233,
+        "median": 30.745603,
+        "high": 37.444625,
+        "mean": 31.539334,
+        "span": 11.419392
+      },
+      "rx": {
+        "n": 10,
+        "low": 20.9871,
+        "median": 21.250661,
+        "high": 21.452399,
+        "mean": 21.2514,
+        "span": 0.465299
+      }
+    }
+  },
+  "dap": {
+    "count": 438,
+    "elapsed_s": 34.512589,
+    "active_count": 186,
+    "visual_count": 0,
+    "high_mode_first_row": 438,
+    "active_first_row": 253,
+    "active_first_s": 19.8426953,
+    "last_four": [
+      {
+        "row": 435,
+        "elapsed_s": 34.2712767,
+        "tick": 81681,
+        "end": 81719,
+        "rx": 0,
+        "rx_t": 0,
+        "header": "5350",
+        "rx_mode": 0,
+        "mode": 0,
+        "vis": 0,
+        "ctrl_t": 81684,
+        "angle": -0.08597531967254624,
+        "goal": -2.237315334106183,
+        "torque": 1.0125890970230103,
+        "stage_deg": -0.0,
+        "stage_t": 0,
+        "stage_valid": 0,
+        "request": -0.0,
+        "loader": 0.0,
+        "func": 3
+      },
+      {
+        "row": 436,
+        "elapsed_s": 34.35414815,
+        "tick": 81763,
+        "end": 81803,
+        "rx": 2,
+        "rx_t": 81762,
+        "header": "5350",
+        "rx_mode": 0,
+        "mode": 0,
+        "vis": 0,
+        "ctrl_t": 81766,
+        "angle": -0.10724384172698498,
+        "goal": -2.237315334106183,
+        "torque": 1.0124605894088745,
+        "stage_deg": -0.0,
+        "stage_t": 0,
+        "stage_valid": 0,
+        "request": -0.0,
+        "loader": 0.0,
+        "func": 3
+      },
+      {
+        "row": 437,
+        "elapsed_s": 34.42812885,
+        "tick": 81837,
+        "end": 81875,
+        "rx": 3,
+        "rx_t": 81811,
+        "header": "0000",
+        "rx_mode": 0,
+        "mode": 0,
+        "vis": 0,
+        "ctrl_t": 81840,
+        "angle": -0.12947447996936332,
+        "goal": -2.237315334106183,
+        "torque": 1.0186517238616943,
+        "stage_deg": -0.0,
+        "stage_t": 0,
+        "stage_valid": 0,
+        "request": -0.0,
+        "loader": 0.0,
+        "func": 3
+      },
+      {
+        "row": 438,
+        "elapsed_s": 34.512589,
+        "tick": 81921,
+        "end": 81955,
+        "rx": 6,
+        "rx_t": 81931,
+        "header": "5350",
+        "rx_mode": 2,
+        "mode": 0,
+        "vis": 0,
+        "ctrl_t": 81926,
+        "angle": -0.17129830291850337,
+        "goal": -2.237315334106183,
+        "torque": 1.0235852003097534,
+        "stage_deg": 0.7261542081832886,
+        "stage_t": 81948,
+        "stage_valid": 1,
+        "request": 10.016299955547156,
+        "loader": 0.0,
+        "func": 3
+      }
+    ],
+    "stable_before": {
+      "first_row": 318,
+      "last_row": 404,
+      "target_deg": {
+        "n": 87,
+        "low": -2.237315,
+        "median": -2.237315,
+        "high": -2.237315,
+        "mean": -2.237315,
+        "span": 0.0
+      },
+      "measured_deg": {
+        "n": 87,
+        "low": -0.108023,
+        "median": 0.017955,
+        "high": 0.115712,
+        "mean": 0.009246,
+        "span": 0.223735
+      },
+      "actual_minus_target_deg": {
+        "n": 87,
+        "low": 2.129292,
+        "median": 2.25527,
+        "high": 2.353027,
+        "mean": 2.246561,
+        "span": 0.223735
+      },
+      "torque_reference_protocol": {
+        "n": 87,
+        "low": 0.97266,
+        "median": 0.990283,
+        "high": 1.019016,
+        "mean": 0.991315,
+        "span": 0.046356
+      },
+      "torque_feedback_protocol": {
+        "n": 87,
+        "low": 0.962637,
+        "median": 0.980219,
+        "high": 1.006594,
+        "mean": 0.981937,
+        "span": 0.043957
+      }
+    }
+  }
+}

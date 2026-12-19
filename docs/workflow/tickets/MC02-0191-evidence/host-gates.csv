@@ -1,0 +1,16 @@
+case,measured_deg,request_deg,fresh,mode,source,published_deg
+below,24.000,14.706,1,1,vision,24.000
+below_second,24.000,14.706,1,1,vision,23.250
+at_limit,25.000,14.706,1,1,vision,22.500
+past_limit,25.010,14.706,1,1,manual,25.000
+inward_a,26.700,19.589,1,1,manual,25.000
+inward_b,26.700,17.710,1,1,manual,25.000
+inward_c,26.700,16.293,1,1,manual,25.000
+inward_d,26.700,14.706,1,1,manual,25.000
+back_old,24.000,14.706,0,1,manual,25.000
+back_fresh,24.000,14.706,1,1,vision,24.000
+back_second,24.000,14.706,1,1,vision,23.250
+target_high,21.258,37.445,1,1,manual,21.258
+target_in,21.258,22.500,1,1,vision,21.258
+target_second,21.258,22.500,1,1,vision,22.008
+release,21.258,0.000,1,0,manual,21.258
