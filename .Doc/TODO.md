@@ -16,6 +16,8 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 ## 哨兵近期软件交付
 
+- [ ] **MC02-0184** [enhancement] [ready-for-human] 哨兵综合视觉的 SP 状态上行改为 200 Hz 自动发送：视觉模块启动且 USB 配置后，每个 5 ms RobotTask 都调用 `VisionSend()`，不再等待上位机先发合法帧。验收：`rx_count=0`、`has_valid_frame=0` 时仍提交 43 字节 CRC 正确状态帧；非观察器主机回归和 ARM 检查通过，视觉控制、50 ms 期限与失能规则不变；现场确认 `standard_mpc` 构造可收到首帧及 USB 超时计数。见[自动上行证据](../docs/workflow/tickets/MC02-0184-evidence/README.md)。
+
 - [x] **MC02-0183** [enhancement] 离线核对哨兵 pitch 往复计时。确认旧轮询跨拍、板内短窗没有目标换向，列出两路收帧时间、记录容量和开销证据的缺口；未改固件或上车。见[第一阶段核查](../docs/workflow/tickets/MC02-0183-evidence/README.md)。
 
 - [ ] **MC02-0182** [enhancement] [ready-for-human] 哨兵综合视觉的 pitch 输入已接入共享软件限位 −35°～+25°，视觉与手动走同一个 1.2 配平、3.6 总上限的控制器；旧视觉专用 −25°～+10° 限位已移除。已烧录并校验复位，复位后 3 个失能样本匹配新 Build ID，`vision_limits` 读回 −25°～+35°（SP/IMU 方向）。验收：物理抬头 +11°、低头 26° 可接管，边界端点允许、越界整帧拒绝并回手动，接管起点和旧帧不续期；主机与 ARM 检查通过，视觉闭环、端点和温升仍待现场。见[视觉限位接入证据](../docs/workflow/tickets/MC02-0182-evidence/README.md)。

@@ -785,14 +785,9 @@ void RobotTask()
 #else
 #if defined(MC02_CONFIG_GENERATED)
 #if defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
-    // 上位机先送 mode 0 握手；没有新鲜合法帧时不主动占用 USB IN 端点。
+    // 每个 5 ms 的 RobotTask 都自动发送最新状态；USB 未配置时由传输层拒绝。
     if (RobotBuildModuleStarted(ROBOT_MODULE_VISION))
-    {
-        Vision_Status_t vision_status = {0};
-        VisionGetStatus(&vision_status);
-        if (vision_status.online && vision_status.has_valid_frame && vision_status.rx_count != 0u)
-            VisionSend();
-    }
+        VisionSend();
 #endif
 // 只调度启动计划已接受的模块；被依赖失败阻断或初始化失败的模块保持不调用。
 #if MC02_FEATURE_GIMBAL && !MC02_TASK_GIMBAL && !defined(MC02_PROFILE_COMMISSIONING_GIMBAL)

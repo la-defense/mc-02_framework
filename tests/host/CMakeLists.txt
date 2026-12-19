@@ -3532,6 +3532,20 @@ target_sources(crc_protocol_test PRIVATE ../../modules/master_machine/vision_pro
 target_compile_definitions(crc_protocol_test PRIVATE MC02_BENCH_PROTOCOL_OBSERVER=1)
 mc02_apply_format_diagnostics(crc_protocol_test)
 
+# 非观察器组合的 SP 状态上行：没有收到过任何帧也能先提交。
+add_executable(vision_auto_send_test vision_auto_send_test.c
+  ../../bsp/usb/usb_transport.c
+  ../../modules/master_machine/master_process.c ../../modules/master_machine/vision_protocol.c
+  ../../bsp/os/platform_sync_freertos.c)
+target_include_directories(vision_auto_send_test PRIVATE ../../bsp/os)
+target_include_directories(vision_auto_send_test BEFORE PRIVATE crc_protocol_fakes can_comm_fakes)
+target_include_directories(vision_auto_send_test PRIVATE ../../modules/master_machine ../../modules/referee
+  ../../modules/message_center ../../bsp/usb ../../bsp/usart)
+target_compile_options(vision_auto_send_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+target_link_libraries(vision_auto_send_test PRIVATE mc02_software_crc m)
+add_test(NAME production_vision_auto_send_before_rx COMMAND vision_auto_send_test)
+mc02_apply_format_diagnostics(vision_auto_send_test)
+
 add_test(NAME protocol_observer_readback_decoder COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/../tools/test_protocol_observer_read.py)
 set_tests_properties(protocol_observer_readback_decoder PROPERTIES TIMEOUT 10)
