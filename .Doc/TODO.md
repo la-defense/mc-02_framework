@@ -16,6 +16,7 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 ## 哨兵近期软件交付
 
+- [x] **MC02-0196** [enhancement] 完成[本机相机与 COM14 只读记录、绘图开销对照](../docs/workflow/tickets/MC02-0196-evidence/README.md)。首包单列，现场有人扶动，两路时钟不一致，不作跟随验收。
 - [x] **MC02-0195** [enhancement] 核对哨兵上位机 YAML 的 73 个字段及参考入口，按现象整理[只读参数表与记录要求](../docs/workflow/tickets/MC02-0195-evidence/README.md)。保留现场 −5° 作对照，未改运行配置。
 - [x] **MC02-0194** [bug] 核对 PitchTest 启动日志：首两条回传相差 41.149°，后续跨度 0.211°；无有效视觉请求，不能判断 −5° 的跟踪效果。见[波形与交叉核对](../docs/workflow/tickets/MC02-0194-evidence/README.md)。
 - [x] **MC02-0193** [bug] 修正实测 pitch 超过 +25° 时合法向下目标被拒绝的问题。离线核对上位机请求与阶梯目标，加入同周期记录、逐帧配对和停试尾段核验。主机回归、模拟内存回读和交叉编译通过，未烧录。见[对照与验证](../docs/workflow/tickets/MC02-0193-evidence/README.md)。
