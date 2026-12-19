@@ -10,7 +10,7 @@
     "cmake": "3.22.1",
     "ninja": "1.10.1"
   },
-  "flashed": false,
+  "flashed": true,
   "source_commit": "98b6d252dd59732afa6c22057e5c3e15a9571653",
   "build_id": "54724881e46f68275ffc63474a8a4a453b309d26",
   "artifacts": {
@@ -45,26 +45,26 @@
     "product_layout_check_exit_code": 0,
     "post_commit_artifacts_match": true,
     "elf_load_matches_bin": true,
-    "on_board_tested": false,
-    "limitations": "仅完成主机与 ARM 本机验证，候选未烧录。视觉闭环、机械端点、温升、任务栈余量仍待现场确认。"
+    "on_board_tested": true,
+    "limitations": "烧录并经 OpenOCD 校验、复位；复位后 3 个失能只读样本匹配新 Build ID，state=3，功能许可、视觉接收计数和各输出参考均为零。未验证视觉闭环、机械端点、温升、发射、任务栈余量或整车验收。"
   },
   "last_flash": {
-    "ticket": "MC02-0181",
-    "utc": "2026-12-19T08:12:09.582962+00:00",
-    "source_commit": "f1011cd00a3b1969dfaee05364059c60908c0c64",
-    "build_id": "7245ec16799b46645c1c85cdb6d95a0909087d2b",
-    "elf_sha256": "2a3f08c102a475838e75c7e508f7a0d81fc0d1cf604fe0a3aa59d9d3e7823e54",
+    "ticket": "MC02-0182",
+    "utc": "2026-12-19T09:14:54.277105+00:00",
+    "source_commit": "98b6d252dd59732afa6c22057e5c3e15a9571653",
+    "build_id": "54724881e46f68275ffc63474a8a4a453b309d26",
+    "elf_sha256": "38269aa506639de80046cdab91c2fd8bc98365b5eea9efb0cd79f4c19ce0c7fb",
     "probe": "Horco CMSIS-DAP v2",
     "probe_serial": "507211307360",
     "adapter_speed_khz": 100,
     "openocd_exit_code": 0,
     "verified": true,
     "reset": true,
-    "previous_build_id": "a41ba1100ba8fb947567931f882c02039640fba8",
+    "previous_build_id": "7245ec16799b46645c1c85cdb6d95a0909087d2b",
     "expected_erase_end_exclusive": "0x08060000",
     "actual_extra_erase_ranges": [
       {
-        "start": "0x0804a740",
+        "start": "0x0804a720",
         "end_inclusive": "0x0805ffff"
       }
     ],
@@ -74,8 +74,8 @@
       "samples": 3,
       "new_build_id_matches": true,
       "disabled_and_outputs_zero": true,
-      "tick_start": 9288,
-      "tick_end": 10223,
+      "tick_start": 8093,
+      "tick_end": 9549,
       "init_failed": 0,
       "fault_flags": 0,
       "imu_valid": 1,
@@ -88,12 +88,18 @@
         "max_deg": 25.0,
         "offset": 1.2,
         "limit": 3.6
+      },
+      "vision_limits": {
+        "pitch_min_deg": -25.0,
+        "pitch_max_deg": 35.0
       }
     },
-    "scope": "一次烧录、校验和复位，随后失能只读检查。操作者用遥控器上下移动 pitch，探针只读；末段已失能卸力。未发送视觉或发射命令。",
-    "evidence": "docs/workflow/tickets/MC02-0181-evidence/comparison.md",
-    "raw_log_directory": "build/MC02-0181-compare",
-    "program_log_sha256": "c401f1590f41456de712a2f514e061be55b9593667b96dda9052015e2c344bba"
+    "scope": "一次烧录、校验和复位，随后读取三个失能只读样本。未发送视觉或发射命令。",
+    "evidence": "docs/workflow/tickets/MC02-0182-evidence/README.md",
+    "raw_log_directory": "build/MC02-0182-flash",
+    "program_log_sha256": "cd3bb21729c9badaf2a9331bab4e7e3789c3b6d9997dd339163b59366b7ada60",
+    "preflight_state_sha256": "a171ef28e939352fc8e8eef5a1ddf39f347aab3e08cd35bcb2aec86640723d91",
+    "after_state_sha256": "eeee28e391d87e7bc382d1c1b69375681aa816eb22d7194fcd3732f464a1dcfc"
   },
   "pitch": {
     "gravity_offset": 1.2,
