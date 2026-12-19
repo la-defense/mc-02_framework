@@ -164,24 +164,43 @@ static void VisualTakeoverTest(void)
 {
  Ready();Switch(3u,3u);Cycle(tick+10u,tick+10u); // 入工作档先丢弃旧帧。
 #if defined(MC02_HOST_SENTINEL_PITCH)
- // 这些角度在遥控行程内，但不允许用视觉接管。只改主机替身，不发送串口帧。
+ // 视觉和手动共用车型的 pitch 软件行程；用物理角换算成 IMU 方向。
  const float rad_per_deg = 0.01745329252f;
+ REQUIRE(visual_shooter_steps == 0u);
  VisualFrame(1u);
- vision_frame.pitch = -11.0f * rad_per_deg; // IMU 为负，对应物理抬头 11°。
+ vision_frame.pitch = -11.0f * rad_per_deg; // 原视觉上界之外，接入后应能接管。
+ Cycle(tick + 10u, tick + 10u);
+ REQUIRE(selected_mode == ROBOT_CONTROL_ASSIST && integrated_vision_selected_diag);
+ VisualFrame(1u);
+ vision_frame.pitch = 26.0f * rad_per_deg; // 原视觉下界之外，接入后同样能接管。
+ Cycle(tick + 10u, tick + 10u);
+ REQUIRE(selected_mode == ROBOT_CONTROL_ASSIST && integrated_vision_selected_diag);
+ VisualFrame(1u);
+ vision_frame.pitch = -25.0f * rad_per_deg; // 新软件行程的上端点仍然允许。
+ Cycle(tick + 10u, tick + 10u);
+ REQUIRE(selected_mode == ROBOT_CONTROL_ASSIST);
+ VisualFrame(1u);
+ vision_frame.pitch = -25.01f * rad_per_deg; // 越过端点后整帧拒绝，回到遥控来源。
  Cycle(tick + 10u, tick + 10u);
  REQUIRE(selected_mode == ROBOT_CONTROL_MANUAL && !integrated_vision_selected_diag && !shooter_running);
  VisualFrame(1u);
- vision_frame.pitch = 26.0f * rad_per_deg; // 低头 26° 同样超出视觉范围。
+ vision_frame.pitch = 35.0f * rad_per_deg; // 下端点同样允许。
+ Cycle(tick + 10u, tick + 10u);
+ REQUIRE(selected_mode == ROBOT_CONTROL_ASSIST);
+ VisualFrame(1u);
+ vision_frame.pitch = 35.01f * rad_per_deg;
  Cycle(tick + 10u, tick + 10u);
  REQUIRE(selected_mode == ROBOT_CONTROL_MANUAL && !integrated_vision_selected_diag && !shooter_running);
- ins.pitch_rad = -18.0f * rad_per_deg; // 手动已抬过视觉上界，不能从此角度建立视觉目标。
+ ins.pitch_rad = -26.0f * rad_per_deg; // 物理抬头 26°，在软件行程之外，不能从这里接管。
  VisualFrame(1u);
  Cycle(tick + 10u, tick + 10u);
  REQUIRE(selected_mode == ROBOT_CONTROL_MANUAL && !integrated_vision_selected_diag && !shooter_running);
  ins.pitch_rad = 0.0f;
  Cycle(tick + 10u, tick + 10u); // 回到范围后仍等待一帧新数据。
  REQUIRE(selected_mode == ROBOT_CONTROL_MANUAL && !shooter_running);
- REQUIRE(visual_shooter_steps == 0u);
+ VisualFrame(1u);
+ Cycle(tick + 10u, tick + 10u);
+ REQUIRE(selected_mode == ROBOT_CONTROL_ASSIST && integrated_vision_selected_diag);
 #endif
  VisualFrame(1u);Cycle(tick+10u,tick+10u);
  REQUIRE(selected_mode==ROBOT_CONTROL_ASSIST && visual_shooter_mode==1u && queued[0] && queued[1]);
@@ -241,6 +260,8 @@ static void ManualPitchTest(void)
         .feedback_max_age_ms = p->feedback_max_age_ms,
         .smc_enabled = p->smc_enabled,
     };
+    REQUIRE(p->torque_limit == 3.6f && p->gravity_offset == 1.2f && p->gravity_gain == 0.0f);
+    REQUIRE(gimbal.gimbal_offset.pitch_min_angle == -35.0f && gimbal.gimbal_offset.pitch_max_angle == 25.0f);
     REQUIRE(gimbal.pitch_sign == -1 && p->smc_enabled && GimbalPitchInit(&pitch));
     Ready();
     Switch(3u, 3u); // 跟随档，无视觉帧，右开关保持中位。
@@ -288,6 +309,40 @@ static void ManualPitchTest(void)
     // 两端交叉输入只在主机上做。滑模先限制到 ±3.6，叠加配平后再限制总输出。
     REQUIRE(fabsf(StaticPitchTorque(25.0f, -35.0f) - 3.6f) < 1e-5f);
     REQUIRE(fabsf(StaticPitchTorque(-35.0f, 25.0f) + 2.4f) < 1e-5f);
+}
+
+// 用视觉接管后的话题目标调用共享 pitch 控制器，确认配平和限幅不是另一套参数。
+static void VisionPitchControllerTest(void)
+{
+    const Gimbal_Pitch_Control_s *p = &gimbal.pitch_control;
+    const GimbalPitchConfig_s pitch = {
+        .min_deg = gimbal.gimbal_offset.pitch_min_angle,
+        .max_deg = gimbal.gimbal_offset.pitch_max_angle,
+        .torque_limit = p->torque_limit,
+        .gravity_gain = p->gravity_gain,
+        .gravity_offset = p->gravity_offset,
+        .angle_pid = p->angle_pid,
+        .speed_pid = p->speed_pid,
+        .feedback_max_age_ms = p->feedback_max_age_ms,
+        .smc_enabled = p->smc_enabled,
+    };
+    REQUIRE(GimbalPitchInit(&pitch));
+    Ready();
+    Switch(3u, 3u);
+    Cycle(tick + 10u, tick + 10u);
+    ins.pitch_rad = 0.0f;
+    const float rad_per_deg = 0.01745329252f;
+    for (unsigned i = 0; i < 40u; ++i) // 400 ms、75°/s 的视觉斜坡足以到物理抬头 20°。
+    {
+        VisualFrame(1u);
+        vision_frame.pitch = -20.0f * rad_per_deg; // 物理抬头 20°，在旧视觉范围之外。
+        Cycle(tick + 10u, tick + 10u);
+    }
+    REQUIRE(selected_mode == ROBOT_CONTROL_ASSIST);
+    const float target_deg = gimbal.pitch_sign * last_aim.pitch; // 话题用 IMU 方向，换回物理抬头。
+    REQUIRE(fabsf(target_deg - 20.0f) < 0.01f);
+    REQUIRE(fabsf(StaticPitchTorque(target_deg, target_deg) - 1.2f) < 1e-5f); // 同一个 1.2 常值配平。
+    REQUIRE(fabsf(StaticPitchTorque(25.0f, -35.0f) - 3.6f) < 1e-5f); // 总力矩上限仍是 3.6。
 }
 #endif
 int main(int argc, char **argv)
@@ -337,6 +392,9 @@ int main(int argc, char **argv)
  Ready();Switch(1u,1u);final_remote=0u;Cycle(tick+10u,tick+10u);REQUIRE(!requested_enable && !shooter_on);
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
  final_remote=1u;VisualTakeoverTest();
+#if defined(MC02_HOST_SENTINEL_PITCH)
+ VisionPitchControllerTest();
+#endif
 #endif
  REQUIRE(shooter_steps>0u && !gestures_calls);return 0;
 }

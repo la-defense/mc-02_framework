@@ -98,12 +98,6 @@ uint8_t CommissioningIntegratedCmdInit(const RobotManualInputConfig_s *input)
         .yaw_stop_deg=70.0f}; // 小陀螺模式跳过这项朝车头的限制。
     if (input->max_dt_ms<c.gimbal.max_dt_ms) c.gimbal.max_dt_ms=input->max_dt_ms;
     if (!VehicleManualConfigValid(&c)) return 0u;
-#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
-    // 视觉范围不能随遥控行程扩大，也不能超出车型实际行程。
-    const float lower = fmaxf(c.pitch_min_deg, COMMISSIONING_VISION_PITCH_MIN_DEG);
-    const float upper = fminf(c.pitch_max_deg, COMMISSIONING_VISION_PITCH_MAX_DEG);
-    if (lower >= upper) return 0u; // 两段没有可用交集时，在登记话题前拒绝启动。
-#endif
     MessageTopicDescriptor_t descriptor;
     if (MessageTopicGetDescriptor(ROBOT_TOPIC_GIMBAL_FEEDBACK,&descriptor)!=MESSAGE_OK ||
         descriptor.source_clock!=MESSAGE_CLOCK_LOCAL || descriptor.max_age_ms==0u) return 0u;
@@ -113,9 +107,9 @@ uint8_t CommissioningIntegratedCmdInit(const RobotManualInputConfig_s *input)
     if (!chassis_pub || !gimbal_pub || !pose_sub) return 0u;
     manual=input;gimbal=g;config=c;pose_max_age=descriptor.max_age_ms; // 全部准备好才放行周期入口。
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
-    // 视觉帧使用 IMU 方向；哨兵抬头为负，换算两个端点后要重新排序。
-    const float pitch_low = g->pitch_sign * lower;
-    const float pitch_high = g->pitch_sign * upper;
+    // 视觉和手动共用车型配置的 pitch 软件限位；视觉帧使用 IMU 方向，换号后要重新排序。
+    const float pitch_low = g->pitch_sign * c.pitch_min_deg;
+    const float pitch_high = g->pitch_sign * c.pitch_max_deg;
     vision_limits=(VisionControlLimits_s){.configured=1u,.yaw_constraint=VISION_YAW_BOUNDED,
         .yaw_min_deg=-180.0f,.yaw_max_deg=180.0f,
         .pitch_min_deg=fminf(pitch_low,pitch_high),.pitch_max_deg=fmaxf(pitch_low,pitch_high)};
