@@ -79,6 +79,9 @@ typedef struct
 	USARTTxEvent_t uart_last_tx; // UART最近完成事件；USB下id为0，不进入SP线格式。
 	float bullet_speed;
 	uint16_t bullet_count;
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+	uint32_t mode2_count; // 本地累计的有效 SP 模式 2 计数；不改串口线上帧。
+#endif
 } Vision_Status_t;
 
 typedef enum

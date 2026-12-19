@@ -2,6 +2,9 @@
  * @brief 用外部 IMU 的 pitch 角和角速度驱动达妙力矩，可选串级 PID 或边界层滑模。
  */
 #include "gimbal_pitch.h"
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+#include "sentry_pitch_record.h"
+#endif
 
 #include <math.h>
 #include <stddef.h>
@@ -174,6 +177,10 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
         GimbalPitchStop();
         return 0.0f;
     }
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    // 这里的目标已经过控制器自身限位。不能用命令发布前的副本替代它。
+    sentry_pitch_stage.goal_deg = pitch_target_rad / GIMBAL_PITCH_DEG_TO_RAD;
+#endif
     if (!pitch_has_sample)
     {
         pitch_last_calc_ms = now_ms;
@@ -191,6 +198,9 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
             PitchTraceRecord(pitch_rad, rate_rad_s, sample_ms, now_ms, 0.0f, 0.0f);
 #endif
         }
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+        sentry_pitch_stage.flags |= SP_INITIAL;
+#endif
         return 0.0f; // 第一帧只建立计算基准，下一拍开始闭环。
     }
     const uint32_t elapsed_ms = now_ms - pitch_last_calc_ms;
@@ -199,6 +209,9 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
 #if defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
         if (pitch_last_torque != 0.0f && gimbal_pitch_same_ms_hold_diag < UINT32_MAX)
             ++gimbal_pitch_same_ms_hold_diag; // 区分真正保持非零力矩与启动首帧。
+#endif
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+        sentry_pitch_stage.flags |= SP_HELD;
 #endif
         return pitch_last_torque; // 反馈已在前面检查；没有新的时间步时不制造零力矩脉冲。
     }
@@ -243,6 +256,9 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
     if (torque < -pitch_config.torque_limit)
         torque = -pitch_config.torque_limit;
     pitch_last_torque = torque; // 只保存有限且已限制到允许范围的成功输出。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    sentry_pitch_stage.flags |= SP_UPDATED;
+#endif
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED) || defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
     PitchTraceRecord(pitch_rad, rate_rad_s, sample_ms, now_ms, control_output, torque);
 #endif

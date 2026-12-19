@@ -29,6 +29,9 @@ static Vision_Recv_s recv_data;
 static Vision_Send_s send_data;
 static DaemonInstance *vision_daemon_instance;
 static uint32_t vision_rx_count = 0;
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+static uint32_t vision_mode2_count; // 只用于只读检查，覆盖缓存不会清除此数。
+#endif
 static uint32_t vision_tx_count = 0;
 static uint32_t vision_tx_drop_count = 0;
 static uint32_t vision_crc_error_count = 0;
@@ -132,6 +135,9 @@ static void VisionFrameReceived(void *context, const Vision_Recv_s *packet,
     {
         recv_data = *packet;
         vision_rx_count++;
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+        if (packet->mode == 2u) ++vision_mode2_count; // 计入完整有效帧，不代表已授予输出许可。
+#endif
         vision_last_rx_ms = received_ms;
         vision_has_valid_frame = 1u;
 #ifdef VISION_USE_VCP
@@ -1072,6 +1078,9 @@ void VisionGetSnapshot(Vision_Recv_s *frame, Vision_Status_t *status)
         status->mode = recv_data.mode;
         status->last_rx_ms = vision_last_rx_ms;
         status->rx_count = vision_rx_count;
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+        status->mode2_count = vision_mode2_count;
+#endif
         status->tx_count = vision_tx_count;
         status->tx_drop_count = vision_tx_drop_count;
         status->crc_error_count = vision_crc_error_count;

@@ -190,6 +190,7 @@ OPTIONAL_PORTABLE_FRAMEWORK_SOURCES = {
     "application/robot_monitor_plan.c",  # 车型依赖到任务监控的映射。
     "application/gimbal/gimbal.c",  # 云台命令和反馈。
     "application/gimbal/gimbal_pitch.c",
+    "application/gimbal/sentry_pitch_record.c",  # 综合视觉版的 DTCM 记录器不依赖板级驱动。
         "application/gimbal/gimbal_smc.c",  # 达妙 pitch 外部 IMU 闭环。
     "application/gimbal/gimbal_follow.c",  # 双 yaw 精瞄与追中计算。
     "application/config/commissioning_gimbal_config.c",  # 云台调试人工输入参数。
@@ -455,6 +456,11 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
     missing = expected_compiled - compiled
     unexpected_compiled = compiled - expected_compiled
     unexpected = OPTIONAL_SOURCES & compiled
+    trace_source = "application/gimbal/sentry_pitch_record.c"
+    if integrated_vision_commissioning:
+        missing |= {trace_source} - compiled
+    else:
+        unexpected |= {trace_source} & compiled  # 其他车型或调试构建不能占用这块 DTCM。
     role_sources = {
         "single": set(),
         "chassis": {"application/gimbal/gimbal.c", "application/shoot/shoot.c", "application/cmd/robot_cmd.c"},
@@ -844,6 +850,13 @@ def check_portable_dependencies(deps: str, source_root: Path, build_dir: Path, s
                         source_root / "bsp/crash/bsp_crash_record.h",
                         source_root / "bsp/dwt/platform_probe.h",
                         build_dir.resolve() / "generated/mc02_build_config.h"}
+        # 只允许整车仲裁和它的档位实现引用九档表，不能给其他模块放开整个 cmd 目录。
+        if source in {"application/cmd/commissioning_integrated_cmd.c", "application/cmd/integrated_rc_mode.c"}:
+            public_files.add(source_root / "application/cmd/integrated_rc_mode.h")
+        if source in {"application/cmd/commissioning_integrated_cmd.c", "application/gimbal/gimbal.c",
+                      "application/gimbal/gimbal_pitch.c", "application/gimbal/sentry_pitch_record.c",
+                      "application/robot.c"}:
+            public_files.add(source_root / "application/gimbal/sentry_pitch_record.h")
         if source == "modules/BMI088/bmi088.c":
             # 寄存器和内部温度换算只供 BMI088 驱动使用，不放宽其他框架源码的依赖。
             public_files.update({source_root / "modules/BMI088/bmi088_regNdef.h",

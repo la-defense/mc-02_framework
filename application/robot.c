@@ -857,6 +857,33 @@ void RobotCommissioningLoaderCycle(void)
 #include "platform_probe.h"
 volatile PlatformProbe_t integrated_phase_probe[4]; // 按反馈、整车命令、云台、底盘记录实际耗时。
 #endif
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+#include "sentry_pitch_record.h"
+extern volatile float shooter_loader_ref_diag;
+extern volatile uint8_t friction_test_on_diag;
+
+/* 云台任务已处理完本拍命令。此处只读安全状态和空仓调试量，不向任何机构写参考。 */
+static void FinishPitchRecord(void)
+{
+    RobotSafetySnapshot_t status;
+    if (RobotSafetyGetSnapshot(&status))
+    {
+        sentry_pitch_stage.flags |= SP_SAFETY;
+        if (!(sentry_pitch_stage.flags & SP_PUBLISHED))
+            sentry_pitch_stage.generation = status.control_generation;
+        else if (sentry_pitch_stage.generation != status.control_generation)
+            sentry_pitch_stage.flags |= SP_REVOKED; // 发布之后又换代，不能把两代数据配成一组。
+        sentry_pitch_stage.faults = status.fault_flags;
+        sentry_pitch_stage.wire |= ((uint32_t)status.state & 15u) << 27;
+        if (status.enable_requested) sentry_pitch_stage.flags |= SP_ENABLE;
+        if (status.rc_online && status.imu_valid && status.calib_valid && status.task_healthy && !status.estop_latched)
+            sentry_pitch_stage.flags |= SP_HEALTHY;
+    }
+    sentry_pitch_stage.loader_ref = shooter_loader_ref_diag;
+    if (friction_test_on_diag) sentry_pitch_stage.flags |= SP_FRICTION;
+    SentryPitchFinish();
+}
+#endif
 #if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
 void RobotCommissioningVehicleCycle(void)
 {
@@ -870,7 +897,10 @@ void RobotCommissioningVehicleCycle(void)
     PlatformProbeDone(&integrated_phase_probe[1],phase); // 唯一仲裁、反馈汇总和成对目标提交。
     phase=PlatformProbeStart();
     if (RobotBuildModuleStarted(ROBOT_MODULE_GIMBAL)) GimbalTask();
-    PlatformProbeDone(&integrated_phase_probe[2],phase); // 云台三轴目标和控制计算。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    FinishPitchRecord(); // 记录开销也算入本拍云台阶段，以便检查整车任务耗时。
+#endif
+    PlatformProbeDone(&integrated_phase_probe[2],phase); // 三轴目标和控制计算。
     phase=PlatformProbeStart();
     if (RobotBuildModuleStarted(ROBOT_MODULE_CHASSIS)) ChassisTask();
     PlatformProbeDone(&integrated_phase_probe[3],phase); // 四轮运动、功率及速度反馈计算。

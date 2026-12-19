@@ -21,6 +21,7 @@
 #endif
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
 #include "master_process.h"
+#include "sentry_pitch_record.h"
 extern volatile uint8_t integrated_vision_mode_diag,integrated_vision_selected_diag;
 #endif
 #include <math.h>
@@ -45,7 +46,7 @@ static uint8_t queued[2];
 static Vision_Recv_s vision_frame;
 static Vision_Status_t vision_status;
 static RobotControlMode_t selected_mode;
-static uint8_t visual_shooter_mode;
+static uint8_t visual_shooter_mode, fire_request;
 static uint8_t inject_mode0_on_irq_save;
 static unsigned visual_shooter_steps;
 void VisionGetSnapshot(Vision_Recv_s *frame,Vision_Status_t *status)
@@ -109,6 +110,7 @@ uint8_t RobotSafetyPublishControlInputs(const RobotSafetyControlInputs_t *p)
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
  REQUIRE((p->mode==ROBOT_CONTROL_MANUAL || (p->mode==ROBOT_CONTROL_ASSIST && p->aim.valid)) && p->manual.valid);
  selected_mode=p->mode;
+ fire_request=p->vision_fire_requested;
 #else
  REQUIRE(p->mode==ROBOT_CONTROL_MANUAL && p->manual.valid);
 #endif
@@ -148,6 +150,10 @@ static void Cycle(uint32_t now,uint32_t pose_time)
  ins.timestamp_ms=now;pose=(MessageFreshness_t){.valid=1u,.sequence=9u,.source_time_ms=pose_time,
  .published_time_ms=pose_time,.received_time_ms=pose_time,.source_clock=MESSAGE_CLOCK_LOCAL,.source_max_age_ms=5u};
  pubs=0u;CommissioningIntegratedCmdTask();REQUIRE(irq==0u);
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+ // 此测试没有实际云台任务。结束这一拍，防止下次主动制造“缺半拍”告警。
+ SentryPitchFinish();
+#endif
 }
 static void Switch(uint8_t left,uint8_t right)
 {radio.input.rc.switch_left=left;radio.input.rc.switch_right=right;++radio.gesture_switch_generation;++radio.source_selection_generation;}
@@ -191,12 +197,76 @@ static void VisualTakeoverTest(void)
  vision_frame.pitch = 35.01f * rad_per_deg;
  Cycle(tick + 10u, tick + 10u);
  REQUIRE(selected_mode == ROBOT_CONTROL_MANUAL && !integrated_vision_selected_diag && !shooter_running);
- ins.pitch_rad = -26.0f * rad_per_deg; // 物理抬头 26°，在软件行程之外，不能从这里接管。
+ // 每次循环只构造内存数据，姿态和请求分别越界，不能把两种情况混为一谈。
+ const unsigned steps_before_return = visual_shooter_steps;
+ ins.pitch_rad = -26.7f * rad_per_deg;
+ VisualFrame(1u);
+ vision_frame.pitch = -19.37f * rad_per_deg;
+ Cycle(tick + 10u, tick + 10u);
+ REQUIRE(selected_mode == ROBOT_CONTROL_ASSIST && integrated_vision_selected_diag && queued[1]);
+ REQUIRE(fabsf(last_aim.pitch + 25.0f) < 0.001f); // 首拍只限制实测起点，绝不发布 +26.7°。
+ const uint32_t return_flags = SP_ABOVE | SP_INHIBIT | SP_LEGAL | SP_SELECTED | SP_PUBLISHED;
+ REQUIRE((sentry_pitch_stage.flags & return_flags) == return_flags);
+ REQUIRE(fabsf(sentry_pitch_stage.request_deg - 19.37f) < 0.001f);
+ REQUIRE(fabsf(sentry_pitch_stage.decision_deg - 26.7f) < 0.001f);
+ REQUIRE(fabsf(sentry_pitch_stage.published_deg - 25.0f) < 0.001f);
+ REQUIRE(sentry_pitch_stage.rx_count == vision_status.rx_count);
+ REQUIRE(sentry_pitch_stage.generation == last_aim.safety_generation);
+ REQUIRE((sentry_pitch_stage.flags & (SP_TOPIC | SP_AFTER_GATE)) == (SP_TOPIC | SP_AFTER_GATE));
+ REQUIRE(!(selected_functions & ROBOT_CONTROL_SHOOTER) && !shooter_running && !fire_request);
+ const float held_yaw = last_aim.yaw;
+ Cycle(tick + 10u, tick + 10u);
+ REQUIRE(fabsf(last_aim.pitch + 24.25f) < 0.001f && last_aim.yaw == held_yaw);
+ VisualFrame(1u);
+ vision_frame.pitch = -19.37f * rad_per_deg;
+ Cycle(tick + 10u, tick + 10u);
+ REQUIRE(fabsf(last_aim.pitch + 23.50f) < 0.001f); // 有新帧也不能反复从上限起步。
+ VisualFrame(1u);
+ vision_frame.pitch = -24.8f * rad_per_deg;
+ Cycle(tick + 10u, tick + 10u);
+ REQUIRE(fabsf(last_aim.pitch + 23.50f) < 0.001f); // 仍越界时，目标不能朝上再走。
+ ins.pitch_rad = -24.5f * rad_per_deg;
+ Cycle(tick + 10u, tick + 10u);
+ REQUIRE(integrated_vision_selected_diag && !(selected_functions & ROBOT_CONTROL_SHOOTER));
+ REQUIRE(visual_shooter_steps == steps_before_return && !shooter_running && !fire_request);
+ VisualFrame(0u);
+ Cycle(tick + 10u, tick + 10u);
+ REQUIRE(!integrated_vision_selected_diag && !shooter_running);
+ ins.pitch_rad = -26.0f * rad_per_deg;
+ Switch(3u, 1u);
+ VisualFrame(1u);
+ vision_frame.pitch = -26.1f * rad_per_deg;
+ Cycle(tick + 10u, tick + 10u);
+ REQUIRE(!integrated_vision_selected_diag && !shooter_running && !fire_request);
+ REQUIRE(!(selected_functions & ROBOT_CONTROL_SHOOTER) && (sentry_pitch_stage.flags & SP_INHIBIT));
+ Switch(3u, 3u);
+ VisualFrame(1u);
+ vision_status.last_rx_ms -= 51u;
+ Cycle(tick + 10u, tick + 10u);
+ REQUIRE(!integrated_vision_selected_diag && !shooter_running); // 已过期的向内指令同样不能用。
+ VisualFrame(1u);
+ vision_frame.pitch = NAN;
+ Cycle(tick + 10u, tick + 10u);
+ REQUIRE(!integrated_vision_selected_diag && !shooter_running);
+ VisualFrame(1u);
+ vision_frame.pitch = -25.01f * rad_per_deg;
+ Cycle(tick + 10u, tick + 10u);
+ REQUIRE(!integrated_vision_selected_diag && !shooter_running); // 越界请求不能截断后冒充合法输入。
+ VisualFrame(1u);
+ vision_frame.pitch = -25.0f * rad_per_deg;
+ Cycle(tick + 10u, tick + 10u);
+ REQUIRE(!integrated_vision_selected_diag && !shooter_running); // 端点本身不是指向行程内部。
+ ins.pitch_rad = 0.0f;
+ Cycle(tick + 10u, tick + 10u);
+ REQUIRE(!integrated_vision_selected_diag); // 已拒绝的帧不会因为姿态变化复活。
+ VisualFrame(0u);
+ Cycle(tick + 10u, tick + 10u);
+ ins.pitch_rad = 36.0f * rad_per_deg;
  VisualFrame(1u);
  Cycle(tick + 10u, tick + 10u);
- REQUIRE(selected_mode == ROBOT_CONTROL_MANUAL && !integrated_vision_selected_diag && !shooter_running);
+ REQUIRE(!integrated_vision_selected_diag && !shooter_running); // 不顺带修改下端策略。
  ins.pitch_rad = 0.0f;
- Cycle(tick + 10u, tick + 10u); // 回到范围后仍等待一帧新数据。
+ Cycle(tick + 10u, tick + 10u);
  REQUIRE(selected_mode == ROBOT_CONTROL_MANUAL && !shooter_running);
  VisualFrame(1u);
  Cycle(tick + 10u, tick + 10u);
@@ -208,6 +278,7 @@ static void VisualTakeoverTest(void)
  VisualFrame(1u);inject_mode0_on_irq_save=1u;const unsigned old_revokes=revokes;
  Cycle(tick+10u,tick+10u);
  REQUIRE(!inject_mode0_on_irq_save && revokes>old_revokes && !pubs && !queued[0] && !queued[1] && !shooter_running);
+ REQUIRE((sentry_pitch_stage.flags & SP_REVOKED) && !(sentry_pitch_stage.flags & SP_PUBLISHED));
  VisualFrame(1u);Cycle(tick+10u,tick+10u);REQUIRE(selected_mode==ROBOT_CONTROL_ASSIST);
  VisualFrame(2u);Cycle(tick+10u,tick+10u);
  REQUIRE(visual_shooter_mode==2u && integrated_vision_mode_diag==2u);
@@ -341,8 +412,39 @@ static void VisionPitchControllerTest(void)
     REQUIRE(selected_mode == ROBOT_CONTROL_ASSIST);
     const float target_deg = gimbal.pitch_sign * last_aim.pitch; // 话题用 IMU 方向，换回物理抬头。
     REQUIRE(fabsf(target_deg - 20.0f) < 0.01f);
+    // 区分“从高位下放”和“低到水平以下”。持续使用同一个控制来源，不允许每帧重新起步。
+    ins.pitch_rad = -target_deg * rad_per_deg;
+    float previous_deg = target_deg;
+    for (unsigned i = 0; i < 32u; ++i)
+    {
+        VisualFrame(1u);
+        vision_frame.pitch = 2.0f * rad_per_deg; // IMU +2° 对应物理 −2°。
+        Cycle(tick + 10u, tick + 10u);
+        const float current_deg = gimbal.pitch_sign * last_aim.pitch;
+        REQUIRE(integrated_vision_selected_diag && queued[1]);
+        REQUIRE(current_deg <= previous_deg && previous_deg - current_deg <= 0.751f);
+        previous_deg = current_deg;
+    }
+    REQUIRE(fabsf(previous_deg + 2.0f) < 0.001f);
     REQUIRE(fabsf(StaticPitchTorque(target_deg, target_deg) - 1.2f) < 1e-5f); // 同一个 1.2 常值配平。
     REQUIRE(fabsf(StaticPitchTorque(25.0f, -35.0f) - 3.6f) < 1e-5f); // 总力矩上限仍是 3.6。
+
+    // 控制器记录实际使用的限幅目标，区分首次建基准、重新计算和同一毫秒保持。
+    GimbalPitchStop();
+    GimbalPitchSetEnabled(1u);
+    GimbalPitchSetTargetDeg(26.0f);
+    SentryPitchBegin(100u);
+    REQUIRE(GimbalPitchUpdate(0.0f, 0.0f, 100u, 100u) == 0.0f);
+    REQUIRE(sentry_pitch_stage.flags == SP_INITIAL && fabsf(sentry_pitch_stage.goal_deg - 25.0f) < 1e-4f);
+    SentryPitchFinish();
+    SentryPitchBegin(102u);
+    const float updated = GimbalPitchUpdate(0.0f, 0.0f, 102u, 102u);
+    REQUIRE(sentry_pitch_stage.flags == SP_UPDATED && updated > 0.0f);
+    SentryPitchFinish();
+    SentryPitchBegin(102u);
+    REQUIRE(GimbalPitchUpdate(0.0f, 0.0f, 102u, 102u) == updated);
+    REQUIRE(sentry_pitch_stage.flags == SP_HELD);
+    SentryPitchFinish();
 }
 #endif
 int main(int argc, char **argv)

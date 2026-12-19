@@ -9,6 +9,9 @@
 #include "dji_motor.h"
 #include "dmmotor.h"
 #include "gimbal_pitch.h"
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+#include "sentry_pitch_record.h"
+#endif
 #include "gimbal_follow.h"
 #include "ins_task.h"
 #include "message_center.h"
@@ -335,14 +338,38 @@ static void DrivePitch(uint32_t now_ms)
         dm_measure.update_ms == 0u ||
         (uint32_t)(now_ms - dm_measure.update_ms) > gimbal_config->pitch_control.feedback_max_age_ms)
     {
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+        sentry_pitch_stage.flags |= SP_WAIT_DM;
+#endif
         GimbalPitchStop(); // DM 反馈断流时清除闭环状态，IMU 有效也不能继续出力。
         (void)DMMotorSetRef(dm_pitch_motor, 0.0f); // 保留协议轮询，等待新的电调反馈。
         return;
     }
-    GimbalPitchSetTargetDeg(ClampPitchDeg(gimbal_config->pitch_sign * gimbal_cmd_recv.pitch)); // 命令从 IMU 系换到物理系。
+    const float goal_deg = ClampPitchDeg(gimbal_config->pitch_sign * gimbal_cmd_recv.pitch);
+    GimbalPitchSetTargetDeg(goal_deg); // 命令从 IMU 系换到物理系。
     GimbalPitchSetEnabled(1u);
     const float torque = GimbalPitchUpdate(pitch_meas, rate_meas, ins.timestamp_ms, now_ms);
-    (void)DMMotorSetRef(dm_pitch_motor, torque); // 手推实测 DM 正位置对应抬头；物理力矩同向，不再随 IMU 反转。
+    const DMMotorStatus_t result = DMMotorSetRef(dm_pitch_motor, torque);
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    // 就地记录调用参数。没有经过这里的行不能把零力矩解释成一次成功计算。
+    SentryPitchBody_s *record = &sentry_pitch_stage;
+    if (!(record->flags & SP_PUBLISHED) || record->generation != gimbal_cmd_recv.safety_generation)
+        record->flags |= SP_REVOKED; // 旧消息即使角度相同，也不能归到这次发布。
+    record->calc_ms = now_ms;
+    record->angle_deg = pitch_meas * RAD_2_DEGREE;
+    record->rate_dps = rate_meas * RAD_2_DEGREE;
+    record->imu_sequence = ins.sequence;
+    record->imu_ms = ins.timestamp_ms;
+    record->torque_ref = torque;
+    record->dm_ms = dm_measure.update_ms;
+    record->dm_pos = dm_measure.position;
+    record->dm_vel = dm_measure.velocity;
+    record->dm_torque = dm_measure.torque;
+    record->flags |= SP_IMU | SP_CALCULATED;
+    if (result == DMMOTOR_STATUS_OK) record->flags |= SP_ACCEPTED;
+#else
+    (void)result;
+#endif
 }
 
 /* GYRO 与 FREE 目前都按外部姿态跟踪：使能 yaw 并下发本次目标，pitch 走 DM 闭环。 */
@@ -642,7 +669,22 @@ void GimbalTask()
         break;
     }
 
-    // pitch 的重力前馈在 GimbalPitchUpdate 内按配置增益计算，不在这里补。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    // 失能或 DM 尚未就绪时只记录实际姿态，不把上一拍的目标、力矩或 DM 数据带过来。
+    if (!(sentry_pitch_stage.flags & SP_IMU) && gimbal_config != NULL)
+    {
+        INS_Control_Snapshot_s pose;
+        if (INSGetControlSnapshot(&pose) && pose.valid && pose.sequence != 0u &&
+            PlatformTimeNowMs() - pose.timestamp_ms <= GIMBAL_INS_MAX_AGE_MS)
+        {
+            sentry_pitch_stage.imu_sequence = pose.sequence;
+            sentry_pitch_stage.imu_ms = pose.timestamp_ms;
+            sentry_pitch_stage.angle_deg = gimbal_config->pitch_sign * pose.pitch_rad * RAD_2_DEGREE;
+            sentry_pitch_stage.rate_dps = gimbal_config->pitch_sign * pose.gyro_rad_s[X] * RAD_2_DEGREE;
+            sentry_pitch_stage.flags |= SP_IMU;
+        }
+    }
+#endif
 
 }
 

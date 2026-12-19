@@ -511,6 +511,7 @@ set(MC02_OPTIONAL_PORTABLE_SOURCES
     application/cmd/commissioning_loader.c
     application/gimbal/gimbal_smc.c
     application/gimbal/gimbal_pitch.c # pitch 外部 IMU 闭环。
+    application/gimbal/sentry_pitch_record.c # 仅综合视觉版选入的分拍只读记录。
     application/gimbal/gimbal_follow.c # 双 yaw 精瞄与追中计算。
     application/config/commissioning_gimbal_config.c # 受限云台人工输入校验。
     application/cmd/commissioning_vehicle_cmd.c # 整车统一人工来源和成对发布。

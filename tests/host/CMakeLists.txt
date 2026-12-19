@@ -3442,7 +3442,19 @@ target_compile_definitions(commissioning_integrated_cmd_test PRIVATE ONE_BOARD=1
 target_compile_options(commissioning_integrated_cmd_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(commissioning_integrated_cmd_test PRIVATE m)
 add_test(NAME production_integrated_vehicle_command COMMAND commissioning_integrated_cmd_test)
+# 用与综合固件相同的记录器跑 120 秒模拟时钟，不建立硬件连接。
+add_executable(sentry_pitch_record_test sentry_pitch_record_test.c ../../application/gimbal/sentry_pitch_record.c)
+target_include_directories(sentry_pitch_record_test PRIVATE ../../application/gimbal)
+target_compile_options(sentry_pitch_record_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+mc02_apply_format_diagnostics(sentry_pitch_record_test)
+add_test(NAME production_sentry_pitch_record COMMAND sentry_pitch_record_test)
+# 不让 C 和 Python 各自的假样本在字段错位时同时通过。
+add_test(NAME production_sentry_pitch_record_decode
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/check_sentry_pitch_record.py
+            $<TARGET_FILE:sentry_pitch_record_test>)
+set_tests_properties(production_sentry_pitch_record_decode PROPERTIES TIMEOUT 20)
 add_executable(commissioning_integrated_vision_cmd_test commissioning_integrated_cmd_test.c
+    ../../application/gimbal/sentry_pitch_record.c
     ../../application/cmd/commissioning_integrated_cmd.c ../../application/cmd/integrated_rc_mode.c
     ../../application/cmd/commissioning_vehicle_plan.c ../../application/config/commissioning_gimbal_config.c
     ../../application/gimbal/gimbal_follow.c ../../modules/standard_cmd/std_cmd.c
