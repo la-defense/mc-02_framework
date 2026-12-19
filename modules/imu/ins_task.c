@@ -737,7 +737,7 @@ void INS_Task(void)
 #endif
                            INS.q[0], INS.q[1], INS.q[2], INS.q[3],
                            INS.Yaw * DEG_2_RAD, INS.Gyro[Z],
-                           INS.Pitch * DEG_2_RAD, INS.Gyro[Y],
+                           INS.Pitch * DEG_2_RAD, INS.Gyro[X], // 哨兵俯仰绕 IMU 的 X 轴转动；上行保留 IMU 方向和 rad/s。
                            VISION_BULLET_SPEED_DEFAULT, 0);
 #endif
         }

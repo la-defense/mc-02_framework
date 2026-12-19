@@ -16,6 +16,7 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 ## 哨兵近期软件交付
 
+- [ ] **MC02-0187** [bug] [ready-for-agent] 哨兵上行 `pitch_vel` 改取 IMU X 轴。验收：上行原符号、单位及其他参数不变，回归、固件校验和复位后的失能检查通过。见[取轴验证](../docs/workflow/tickets/MC02-0187-evidence/README.md)。
 - [ ] **MC02-0186** [bug] [needs-info] 哨兵视觉接入后 pitch 大幅往返：目标和回传同频，板内只存有先前的手动记录。验收：用同次动作的控制来源、板内目标、姿态和力矩定位异常，修复后验证不再持续往返且失能卸力。见[日志与波形](../docs/workflow/tickets/MC02-0186-evidence/README.md)。
 - [ ] **MC02-0185** [enhancement] [ready-for-human] 哨兵视觉上行等待主机读取：暂时取消 `USBTransport` 的 100 ms 发送超时和 USB 自动重建。已烧录并校验复位，复位后 3 个失能只读样本匹配新 Build ID；无上位机读取时 `usb_phase=ready`、`usb_accepted=1`、`usb_timeouts=0`、`usb_restart_attempts=0`、`usb_exhausted=0`、`tx_buffer_held=1`，超过 105 s 仍保持 `vision_tx_count=1`。但复位后 Windows 没出现 ST VCP 端口，主机读取后的完成和 200 Hz 连续到达仍未验证。验收：重新枚举 USB 后打开 COM 读取，应见 `usb_completed` 增加且下一帧继续提交；真实 reset／disconnect／configured 与 host 回归已通过。见[证据](../docs/workflow/tickets/MC02-0185-evidence/README.md)。
 

@@ -42,6 +42,8 @@ uint8_t __wrap_BoardGpioResolve(PlatformGpioPin_t id, BoardGpioBinding_t *output
 }
 #endif
 static float frame[4];
+static float gyro_input[3]; // 测试时分别指定 X、Y、Z 的角速度，单位 rad/s。
+static float tx_yaw_vel, tx_pitch_vel;
 static VisionIMUSample_t vision_imu_sample;
 static uint32_t imu_sample_updates;
 static float period_s=.001f;
@@ -77,6 +79,7 @@ BMI088Instance *BMI088Register(const BMI088_Init_Config_s *c)
 }
 uint8_t BMI088Acquire(BMI088Instance *i,BMI088_Data_t *s){
     (void)i; *s=(BMI088_Data_t){.sequence=++seq,.timestamp_ms=now,.valid=1,.temperature=25};
+    memcpy(s->gyro, gyro_input, sizeof(gyro_input));
     s->acc[2]=scenario==1?0:9.8f; if(scenario==2)s->gyro[0]=NAN;
     if(scenario==4)s->acc[0]=NAN;
     if(scenario==5){s->acc[0]=4;s->acc[2]=3;}
@@ -88,8 +91,10 @@ void RobotSafetySetImuValid(uint8_t v){valid=v;}
 void RobotSafetySetCalibValid(uint8_t v){calib_valid=v;}
 Robot_Status_e RobotSafetyGetState(void){return ROBOT_READY;}
 uint8_t RobotSafetyIsReady(void){return valid;}
-void VisionUpdateTx(uint8_t m,float w,float x,float y,float z,float a,float b,float c,float d,float e,uint8_t f){
-    (void)a;(void)b;(void)c;(void)d;(void)e;(void)f; mode=m;frame[0]=w;frame[1]=x;frame[2]=y;frame[3]=z;
+void VisionUpdateTx(uint8_t m,float w,float x,float y,float z,float a,float yaw_vel,float c,float pitch_vel,float e,uint8_t f){
+    (void)a;(void)c;(void)e;(void)f; mode=m;frame[0]=w;frame[1]=x;frame[2]=y;frame[3]=z;
+    tx_yaw_vel = yaw_vel;
+    tx_pitch_vel = pitch_vel;
 }
 VisionIMUSampleUpdateStatus_t VisionUpdateIMUSample(const VisionIMUSample_t *sample){
     if(!sample)return VISION_IMU_SAMPLE_UPDATE_ERR_ARGUMENT;
@@ -223,5 +228,21 @@ int main(int argc,char **argv)
     TEST_CHECK(vision_imu_sample.valid==1u && vision_imu_sample.acceleration_m_s2[2]==9.8f);
     scenario=0;tick();TEST_CHECK(valid && imu_filter_mode_diag==KF_CORRECTED);
     TEST_CHECK(INS_Init()!=NULL);tick();TEST_CHECK(valid); // 重复INS_Init不能偷偷重建姿态参考。
+
+    // 三轴故意给不同的值。上行使用 IMU 方向，不乘电机方向，也不换算成度。
+    gyro_input[X] = -0.25f;
+    gyro_input[Y] = 0.50f;
+    gyro_input[Z] = 0.75f;
+    tick();
+    TEST_CHECK(valid && mode == 1 && INSGetControlSnapshot(&control_snapshot));
+    TEST_CHECK(tx_pitch_vel == -0.25f && tx_pitch_vel == control_snapshot.gyro_rad_s[X]);
+    TEST_CHECK(tx_yaw_vel == 0.75f && tx_yaw_vel == control_snapshot.gyro_rad_s[Z]);
+    gyro_input[X] = 0.125f; // 只改变 X，检查下一拍的俯仰速度随之更新。
+    tick();
+    TEST_CHECK(valid && mode == 1 && tx_pitch_vel == 0.125f && tx_yaw_vel == 0.75f);
+    scenario = 3; // 采样失败时，不能把上一次的速度继续发给主机。
+    tick();
+    invalid();
+    TEST_CHECK(tx_pitch_vel == 0.0f && tx_yaw_vel == 0.0f);
     return 0;
 }
