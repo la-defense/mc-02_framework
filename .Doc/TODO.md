@@ -16,7 +16,7 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 ## 哨兵近期软件交付
 
-- [ ] **MC02-0185** [enhancement] [ready-for-human] 哨兵视觉上行等待主机读取：暂时取消 `USBTransport` 的 100 ms 发送超时和 USB 自动重建。已提交未完成的发送保持 `tx_buffer_held=1`，后续提交返回 `USB_BUSY`；迟到的真实完成仍成功，真实 reset／disconnect／configured 仍更新连接。验收：等待数秒无超时、无停启、generation 不变，延迟完成和真实链路事件回归通过，host／ARM 通过；后续烧录后在无上位机读取时 `usb_timeouts=0`、`usb_restart_attempts=0`，上位机读取时完成计数增加。见[证据](../docs/workflow/tickets/MC02-0185-evidence/README.md)。
+- [ ] **MC02-0185** [enhancement] [ready-for-human] 哨兵视觉上行等待主机读取：暂时取消 `USBTransport` 的 100 ms 发送超时和 USB 自动重建。已烧录并校验复位，复位后 3 个失能只读样本匹配新 Build ID；无上位机读取时 `usb_phase=ready`、`usb_accepted=1`、`usb_timeouts=0`、`usb_restart_attempts=0`、`usb_exhausted=0`、`tx_buffer_held=1`，超过 105 s 仍保持 `vision_tx_count=1`。但复位后 Windows 没出现 ST VCP 端口，主机读取后的完成和 200 Hz 连续到达仍未验证。验收：重新枚举 USB 后打开 COM 读取，应见 `usb_completed` 增加且下一帧继续提交；真实 reset／disconnect／configured 与 host 回归已通过。见[证据](../docs/workflow/tickets/MC02-0185-evidence/README.md)。
 
 - [ ] **MC02-0184** [enhancement] [ready-for-human] 哨兵综合视觉的 SP 状态上行改为 200 Hz 自动发送：视觉模块启动且 USB 配置后，每个 5 ms RobotTask 都调用 `VisionSend()`，不再等待上位机先发合法帧。已烧录并校验复位，复位后 3 个失能样本匹配新 Build ID；但无上位机读取时自动上行 4 次提交后出现 4 次超时、3 次重建并进入 USB exhausted，200 Hz 自动上行尚未现场确认。验收：`rx_count=0`、`has_valid_frame=0` 时仍提交 43 字节 CRC 正确状态帧；主机和 ARM 检查通过，视觉控制、50 ms 期限与失能规则不变；上位机读取并重新枚举 USB 后确认 `standard_mpc` 构造可收到首帧及 USB 超时计数。见[自动上行证据](../docs/workflow/tickets/MC02-0184-evidence/README.md)。
 
