@@ -21,3 +21,7 @@
 
 本机只验证源码、主机测试和 ARM 构建身份。没有烧录或操作电机；视觉闭环、机械端点、温升、任务栈余量及整车验收仍待现场确认，不能由本记录宣称自瞄误差已改善。
 
+## 清单与产物
+
+`firmware/latest/manifest.json` 顶层是新候选：`source_commit` `98b6d252dd59732afa6c22057e5c3e15a9571653`，`flashed=false`，Build ID `54724881e46f68275ffc63474a8a4a453b309d26`；`last_flash` 仍保留 MC02-0181 已烧录的 1.2 版。新候选 ELF/BIN 与上述哈希一致；提交后增量重建无工作，`arm-none-eabi-objcopy` 从 ELF 生成的 BIN 与归档件逐字节一致。`check_product_layout.py` 在 Windows 和 WSL 都退出 0。
+

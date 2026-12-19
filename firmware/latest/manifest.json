@@ -10,30 +10,30 @@
     "cmake": "3.22.1",
     "ninja": "1.10.1"
   },
-  "flashed": true,
-  "source_commit": "f1011cd00a3b1969dfaee05364059c60908c0c64",
-  "build_id": "7245ec16799b46645c1c85cdb6d95a0909087d2b",
+  "flashed": false,
+  "source_commit": "98b6d252dd59732afa6c22057e5c3e15a9571653",
+  "build_id": "54724881e46f68275ffc63474a8a4a453b309d26",
   "artifacts": {
     "Basic_Framework_MC02_commissioning_integrated_vision.elf": {
-      "sha256": "2a3f08c102a475838e75c7e508f7a0d81fc0d1cf604fe0a3aa59d9d3e7823e54",
-      "size": 3737220
+      "sha256": "38269aa506639de80046cdab91c2fd8bc98365b5eea9efb0cd79f4c19ce0c7fb",
+      "size": 3737124
     },
     "Basic_Framework_MC02_commissioning_integrated_vision.bin": {
-      "sha256": "8f8d98708803dc750b9162c8360951d21a0c491b427dec8cf1bcb081ba7c3486",
-      "size": 304952
+      "sha256": "d0d9050e1dd0162f73fa78e83268b1970970493cfa979c8e04a86b0b87e3d6f0",
+      "size": 304904
     }
   },
   "memory": {
-    "flash_used_bytes": 304952,
+    "flash_used_bytes": 304904,
     "flash_region_bytes": 786432,
     "ram_used_bytes": 124784,
     "ram_region_bytes": 131072,
-    "flash_load_end_exclusive": "0x0804A738",
+    "flash_load_end_exclusive": "0x0804A708",
     "parameter_region_start": "0x080C0000"
   },
   "validation": {
-    "ticket": "MC02-0181",
-    "evidence": "docs/workflow/tickets/MC02-0181-evidence/README.md",
+    "ticket": "MC02-0182",
+    "evidence": "docs/workflow/tickets/MC02-0182-evidence/README.md",
     "configure_exit_code": 0,
     "build_exit_code": 0,
     "firmware_profile_check_exit_code": 0,
@@ -42,16 +42,11 @@
     "tool_skipped": 4,
     "host_debug_passed": 946,
     "host_release_passed": 946,
-    "bench_debug_exit_code": 0,
+    "product_layout_check_exit_code": 0,
     "post_commit_artifacts_match": true,
     "elf_load_matches_bin": true,
-    "reference_build_id": "a41ba1100ba8fb947567931f882c02039640fba8",
-    "changed_bin_bytes": 23,
-    "changed_only_build_id_and_gravity_offset": true,
-    "static_replay_segments": 17,
-    "on_board_tested": true,
-    "limitations": "配平 1.2 已完成失能启动检查和一次无视觉指令的人工 pitch 往返。两轮轨迹不同；上抬停稳的一段偏低 3.85°，下放两段平均偏高 4.99°。不涵盖整轮高频振动、端点、温升、视觉闭环、发射、任务栈余量或整车验收。",
-    "product_layout_check_exit_code": 0
+    "on_board_tested": false,
+    "limitations": "仅完成主机与 ARM 本机验证，候选未烧录。视觉闭环、机械端点、温升、任务栈余量仍待现场确认。"
   },
   "last_flash": {
     "ticket": "MC02-0181",
@@ -106,8 +101,8 @@
     "drive_gain": 0.2,
     "manual_min_deg": -35.0,
     "manual_max_deg": 25.0,
-    "vision_min_deg": -25.0,
-    "vision_max_deg": 10.0,
+    "vision_min_deg": -35.0,
+    "vision_max_deg": 25.0,
     "torque_limit": 3.6
   }
 }
