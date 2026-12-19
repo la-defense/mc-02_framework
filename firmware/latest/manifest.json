@@ -10,7 +10,7 @@
     "cmake": "3.22.1",
     "ninja": "1.10.1"
   },
-  "flashed": false,
+  "flashed": true,
   "source_commit": "f1011cd00a3b1969dfaee05364059c60908c0c64",
   "build_id": "7245ec16799b46645c1c85cdb6d95a0909087d2b",
   "artifacts": {
@@ -49,23 +49,23 @@
     "changed_bin_bytes": 23,
     "changed_only_build_id_and_gravity_offset": true,
     "static_replay_segments": 17,
-    "on_board_tested": false,
-    "limitations": "仅主机与 ARM 离线验证。实车数据来自上次烧录的 1.8 版。1.2 候选的上抬跟随、下放速度、静态误差、振荡、端点与任务栈余量未验收。",
+    "on_board_tested": true,
+    "limitations": "配平 1.2 已完成失能启动检查和一次无视觉指令的人工 pitch 往返。两轮轨迹不同；上抬停稳的一段偏低 3.85°，下放两段平均偏高 4.99°。不涵盖整轮高频振动、端点、温升、视觉闭环、发射、任务栈余量或整车验收。",
     "product_layout_check_exit_code": 0
   },
   "last_flash": {
-    "ticket": "MC02-0180",
-    "utc": "2026-12-19T07:13:04.762365+00:00",
-    "source_commit": "b9adfbbcc9e5bf1c141798fbc73886fe03015f29",
-    "build_id": "a41ba1100ba8fb947567931f882c02039640fba8",
-    "elf_sha256": "60312f30de26dbce39d7d031fdab95654cde8003a61adc61300dacdb16a7c86c",
+    "ticket": "MC02-0181",
+    "utc": "2026-12-19T08:12:09.582962+00:00",
+    "source_commit": "f1011cd00a3b1969dfaee05364059c60908c0c64",
+    "build_id": "7245ec16799b46645c1c85cdb6d95a0909087d2b",
+    "elf_sha256": "2a3f08c102a475838e75c7e508f7a0d81fc0d1cf604fe0a3aa59d9d3e7823e54",
     "probe": "Horco CMSIS-DAP v2",
     "probe_serial": "507211307360",
     "adapter_speed_khz": 100,
     "openocd_exit_code": 0,
     "verified": true,
     "reset": true,
-    "previous_build_id": "8e5e529f978a56ce160a397d059efe19c19d455d",
+    "previous_build_id": "a41ba1100ba8fb947567931f882c02039640fba8",
     "expected_erase_end_exclusive": "0x08060000",
     "actual_extra_erase_ranges": [
       {
@@ -79,8 +79,8 @@
       "samples": 3,
       "new_build_id_matches": true,
       "disabled_and_outputs_zero": true,
-      "tick_start": 8984,
-      "tick_end": 9921,
+      "tick_start": 9288,
+      "tick_end": 10223,
       "init_failed": 0,
       "fault_flags": 0,
       "imu_valid": 1,
@@ -91,14 +91,14 @@
         "drive_gain": 0.2,
         "min_deg": -35.0,
         "max_deg": 25.0,
-        "offset": 1.8,
+        "offset": 1.2,
         "limit": 3.6
       }
     },
-    "scope": "仅烧录、校验、复位与失能只读检查。没有发送视觉命令或操作机构。",
-    "evidence": "docs/workflow/tickets/MC02-0180-evidence/README.md",
-    "raw_log_directory": "build/MC02-0180-pitch",
-    "program_log_sha256": "ca77f956f0308c5e7187058ab22a5f0b6c856aee63c096d5a2e9361389c83bfd"
+    "scope": "一次烧录、校验和复位，随后失能只读检查。操作者用遥控器上下移动 pitch，探针只读；末段已失能卸力。未发送视觉或发射命令。",
+    "evidence": "docs/workflow/tickets/MC02-0181-evidence/comparison.md",
+    "raw_log_directory": "build/MC02-0181-compare",
+    "program_log_sha256": "c401f1590f41456de712a2f514e061be55b9593667b96dda9052015e2c344bba"
   },
   "pitch": {
     "gravity_offset": 1.2,

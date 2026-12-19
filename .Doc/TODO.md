@@ -16,7 +16,7 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 ## 哨兵近期软件交付
 
-- [ ] **MC02-0181** [enhancement] [ready-for-human] 哨兵综合版 pitch 在水平附近按双向停稳数据将配平从 1.8 调到 1.2，候选未烧录。验收：同条件对比上抬、下放后的实际角与目标角，下放上偏减小，上抬无明显欠跟随或持续振荡，失能即卸力。见[停稳波形与离线验证](../docs/workflow/tickets/MC02-0181-evidence/README.md)。
+- [ ] **MC02-0181** [enhancement] [ready-for-human] 哨兵 pitch 配平 1.2 已烧录，操作者反馈更跟手、未见明显抖动；下放停稳平均上偏减小，上抬一次偏低 3.85°。验收：同条件对比上抬、下放后的实际角与目标角，下放上偏减小，上抬无明显欠跟随或持续振荡，失能即卸力。见[两版实测](../docs/workflow/tickets/MC02-0181-evidence/comparison.md)。
 
 - [ ] **MC02-0180** [bug] [ready-for-human] 哨兵综合版遥控 pitch 已能越过水平并反向下放；本轮实测仍有上偏，操作者反馈跟随不佳。验收：无视觉帧时由操作者确认低幅上抬可越过水平，反向可下放，失能即卸力。见[修复前后波形和失能记录](../docs/workflow/tickets/MC02-0180-evidence/README.md)。
 

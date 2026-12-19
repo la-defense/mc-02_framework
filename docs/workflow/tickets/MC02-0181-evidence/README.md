@@ -1,6 +1,16 @@
-# MC02-0181 | 哨兵 pitch 水平附近的静态保持力矩
+# MC02-0181 | 哨兵 pitch 静态保持与换版跟随
 
-2026-12-19，遥控操作、DAPLink 只读。**三轮实车数据均为原配平 1.8；1.2 是离线候选，没有烧录。** 试验结束后操作者确认失能卸力。未发送视觉控制指令，未写入参数，未复位主控。
+2026-12-19，**配平 1.2 已烧录、校验并完成一轮人工遥控实测**。在水平附近的运动点上，平均绝对角差从 6.51° 降到 2.80°。下放上偏减小，上抬停稳后有一次偏低 3.85°。两轮不是相同的摇杆轨迹。
+
+[1.2 烧录记录和对比方法](comparison.md) · [目标、实测角、角差和力矩](pitch-versions.png) · [双向跟随对比](pitch-tracking.png) · [2 ms 高速记录](pitch-trace-2ms.png)
+
+D 轮前只烧录一次，OpenOCD 校验通过，复位后 3 次读数均匹配 1.2 版 Build ID。DAPLink 记录 606 次轮询和 192 个板内高速点。操作者确认末尾经过左上档，已剔除切档与回档尾段；结束后已失能卸力。
+
+本次归档没有修改控制代码或固件二进制。Windows 与 WSL 的产品布局检查均退出 0。WSL 执行 `python3 tools/workflow/verify.py --no-wsl --fast --build-root /home/mc02/build/mc02-0181 --parallel 4`，TODO 检查通过，文档缺失链接 0、提醒 17；工具测试共 246 项，跳过 4 项，无失败。额外解压离线包，7 份 CSV、1 份 JSON 和 3 张 PNG 均能逐字节复现。下文的主机与 ARM 构建结果来自烧录前的验证。
+
+## 烧录前：用 1.8 估算常值配平
+
+以下 A、B、C 三轮数据均为原配平 1.8。此阶段仅用 DAPLink 只读采集，未发视觉控制指令、未写入参数、未复位主控。试验结束后操作者确认失能卸力。
 
 [第三轮波形](pitch-holds.png) · [停稳点与配平比较](pitch-trim.png) · [前两轮波形](pitch-comparison.png) · [逐段统计 CSV](plateaus.csv) · [计算说明](../../../学习笔记/33-受限整车联测与统一人工来源.md)
 
@@ -37,7 +47,7 @@ C 轮曾上抬到 +20.66°，C2 不参与估算。A、B 还出现了目标 +25°
 
 C 的静态力矩残差从 0.710 降至 0.332，约小 53%。**这不是实车角度误差改善 53%。** 角度项在 B 上比常值更差，单独拟合 B 时斜率还会变号。只有一次可信的上抬停留，且没有相同角度的双向配对，无法可靠分离几何、重力、摩擦和回差。暂不加正弦或按方向切换的补偿。
 
-1.2 也有代价：在 C5 的旧负载下，反馈需要由抵消约 0.300 改为补足约 0.300。B1 使能段的绝对力矩差由 0.292 增至 0.308。下放偏差有望减小，上抬可能欠跟随。真实效果需另行确认，不能用主机固定角度测试代替。
+1.2 也有代价：在 C5 的旧负载下，反馈需要由抵消约 0.300 改为补足约 0.300。B1 使能段的绝对力矩差由 0.292 增至 0.308。下放偏差有望减小，上抬可能欠跟随。这些是烧录前的估计，实际换向结果见 [D 轮实测](comparison.md)。
 
 ## 读数和筛选
 
@@ -74,15 +84,15 @@ C 轮第 463 行，参考时间 17.614 s，`pitch_last_torque` 读到 0，前后
 - 综合预设单独执行 `d="$b/arm"`、`cmake --preset commission-integrated-vision-rel -B "$d" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`、`cmake --build "$d" --parallel 4` 和 `python3 tools/workflow/check_firmware_profile.py --profile commissioning --commissioning-target integrated_vision --role single --vision-transport usb --ui-disabled --build-dir "$d" --nm arm-none-eabi-nm "$d/Basic_Framework_MC02_commissioning_integrated_vision.elf"`，均退出 0。
 - `python -X utf8 build/MC02-0181-gravity/audit_images.py` 校验两个 ELF 加载段与 BIN 一致。两份 BIN 均为 304952 字节，差异只有 Build ID 的 20 字节和 `SentinelConfigInit` 配平常量的 3 个字节（`0x08008CD4` 处浮点数从 1.8 变为 1.2）。候选 Build ID `7245ec16799b46645c1c85cdb6d95a0909087d2b`。Flash 加载结束地址不含 `0x0804A738`，按扇区向上取整至 `0x08060000`，参数区始于 `0x080C0000`。RAM 用量 124784/131072 字节，未验证实车任务栈余量。
 
-原件与完整哈希见本机 `build/MC02-0181-gravity/original/`、`before-sha256.json`。需要恢复原版本时，可在单独目录取出 `9c82d8c74257c4f4c5d4ef0ade9ab1772c242400` 的源码和 `firmware/latest/`；它保存了本次测量对应的 1.8 版。恢复本机文件不会改变板上程序。本次实车没有写入，不需回刷。
+原件与完整哈希见本机 `build/MC02-0181-gravity/original/`、`before-sha256.json`。需要恢复原版本时，可在单独目录取出 `9c82d8c74257c4f4c5d4ef0ade9ab1772c242400` 的源码和 `firmware/latest/`；它保存了本次测量对应的 1.8 版。恢复本机文件不会改变板上程序。A、B、C 三轮采样期间没有写入；D 轮前才烧录 1.2。
 
-## 候选与板上版本
+## 两版固件的身份
 
-综合版源码提交 `f1011cd00a3b1969dfaee05364059c60908c0c64` 后，再次配置、构建并核对 profile，ELF 和 BIN 与提交前的候选逐字节相同。[交付清单](../../../../firmware/latest/manifest.json) 顶层记录候选，`flashed=false`。其中 `last_flash` 原样保留 MC02-0180 的历史记录。两份固件各自的哈希如下：
+综合版源码提交 `f1011cd00a3b1969dfaee05364059c60908c0c64` 后，再次配置、构建并核对 profile，ELF 和 BIN 与提交前的候选逐字节相同。首次归档提交 `f894e271` 时尚未烧录，`last_flash` 当时仍是 MC02-0180 的记录。D 轮前已烧录相同的 ELF，[当前清单](../../../../firmware/latest/manifest.json)的 `flashed` 为 `true`，`last_flash` 对应 1.2。两份固件各自的哈希如下：
 
 | 版本 | ELF SHA-256 | BIN SHA-256 |
 |---|---|---|
-| 采集时，1.8 | `60312f30de26dbce39d7d031fdab95654cde8003a61adc61300dacdb16a7c86c` | `141f2c1cb978165fa1607cc72eee88b318a43f0b21365ecb96799e314d87347d` |
-| 离线候选，1.2 | `2a3f08c102a475838e75c7e508f7a0d81fc0d1cf604fe0a3aa59d9d3e7823e54` | `8f8d98708803dc750b9162c8360951d21a0c491b427dec8cf1bcb081ba7c3486` |
+| A、B、C 轮，1.8 | `60312f30de26dbce39d7d031fdab95654cde8003a61adc61300dacdb16a7c86c` | `141f2c1cb978165fa1607cc72eee88b318a43f0b21365ecb96799e314d87347d` |
+| D 轮，1.2 | `2a3f08c102a475838e75c7e508f7a0d81fc0d1cf604fe0a3aa59d9d3e7823e54` | `8f8d98708803dc750b9162c8360951d21a0c491b427dec8cf1bcb081ba7c3486` |
 
 Windows 和 WSL 分别执行 `python tools/workflow/check_product_layout.py --root .`、`python3 tools/workflow/check_product_layout.py --root .`，均退出 0。已在独立 Git 索引对源码补丁做正向应用、逆向还原，两个版本的树均与原提交一致；另用副本核对 10 个原始文件的 SHA-256。校验没有切换分支，也没有操作主控板。
