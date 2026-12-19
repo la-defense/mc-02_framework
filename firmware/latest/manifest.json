@@ -3,7 +3,7 @@
   "product": "sentry",
   "board_role": "single",
   "status": "commissioning-candidate",
-  "flashed": false,
+  "flashed": true,
   "source_commit": "edba5d4594b388c92d4c11e3fc90aab18b4444b0",
   "preset": "commission-integrated-vision-rel",
   "build_id": "8e5e529f978a56ce160a397d059efe19c19d455d",
@@ -48,5 +48,44 @@
     "historical_fast_check": "MC02-0176 的 --fast 未全过：缺少独立目录 tools/referee_sim/referee_sim_app 导致导入失败；本次产物打包不据此声称旧 --fast 已通过。",
     "build_warnings": "sentinel_config.c 初始化器仍有 -Wmissing-braces 告警，编译退出 0。",
     "limitations": "仅空仓综合调试候选，正式 fire_allowed=0；未验收带弹、裁判热量、真实弹速或卡弹恢复。RAM 使用 95.20%，仍需现场检查栈余量和实时行为。"
+  },
+  "last_flash": {
+    "ticket": "MC02-0178",
+    "utc": "2026-12-19T06:29:36.770923+00:00",
+    "source_commit": "edba5d4594b388c92d4c11e3fc90aab18b4444b0",
+    "build_id": "8e5e529f978a56ce160a397d059efe19c19d455d",
+    "elf_sha256": "2e0bac130a467108d7454f490df371fd89209665a7a634680b4772d22dd949c4",
+    "probe": "Horco CMSIS-DAP v2",
+    "probe_serial": "507211307360",
+    "adapter_speed_khz": 100,
+    "openocd_exit_code": 0,
+    "verified": true,
+    "reset": true,
+    "previous_build_id": "03954a8f9fae777dfeaa251abb99320e868af040",
+    "expected_erase_end_exclusive": "0x8060000",
+    "actual_extra_erase_ranges": [
+      {
+        "start": "0x0804a6c0",
+        "end_inclusive": "0x0805ffff"
+      }
+    ],
+    "parameters_re_read": false,
+    "parameter_backup_sha256": "413f4da1afa9483a6bf156cb7124f05276927eb843ce5d040c85725257120de4",
+    "postflash": {
+      "samples": 3,
+      "new_build_id_matches": true,
+      "disabled_and_outputs_zero": true,
+      "tick_start": 78576,
+      "tick_end": 80023,
+      "init_failed": 0,
+      "fault_flags": 0,
+      "imu_valid": 1,
+      "state": 3,
+      "no_halt_or_reset_or_ram_write_in_inspection": true
+    },
+    "scope": "仅烧录、校验、复位与失能只读检查；没有视觉发包或机构运动测试。",
+    "evidence": "docs/workflow/tickets/MC02-0178-evidence/README.md",
+    "raw_log_directory": "build/MC02-0178-flash-20261219-152603",
+    "program_log_sha256": "28abe577f2a60c523cc9b6af12fd533b6b372c75a494c4c100ae4eaac067ed44"
   }
 }
