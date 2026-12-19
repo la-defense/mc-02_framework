@@ -1,0 +1,266 @@
+{
+  "scope": "仅本次 PitchTest 文本。时标是主机打印时间；角度按哨兵抬头为正。无有效视觉目标，不计算跟随误差。",
+  "sha256": "bb69085685d8909b1afc3f352e1d2fd8e8edc076e551e8ed3015a492100f8610",
+  "bytes": 110024,
+  "line_count": 516,
+  "start": "2026-12-20 04:44:45.878",
+  "end": "2026-12-20 04:44:47.875",
+  "elapsed_ms": 1997,
+  "format_exceptions": {
+    "1": "行首缺 [",
+    "100": "行首缺 [",
+    "312": "pitch 与 pitch_vel 间缺空格，仅在内存补分隔"
+  },
+  "startup": [
+    {
+      "line": 1,
+      "logged_at": "2026-12-20 04:44:45.878",
+      "ms": 0,
+      "event": "program"
+    },
+    {
+      "line": 2,
+      "logged_at": "2026-12-20 04:44:45.879",
+      "ms": 1,
+      "event": "serial_open"
+    },
+    {
+      "line": 3,
+      "logged_at": "2026-12-20 04:44:45.879",
+      "ms": 1,
+      "event": "reader_start"
+    },
+    {
+      "line": 5,
+      "logged_at": "2026-12-20 04:44:45.879",
+      "ms": 1,
+      "event": "first_q"
+    },
+    {
+      "line": 7,
+      "logged_at": "2026-12-20 04:44:45.880",
+      "ms": 2,
+      "event": "camera_daemon"
+    },
+    {
+      "line": 65,
+      "logged_at": "2026-12-20 04:44:46.164",
+      "ms": 286,
+      "event": "camera_start"
+    }
+  ],
+  "rx": {
+    "count": 400,
+    "lines": [
+      4,
+      515
+    ],
+    "ms": [
+      1,
+      1992
+    ],
+    "span_ms": 1991,
+    "gap_ms_min_median_max": [
+      1,
+      5,
+      8
+    ],
+    "largest_gap": {
+      "lines": [
+        15,
+        16
+      ],
+      "ms": [
+        42,
+        50
+      ],
+      "span_ms": 8
+    },
+    "modes": {
+      "1": 400
+    },
+    "printed_rx_crc_matches": 400,
+    "max_abs_pitch_q_delta_deg": 5.6070580534139935e-06,
+    "max_effect_of_unit_length_deg": 0.07379294037462714,
+    "full_pitch_deg_peak_to_peak": 41.18060756609236
+  },
+  "tx": {
+    "count": 96,
+    "lines": [
+      64,
+      516
+    ],
+    "ms": [
+      282,
+      1997
+    ],
+    "span_ms": 1715,
+    "gap_ms_min_median_max": [
+      10,
+      15,
+      60
+    ],
+    "largest_gap": {
+      "lines": [
+        158,
+        171
+      ],
+      "ms": [
+        652,
+        712
+      ],
+      "span_ms": 60
+    },
+    "modes": {
+      "0": 96
+    },
+    "unique_printed_crc": [
+      "0x7199"
+    ],
+    "valid_pitch_goals": 0
+  },
+  "vision": {
+    "count": 14,
+    "lines": [
+      107,
+      511
+    ],
+    "ms": [
+      449,
+      1978
+    ],
+    "span_ms": 1529,
+    "gap_ms_min_median_max": [
+      101,
+      118,
+      151
+    ],
+    "largest_gap": {
+      "lines": [
+        192,
+        230
+      ],
+      "ms": [
+        796,
+        947
+      ],
+      "span_ms": 151
+    },
+    "tracker_valid_count": 0,
+    "armor_counts": [
+      0
+    ],
+    "printed_error_px": [
+      -541.0
+    ],
+    "valid_error_count": 0,
+    "valid_error_median_px": null
+  },
+  "first_pair": {
+    "count": 2,
+    "lines": [
+      4,
+      6
+    ],
+    "ms": [
+      1,
+      2
+    ],
+    "span_ms": 1,
+    "pitch_deg_min_median_max": [
+      -18.752547671220913,
+      1.8218846079423479,
+      22.39631688710561
+    ],
+    "pitch_min_max_lines": [
+      6,
+      4
+    ],
+    "pitch_deg_peak_to_peak": 41.14886455832652,
+    "pitch_deg_population_sd": 20.57443227916326,
+    "pitch_net_deg": -41.14886455832652,
+    "max_adjacent_step_deg": 41.14886455832652,
+    "max_step_location": {
+      "lines": [
+        4,
+        6
+      ],
+      "ms": [
+        1,
+        2
+      ],
+      "span_ms": 1
+    },
+    "gyro_x_up_deg_s_range": [
+      -0.7324218903334768,
+      -0.06103515991511388
+    ],
+    "gyro_x_rough_integral_deg": -0.00039672852512429534,
+    "yaw_net_deg": 1.4290713326153082,
+    "pitch_deg": [
+      22.39631688710561,
+      -18.752547671220913
+    ],
+    "gyro_x_up_deg_s": [
+      -0.7324218903334768,
+      -0.06103515991511388
+    ],
+    "three_axis_shortest_arc_deg": 41.009528726241555,
+    "before_first_tx_ms": 280,
+    "before_first_vision_ms": 447
+  },
+  "rx_from_second": {
+    "count": 399,
+    "lines": [
+      6,
+      515
+    ],
+    "ms": [
+      2,
+      1992
+    ],
+    "span_ms": 1990,
+    "pitch_deg_min_median_max": [
+      -18.78429067898675,
+      -18.72898191710718,
+      -18.57301249203226
+    ],
+    "pitch_min_max_lines": [
+      289,
+      470
+    ],
+    "pitch_deg_peak_to_peak": 0.21127818695449108,
+    "pitch_deg_population_sd": 0.06164026779993125,
+    "pitch_net_deg": 0.17364402713911886,
+    "max_adjacent_step_deg": 0.00802541983640026,
+    "max_step_location": {
+      "lines": [
+        323,
+        324
+      ],
+      "ms": [
+        1287,
+        1292
+      ],
+      "span_ms": 5
+    },
+    "gyro_x_up_deg_s_range": [
+      -0.9765625013460426,
+      1.40380859210395
+    ],
+    "gyro_x_rough_integral_deg": -0.08859253302682991,
+    "yaw_net_deg": 5.100894281022974,
+    "largest_3d_inter_sample_arc_deg": 0.04734582343269797
+  },
+  "rx_from_second_without_lines_100_and_312": {
+    "count": 397,
+    "pitch_deg_peak_to_peak": 0.21127818695449108,
+    "max_adjacent_step_deg": 0.00802541983640026
+  },
+  "tracking": {
+    "pitch_error_deg": null,
+    "delay_from_mcu_rx_ms": null,
+    "offset_loaded_deg": null,
+    "torque": null
+  }
+}
