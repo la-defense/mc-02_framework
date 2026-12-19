@@ -23,6 +23,10 @@ MC02-0184 烧录后的复位只读显示：没有上位机读 CDC 时，自动�
 - 综合视觉 ARM 构建、`check_firmware_profile.py --profile commissioning --commissioning-target integrated_vision --role single --vision-transport usb --ui-disabled ...` 均退出 0，输出 `PASS: commissioning/single linked profile, receive consumers, and selected sources`。日志 `build/MC02-0185-auto-wait/verify-arm.log` SHA-256 `8d2d964737f39fe8156b19a7d00264128f286fed4ca3535dfc1580734232f90e`。
 - 新候选 ELF：3,729,944 字节，SHA-256 `2e5186116df81b694dba2a8892ffd95c399589915fa9c537dbff70944fe23021`，Build ID `9a8013f5854a91241d637d03303d1c06f3d857c9`；BIN：303,784 字节，SHA-256 `29e7ce63d17e0e539a54f5239510e3f00c317046339918bd2f1fc119b158bae9`。加载结束（不含）`0x0804A2A8`，RAM 124,752/131,072 字节（95.18%），未验证任务栈余量。
 
+## 清单与产物
+
+`firmware/latest/manifest.json` 顶层对应当前候选：源码 `dd5b00b90ca40e1fdda02fc93263186e001e9fd5`、Build ID `9a8013f5854a91241d637d03303d1c06f3d857c9`、`flashed=false`；`last_flash` 仍保留已烧录的 MC02-0184 `60460fd1…`。归档 ELF 经 `objcopy` 得到的 BIN 与归档件相同；`check_product_layout.py` 通过。
+
 ## 边界
 
 取消后，已接受但未完成的发送会一直持有单个发送数组；主机不读时后续 `USBTransportSubmit()` 返回 `USB_BUSY`，不会超时、停止或重启 USB。主机后来读取时同一帧可完成；若始终不读，只能靠主机重新枚举、重新插拔或复位恢复。链路真实 reset／disconnect 仍由 USB 回调使旧连接失效。50 ms 视觉目标期限、来源接管、失能和许可规则未改。

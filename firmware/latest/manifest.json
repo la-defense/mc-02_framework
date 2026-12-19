@@ -10,43 +10,43 @@
     "cmake": "3.22.1",
     "ninja": "1.10.1"
   },
-  "flashed": true,
-  "source_commit": "a5d200673ed42841762c7f1ff9ce727de9877579",
-  "build_id": "60460fd1c97ba643d1fd5c569abbe36f6d21e951",
+  "flashed": false,
+  "source_commit": "dd5b00b90ca40e1fdda02fc93263186e001e9fd5",
+  "build_id": "9a8013f5854a91241d637d03303d1c06f3d857c9",
   "artifacts": {
     "Basic_Framework_MC02_commissioning_integrated_vision.elf": {
-      "sha256": "fb8410f52f2c852871da42b934a88a2cc4aca61e94284e458a6b633f8a778198",
-      "size": 3736588
+      "sha256": "2e5186116df81b694dba2a8892ffd95c399589915fa9c537dbff70944fe23021",
+      "size": 3729944
     },
     "Basic_Framework_MC02_commissioning_integrated_vision.bin": {
-      "sha256": "62cab92aed8fc85ebf16d5362b8d77375c0f92fdff15dbbb37dee579c9f83e26",
-      "size": 304872
+      "sha256": "29e7ce63d17e0e539a54f5239510e3f00c317046339918bd2f1fc119b158bae9",
+      "size": 303784
     }
   },
   "memory": {
-    "flash_used_bytes": 304872,
+    "flash_used_bytes": 303784,
     "flash_region_bytes": 786432,
-    "ram_used_bytes": 124784,
+    "ram_used_bytes": 124752,
     "ram_region_bytes": 131072,
-    "flash_load_end_exclusive": "0x0804A6E8",
+    "flash_load_end_exclusive": "0x0804A2A8",
     "parameter_region_start": "0x080C0000"
   },
   "validation": {
-    "ticket": "MC02-0184",
-    "evidence": "docs/workflow/tickets/MC02-0184-evidence/README.md",
+    "ticket": "MC02-0185",
+    "evidence": "docs/workflow/tickets/MC02-0185-evidence/README.md",
     "configure_exit_code": 0,
     "build_exit_code": 0,
     "firmware_profile_check_exit_code": 0,
     "fast_exit_code": 0,
     "tool_tests": 248,
     "tool_skipped": 4,
-    "host_debug_passed": 947,
-    "host_release_passed": 947,
+    "host_debug_passed": 939,
+    "host_release_passed": 939,
     "product_layout_check_exit_code": 0,
     "post_commit_artifacts_match": true,
     "elf_load_matches_bin": true,
-    "on_board_tested": true,
-    "limitations": "已烧录并经 OpenOCD 校验、复位；复位后 3 个失能只读样本匹配新 Build ID，state=3，功能许可、视觉接收计数和各输出参考为零。复位时没有上位机读取 CDC：自动上行 4 次提交后出现 4 次 100 ms 超时、3 次 USB 重建并进入 exhausted，vision_tx_drop_count 继续增加，所以 200 Hz 自动上行尚未现场确认。需先让上位机读串口并重新枚举 USB 或复位后再测。视觉闭环、机械端点、温升、发射、任务栈余量也未验收。"
+    "on_board_tested": false,
+    "limitations": "仅完成主机和 ARM 本机验证，候选未烧录。已暂时取消 USB 发送超时和自动重建；实机无上位机读取时能否保持待完成、主机读取后能否继续 200 Hz、USB 超时/恢复计数及视觉闭环待现场确认。"
   },
   "last_flash": {
     "ticket": "MC02-0184",
