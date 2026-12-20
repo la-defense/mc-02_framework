@@ -2,10 +2,12 @@
 
 --check-* 只查本机文件。实测须核对已烧录固件和主控身份。--unloaded 检查双下无输出，允许准备完成。
 --standby 要求全程 READY；--idle 要求全程 SAFE 未准备。只有后者能用于核对 --passive-after 的前置条件。
+每次完整读回的数据先写 raw.jsonl。--record-only 记录双下停发时的状态变化，不作为接入凭证。
 现场试验仍须另行授权，任何只读结果都不授予动作许可。
 """
 
 import argparse
+from contextlib import nullcontext
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -147,7 +149,7 @@ class Channel(live.OpenOCDTelnetClient):
         require(not any(t in reply.lower() for t in ("error:", "failed", "timed out")), "探针报错")
         return live._parse_memory_words(reply, address, self.fields[key].count)
 
-    def batch(self, previous):
+    def batch(self, previous, *, save_block=None):
         """上一批完整结束后再计下一批的期限。阻塞、缺字、不匹配均不补读。"""
         require(self._socket is not None, "只读会话已断开")
         self._deadline = time.monotonic() + self.timeout
@@ -161,21 +163,31 @@ class Channel(live.OpenOCDTelnetClient):
             start = time.perf_counter_ns()
             words = self._words((pos, n))
             end = time.perf_counter_ns()
+            rows = [words[i:i + WORDS] for i in range(0, len(words), WORDS)]
+            # 一次回包最多三行。先保存全块，避免核状态变化或首行告警时漏掉后两行。
+            if save_block is not None:
+                save_block(rows, start, end)
             live._require_running(self.command("targets"), "after pitch block")
-            for i in range(n):
-                yield words[i * WORDS:(i + 1) * WORDS], start, end
+            for raw in rows:
+                yield raw, start, end
         if previous == header[5]:
             live._require_running(self.command("targets"), "after pitch header")
 
 
-def decode(words, sequence):
-    """核对完整行，再按 C 端字段解码。没有实际计算或反馈的列保存为 null。"""
-    require(len(words) == WORDS and all(type(v) is int and 0 <= v <= MASK for v in words), "块长度或字值错误")
+def _check_words(words, sequence):
+    """独立核对行长、首尾序号和校验字。发生告警的行也可能是完整的。"""
+    require(isinstance(words, (list, tuple)) and len(words) == WORDS
+            and all(type(v) is int and 0 <= v <= MASK for v in words), "块长度或字值错误")
     require(words[0] == words[-1] == sequence != 0, "首尾不一致、重复、缺行或槽已被覆盖")
     check = 2166136261
     for value in words[:-2]:
         check = ((check ^ value) * 16777619) & MASK
     require(words[-2] == check, "记录校验不符")
+
+
+def decode(words, sequence):
+    """核对完整行，再按 C 端字段解码。没有实际计算或反馈的列保存为 null。"""
+    _check_words(words, sequence)
     w, f, wire = words, words[7], words[8]
     require(f >> 26 == 0 and wire >> 31 == 0 and not w[29] and not w[9], f"记录布局、故障或告警异常 {w[9]:#x}/{w[29]:#x}")
     # 位序与 sentry_pitch_record.h 相同。电调接受参考不等于总线已经发送或力矩已经建立。
@@ -274,9 +286,15 @@ def standby_only(d):
             and not d["online"] and not d["cached"] and not d["ref_count"])
 
 
-def _line(stream, record):
-    stream.write(json.dumps(record, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n")
+def _write_rows(stream, records):
+    """同一次读回的行一起写出并刷新，让另一个进程能立即读到整个回包。"""
+    lines = (json.dumps(row, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n" for row in records)
+    stream.write("".join(lines))
     stream.flush()
+
+
+def _line(stream, record):
+    _write_rows(stream, (record,))
 
 
 def _notice(msg):
@@ -291,12 +309,15 @@ def _bridge(last, d):
 
 
 class Timeline:
-    """采集和离线校验共用同一组判据。永远用 MCU 的 tick，而不是主机打印间隔算时长。"""
+    """采集和离线校验用同一套检查。时长用 MCU 的 tick 计算，不能用主机打印间隔。"""
 
-    def __init__(self, passive, prior=None, *, standby=False, unloaded=False):
+    def __init__(self, passive, prior=None, *, standby=False, unloaded=False, record_only=False):
         require(not standby or (not passive and prior is None), "双下待命只读不得与运动记录合并")
         # 卸力核对只看双下，不接续上一次记录，也不能兼作严格 SAFE 或运动检查。
         require(not unloaded or (not standby and not passive and prior is None), "双下卸力检查必须独立进行")
+        require(not record_only or (not passive and not standby and not unloaded and prior is None),
+                "独立记录不得与验收或运动记录合并")
+        self.record_only = record_only
         self.unloaded = unloaded
         self.standby = standby
         self.passive = passive
@@ -308,6 +329,8 @@ class Timeline:
                           rx_not_observed=0, unpaired=0, online_tx_drops=0,
                           selected=0, published=0, accepted=0, updated=0, wait_dm=0,
                           initial=0, held=0, paired=0, visual_pair=0, revoked=0, reference_updates=0)
+        if record_only:
+            self.stats.update(record_only=True, safe_rows=0, ready_rows=0)
         if unloaded:
             # 只给新模式写入这些字段，仍可逐行复核以往的 SAFE 和 READY 记录。
             self.stats.update(unloaded=True, safe_rows=0, ready_rows=0, first_ready_ms=None)
@@ -317,7 +340,12 @@ class Timeline:
         first = self.first
         require(d["rx"] == first["rx"] and d["mode2_count"] == first["mode2_count"],
                 "停发检查期间收到新输入")
-        if self.unloaded:
+        if self.record_only:
+            # 只记录当时报告的状态。准备资格的取得、丢失不结束窗口，机构许可和新输入仍要单独查。
+            require(quiet(d) and not d["cached"] and not d["online"] and not d["ref_count"],
+                    "独立记录期间离开双下、出现输入或输出")
+            self.stats["ready_rows" if d["state"] == 1 else "safe_rows"] += 1
+        elif self.unloaded:
             # 两条路径都核对实体档位、无许可、无控制计算、无视觉缓存和无力矩更新。
             if idle(d):
                 require(not self.stats["ready_rows"], "双下期间 READY 资格丢失，停止卸力检查")
@@ -405,6 +433,8 @@ class Timeline:
         require(not s["rx_not_observed"], "控制任务未逐帧看到所有新输入")
         require(not s["unpaired"] and not s["revoked"], "选择、发布、计算或驱动结果未配对")
         require(not s["online_tx_drops"], "在线期间回传提交有丢失")
+        if self.record_only:
+            return "recorded_only"  # 即使恰好全程 SAFE，也不能用作严格前置记录。
         if self.passive:
             require(s["visual_pair"] > 0, "没有有效的视觉闭环更新，不可作为跟随样本")
             return "passive_complete"
@@ -414,22 +444,32 @@ class Timeline:
 
 
 def collect(folder, channel, bid, *, passive=False, clock=time.perf_counter_ns, notify=_notice,
-            pause=time.sleep, prior=None, elf_sha=None, standby=False, unloaded=False):
-    """采集目录只新建。失败保存已读行和原因，不重连、不写目标、不自动复测。"""
+            pause=time.sleep, prior=None, elf_sha=None, standby=False, unloaded=False, record_only=False):
+    """原始行先于解码和结果写入独立文件。失败不重连、不写目标、不自动复测。"""
+    timeline = Timeline(passive, prior, standby=standby, unloaded=unloaded, record_only=record_only)
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=False)
-    timeline = Timeline(passive, prior, standby=standby, unloaded=unloaded)
     status = timeline.stats
     status.update(build_id=bid, elf_sha256=elf_sha, reader_sha256=digest(__file__),
-                  format_version=HEADER[1], outcome="failed", prior=prior)
+                  format_version=HEADER[1], outcome="failed", prior=prior, raw_rows=0, sample_rows=0)
+
+    def save_block(rows, start, end):
+        # 只用本机计数编号。不能依赖还没核查的 MCU 序号，也不能拿已解码行数当原始行数。
+        first = status["raw_rows"] + 1
+        utc = datetime.now(timezone.utc).isoformat()
+        _write_rows(journal, (dict(idx=i, span_ns=[start, end], utc=utc, raw=row)
+                              for i, row in enumerate(rows, first)))
+        status["raw_rows"] += len(rows)  # 整块写出成功才计数。
+
     report_ms = 0
     started = last_seen = clock()
-    with (folder / "samples.jsonl").open("x", encoding="utf8") as samples, \
+    with (folder / "raw.jsonl").open("x", encoding="utf8") as journal, \
+            (folder / "samples.jsonl").open("x", encoding="utf8") as samples, \
             (folder / "events.jsonl").open("x", encoding="utf8") as events:
         try:
             while True:
                 previous = timeline.prev["seq"] if timeline.prev else None
-                for raw, start, end in channel.batch(previous):
+                for raw, start, end in channel.batch(previous, save_block=save_block):
                     i = status["rows"] + 1
                     now = clock()
                     record = dict(idx=i, span_ns=[start, end], delivery_ns=now, raw=raw,
@@ -442,6 +482,7 @@ def collect(folder, channel, bid, *, passive=False, clock=time.perf_counter_ns, 
                         raise
                     elapsed = d["tick"] - timeline.first["tick"] if timeline.first else 0
                     _line(samples, dict(**record, elapsed_ms=elapsed, d=d))
+                    status["sample_rows"] += 1  # 解码后可能仍因状态或时序不符而停读。
                     require(now - last_seen <= 650_000_000, "链路停更")
                     last_seen = now
                     if timeline.add(d, start, end, now):
@@ -456,27 +497,92 @@ def collect(folder, channel, bid, *, passive=False, clock=time.perf_counter_ns, 
                 if status["elapsed_ms"] >= timeline.limit:
                     break
                 pause(0.035)  # 正常每批约两行，少发重复的状态查询；绝不靠重读旧槽补采。
+            require(status["raw_rows"] == status["sample_rows"] == status["rows"], "原始行与解码行数不符")
             status["outcome"] = timeline.finish()
             _line(events, dict(event="end", rows=status["rows"], result=status["outcome"]))
             return status
         except BaseException as exc:
             status["outcome"] = "failed"
             status["error"] = str(exc) or type(exc).__name__
-            notify("STOP_NOW 停发并核实卸力；本轮终止，不重连：" + status["error"])
-            _line(events, dict(event="stop", idx=status["rows"], error=status["error"]))
+            try:
+                _line(events, dict(event="stop", idx=status["rows"], error=status["error"]))
+            finally:
+                # 事件文件写失败也要提示现场；只报告已经写出的行数。
+                notify(f"STOP_NOW 停发并核实卸力；本轮终止，不重连：{status['error']}。"
+                       f"原始 {status['raw_rows']} 行，解码 {status['sample_rows']} 行。")
             raise
         finally:
             status["ended_utc"] = datetime.now(timezone.utc).isoformat()
-            for name in ("samples", "events"):
+            for name in ("raw", "samples", "events"):
                 status[name + "_sha256"] = digest(folder / (name + ".jsonl"))
-            (folder / "summary.json").write_text(
-                json.dumps(status, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+            # 汇总写完整后才改名。进程中断时，--check-raw 仍可直接读已写出的完整行。
+            pending = folder / "summary.json.tmp"
+            pending.write_text(json.dumps(status, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf8")
+            pending.replace(folder / "summary.json")
+
+
+def check_raw(folder):
+    """只看本机文件。核对原始行能否还原，不要求本轮成功或存在解码文件。"""
+    folder = Path(folder)
+    path = folder / "raw.jsonl"
+    require(path.is_file(), "该目录没有 raw.jsonl，旧记录请用原有离线检查")
+    meta = folder / "summary.json"
+    summary = json.loads(meta.read_bytes()) if meta.is_file() else {}
+    report = dict(diagnostic_only=True, sealed=False, source_outcome=summary.get("outcome"),
+                  source_error=summary.get("error"), raw_rows=0, sample_rows=None, raw_only_rows=None,
+                  first_seq=None, last_seq=None, invalid_rows=0, sequence_breaks=0, truncated_tail=False)
+    fingerprint = hashlib.sha256()
+    previous = None
+    with path.open("rb") as stream:
+        for idx, line in enumerate(stream, 1):
+            fingerprint.update(line)  # 散列要包括实际换行符，不能让 Windows 自动转换。
+            if not line.endswith(b"\n"):
+                report["truncated_tail"] = True  # 进程中断时只统计完整行，不猜测缺少的字。
+                break
+            row = json.loads(line)
+            require(row["idx"] == idx, f"raw 第 {idx} 行编号不连续")
+            report["raw_rows"] += 1
+            words = row["raw"]
+            try:
+                # 逐行独立复核。某一槽首尾不符，不影响后续完整槽的统计。
+                seq = words[0] if isinstance(words, list) and words else 0
+                _check_words(words, seq)
+            except Stop as exc:
+                report["invalid_rows"] += 1
+                report.setdefault("first_invalid", dict(idx=idx, reason=str(exc)))
+                previous = None  # 坏行两侧无法直接比较序号。
+                continue
+            if report["first_seq"] is None:
+                report["first_seq"] = seq
+            if previous is not None and seq != previous + 1:
+                report["sequence_breaks"] += 1
+            previous = report["last_seq"] = seq
+    report["raw_sha256"] = fingerprint.hexdigest()
+    if summary:
+        require(summary["format_version"] == HEADER[1] and summary["raw_sha256"] == report["raw_sha256"],
+                "raw 版本或内容已变化")
+        require(not report["truncated_tail"] and summary["raw_rows"] == report["raw_rows"],
+                "raw 文件末行不完整或总行数不符")
+        report["sealed"] = True  # 只说明与本次汇总相符，不说明行内状态、时序或运动合格。
+        samples = folder / "samples.jsonl"
+        if samples.is_file() and digest(samples) == summary["samples_sha256"]:
+            # 解码文件缺失时仍能读原件，不能把未知的解码数当作零。
+            with samples.open("rb") as stream:
+                count = sum(1 for line in stream if line.endswith(b"\n"))
+            require(count == summary["sample_rows"] <= report["raw_rows"], "解码行数不符")
+            report.update(sample_rows=count, raw_only_rows=report["raw_rows"] - count)
+    return report
 
 
 def _sealed(folder):
     """校验原始文件，后续还要用记录中的原始字重算列值、事件和时序。"""
     summary = json.loads((folder / "summary.json").read_bytes())
     require(summary["format_version"] == HEADER[1], "记录版本不匹配")
+    # 旧记录只有解码文件与事件。新版即使少了原始文件或散列也不能当作旧版通过。
+    if ("raw_rows" in summary or "sample_rows" in summary or "raw_sha256" in summary
+            or (folder / "raw.jsonl").exists()):
+        raw = folder / "raw.jsonl"
+        require(raw.is_file() and digest(raw) == summary.get("raw_sha256"), "raw 文件缺失或内容已变化")
     for name in ("samples", "events"):
         require(digest(folder / (name + ".jsonl")) == summary[name + "_sha256"], f"{name} 内容已变化")
     events = [json.loads(line) for line in (folder / "events.jsonl").read_bytes().splitlines()]
@@ -486,12 +592,19 @@ def _sealed(folder):
 def _replay(folder, summary):
     """把原始字重新送入采集时的检查器。既不信任汇总行数，也不用 PC 收到告警的时刻代替 MCU 时刻。"""
     timeline = Timeline(summary["passive"], summary["prior"], standby=summary["standby"],
-                        unloaded=summary.get("unloaded", False))
+                        unloaded=summary.get("unloaded", False), record_only=summary.get("record_only", False))
     trigger = None
     tail = []
-    with (folder / "samples.jsonl").open(encoding="utf8") as samples:
+    journal = (folder / "raw.jsonl").open(encoding="utf8") if "raw_sha256" in summary else nullcontext()
+    with journal as raw_file, (folder / "samples.jsonl").open(encoding="utf8") as samples:
         for idx, line in enumerate(samples, 1):
             row = json.loads(line)
+            if raw_file is not None:
+                # 完整验收要求两份文件逐行对应。中断后只收到、尚未解码的尾行另用 --check-raw 查。
+                original = raw_file.readline()
+                require(original.endswith("\n"), f"第 {idx} 行原始记录缺失或不完整")
+                raw = json.loads(original)
+                require(all(raw[k] == row[k] for k in ("idx", "span_ns", "raw")), f"第 {idx} 行与原始记录不符")
             seq = timeline.prev["seq"] + 1 if timeline.prev else row["raw"][0]
             d = decode(row["raw"], seq)
             require(row["idx"] == idx and d == row["d"], f"第 {idx} 行序号或派生列不符")
@@ -501,6 +614,9 @@ def _replay(folder, summary):
                 trigger = d
             elif trigger is not None:
                 tail.append(d["angle_deg"])  # 只统计触发之后的姿态，不把触发点算进停机过程。
+        if raw_file is not None:
+            require(not raw_file.readline() and summary["raw_rows"] == summary["sample_rows"] == timeline.stats["rows"],
+                    "原始行、解码行或汇总行数不符")
     require(all(summary[k] == v for k, v in timeline.stats.items()), "汇总与逐行记录不符")
     return timeline, trigger, tail
 
@@ -509,6 +625,7 @@ def audit(folder):
     """只接受完整合格的采集；禁火告警即使保留了尾段也不能进入正常分析。"""
     folder = Path(folder)
     summary, events = _sealed(folder)
+    require(summary["outcome"] != "recorded_only", "独立记录已保存，请用 --check-raw 复核，不能用于验收或接入")
     require(summary["outcome"] in ("idle_ok", "standby_ok", "unloaded_ok", "passive_complete"),
             "原始采集未通过：" + summary.get("error", "未完成"))
     timeline, _, _ = _replay(folder, summary)
@@ -578,9 +695,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     option = parser.add_mutually_exclusive_group(required=True)
     option.add_argument("--check-elf", type=Path, help="只查本机 ELF，不接探针")
+    option.add_argument("--check-raw", type=Path, help="离线检查已收到的原始行，支持失败或中断目录，不作验收")
     option.add_argument("--check-recording", type=Path, help="逐行复核已结束的采集，不连接设备")
     option.add_argument("--check-unloaded", type=Path, help="离线核对双下软件卸力，分别统计 SAFE 和 READY，不作接入凭证")
     option.add_argument("--check-stop-tail", type=Path, help="只读核实告警后的姿态范围；试验仍为失败")
+    option.add_argument("--record-only", action="store_true", help="120 秒双下停发只读，记录 SAFE/READY 变化，不作验收")
     option.add_argument("--unloaded", action="store_true", help="120 秒双下卸力检查，允许 SAFE 转 READY，始终不许有输出")
     option.add_argument("--idle", action="store_true", help="120 秒双下、SAFE 且未准备，收到 READY 即不通过")
     option.add_argument("--standby", action="store_true", help="120 秒双下 READY、停发、无输出，仅供独立检查")
@@ -588,6 +707,9 @@ def main():
     args = parser.parse_args()
     if args.check_elf:
         print(json.dumps(layout(args.check_elf), indent=2))
+        return
+    if args.check_raw:
+        print(json.dumps(check_raw(args.check_raw), indent=2, ensure_ascii=False))
         return
     if args.check_recording:
         result = audit(args.check_recording)
@@ -605,7 +727,10 @@ def main():
     _notice("只读目录：" + str(folder))
     with Channel(info) as channel:
         result = collect(folder, channel, info["build_id"], passive=bool(args.passive_after),
-                         prior=prior, elf_sha=info["sha256"], standby=args.standby, unloaded=args.unloaded)
+                         prior=prior, elf_sha=info["sha256"], standby=args.standby, unloaded=args.unloaded,
+                         record_only=args.record_only)
+    if args.record_only:
+        _notice(f"独立记录：SAFE {result['safe_rows']} 行，READY {result['ready_rows']} 行，不作验收。")
     if args.unloaded or args.standby:
         _notice("双下软件卸力检查通过；不证明电机物理断电，不是严格 SAFE 前置记录。")
     _notice(f"{result['outcome']}: {result['rows']} 行，{result['elapsed_ms']} ms")

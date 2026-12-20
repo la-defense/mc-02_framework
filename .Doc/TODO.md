@@ -16,6 +16,7 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 ## 哨兵近期软件交付
 
+- [x] **MC02-0209** [enhancement] [哨兵只读采集先保存整块数据再判定](../docs/workflow/tickets/MC02-0209-evidence/README.md)，双下停发时可独立记录 SAFE 与 READY 变化，离线回放 12,309 行一致；未改变运动和发射许可。
 - [x] **MC02-0208** [enhancement] [烧录 MC02-0207 并对照双下记录](../docs/workflow/tickets/MC02-0208-evidence/README.md)：6,011 行连续，已核对 VIS25-0208 安装矩阵；实车未收控制帧，运动验收仍见 MC02-0186。
 - [x] **MC02-0207** [enhancement] [综合版只跟踪帧的速度、加速度接入滑模](../docs/workflow/tickets/MC02-0207-evidence/README.md)，上行按同帧姿态回传角度变化率和接管许可；构建通过，后由 MC02-0208 烧录，动态验收仍见 MC02-0186。
 - [x] **MC02-0206** [enhancement] [只跟踪副本支持 120 秒窗口](../docs/workflow/tickets/MC02-0206-evidence/README.md)（VIS25-0206），空闲替身实跑 120.004 秒；没有合格的严格 SAFE 记录，未做闭环实测，跟随验收仍见 MC02-0186。

@@ -1,0 +1,191 @@
+{
+  "scope": "offline-reproduced",
+  "base_commit": "63f90e3474d142b531af7f878774a221994921b5",
+  "files": {
+    "tools/sentry_pitch_capture.py": {
+      "before": "be37f58a4df9c73d9972ad5eae880dda47ed344a804612a7c7587c9158d1c898",
+      "after": "65b3a603840158ec535019316d151ceba85809242900c19792daac1dd59df228",
+      "git_lf_after": "511e89691efd94f63d717fb0e0578a746fb80eb662c10083e15851e45947cd91"
+    },
+    "tests/tools/test_sentry_pitch_capture.py": {
+      "before": "5dcb52f4ecaa4bff2d85bebce37b5a0f6b81cdc15060ec2bc4098772523229a7",
+      "after": "a3cdcd92657bd4e7191521a457147a651ea89c345b8ed90106ee3ae666306714",
+      "git_lf_after": "6650ad7a3e524be7fb7654e56c399700f3f7681dae98d410799883f5175cb893"
+    },
+    "tests/tools/test_sentry_pitch_journal.py": {
+      "before": null,
+      "after": "f90a2f7dee25da98ee232cb3c944a02f4492b90f6719b8e9ec159bffd582c4fc",
+      "git_lf_after": "f90a2f7dee25da98ee232cb3c944a02f4492b90f6719b8e9ec159bffd582c4fc"
+    }
+  },
+  "returned_blocks": {
+    "ready": {
+      "returned": [
+        73,
+        74,
+        75,
+        76
+      ],
+      "before_saved": [
+        73,
+        74
+      ],
+      "after_raw": [
+        73,
+        74,
+        75,
+        76
+      ],
+      "sample_rows": 2,
+      "outcome": "failed",
+      "reason": "双下 READY、无输出；严格前置要求全程 SAFE、未准备"
+    },
+    "alarm": {
+      "returned": [
+        73,
+        74,
+        75,
+        76
+      ],
+      "before_saved": [
+        73,
+        74
+      ],
+      "after_raw": [
+        73,
+        74,
+        75,
+        76
+      ],
+      "sample_rows": 1,
+      "outcome": "failed",
+      "reason": "记录布局、故障或告警异常 0x0/0x4"
+    },
+    "lost_after_read": {
+      "returned": [
+        73,
+        74,
+        75,
+        76
+      ],
+      "before_saved": [
+        73
+      ],
+      "after_raw": [
+        73,
+        74,
+        75,
+        76
+      ],
+      "sample_rows": 1,
+      "outcome": "failed",
+      "reason": "mc02.cpu0 is unknown after pitch block; snapshot aborted without resuming it"
+    }
+  },
+  "abrupt_process_exit": {
+    "exit_code": 23,
+    "diagnostic_only": true,
+    "sealed": false,
+    "source_outcome": null,
+    "source_error": null,
+    "raw_rows": 4,
+    "sample_rows": null,
+    "raw_only_rows": null,
+    "first_seq": 73,
+    "last_seq": 76,
+    "invalid_rows": 0,
+    "sequence_breaks": 0,
+    "truncated_tail": false,
+    "raw_sha256": "4161e5290ed00e7e15851c8acb58e59d4425caa098a2e34dd4f7d014cc6bc6d4"
+  },
+  "archive_replay": [
+    {
+      "source": "20261220T183521-280224Z",
+      "build_id": "61be44e0e984c983f2d4ba06cb41178b671d5753",
+      "original_samples_sha256": "09d47a86354d9f77307fdb40e17beca24c98b93ebc6c276debd37c28229efae1",
+      "original_result": "unloaded_ok",
+      "replay_result": "recorded_only",
+      "received_blocks": 2143,
+      "elapsed_ms": 120200,
+      "raw_rows": 6011,
+      "sample_rows": 6011,
+      "raw_words": 216396,
+      "invalid_rows": 0,
+      "sequence_breaks": 0,
+      "equal_fields": [
+        "idx",
+        "span_ns",
+        "delivery_ns",
+        "elapsed_ms",
+        "raw",
+        "d"
+      ]
+    },
+    {
+      "source": "20261220T130402-243947Z",
+      "build_id": "3e21b045f09151c65c7657046a4d0e8c17e8af0f",
+      "original_samples_sha256": "de538a3b64334a907a37ed1a6a1f689436caaef0970a8a66c1b4af441a60cec2",
+      "original_result": "standby_ok",
+      "replay_result": "recorded_only",
+      "received_blocks": 2144,
+      "elapsed_ms": 120380,
+      "raw_rows": 6020,
+      "sample_rows": 6020,
+      "raw_words": 216720,
+      "invalid_rows": 0,
+      "sequence_breaks": 0,
+      "equal_fields": [
+        "idx",
+        "span_ns",
+        "delivery_ns",
+        "elapsed_ms",
+        "raw",
+        "d"
+      ]
+    },
+    {
+      "source": "20261220T120308-490056Z",
+      "build_id": "2c232bde153051258f2afaa524c302f796dbbcb4",
+      "original_samples_sha256": "609160de70066eb1a543eedfd16883972741c5579f33e310651c4966881d4fb9",
+      "original_result": "failed",
+      "replay_result": "failed",
+      "received_blocks": 100,
+      "elapsed_ms": 5540,
+      "raw_rows": 278,
+      "sample_rows": 278,
+      "raw_words": 10008,
+      "invalid_rows": 0,
+      "sequence_breaks": 0,
+      "equal_fields": [
+        "idx",
+        "span_ns",
+        "delivery_ns",
+        "elapsed_ms",
+        "raw",
+        "d"
+      ]
+    }
+  ],
+  "offline_tests": {
+    "related-win-final": {
+      "exit_code": 0,
+      "log_sha256": "c33b7c9403bfaa0906a11831bdd3d2311f5692e5801636b28e50e5bd7af96347"
+    },
+    "related-wsl-final": {
+      "exit_code": 0,
+      "log_sha256": "cd2700bda053374b38db2a90740c1be0f55ec55dfd59f4d0a85dd1eaf74a4288"
+    },
+    "host-verify": {
+      "exit_code": 0,
+      "log_sha256": "0aa835b9888cb0b333d6a3f55a994d631d8a11a918d32c6fe7c9537149afc86f",
+      "passed_counts": [
+        948,
+        948
+      ]
+    },
+    "fast-verify": {
+      "exit_code": 0,
+      "log_sha256": "392ed31f0f1bb4ef5a8d4e6d1c791f5053b0ad4ac7381241bc1e0662f21e92f8"
+    }
+  }
+}

@@ -64,8 +64,7 @@ class Simulated:
     def clock(self):
         return self.now
 
-    def batch(self, previous):
-        idx = self.calls
+    def batch(self, previous, *, save_block=None):
         self.calls += 1
         count = 1 if previous is None else 4
         first = self.first if previous is None else previous + 1
@@ -75,6 +74,9 @@ class Simulated:
             raw = saved_row(n, 1000 + 20 * i)
             if self.change:
                 raw = self.change(i, raw)
+            if save_block is not None:
+                # 这里每次只合成一行。多行回包的顺序由 MemoryProbe 覆盖。
+                save_block([raw], self.now - 1_000_000, self.now)
             yield raw, self.now - 1_000_000, self.now
 
 
