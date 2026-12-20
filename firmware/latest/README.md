@@ -1,22 +1,25 @@
 # 哨兵综合调试版
 
-**2026-12-20，[MC02-0202](../../docs/workflow/tickets/MC02-0202-evidence/README.md) 已烧录并校验 `commission-integrated-vision-rel`。双下卸力；左下／右中仅供手动云台，不能用作停机。**
+**[MC02-0204 烧录记录](../../docs/workflow/tickets/MC02-0204-evidence/README.md) · 2026-12-20**  主控已烧录并校验 [MC02-0203 只跟踪保护版](../../docs/workflow/tickets/MC02-0203-evidence/README.md)，预设为 `commission-integrated-vision-rel`。双下卸力，左下／右中只允许手动云台，不能用作停机。
 
-只给主控供电，执行器与发射机构断电。复位后三次回读均为双下、无许可、无输出、故障为零。随后的 120 秒待命检查未通过：第 5.54 秒 pitch 下垂到 −8.55°，只读程序停止。控制串口没打开。两轮独立相机识别均无检测框，没有测试闭环跟随。
+只有主控供电，执行器和发射机构断电。现场检查并重启主控后，烧录前后各核对三次，均为双下、无功能许可、无输出、故障为零。随后 DAPLink 记录 120.38 秒，共 6,020 行。未启动视觉控制程序，未发送控制帧。双下待命通过不代表运动跟随通过。
 
 | 版本 | 源码提交 | ELF Build ID |
 |---|---|---|
-| 本次，离散视觉角不再估算目标加速度 | `e4d19eaace56da4394d7509a1f50b6ad59bf274d` | `2c232bde153051258f2afaa524c302f796dbbcb4` |
-| 上次，双下卸力、左下右中仅手动云台，SPR2 v3 | `38bfd2835c13071334d4e99470d05dcb7c5f9734` | `3a910842ead4c9868d8b6c77ce9d562f3c294e27` |
+| 本次，跟踪撤销发射，退出不继承旧右上请求 | `2ad9c74edc8bd45fae8103fe2d219b32428fa174` | `3e21b045f09151c65c7657046a4d0e8c17e8af0f` |
+| 上次，离散视觉角不再估算目标加速度 | `e4d19eaace56da4394d7509a1f50b6ad59bf274d` | `2c232bde153051258f2afaa524c302f796dbbcb4` |
+| 更早烧录，双下卸力、左下右中仅手动云台，SPR2 v3 | `38bfd2835c13071334d4e99470d05dcb7c5f9734` | `3a910842ead4c9868d8b6c77ce9d562f3c294e27` |
 | 更早烧录，俯仰速度取 X 轴 | `e882b499a318aadd2041e0f0104e541f0280a868` | `7f6aeba0f6d555a24ad9e6f6d44106a593d6fc17` |
 | 更早烧录，USB 发送等主机读取 | `dd5b00b90ca40e1fdda02fc93263186e001e9fd5` | `9a8013f5854a91241d637d03303d1c06f3d857c9` |
 | 更早烧录，200 Hz 自动上行 | `a5d200673ed42841762c7f1ff9ce727de9877579` | `60460fd1c97ba643d1fd5c569abbe36f6d21e951` |
 | 更早烧录，共享软件限位 | `98b6d252dd59732afa6c22057e5c3e15a9571653` | `54724881e46f68275ffc63474a8a4a453b309d26` |
 | 更早烧录，配平 1.2 | `f1011cd00a3b1969dfaee05364059c60908c0c64` | `7245ec16799b46645c1c85cdb6d95a0909087d2b` |
 
-[manifest.json](manifest.json) 顶层和 `artifacts` 对应当前 [ELF](Basic_Framework_MC02_commissioning_integrated_vision.elf) 与 [BIN](Basic_Framework_MC02_commissioning_integrated_vision.bin)。`last_flash` 记录本次烧录，`followup` 记录待命中止与相机观察。上一个已烧录版本的文件保留在 `e4d19eaa` 的同一目录。[MC02-0187](../../docs/workflow/tickets/MC02-0187-evidence/README.md) 的产物保留在提交 `46a95a38` 的同一目录。MC02-0185 的原始产物见提交 `aac5dd9f`；1.2 版产物可从提交 `f894e271` 的同一目录取出。
+[manifest.json](manifest.json) 顶层和 `artifacts` 对应当前 [ELF](Basic_Framework_MC02_commissioning_integrated_vision.elf) 与 [BIN](Basic_Framework_MC02_commissioning_integrated_vision.bin)。`last_flash` 记录本次烧录，`followup` 记录只读待命结果。上一次烧录的 [MC02-0202](../../docs/workflow/tickets/MC02-0202-evidence/README.md) 保留在 `06e8e6e2` 的同一目录。[MC02-0187](../../docs/workflow/tickets/MC02-0187-evidence/README.md) 的产物保留在提交 `46a95a38` 的同一目录。MC02-0185 的原始产物见提交 `aac5dd9f`；1.2 版产物可从提交 `f894e271` 的同一目录取出。
 
 ## 变化与范围
+
+- [MC02-0203](../../docs/workflow/tickets/MC02-0203-evidence/README.md) 只在综合视觉版调整发射禁止和切源处理。跟踪不申请摩擦轮或拨弹，底盘仍按遥控档。视觉退出后，右上保持不动不能恢复手动请求。模式 2 的原有空仓检查不变。此次没有修改 pitch 控制或上位机配置。下位机和只跟踪发送副本只在内存中交叉核对过，实车未接收控制帧。
 
 - [MC02-0201](../../docs/workflow/tickets/MC02-0201-evidence/README.md) 只对当拍选中的视觉俯仰角省略二次差分，保留目标速度、反馈阻尼和输出限制。板内云台命令由 33 字节变为 34 字节，SP 线序和 SPR2 v3 不变。旧 ELF 不能用于解释新版 RAM。
 
@@ -34,13 +37,13 @@
 在 WSL Ubuntu-22.04 的仓库根目录执行：
 
 ```sh
-d=/home/mc02/build/mc02-0201-step-response/commission-integrated-vision-rel
+d=/home/mc02/build/mc02-0203-tracking-only/commission-integrated-vision-rel
 cmake --preset commission-integrated-vision-rel -B "$d" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 cmake --build "$d" --parallel 3
 python3 tools/workflow/check_firmware_profile.py --profile commissioning --commissioning-target integrated_vision --role single --vision-transport usb --ui-disabled --build-dir "$d" --nm arm-none-eabi-nm "$d/Basic_Framework_MC02_commissioning_integrated_vision.elf"
 python3 tools/workflow/check_product_layout.py --root .
 ```
 
-MC02-0201 构建时，Debug 和 Release 主机测试各通过 943/943 项。本次使用原候选，重新比对 ELF 加载区和 BIN。BIN 共 306,240 字节，结束地址（不含）`0x0804AC40`；RAM 使用 124,944/131,072 字节（95.32%），任务栈余量未实测。OpenOCD 以 100 kHz 烧录，退出码 0，记录包含 `Programming Finished`、`Verified OK`、`Resetting Target`。额外擦除 `0x0804AC40..0x0805FFFF`，低于参数区起点 `0x080C0000`。
+MC02-0203 构建时，Debug 和 Release 主机测试各通过 943/943 项。本次使用该版原始 ELF，复核其加载内容与 BIN 一致。BIN 306,800 字节，结束地址（不含）`0x0804AE70`；RAM 使用 124,944/131,072 字节（95.32%），未实测任务栈余量。OpenOCD 用 100 kHz 烧录，退出码 0，记录包含 `Programming Finished`、`Verified OK`、`Resetting Target`。写入末尾填充 16 字节，额外擦除 `0x0804AE80..0x0805FFFF`，未触及 `0x080C0000` 起的参数区。
 
 现场确认自上次烧录后未另刷、标定或写参。本次沿用本机已核对的参数备份，没有重新读出或写入参数区。回退文件和回退板上固件是两件事；Git 操作不会改变主控。

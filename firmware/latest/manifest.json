@@ -11,30 +11,30 @@
     "ninja": "1.10.1"
   },
   "flashed": true,
-  "source_commit": "e4d19eaace56da4394d7509a1f50b6ad59bf274d",
-  "build_id": "2c232bde153051258f2afaa524c302f796dbbcb4",
+  "source_commit": "2ad9c74edc8bd45fae8103fe2d219b32428fa174",
+  "build_id": "3e21b045f09151c65c7657046a4d0e8c17e8af0f",
   "artifacts": {
     "Basic_Framework_MC02_commissioning_integrated_vision.elf": {
-      "sha256": "a9ab069563e8baddd360aed65ce5dca4ed4f923cbda1787a71d8a2e8f6bc83ed",
-      "size": 3745340
+      "sha256": "ef1a767a325e14a60698e60a25931f1b6eab707286296a52272f9715c95a878f",
+      "size": 3749008
     },
     "Basic_Framework_MC02_commissioning_integrated_vision.bin": {
-      "sha256": "e405838f71850a4ee4d798054c66c0802599810566d90e75d834dee78abbe69d",
-      "size": 306240
+      "sha256": "7a154a953d622b72b963c6f515ca3052d24224bf81307421555dfef44f002194",
+      "size": 306800
     }
   },
   "memory": {
-    "flash_used_bytes": 306240,
+    "flash_used_bytes": 306800,
     "flash_region_bytes": 786432,
     "ram_used_bytes": 124944,
     "ram_region_bytes": 131072,
-    "flash_load_end_exclusive": "0x0804AC40",
+    "flash_load_end_exclusive": "0x0804AE70",
     "parameter_region_start": "0x080C0000",
     "dtcm_used_bytes": 78816
   },
   "validation": {
-    "ticket": "MC02-0201",
-    "evidence": "docs/workflow/tickets/MC02-0201-evidence/README.md",
+    "ticket": "MC02-0203",
+    "evidence": "docs/workflow/tickets/MC02-0203-evidence/README.md",
     "configure_exit_code": 0,
     "build_exit_code": 0,
     "firmware_profile_check_exit_code": 0,
@@ -45,25 +45,25 @@
     "host_release_passed": 943,
     "elf_load_matches_bin": true,
     "on_board_tested": true,
-    "limitations": "MC02-0202 烧录并核对启动身份、无输出和零故障。待命 120 秒未通过，未做带载运动、视觉接管、任务栈或机械端点验收。"
+    "limitations": "MC02-0203 于 MC02-0204 烧录，仅核对主控上电与待命。未验证运动跟随、真实视觉接管、机械限位、实物制动或任务栈余量。"
   },
   "last_flash": {
-    "ticket": "MC02-0202",
-    "utc": "2026-12-20T12:00:54.033071+00:00",
-    "source_commit": "e4d19eaace56da4394d7509a1f50b6ad59bf274d",
-    "build_id": "2c232bde153051258f2afaa524c302f796dbbcb4",
-    "elf_sha256": "a9ab069563e8baddd360aed65ce5dca4ed4f923cbda1787a71d8a2e8f6bc83ed",
+    "ticket": "MC02-0204",
+    "utc": "2026-12-20T13:02:09.737475+00:00",
+    "source_commit": "2ad9c74edc8bd45fae8103fe2d219b32428fa174",
+    "build_id": "3e21b045f09151c65c7657046a4d0e8c17e8af0f",
+    "elf_sha256": "ef1a767a325e14a60698e60a25931f1b6eab707286296a52272f9715c95a878f",
     "probe": "Horco CMSIS-DAP v2",
     "probe_serial": "507211307360",
     "adapter_speed_khz": 100,
     "openocd_exit_code": 0,
     "verified": true,
     "reset": true,
-    "previous_build_id": "3a910842ead4c9868d8b6c77ce9d562f3c294e27",
+    "previous_build_id": "2c232bde153051258f2afaa524c302f796dbbcb4",
     "expected_erase_end_exclusive": "0x08060000",
     "actual_extra_erase_ranges": [
       {
-        "start": "0x0804ac40",
+        "start": "0x0804ae80",
         "end_inclusive": "0x0805ffff"
       }
     ],
@@ -73,8 +73,8 @@
       "samples": 3,
       "new_build_id_matches": true,
       "disabled_and_outputs_zero": true,
-      "tick_start": 7019,
-      "tick_end": 8327,
+      "tick_start": 7041,
+      "tick_end": 8362,
       "init_failed": 0,
       "fault_flags": 0,
       "imu_valid": 1,
@@ -104,74 +104,42 @@
       "rc_right": 2,
       "enable_requested": 1,
       "spr2_version": 3,
-      "spr2_row": 406,
-      "angle_deg": -43.81135940551758,
+      "spr2_row": 410,
+      "angle_deg": 4.768113136291504,
       "mode2_count": 0,
       "host_read_during_boot_checks": false,
-      "host_read_note": "Windows 枚举 COM14。待命时 pitch 离开水平附近，在打开串口前停止。"
+      "host_read_note": "只核对 COM14 枚举和 DAPLink 快照，本次未打开串口或向主控发送指令。"
     },
-    "scope": "仅主控供电，执行器和发射机构断电。首次旧版预检发现 CAN 故障，现场单独重启主控后复核三次通过。烧录一次，校验复位并做三次静态回读。后续双下待命因下垂提前停止。两次独立识别未开控制串口，未发帧或驱动电机。",
-    "evidence": "docs/workflow/tickets/MC02-0202-evidence/README.md",
-    "raw_log_directory": "build/MC02-0202-flash-pitch",
-    "program_log_sha256": "42c127e1c49c46e9fa4d0f33e0f7ea8b8f8ef5de7d345ded6b9433ec55a579b8",
-    "preflight_state_sha256": "944bd8ac49ff623acc4f42f84493e854240ded32c7f627304f619b7a64234c55",
-    "after_state_sha256": "0bd5870eec197284e87ca6f800ebab9d6ec9962bba519348019881aa7d1f82fb",
-    "initial_stop_state_sha256": "349e2264206a0d22f5d8d6342fdb7d810b758f7fb076c66d3982bbfbbd1e008b",
-    "host_pnp_sha256": "d70353edba5d9611e2a636e7ce485b3167bf61df28a66c4f2c66337c5e4fefa4",
+    "scope": "仅主控供电。首次读到旧版 CAN 故障后停止，现场检查并单独重启主控后复核三次通过。烧录一次，校验复位，三次只读检查。无控制命令、无机构动作。",
+    "evidence": "docs/workflow/tickets/MC02-0204-evidence/README.md",
+    "raw_log_directory": "build/MC02-0204-flash-monitor",
+    "program_log_sha256": "6226b5fd1f6e72da2c92ffca0dd6a0567af94438c36aeb3d799ee4c3777e5f04",
+    "preflight_state_sha256": "b580d9c1ac10ca778cba98ef3b47912849213a7093ad62f23de216567d5354a5",
+    "after_state_sha256": "ec9bb857fd716276ac52c74402c51b78cc3455b9465132700f42daf8d42c9885",
+    "initial_stop_state_sha256": "fa84fbe8cafe5c5fe04beccf134b0e37273a8fc16d90542c227e3445d249f40b",
+    "host_pnp_sha256": "569d610248b29c8a68278b6631794a62dc9db1ef2484f504c758cc8c5cb3b4f1",
+    "program_padding": {
+      "start": "0x0804ae70",
+      "bytes": 16
+    },
     "followup": {
-      "standby": {
-        "outcome": "failed",
-        "error": "前置期间 pitch 离开水平附近",
-        "rows": 278,
-        "elapsed_ms": 5540,
-        "max_gap_ms": 20,
-        "visual_pair": 0,
-        "selected": 0,
-        "published": 0,
-        "reference_updates": 0,
-        "samples_sha256": "609160de70066eb1a543eedfd16883972741c5579f33e310651c4966881d4fb9",
-        "seq": [
-          6705,
-          6982
-        ],
-        "angle_deg": [
-          2.646272897720337,
-          -8.549765586853027
-        ],
-        "last_rate_dps": -46.813968658447266,
-        "vision_rx": 0,
-        "mode2_count": 0,
-        "functions": 0,
-        "calculations": 0,
-        "dm_torque_samples": 0,
-        "strict_idle_passed": false,
-        "recording_accepted": false,
-        "host_vcp_opened": false
-      },
-      "host_read": {
-        "opened": false,
-        "transmitted": 0
-      },
-      "camera_only": {
-        "simultaneous": false,
-        "processed": [
-          731,
-          809
-        ],
-        "detected_frames": [
-          0,
-          0
-        ],
-        "image_errors": [
-          0,
-          0
-        ],
-        "source_sha256": [
-          "2a6ba946dcba0b6ca15b6dacafddf2d5779fa76566687bd61d58d7edc65e7c5d",
-          "a391106327d9e5d41681726d606c10122d8f9037400772af1ded09753e1e5481"
-        ]
-      },
-      "proof": "docs/workflow/tickets/MC02-0202-evidence/observation.json"
+      "ticket": "MC02-0204",
+      "recording_dir": "build/sentry-pitch/20261220T130402-243947Z",
+      "recording_build_id": "3e21b045f09151c65c7657046a4d0e8c17e8af0f",
+      "mode": "standby",
+      "outcome": "standby_ok",
+      "elapsed_ms": 120380,
+      "rows": 6020,
+      "max_gap_ms": 20,
+      "samples_sha256": "de538a3b64334a907a37ed1a6a1f689436caaef0970a8a66c1b4af441a60cec2",
+      "host_serial_opened": false,
+      "vision_program_started": false,
+      "commands_sent": 0,
+      "visual_pairs": 0,
+      "motion_tested": false,
+      "summary_sha256": "0a8a40322c9e4814e3bf0067f5488fd2437cf2f3fc00b06cc15b6a8ba4aad362",
+      "evidence": "docs/workflow/tickets/MC02-0204-evidence/README.md",
+      "notes": "双下待命 120.38 秒连续，未见持续上漂。未满足严格 SAFE 的运动记录前置条件，不能据此验证上偏、跟随或力矩。"
     }
   },
   "pitch": {
@@ -200,6 +168,9 @@
       3
     ],
     "gimbal_only_accepts_vision": false,
-    "standby_ready_hold_ms": 1000
+    "standby_ready_hold_ms": 1000,
+    "tracking_blocks_shooter": true,
+    "manual_release_required_after_vision": true,
+    "tracking_chassis_source": "remote"
   }
 }

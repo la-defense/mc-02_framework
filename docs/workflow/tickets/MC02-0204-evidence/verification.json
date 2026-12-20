@@ -1,0 +1,398 @@
+{
+  "ticket": "MC02-0204",
+  "scope": "controller-only, actuator power off, standby telemetry",
+  "product": "sentry",
+  "preset": "commission-integrated-vision-rel",
+  "utc": "2026-12-20T13:02:09.737475+00:00",
+  "flash": {
+    "source": "2ad9c74edc8bd45fae8103fe2d219b32428fa174",
+    "build_id": "3e21b045f09151c65c7657046a4d0e8c17e8af0f",
+    "previous_build_id": "2c232bde153051258f2afaa524c302f796dbbcb4",
+    "previous_source": "e4d19eaace56da4394d7509a1f50b6ad59bf274d",
+    "parameter_backup_sha256": "413f4da1afa9483a6bf156cb7124f05276927eb843ce5d040c85725257120de4",
+    "parameter_bytes": 262144,
+    "parameter_reread": false,
+    "programmed_elf_sha256": "ef1a767a325e14a60698e60a25931f1b6eab707286296a52272f9715c95a878f",
+    "bin": {
+      "sha256": "7a154a953d622b72b963c6f515ca3052d24224bf81307421555dfef44f002194",
+      "size": 306800
+    },
+    "load_end_exclusive": "0x0804ae70",
+    "padding": 16,
+    "extra_erase_start": "0x0804ae80",
+    "erase_end_exclusive": "0x08060000",
+    "parameters_start": "0x080c0000",
+    "attempts": 1,
+    "verified": true,
+    "reset": true,
+    "board_identity_reads": 3,
+    "clock_khz": 100
+  },
+  "first_precheck": {
+    "tick_ms": 3608924,
+    "left": 2,
+    "right": 2,
+    "functions": 0,
+    "fault_flags": 8,
+    "fault_can_buses": 3,
+    "bus1_generation": 2,
+    "bus2_generation": 2,
+    "vision_rx_count": 0
+  },
+  "after_operator_restart_ms": [
+    24300,
+    24964,
+    25612
+  ],
+  "post_program_ms": [
+    7041,
+    7711,
+    8362
+  ],
+  "standby": {
+    "firmware": "3e21b045f09151c65c7657046a4d0e8c17e8af0f",
+    "archive": "build/sentry-pitch/20261220T130402-243947Z",
+    "outcome": "standby_ok",
+    "duration_ms": 120380,
+    "rows": 6020,
+    "seq": [
+      5610,
+      11629
+    ],
+    "tick": [
+      112616,
+      232996
+    ],
+    "gap_counts_ms": {
+      "20": 6019
+    },
+    "frequency_hz": 50.0,
+    "start_deg": 4.643339157104492,
+    "end_deg": 4.617326259613037,
+    "min_s": 50.2,
+    "max_s": 43.16,
+    "angle_deg": {
+      "n": 6020,
+      "mean": 4.609153443000642,
+      "std": 0.012863462685242842,
+      "p05": 4.590343070030213,
+      "median": 4.6075873374938965,
+      "p95": 4.630239105224609,
+      "p99": 4.645965023040771,
+      "minimum": 4.575471878051758,
+      "maximum": 4.652574062347412,
+      "ptp": 0.0771021842956543
+    },
+    "rate_dps": {
+      "n": 6020,
+      "mean": -0.13760284727990033,
+      "std": 0.2001188879028685,
+      "p05": -0.48828125,
+      "median": -0.1220703125,
+      "p95": 0.18310546875,
+      "p99": 0.30517578125,
+      "minimum": -0.8544921875,
+      "maximum": 0.732421875,
+      "ptp": 1.5869140625
+    },
+    "first5_mean_deg": 4.627091983795166,
+    "last5_mean_deg": 4.618821535110474,
+    "last_minus_first5_deg": -0.00827044868469251,
+    "fit_deg_per_min": -0.0017329175650334725,
+    "mean_windows": [
+      {
+        "start_s": 0,
+        "end_s": 10,
+        "angle_mean": 4.61743434047699,
+        "rate_mean": -0.1199951171875
+      },
+      {
+        "start_s": 10,
+        "end_s": 20,
+        "angle_mean": 4.596782195091247,
+        "rate_mean": -0.13427734375
+      },
+      {
+        "start_s": 20,
+        "end_s": 30,
+        "angle_mean": 4.603450555801391,
+        "rate_mean": -0.1494140625
+      },
+      {
+        "start_s": 30,
+        "end_s": 40,
+        "angle_mean": 4.616752369880676,
+        "rate_mean": -0.1695556640625
+      },
+      {
+        "start_s": 40,
+        "end_s": 50,
+        "angle_mean": 4.6319058265686035,
+        "rate_mean": -0.1478271484375
+      },
+      {
+        "start_s": 50,
+        "end_s": 60,
+        "angle_mean": 4.606547185897827,
+        "rate_mean": -0.1318359375
+      },
+      {
+        "start_s": 60,
+        "end_s": 70,
+        "angle_mean": 4.6068945999145505,
+        "rate_mean": -0.1243896484375
+      },
+      {
+        "start_s": 70,
+        "end_s": 80,
+        "angle_mean": 4.600014483451843,
+        "rate_mean": -0.1429443359375
+      },
+      {
+        "start_s": 80,
+        "end_s": 90,
+        "angle_mean": 4.59829990196228,
+        "rate_mean": -0.143798828125
+      },
+      {
+        "start_s": 90,
+        "end_s": 100,
+        "angle_mean": 4.6060478916168215,
+        "rate_mean": -0.133056640625
+      },
+      {
+        "start_s": 100,
+        "end_s": 110,
+        "angle_mean": 4.615013204574585,
+        "rate_mean": -0.134765625
+      },
+      {
+        "start_s": 110,
+        "end_s": 120,
+        "angle_mean": 4.610399548530578,
+        "rate_mean": -0.1192626953125
+      }
+    ],
+    "counts": {
+      "request_deg": 0,
+      "goal_deg": 0,
+      "published_deg": 0,
+      "angle_deg": 6020,
+      "rate_dps": 6020,
+      "torque_ref": 0,
+      "dm_torque": 0
+    },
+    "nonzero_rows": {
+      "rx": 0,
+      "online": 0,
+      "motion": 0,
+      "functions": 0,
+      "shoot": 0,
+      "friction": 0,
+      "selected": 0,
+      "published": 0,
+      "calculated": 0,
+      "accepted": 0,
+      "paired": 0,
+      "visual_pair": 0,
+      "revoked": 0,
+      "faults": 0,
+      "mode2_count": 0
+    },
+    "elapsed_imu_samples": 120380,
+    "elapsed_radio_frames": 8599,
+    "tx_drops_change": 24076,
+    "max_read_ms": 78.4043,
+    "max_delivery_ms": 134.5806,
+    "samples_sha256": "de538a3b64334a907a37ed1a6a1f689436caaef0970a8a66c1b4af441a60cec2",
+    "events_sha256": "a615b62560e875be61635e97f54ec2a2a43ff8f807f17263b514712627dd19a3"
+  },
+  "standby_comparison": {
+    "MC02-0200": {
+      "build_id": "3a910842ead4c9868d8b6c77ce9d562f3c294e27",
+      "rows": 6012,
+      "elapsed_s": 120.22,
+      "pitch_median_deg": 0.9379204213619232,
+      "angle_sd_deg": 0.01073981625234865,
+      "end_minus_start_deg": -0.005578041076660156,
+      "delta_5s_mean_deg": 0.018825930595397944,
+      "ten_s_low": -0.157470703125,
+      "ten_s_high": -0.1107177734375,
+      "negative_intervals": 12,
+      "mean_rate_dps": -0.13067939641550233,
+      "rate_integral_deg": -15.71044921875,
+      "angle_endpoint_slope_dps": -4.639861151771882e-05,
+      "samples_sha256": "cccf95a9b07e6cfac628486f511950011149e35f9d971d45e227ac44b2c6140a"
+    },
+    "MC02-0204": {
+      "build_id": "3e21b045f09151c65c7657046a4d0e8c17e8af0f",
+      "rows": 6020,
+      "elapsed_s": 120.38,
+      "pitch_median_deg": 4.6075873374938965,
+      "angle_sd_deg": 0.012863462685242842,
+      "end_minus_start_deg": -0.026012897491455078,
+      "delta_5s_mean_deg": -0.00827044868469251,
+      "ten_s_low": -0.1695556640625,
+      "ten_s_high": -0.1192626953125,
+      "negative_intervals": 12,
+      "mean_rate_dps": -0.13760284727990033,
+      "rate_integral_deg": -16.568603515624986,
+      "angle_endpoint_slope_dps": -0.00021608986120165376,
+      "samples_sha256": "de538a3b64334a907a37ed1a6a1f689436caaef0970a8a66c1b4af441a60cec2"
+    }
+  },
+  "interpretation": {
+    "target_samples": 0,
+    "torque_samples": 0,
+    "visual_pairs": 0,
+    "standby_only": true,
+    "actuators_unpowered": true,
+    "visual_tracking_measured": false,
+    "tracking_bias_assessment": null,
+    "strict_idle_admitted": false
+  },
+  "upper": {
+    "production_config": {
+      "relative_path": "configs/sentry.yaml",
+      "sha256": "a0c994d19c16464df7a2f4da231a32343296e934410c97bef5f49e3742ecfe23",
+      "pitch_offset": 5.7,
+      "yaw_offset": -2
+    },
+    "detection_only": {
+      "relative_path": "research/projects/autoaim-perf-20261218/reproduce/independent_0198/candidate/configs/sentry.yaml",
+      "sha256": "89a28949a1b2eaf23af58908836169ba1b6312c3ce93a05228b665dbd4cc17e1",
+      "pitch_offset": -10,
+      "yaw_offset": 0
+    },
+    "runtime_config": null,
+    "hardware_entry_launched": false,
+    "control_port_opened": false,
+    "memory_test_groups": 298,
+    "repeats": 3,
+    "host_binary_sha256": "9e3de7e0abdcb674c7e3c7cdc3606432ca4dffe5081a6b773196468351f7c787",
+    "entry_source_sha256": "c054704f9b156e4badb84c7904655177dff6cef1ee6baf5c2968bb01f6e229a4"
+  },
+  "local_archive": "build/MC02-0204-flash-monitor",
+  "recording_artifacts": {
+    "build/MC02-0204-flash-monitor/analysis/pitch-standby.csv": {
+      "sha256": "3151317e9e4c257bac16f4e483b2254899ef50c20ebe145ead3deb7d1d6795c2",
+      "size": 696553
+    },
+    "build/MC02-0204-flash-monitor/analysis/measures.json": {
+      "sha256": "765595de8d6d830e5c5a82c5330bacdee04d485c81ec203dd28e3f4da998788a",
+      "size": 3560
+    },
+    "build/MC02-0204-flash-monitor/analysis/comparison.json": {
+      "sha256": "dbeb52a7b325e163cebb5e7c4c8d05422838b73259aef2080102d4de6cd58701",
+      "size": 1284
+    },
+    "build/sentry-pitch/20261220T130402-243947Z/summary.json": {
+      "sha256": "0a8a40322c9e4814e3bf0067f5488fd2437cf2f3fc00b06cc15b6a8ba4aad362",
+      "size": 3965
+    },
+    "build/sentry-pitch/20261220T130402-243947Z/samples.jsonl": {
+      "sha256": "de538a3b64334a907a37ed1a6a1f689436caaef0970a8a66c1b4af441a60cec2",
+      "size": 8035581
+    },
+    "build/sentry-pitch/20261220T130402-243947Z/events.jsonl": {
+      "sha256": "a615b62560e875be61635e97f54ec2a2a43ff8f807f17263b514712627dd19a3",
+      "size": 51
+    },
+    "docs/workflow/tickets/MC02-0204-evidence/one-second.csv": {
+      "sha256": "6cb2bafeb62c797ee02b2cfa694ad79057691a4d29602e25ac33e1ae3671e94d",
+      "size": 13690
+    },
+    "docs/workflow/tickets/MC02-0204-evidence/standby.png": {
+      "sha256": "1abaa89965cf2d55fa60e7f01fddf36088797d78f86f29f3c793a942c1f5d1ad",
+      "size": 458091
+    },
+    "build/MC02-0204-flash-monitor/MC02-0204-standby-data.zip": {
+      "sha256": "fbae0783357149bddb0f9223d412c187469312cab977691fc2587142d336f4fc",
+      "size": 1226124
+    }
+  },
+  "snapshots": {
+    "diagnostics/pre-state.json": "fa84fbe8cafe5c5fe04beccf134b0e37273a8fc16d90542c227e3445d249f40b",
+    "restart/pre-state.json": "b580d9c1ac10ca778cba98ef3b47912849213a7093ad62f23de216567d5354a5",
+    "restart/post-state.json": "ec9bb857fd716276ac52c74402c51b78cc3455b9465132700f42daf8d42c9885",
+    "restart/post-fields.json": "aa0c302ad8bb3edc6224d3efe5da4240bf543dc6af87053e1a04bce61207c580",
+    "restart/post-image.json": "329fc7703bc5fd04e655a9adbea3e66e723cedac2e4e7f0a6893ba72b47aa123",
+    "observation/result.json": "9d3e72a84b12abf67d8f75960d6ba7a31278f27c403a3fab792c16ad7d6f2801",
+    "observation/openocd.log": "3c6eab87358813efef17d432a3fd111a47990a809c5c82d96ddae2736622b37c",
+    "observation/standby.log": "db8a10c44053343998d25c0160d0be158d58b420a8018fb2390257ef7f33e152"
+  },
+  "log_sha256_and_exit": {
+    "start-ref": {
+      "exit": 0,
+      "sha256": "34ee35d6dfc963d7bf01e09ad3dce48ed6c9b863804b4ccb2d0aec282d6d4b46"
+    },
+    "offline-objcopy-pre": {
+      "exit": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "offline-objcopy-post": {
+      "exit": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "offline-elf-pre": {
+      "exit": 0,
+      "sha256": "d2eee64b3305f9cb7c302915fab27fe9c94a830f22688a9636862b5fbc95868d"
+    },
+    "offline-elf-post": {
+      "exit": 0,
+      "sha256": "b19e169c41d73920181e7d7970a7fecbb09438716d2efb931d15f56029e471de"
+    },
+    "offline-symbols-pre": {
+      "exit": 0,
+      "sha256": "776c58e506c956a1b44c2dae508e18c87245901c46d11ef3caa0dbbe9a6e8603"
+    },
+    "offline-symbols-post": {
+      "exit": 0,
+      "sha256": "3092ba8b24abc5312f8a7a4308699e2c9e2f18f61b2d60d36ca4fa6a5f3d27ca"
+    },
+    "diagnostics/inspect-pre": {
+      "exit": 1,
+      "sha256": "629482f4b7472f8101580f7d362885e40a415a5cdc651ea7bf59b279d82505e7"
+    },
+    "restart/inspect-pre": {
+      "exit": 0,
+      "sha256": "f8f8dea50ff5688cad1a2f6ead2ed17b7704f83ba2d49cd11b01abf155c25a18"
+    },
+    "program-openocd": {
+      "exit": 0,
+      "sha256": "6226b5fd1f6e72da2c92ffca0dd6a0567af94438c36aeb3d799ee4c3777e5f04"
+    },
+    "restart/inspect-post": {
+      "exit": 0,
+      "sha256": "1571c8fdf6711c739881eb04b152a1ecb9fe4a1608d6bbbc4e9fd249bbe45daa"
+    },
+    "audit-standby": {
+      "exit": 0,
+      "sha256": "0a8a40322c9e4814e3bf0067f5488fd2437cf2f3fc00b06cc15b6a8ba4aad362"
+    },
+    "offline-idle-gate": {
+      "exit": 3,
+      "sha256": "cad2a1ba0709248107c852b7b81436e37744097658ff8773e6f46d5e6bce9db2"
+    },
+    "upper-offline-pins": {
+      "exit": 0,
+      "sha256": "33a9d3e3c4f35425d6e67be27f36446409b5e0486475a22a0b10cd388dd5f2d6"
+    },
+    "upper-offline-repeat": {
+      "exit": 0,
+      "sha256": "67a1d1c50c8328434f9a193759b43fe898de4a0ddaf90b67e3ec40ac1577be17"
+    },
+    "independent-validation": {
+      "exit": 0,
+      "sha256": "3fd8e525fa601063b36ec742f13ee9571dd9cdb5c0cb65e5dee0184d4236a72f"
+    },
+    "product-check": {
+      "exit": 0,
+      "sha256": "d908df824afe00a2ebbc93d56e7f51140453b7620231261469fca382a15ab8c6"
+    },
+    "local-closed": {
+      "exit": 0,
+      "sha256": "d91c317289be4b091cf5df2d85d86f9828481272ec0769a0854e96c887553821"
+    }
+  }
+}
