@@ -7,7 +7,7 @@
 #include <float.h>
 int main(void)
 {
-    const GimbalSmcConfig_t c={10,10,4,.25f,100,.004363323f,3,30,.008f,100000,6000,20u};
+    const GimbalSmcConfig_t c={10,10,4,.25f,100,.004363323f,3,30,.008f,100000,6000,20u,0u};
     GimbalSmcState_t s={0};float out=99;
     TEST_CHECK(GimbalSmcConfigValid(&c));
     TEST_CHECK(GimbalSmcUpdate(&s,&c,0,0,0,100u,&out) && out==0);
@@ -38,5 +38,34 @@ int main(void)
     TEST_CHECK(!GimbalSmcUpdate(&s,&c,-FLT_MAX,0,0,12u,&out) && out==0 && !s.ready);
     TEST_CHECK(GimbalSmcUpdate(&s,&c,0,0,0,14u,&out));s.speed=NAN;
     TEST_CHECK(!GimbalSmcUpdate(&s,&c,0,0,0,16u,&out) && out==0 && !s.ready);
+    // 交接前已有非零速度和输出。切换不能跨来源求导，也不能把阻尼或变化率基准归零。
+    GimbalSmcConfig_t slow = c;
+    slow.output_slew_raw_s = 30.0f;
+    TEST_CHECK(GimbalSmcUpdate(&s, &slow, 0, 0, 1.0f, 100u, &out) && out == 0.0f);
+    for (unsigned ms = 102u; ms <= 120u; ms += 2u)
+        TEST_CHECK(GimbalSmcUpdate(&s, &slow, 0.5f, 0, 1.0f, ms, &out));
+    TEST_CHECK(out > 0.5f && s.target_rate > 0.0f && s.speed == 1.0f);
+    for (unsigned swap = 0u; swap < 2u; ++swap)
+    {
+        previous = out;
+        const uint32_t now = s.timestamp_ms;
+        const float speed = s.speed;
+        const float goal = swap == 0u ? -0.5f : 0.5f;
+        slow.sampled_target = (uint8_t)(1u - swap);
+        TEST_CHECK(GimbalSmcUpdate(&s, &slow, goal, 0, 0, now, &out));
+        TEST_CHECK(out == previous && s.sampled_target != slow.sampled_target && s.target_rate != 0.0f);
+        TEST_CHECK(GimbalSmcUpdate(&s, &slow, goal, 0, 0, now + 2u, &out));
+        TEST_CHECK(s.target_rate == 0.0f && s.sampled_target == slow.sampled_target);
+        TEST_CHECK(fabsf(s.speed - 0.8f * speed) < 1e-6f); // 2 ms / (8 ms + 2 ms)。
+        TEST_CHECK(fabsf(out - previous - copysignf(0.06f, goal)) < 1e-5f);
+        TEST_CHECK(GimbalSmcUpdate(&s, &slow, goal + 0.01f, 0, 0, now + 4u, &out));
+        TEST_CHECK(s.target_rate > 0.0f); // 只跳过交接这一拍的差分。
+    }
+    slow.sampled_target = 2u;
+    TEST_CHECK(!GimbalSmcConfigValid(&slow));
+    TEST_CHECK(!GimbalSmcUpdate(&s, &slow, 0, 0, 0, 130u, &out) && !s.ready && out == 0.0f);
+    TEST_CHECK(GimbalSmcUpdate(&s, &c, 0, 0, 0, 132u, &out));
+    s.sampled_target = 2u;
+    TEST_CHECK(!GimbalSmcUpdate(&s, &c, 0, 0, 0, 134u, &out) && !s.ready && out == 0.0f);
     return 0;
 }

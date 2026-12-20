@@ -1,0 +1,9 @@
+model,window_ms,periods,lower_min,lower_max,not_higher_max,not_higher_min
+original,10,42,227,252,436,382
+original,20,42,392,445,454,400
+original,30,42,407,464,464,407
+original,40,42,403,459,459,403
+candidate,10,42,0,0,1,0
+candidate,20,42,0,0,0,0
+candidate,30,42,0,0,0,0
+candidate,40,42,0,1,1,0

@@ -274,6 +274,7 @@ struct DMMotorInstance
 static struct DMMotorInstance dm_pitch_instance;
 static float dm_pitch_ref;
 static uint32_t dm_pitch_stops;
+static uint32_t dm_pitch_enables;
 static uint32_t dm_init_count;
 static uint32_t dm_feedback_age_ms;
 DMMotorStatus_t DMMotorGetMeasure(const DMMotorInstance *motor, DMMotorMeasure_t *measure)
@@ -293,6 +294,7 @@ DMMotorInstance *DMMotorInit(const Motor_Init_Config_s *config)
 DMMotorStatus_t DMMotorEnable(DMMotorInstance *motor)
 {
     (void)motor;
+    ++dm_pitch_enables;
     return DMMOTOR_STATUS_OK;
 }
 DMMotorStatus_t DMMotorStop(DMMotorInstance *motor)
@@ -453,8 +455,73 @@ static void CheckStopped(void)
     TEST_CHECK(dm_pitch_stops > 0u && dm_pitch_ref == 0.0f); // pitch 也被 DM 停止并清零。
 }
 
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+// 全部反馈和驱动都是测试替身，但取消息、换方向和选择目标类型经过生产 GimbalTask。
+static void RunSampledAxis(uint32_t now)
+{
+    current_time_ms = now;
+    yaw_source_ms = now;
+    base_source_ms = now;
+    ins_snapshot.timestamp_ms = now;
+    ResetActions();
+    GimbalTask();
+}
+
+static void CheckSampledAxis(void)
+{
+    gimbal_configuration.mini_yaw_smc_enabled = 1u;
+    gimbal_configuration.big_yaw_smc_enabled = 1u;
+    gimbal_configuration.pitch_sign = -1;
+    gimbal_configuration.pitch_control.smc_enabled = 1u;
+    gimbal_configuration.pitch_control.gravity_offset = 1.2f;
+    gimbal_configuration.pitch_control.torque_limit = 3.6f;
+    ins_snapshot.pitch_rad = 0.0f;
+    ins_snapshot.gyro_rad_s[X] = 0.0f;
+    TEST_CHECK(GimbalInit() == 1u);
+    incoming_status = MESSAGE_OK;
+    incoming_command = (Gimbal_Ctrl_Cmd_s){
+        .yaw = 380.0f, .pitch_sampled = 1u, .gimbal_mode = GIMBAL_GYRO_MODE};
+    for (unsigned ms = 2u; ms <= 1200u; ms += 2u)
+    {
+        // IMU 正向对应物理低头，每 10 ms 变化 0.015°。只比较相对配平的校正项。
+        incoming_command.pitch = ms <= 200u ? 0.0f : (float)((ms - 200u) / 10u) * 0.015f;
+        RunSampledAxis(1234u + ms);
+        if (ms == 2u)
+            TEST_CHECK(dm_pitch_ref == 0.0f);
+        if (ms > 400u)
+            TEST_CHECK(dm_pitch_ref > 0.0f && dm_pitch_ref < 1.2f);
+    }
+    const uint32_t enables = dm_pitch_enables;
+    const uint32_t stops = dm_pitch_stops;
+    incoming_command.pitch_sampled = 2u;
+    RunSampledAxis(2436u);
+    TEST_CHECK(dm_pitch_stops > stops && dm_pitch_ref == 0.0f && dm_pitch_enables == enables);
+    TEST_CHECK(FindAction(MOTOR_ACTION_STOP, MOTOR_YAW) != NULL);
+    incoming_command.pitch_sampled = 1u;
+    RunSampledAxis(2438u);
+    TEST_CHECK(dm_pitch_ref == 0.0f); // 重新开始时不继承错误前的输出。
+    RunSampledAxis(2440u);
+    TEST_CHECK(dm_pitch_ref > 0.0f && dm_pitch_ref < 1.2f);
+    dm_feedback_age_ms = 21u;
+    RunSampledAxis(2442u);
+    TEST_CHECK(dm_pitch_ref == 0.0f);
+    dm_feedback_age_ms = 0u;
+    RunSampledAxis(2444u);
+    TEST_CHECK(dm_pitch_ref == 0.0f);
+    RunSampledAxis(2446u);
+    TEST_CHECK(dm_pitch_ref > 0.0f && dm_pitch_ref < 1.2f);
+}
+#endif
+
 int main(int argc, char **argv)
 {
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    if (argc == 2 && strcmp(argv[1], "sampled-pitch") == 0)
+    {
+        CheckSampledAxis();
+        return 0;
+    }
+#endif
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
     if (argc==2 && strcmp(argv[1],"bounded-feedback")==0)
     {

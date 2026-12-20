@@ -189,6 +189,9 @@ typedef struct
 
     gimbal_mode_e gimbal_mode;
     uint32_t safety_generation; // 单板命令所属安全代际。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    uint8_t pitch_sampled; // 仅综合视觉版的板内话题：1 表示离散角度样本，0 表示遥控每拍规划的目标。不授予许可。
+#endif
 } Gimbal_Ctrl_Cmd_s;
 
 // cmd发布的发射控制数据,由shoot订阅

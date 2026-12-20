@@ -59,8 +59,17 @@ extern volatile GimbalPitchTrace_s gimbal_pitch_trace_diag;
 /** @brief 初始化 pitch 闭环；配置非法或控制器初始化失败时返回 0。 */
 uint8_t GimbalPitchInit(const GimbalPitchConfig_s *config);
 
-/** @brief 设置目标角，内部按配置上下限钳位；非有限值被忽略。 */
+/** @brief 设置连续规划的目标角；等效于 GimbalPitchSetReferenceDeg(target_deg, 0u)。
+ * @param[in] target_deg 物理角，单位度；按配置限制范围，忽略非有限值。
+ */
 void GimbalPitchSetTargetDeg(float target_deg);
+
+/** @brief 同时设置角度和输入类型，不改变使能状态。
+ * @param[in] target_deg 物理角，单位度，抬头为正；内部按配置限制范围。
+ * @param[in] sampled 1 表示离散角度样本，不从中估算加速度；0 表示连续规划的角度。
+ * @return 成功返回 1；未初始化、角度非有限或类型无效返回 0，不覆盖原目标。调用方应停止本次输出。
+ */
+uint8_t GimbalPitchSetReferenceDeg(float target_deg, uint8_t sampled);
 
 /** @brief 使能或停止 pitch 输出；停止时清零控制器历史。 */
 void GimbalPitchSetEnabled(uint8_t enabled);

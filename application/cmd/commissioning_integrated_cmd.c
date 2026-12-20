@@ -373,8 +373,16 @@ void CommissioningIntegratedCmdTask(void)
             (!vision_selected || permits.gimbal_source==ROBOT_CONTROL_SOURCE_VISION);
         const Chassis_Ctrl_Cmd_s chassis={.vx=target.vx_m_s*1000.0f,.vy=-target.vy_m_s*1000.0f,
             .wz=target.wz_rad_s*RAD_TO_DEG,.chassis_mode=CHASSIS_NO_FOLLOW,.safety_generation=safety.control_generation};
-        const Gimbal_Ctrl_Cmd_s aim={.yaw=target.yaw_deg,.pitch=gimbal->pitch_sign*target.pitch_deg,
-            .gimbal_mode=GIMBAL_GYRO_MODE,.safety_generation=safety.control_generation};
+        const Gimbal_Ctrl_Cmd_s aim = {
+            .yaw = target.yaw_deg,
+            .pitch = gimbal->pitch_sign * target.pitch_deg,
+            .gimbal_mode = GIMBAL_GYRO_MODE,
+            .safety_generation = safety.control_generation,
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+            // 和角度一起发布，按本拍实际采用的来源区分。仅有缓存或处在联动档都不代表已接管。
+            .pitch_sampled = vision_selected,
+#endif
+        };
         if (ok && needs_chassis)
             ok=MessagePublishAtBounded(chassis_pub,&chassis,source,source,publish,MESSAGE_CLOCK_LOCAL,max_age)==MESSAGE_OK;
         else if (!needs_chassis)

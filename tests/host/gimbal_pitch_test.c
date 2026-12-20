@@ -155,9 +155,31 @@ int main(void)
     CHECK(GimbalPitchUpdate(FLT_MAX, 0.0f, 7104u, 7104u) == 0.0f);
     CHECK(GimbalPitchUpdate(0.0f, 0.0f, 7104u, 7104u) == 0.0f); // 数值失败后同毫秒重入仍为零。
 
+    // 离散来源不改变时序规则。失效后不得重放旧输出，过期优先于同毫秒保持。
+    CHECK(GimbalPitchInit(&config));
+    CHECK(GimbalPitchSetReferenceDeg(-10.0f, 1u));
+    CHECK(!GimbalPitchSetReferenceDeg(10.0f, 2u));
+    CHECK(!GimbalPitchSetReferenceDeg(NAN, 1u));
+    GimbalPitchSetEnabled(1u);
+    CHECK(GimbalPitchUpdate(0, 0, 9000u, 9000u) == 0.0f);
+    const float negative = GimbalPitchUpdate(0, 0, 9002u, 9002u);
+    CHECK(negative < 0.0f); // 被拒绝的设置不得覆盖目标。
+    GimbalPitchSetTargetDeg(10.0f);
+    CHECK(GimbalPitchUpdate(0, 0, 9002u, 9002u) == negative);
+    CHECK(GimbalPitchUpdate(0, 0, 8981u, 9002u) == 0.0f);
+    CHECK(GimbalPitchUpdate(0, 0, 9004u, 9004u) == 0.0f);
+    CHECK(GimbalPitchSetReferenceDeg(10.0f, 1u));
+    GimbalPitchSetEnabled(1u);
+    CHECK(GimbalPitchUpdate(0, 0, 9006u, 9006u) == 0.0f);
+    CHECK(GimbalPitchUpdate(0, 0, 9008u, 9008u) > 0.0f);
+    CHECK(GimbalPitchUpdate(0, 0, 9029u, 9029u) == 0.0f); // 控制器间隔过长，反馈本身仍新鲜。
+    CHECK(GimbalPitchUpdate(0, 0, 9031u, 9031u) == 0.0f);
+    CHECK(GimbalPitchUpdate(0, 0, 9033u, 9033u) > 0.0f);
+
     /* 非法配置拒绝初始化。 */
     config.max_deg = config.min_deg;
     CHECK(GimbalPitchInit(&config) == 0u);
+    CHECK(!GimbalPitchSetReferenceDeg(0.0f, 1u));
     puts("gimbal pitch checks passed");
     return 0;
 }

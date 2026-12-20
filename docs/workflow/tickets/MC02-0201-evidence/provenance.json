@@ -1,0 +1,198 @@
+{
+  "ticket": "MC02-0201",
+  "date": "2026-12-20",
+  "baseline": {
+    "branch": "sentry",
+    "head": "7bd17c1414a6c49e979a540d8e1a195a60d94a1e",
+    "installed_source": "38bfd2835c13071334d4e99470d05dcb7c5f9734",
+    "preset": "commission-integrated-vision-rel"
+  },
+  "operation": {
+    "control_bytes_sent": 0,
+    "control_frames": 0,
+    "actuator_power": false,
+    "flashed": false,
+    "reset": false,
+    "simultaneous_dap": false,
+    "user_repositioned_before_camera": true
+  },
+  "controller_sources_sha256_lf": {
+    "application/gimbal/gimbal_smc.c": {
+      "before": "2008c5867546656d03d436bb0d3628de20f31302b1eb8c0c207cab55563abfcc",
+      "after": "c1b462c074d44fc0661099bc15086a670b22985ba55d318e8c5d01f462b26457"
+    },
+    "application/gimbal/gimbal_smc.h": {
+      "before": "8ac7edb3505b0c97940534dc80fd3ce803c0b5ae5e85eaa6d0425e5dc2221d15",
+      "after": "cdb5aee5b7b88f94c4ac001a59a1f7fbe1d334a96bd006a302a886d4446abdea"
+    },
+    "application/gimbal/gimbal_pitch.c": {
+      "before": "7c3eeb9aa6e0c7aeec0ebf19073a59c863e39e64fd0562ee1a9d3fdbfe9c56ea",
+      "after": "c335a7bfcb5fea454789174bd0338802af6b2c194cd1fd8ff70f220d4b2071dd"
+    },
+    "application/gimbal/gimbal_pitch.h": {
+      "before": "9a8da7e82200fe516c5886867e2adac837354709e19000cca6dbae79a10ca5c6",
+      "after": "0a9a4aa70522ae659dc03be8760a1e4ad8d093689cb736af81addbcbabd8e51d"
+    },
+    "application/gimbal/gimbal.c": {
+      "before": "3183e415fbce8159ebf7673571f9f77c0059fb9e5ebbb1ca653361088727cc22",
+      "after": "346c2359b5eb2f34fbcba928c3bd4640bfb08b8ae40aa57e42b532bd1065349b"
+    },
+    "application/cmd/commissioning_integrated_cmd.c": {
+      "before": "2dd1cdf0dc041157b369ca286ff9a1fdb16fdaac23d8bf1073d453d1f508fbdd",
+      "after": "9923c1792142be493cecb418e97e2f6017786845cf6a1ed2aa03d4b5aaa1417e"
+    },
+    "application/robot_def.h": {
+      "before": "7c77d1addf0385c1a71d9a58d3872f02d8647fda247f1bb2b78165f9cef79fac",
+      "after": "52e40e2c66c50375b2d4d4af6984f49166a8ad074d0bfae448d70569925e0878"
+    },
+    "tests/host/commissioning_integrated_cmd_test.c": {
+      "before": "4ecd1a74e92fe39da99348a6c7b841c61aa71305153af449834b58ad481eec02",
+      "after": "a379c9fff7ab4c2d940bb09b054f65ea63fd38f91fe5cdc2228880a71013de88"
+    },
+    "tests/host/gimbal_three_axis_test.c": {
+      "before": "19d159918200e8ea4e64feacde479dbecc0155e62e90e519feeca0942ffcf683",
+      "after": "26c2a168eccde343c25eb303503c07853319a77641e52d7c3a1e009dae2277ae"
+    },
+    "tests/host/gimbal_pitch_test.c": {
+      "before": "89dd846a8ed7ed2db64ecec993f4ecef0571d689db6bd7b3ada5e8affdb77bc2",
+      "after": "b177d286cdb1b106d18d5f326002cf47809a65bb04127e19abe4974af7ee7a22"
+    },
+    "tests/host/gimbal_smc_test.c": {
+      "before": "0db5756baf3476b74d1397a9fcba8bd964ab463fadd7c9672197d0d13993983b",
+      "after": "be5e66cf2e265fd06023b83fe01172181a80ff57fbdef7c8d6d664246325fe81"
+    },
+    "tests/host/CMakeLists.txt": {
+      "before": "e5d06ca343cd2dfa41fc3f19e08b9a17d54aef7251177dc5e8d618262bcaa175",
+      "after": "3797fe57ab17ae8673543b7b2b2a048d4454c78b93d2fdebfe0d8d888bfe8492"
+    }
+  },
+  "firmware": {
+    "installed": {
+      "board": true,
+      "built": "3a910842ead4c9868d8b6c77ce9d562f3c294e27",
+      "elf_sha": "c080296044d6e5843940c71493cf92ecf5a2e7e52ddc0e3000145d6dc0453ecd",
+      "bin_sha": "64e55210ce7231493317a89b1c53913721df7c058d047d9098e724c20208df11",
+      "bytes": 306184,
+      "elf_load_sections": [
+        [
+          "0x8000000",
+          "0x804a7fc",
+          305148
+        ],
+        [
+          "0x804a7fc",
+          "0x804ac08",
+          1036
+        ]
+      ],
+      "command_length": 33,
+      "record_ring_bytes": 10400
+    },
+    "candidate": {
+      "board": false,
+      "built": "2c232bde153051258f2afaa524c302f796dbbcb4",
+      "elf_sha": "a9ab069563e8baddd360aed65ce5dca4ed4f923cbda1787a71d8a2e8f6bc83ed",
+      "bin_sha": "e405838f71850a4ee4d798054c66c0802599810566d90e75d834dee78abbe69d",
+      "bytes": 306240,
+      "elf_load_sections": [
+        [
+          "0x8000000",
+          "0x804a834",
+          305204
+        ],
+        [
+          "0x804a834",
+          "0x804ac40",
+          1036
+        ]
+      ],
+      "command_length": 34,
+      "record_ring_bytes": 10400
+    }
+  },
+  "vision": {
+    "head": "e67c4d28ced2387d9db215ea675f19cf4fec67bd",
+    "scope": "research-only, receive-only and detection-only, no production edits",
+    "operator": "research/projects/autoaim-perf-20261218/reproduce/observe_0201/observe.py",
+    "observer_sha256": "6d140e284402ed7c2fb5f5ec1526602b71c4ca01bce091c0d2e9db2361a8f777",
+    "tests_sha256": "99e4e42f5d919ce870d3bfbf00b5c71391de6f4b3cfdcba0188af8cb0f65acb7",
+    "pinned_sha256": {
+      "receive.py": "f490c5f0f15aa767828d3d7386551d2b8d07c1f05ef7d95ffdc7a25cdb80a918",
+      "independent_camera.py": "44783905bd4b7923f1ba6eaf3a625c1c0a834a771a8d7678bd2ae170060db0db",
+      "sentry.yaml": "89a28949a1b2eaf23af58908836169ba1b6312c3ce93a05228b665dbd4cc17e1"
+    },
+    "assets_sha256": {
+      "camera-only": "491fa9ed9a5907ed1c1e09140b7bca3354fa9e648706b3894cea0b7e6e7f5d69",
+      "visual-only": "a28e286e1f1a83f9b2d2b456269595972ee4cfdbfc26223ac2181134f6a54273",
+      "sentry.yaml": "89a28949a1b2eaf23af58908836169ba1b6312c3ce93a05228b665dbd4cc17e1",
+      "yolov5.bin": "aeae1db78494b631ddc1420a04714608b5dcf8bdf11f360ce503309757b1a7de",
+      "yolov5.xml": "494544ab90b601aa9212d95e4c8cdda218a6e015d93b913aac0c96b837cb9d3a",
+      "tiny_resnet.onnx": "9f45670da9e61f31b60c12efb08c8a7522ff56cc220c7fa9907283ce7e730179"
+    }
+  },
+  "source_files_sha256": {
+    "probe": {
+      "path": "build/MC02-0201-step-response/diagnostics/link-state.json",
+      "sha256": "d4dd4d839dd05c2e1022046985f19856f6dcfa7cac131c89216b33bff72c923a"
+    },
+    "probe_service": {
+      "path": "build/MC02-0201-step-response/diagnostics/link-service.log",
+      "sha256": "ef5ec051ba901886d12b07c237cd87d4132c68772f5628b628c4b4848f81ce19"
+    },
+    "observation": {
+      "path": "build/MC02-0201-step-response/view-20261220T111140693464Z/run.json",
+      "sha256": "2a3f4f0c031773bd94fed7adb2cc56e1f2fcf1c5dbf5d711ce06a3b599992ee0"
+    },
+    "serial": {
+      "path": "build/MC02-0201-step-response/view-20261220T111140693464Z/com14.jsonl",
+      "sha256": "dc4e0a5e54bd72acd5a84a9ae961c700474e85c0e17c8f3a97ef0fc39f924611"
+    },
+    "camera": {
+      "path": "build/MC02-0198-vision-offset/camera-20261220T111140812846Z/frames.out",
+      "sha256": "980cf170de3cf18c8696abdb0f0e3a499ee4120dda5ada726a399f7a2bc14217"
+    },
+    "camera_stderr": {
+      "path": "build/MC02-0198-vision-offset/camera-20261220T111140812846Z/frames.err",
+      "sha256": "8418a10b1dfebbdc98fb4886c7bab66989c1b83477f8a3ae59924fabeff820cb"
+    },
+    "camera_invocation": {
+      "path": "build/MC02-0198-vision-offset/camera-20261220T111140812846Z/frames.json",
+      "sha256": "fbfc048c7fb9ffdd39240ebbac41edbd7d68b45295b71fb4bcd61192b48b769e"
+    },
+    "summary": {
+      "path": "build/MC02-0198-vision-offset/camera-20261220T111140812846Z/summary.json",
+      "sha256": "0190b6ebda77803ec2d18c31da7c20c9aa50efb68d6b260f31c5873f2ffde6eb"
+    }
+  },
+  "numeric_input_sha256": {
+    "scalars.txt": "85af89316645a63d52ece4d50c9336afe930458ce8d48d25908fc4db118f8e0a",
+    "past-scalars.txt": "7f06f1c28b146d4c0f30c0095f3f247267bf170de53af9b5d431fad4e27ba8cd",
+    "timing.txt": "1c3212a987205f1b582863f20cb80b5cdb6313b8b39264bf6a53e8e04067c4a9",
+    "stress.txt": "b088f72434dae2d0328b191cc6177662b0c35802d08608bbafb09ba571df0a57",
+    "trace.txt": "bb9989d36af9dc09f80fb652a5533a1169a83c7a64b97c9fbb53dc3bec3198f0"
+  },
+  "offline_package": {
+    "bytes": 3392697,
+    "sha256": "4424132feb2156ee3a100b0163b4ae767503f56cb473943aee45c25cd73acebb",
+    "files": 51,
+    "expected_tables": 42,
+    "inputs_sha": "b4479af911b9c9ac680b9000ea3a9a7094d14b98f800dfa678774bb28d45e286",
+    "outputs_sha": "50f02f0f9c0d6cd38a6ee630ea2e9fe47da91eba75549f14989fe3b7bb77b25e"
+  },
+  "evidence_sha256_lf": {
+    "comparison.json": "7d1f09785f69c20bbb30c8eea286035ee3f779e1dc0c7f4dcca800bae6d929e1",
+    "direction.csv": "ce50be4b8206024c129e918506fe6ff23c1effdf353f2e22ec0587af5bfc9efb",
+    "dynamic.png": "09ade2b8dd0d9656b68883f0b9de33b1ff41a86741eeb168f8be7299999409dd",
+    "mechanism.json": "0e96bc7c09afbfbd523d1376645deaaf539acc32dfdd4e9ff3b8091b2b7f50cd",
+    "observation.json": "ebd12cba6082823e825026770e7bd73f52b8118731a1cc86fa1ea5f615d13141",
+    "one-cycle.csv": "7714ad6c3e22de50b68cda32587e558023891db90146e9365bade412b244dcc8",
+    "residuals.csv": "3bcf7578324a549614866a8469912edb69e7b11a5d7ad05e336c9193572e5fe2",
+    "sensitivity.csv": "967db53c21fce14e5b80e3fb1f93fec100ff7071f55584fb7474486a8d9e6019",
+    "shifts.csv": "1a740c9724d238636fb58b2bd658f9d2ce2c985c4febbcbb34445449d9631965",
+    "step.png": "40b9d71a06942bc395a472375ad980d7149e8668dbc9cc71839c3ac580fbbc51",
+    "stress.csv": "3ef7edd5393b81f05e2170324d6f9b75ade921a3af9729f25fdebc9d91a49245",
+    "transients.csv": "8d1f5d4626583a0648d22993f5ae98cb6031d539a4ee4181be557fbbbc441567",
+    "view-seconds.csv": "5e9a48978241b80c73ddfc78a1b3112f479ba2dedcab7d67aeb8a06d1175f126",
+    "windows.json": "fd8f305403699c0399522937e57c7600814e313d51167ef9c4317f5406358bf2"
+  }
+}

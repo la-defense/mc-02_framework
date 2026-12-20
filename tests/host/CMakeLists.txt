@@ -3475,6 +3475,7 @@ if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/../../application/config/sentinel_robot/sen
     target_include_directories(commissioning_integrated_vision_cmd_test BEFORE PRIVATE ../../modules)
     target_compile_definitions(commissioning_integrated_vision_cmd_test PRIVATE MC02_HOST_SENTINEL_PITCH=1)
     add_test(NAME production_sentry_manual_pitch COMMAND commissioning_integrated_vision_cmd_test pitch)
+    add_test(NAME production_sentry_sampled_pitch COMMAND commissioning_integrated_vision_cmd_test sampled-pitch)
 endif()
 add_executable(commissioning_vision_gimbal_cmd_test commissioning_vision_gimbal_cmd_test.c
     ../../application/cmd/commissioning_vision_gimbal_cmd.c
@@ -3500,11 +3501,17 @@ add_test(NAME production_integrated_remote_channels COMMAND integrated_remote_te
 get_target_property(integrated_gimbal_sources gimbal_three_axis_test SOURCES)
 get_target_property(integrated_gimbal_includes gimbal_three_axis_test INCLUDE_DIRECTORIES)
 add_executable(integrated_gimbal_test ${integrated_gimbal_sources})
-target_include_directories(integrated_gimbal_test BEFORE PRIVATE gimbal_mode_fakes)
-target_include_directories(integrated_gimbal_test PRIVATE ${integrated_gimbal_includes} ../../application/chassis)
-target_compile_definitions(integrated_gimbal_test PRIVATE MC02_PROFILE_BENCH_SAFE=1 ONE_BOARD=1 MC02_HOST_TEST=1 MC02_PROFILE_COMMISSIONING_INTEGRATED=1)
-target_compile_options(integrated_gimbal_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
-target_link_libraries(integrated_gimbal_test PRIVATE m)
+# 两个版本共用驱动替身。综合视觉版另有目标类型字段，实际订阅者也会写入俯仰记录器。
+add_executable(integrated_sampled_gimbal_test ${integrated_gimbal_sources} ../../application/gimbal/sentry_pitch_record.c)
+foreach(target IN ITEMS integrated_gimbal_test integrated_sampled_gimbal_test)
+    target_include_directories(${target} BEFORE PRIVATE gimbal_mode_fakes)
+    target_include_directories(${target} PRIVATE ${integrated_gimbal_includes} ../../application/chassis)
+    target_compile_definitions(${target} PRIVATE MC02_PROFILE_BENCH_SAFE=1 ONE_BOARD=1 MC02_HOST_TEST=1 MC02_PROFILE_COMMISSIONING_INTEGRATED=1)
+    target_compile_options(${target} PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+    target_link_libraries(${target} PRIVATE m)
+endforeach()
+target_compile_definitions(integrated_sampled_gimbal_test PRIVATE MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION=1)
+add_test(NAME production_integrated_sampled_gimbal COMMAND integrated_sampled_gimbal_test sampled-pitch)
 add_test(NAME production_integrated_gimbal_base_compensation COMMAND integrated_gimbal_test base-compensation)
 add_test(NAME production_integrated_gimbal_smc COMMAND integrated_gimbal_test smc)
 add_test(NAME production_integrated_gimbal_bounded_feedback COMMAND integrated_gimbal_test bounded-feedback) # 间断后新鲜单圈反馈不依赖多圈标志。
@@ -3516,7 +3523,7 @@ target_compile_definitions(integrated_quad_dispatch_test PRIVATE DM_TEST_GIMBAL_
 target_compile_options(integrated_quad_dispatch_test PRIVATE -Wall -Wextra -Werror -Wno-type-limits -ffunction-sections -fdata-sections)
 target_link_options(integrated_quad_dispatch_test PRIVATE -Wl,--gc-sections)
 add_test(NAME production_integrated_quad_can_dispatch COMMAND integrated_quad_dispatch_test integrated-quad)
-foreach(target IN ITEMS integrated_rc_mode_test integrated_shooter_test commissioning_integrated_cmd_test commissioning_integrated_vision_cmd_test integrated_remote_test integrated_gimbal_test integrated_quad_dispatch_test)
+foreach(target IN ITEMS integrated_rc_mode_test integrated_shooter_test commissioning_integrated_cmd_test commissioning_integrated_vision_cmd_test integrated_remote_test integrated_gimbal_test integrated_sampled_gimbal_test integrated_quad_dispatch_test)
     mc02_apply_format_diagnostics(${target})
 endforeach()
 

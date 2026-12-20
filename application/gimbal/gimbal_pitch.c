@@ -139,13 +139,20 @@ uint8_t GimbalPitchInit(const GimbalPitchConfig_s *config)
 
 void GimbalPitchSetTargetDeg(float target_deg)
 {
-    if (!pitch_prepared || !isfinite(target_deg))
-        return;
+    (void)GimbalPitchSetReferenceDeg(target_deg, 0u);
+}
+
+uint8_t GimbalPitchSetReferenceDeg(float target_deg, uint8_t sampled)
+{
+    if (!pitch_prepared || !isfinite(target_deg) || sampled > 1u)
+        return 0u;
     if (target_deg < pitch_config.min_deg)
         target_deg = pitch_config.min_deg;
     if (target_deg > pitch_config.max_deg)
         target_deg = pitch_config.max_deg;
     pitch_target_rad = target_deg * GIMBAL_PITCH_DEG_TO_RAD;
+    pitch_smc_config.sampled_target = sampled; // 和本拍角度配套；同毫秒的重复调用不推进滑模历史。
+    return 1u;
 }
 
 void GimbalPitchSetEnabled(uint8_t enabled)

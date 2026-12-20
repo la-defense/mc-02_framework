@@ -15,7 +15,7 @@ uint8_t GimbalSmcConfigValid(const GimbalSmcConfig_t *c)
         c->output_slew_raw_s,c->output_max};
     for (unsigned i=0u;i<sizeof(v)/sizeof(v[0]);++i)
         if (!isfinite(v[i]) || v[i] <= 0.0f) return 0u;
-    return c->max_dt_ms > 0u && c->max_dt_ms <= 50u;
+    return c->max_dt_ms > 0u && c->max_dt_ms <= 50u && c->sampled_target <= 1u;
 }
 void GimbalSmcReset(GimbalSmcState_t *s) {if (s != NULL) memset(s,0,sizeof(*s));}
 uint8_t GimbalSmcUpdate(GimbalSmcState_t *s, const GimbalSmcConfig_t *c,
@@ -27,19 +27,30 @@ uint8_t GimbalSmcUpdate(GimbalSmcState_t *s, const GimbalSmcConfig_t *c,
     {GimbalSmcReset(s);return 0u;}
     if (!s->ready)
     {
-        *s = (GimbalSmcState_t){.target=target,.speed=speed,.timestamp_ms=now,.ready=1u};
+        *s = (GimbalSmcState_t){.target=target,.speed=speed,.timestamp_ms=now,.ready=1u,
+                                 .sampled_target=c->sampled_target};
         return 1u; // 首帧不对任意初始目标求导，不产生启动冲击。
     }
     const uint32_t elapsed = now-s->timestamp_ms;
-    if (elapsed > c->max_dt_ms || !isfinite(s->output) || !isfinite(s->target) || !isfinite(s->target_rate) || !isfinite(s->speed)) {GimbalSmcReset(s);return 0u;}
+    if (elapsed > c->max_dt_ms || s->sampled_target > 1u || !isfinite(s->output) ||
+        !isfinite(s->target) || !isfinite(s->target_rate) || !isfinite(s->speed))
+    {
+        GimbalSmcReset(s); // 旧数据过期或损坏，同毫秒也不能重用原输出。
+        return 0u;
+    }
     if (elapsed == 0u) {*out=s->output;return 1u;}
     const float dt = (float)elapsed*0.001f;
     const float alpha = dt/(c->rate_filter_s+dt); // 真实dt下的一阶速度平滑。
-    const float raw_rate = (target-s->target)/dt;
+    // 两个来源的角度差不能当作一次运动。仅重建目标导数，保留反馈滤波和输出变化率的起点。
+    const uint8_t changed = s->sampled_target != c->sampled_target; // 对比上一次真正推进时间的计算拍。
+    const float previous_rate = changed ? 0.0f : s->target_rate; // 交接时丢弃旧来源的速度。
+    const float raw_rate = changed ? 0.0f : (target - s->target) / dt; // 同一来源才用角度差求 rad/s。
     if (!isfinite(raw_rate)) {GimbalSmcReset(s);return 0u;}
     const float target_rate = Bound(raw_rate,c->target_rate_max); // 目标阶跃不能形成无界导数。
-    const float rate = s->target_rate+alpha*(target_rate-s->target_rate);
-    const float acceleration = Bound((rate-s->target_rate)/dt,c->target_accel_max);
+    const float rate = previous_rate + alpha * (target_rate - previous_rate); // 两类目标都保留平滑后的速度。
+    // 离散角在两帧之间保持不变。对滤波速度再差分会把这些保持拍误当成持续制动。
+    const float acceleration = c->sampled_target ? 0.0f
+        : Bound((rate - previous_rate) / dt, c->target_accel_max); // 只有连续目标保留有上限的加速度项。
     const float measured = s->speed+alpha*(speed-s->speed); // 抑制编码器速度量化噪声。
     const float error = target-angle;
     const float position = copysignf(fmaxf(fabsf(error)-c->angle_deadband_rad,0.0f),error);
@@ -52,7 +63,7 @@ uint8_t GimbalSmcUpdate(GimbalSmcState_t *s, const GimbalSmcConfig_t *c,
     const float limited = Bound(request,c->output_max);
     const float output = s->output+Bound(limited-s->output,c->output_slew_raw_s*dt);
     if (!isfinite(output)) {GimbalSmcReset(s);return 0u;}
-    *s=(GimbalSmcState_t){target,rate,measured,output,now,1u}; // 所有计算成功后才更新历史。
+    *s=(GimbalSmcState_t){target,rate,measured,output,now,1u,c->sampled_target}; // 所有计算成功后才更新历史。
     *out=output;
     return 1u;
 }

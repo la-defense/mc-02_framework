@@ -1,6 +1,6 @@
 # 整车视觉联动调试固件
 
-关联 MC02-0176、[MC02-0199](../tickets/MC02-0199-evidence/README.md)、[MC02-0200](../tickets/MC02-0200-evidence/README.md)；任务状态只在 [TODO](../../../.Doc/TODO.md) 维护。此配置名为 `commissioning/integrated_vision`，与 `commissioning/integrated` 共用遥控开关表，独立的 `commissioning/vision_gimbal` 不受此次改动影响。它不是正式 `robot` 配置；后者仍因 APP-10 机械参数和 MC02-0058 三轴范围未全部确认而拒绝构建。
+关联 MC02-0176、[MC02-0199](../tickets/MC02-0199-evidence/README.md)、[MC02-0200](../tickets/MC02-0200-evidence/README.md)、[MC02-0201](../tickets/MC02-0201-evidence/README.md)；任务状态只在 [TODO](../../../.Doc/TODO.md) 维护。此配置名为 `commissioning/integrated_vision`，与 `commissioning/integrated` 共用遥控开关表，独立的 `commissioning/vision_gimbal` 不受此次改动影响。它不是正式 `robot` 配置；后者仍因 APP-10 机械参数和 MC02-0058 三轴范围未全部确认而拒绝构建。
 
 ## 构建与组成
 
@@ -17,6 +17,14 @@
 - **请求超界**：整帧拒绝，不能把越界目标改成端点再执行。
 - **实测位于范围内**：其余条件均满足时，从通过检查的同一帧姿态开始。实际低于 −35° 或姿态无效时仍不接受视觉接管；恢复后要等新帧。
 - **实测高于 +25°**：其余条件仍须满足，只有合法且物理目标严格低于 +25° 的新请求才允许回程。首次接管以 +25° 为软件起点；越界期间不跟随新的视觉 yaw，不让 pitch 目标反推向上，发射受抑制。回到范围内不能靠原请求解除抑制。此次上板没有做越界动作。
+
+### 综合视觉版如何处理逐帧更新的 pitch 角
+
+[MC02-0201 的候选实现](../tickets/MC02-0201-evidence/README.md)只在综合视觉版的板内云台命令末尾加 `pitch_sampled`。按 [命令任务](../../../application/cmd/commissioning_integrated_cmd.c) 当拍真正选择的来源，视觉为 1，人工为 0。该字段不授予运动许可。发布、话题登记和订阅必须使用同一份头文件重新构建。ARM 下该话题由 33 字节变为 34 字节；SP 线上格式、SPR2 记录和其他预设的话题长度不变。
+
+[云台任务](../../../application/gimbal/gimbal.c)在使能前核对类型，非法就停止各轴。离散目标仍按原斜率限制角度，保留位置校正、目标速度估计和实测角速度反馈，但不从保持的角度估算目标加速度。人工目标和双 yaw 保留原算法。连续计算期间切换来源，首个新时间步从零建立目标速度，不跨来源作差；反馈滤波和输出变化率仍接着上一拍。重复毫秒不能推进历史，失能或反馈过期仍清除闭环历史。
+
+这不是已烧录的 [MC02-0200](../../../firmware/latest/README.md)。单独的 `commission-vision-gimbal-rel` 也没有这项行为变化。
 
 ## 状态上行
 

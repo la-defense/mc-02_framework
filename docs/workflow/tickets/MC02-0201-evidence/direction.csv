@@ -1,0 +1,9 @@
+model,window_ms,offset_ms,phase_ms,lower,lower_positive,still,still_positive,higher,higher_positive,total_positive
+original,10,0,0,460,238,548,164,242,32,434
+original,20,0,0,775,413,64,8,411,13,434
+original,30,0,0,824,428,0,0,426,6,434
+original,40,0,0,826,425,0,0,424,9,434
+candidate,10,0,0,460,0,548,0,242,18,18
+candidate,20,0,0,775,0,64,0,411,18,18
+candidate,30,0,0,824,0,0,0,426,18,18
+candidate,40,0,0,826,0,0,0,424,18,18

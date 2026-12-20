@@ -346,7 +346,16 @@ static void DrivePitch(uint32_t now_ms)
         return;
     }
     const float goal_deg = ClampPitchDeg(gimbal_config->pitch_sign * gimbal_cmd_recv.pitch);
-    GimbalPitchSetTargetDeg(goal_deg); // 命令从 IMU 系换到物理系。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    // 只信本拍读到的命令。诊断记录和上位机接收缓存都不能替代实际发布的来源。
+    if (!GimbalPitchSetReferenceDeg(goal_deg, gimbal_cmd_recv.pitch_sampled))
+    {
+        StopPitch(); // 来源非法时不能带着旧目标继续出力。
+        return;
+    }
+#else
+    GimbalPitchSetTargetDeg(goal_deg);
+#endif
     GimbalPitchSetEnabled(1u);
     const float torque = GimbalPitchUpdate(pitch_meas, rate_meas, ins.timestamp_ms, now_ms);
     const DMMotorStatus_t result = DMMotorSetRef(dm_pitch_motor, torque);
@@ -380,6 +389,13 @@ static void DriveTrackingAxes(void)
         StopAllAxes(); // 非有限目标不能进入控制环，直接停止。
         return;
     }
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    if (gimbal_cmd_recv.pitch_sampled > 1u)
+    {
+        StopAllAxes(); // 本拍命令的来源字段无效，任何轴都不能先使能再检查。
+        return;
+    }
+#endif
     DJIMotorEnable(yaw_motor); // 使能之后才接受参考。
     if (mini_yaw_motor != NULL)
         DJIMotorEnable(mini_yaw_motor); // 小 yaw 与另外两轴一起使能。

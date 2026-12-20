@@ -11,14 +11,16 @@ typedef struct {
     float target_rate_max, target_accel_max; ///< 目标导数／二阶导数的绝对上限。
     float rate_filter_s, output_slew_raw_s, output_max; ///< 速度滤波、原始输出变化率和限幅。
     uint32_t max_dt_ms; ///< 超过此间隔则清状态并拒绝输出。
+    uint8_t sampled_target; ///< 1：离散角度只估计目标速度；0：连续规划角还估计加速度。
 } GimbalSmcConfig_t;
 /** @brief 单一控制任务保存的历史值；停止时调用Reset，重新运行首帧输出0。 */
 typedef struct {
     float target, target_rate, speed, output;
     uint32_t timestamp_ms;
     uint8_t ready;
+    uint8_t sampled_target; ///< 上次有效计算所用的输入类型。切换时不跨来源求导。
 } GimbalSmcState_t;
-/** @brief 检查全部参数有限、为正且间隔在1～50ms内。
+/** @brief 检查增益和上限有限且为正、间隔为 1～50 ms，输入类型为 0 或 1。
  * @param[in] config 参数，可空。
  * @return 有效1，无效0。
  */
@@ -30,7 +32,7 @@ void GimbalSmcReset(GimbalSmcState_t *state);
 /** @brief 用当前反馈计算滑模输出；本函数不授予电机许可。
  * @param[in,out] state 单一调用者状态。
  * @param[in] config 已确认参数。
- * @param[in] target_rad 连续轴目标rad，不用单圈取模。
+ * @param[in] target_rad 同一轴的目标角，单位 rad，不用单圈取模。切换输入类型的首拍只重建目标导数。
  * @param[in] angle_rad 连续轴反馈rad。
  * @param[in] speed_rad_s 与角度同一轴、同方向的rad/s。
  * @param[in] now_ms 本机毫秒；同毫秒只保持上次有限输出。

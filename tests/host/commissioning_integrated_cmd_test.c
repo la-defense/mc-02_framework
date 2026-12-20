@@ -284,9 +284,11 @@ static void VisualTakeoverTest(void)
  REQUIRE(visual_shooter_mode==2u && integrated_vision_mode_diag==2u);
  VisualFrame(0u);Cycle(tick+10u,tick+10u);
  REQUIRE(selected_mode==ROBOT_CONTROL_MANUAL && integrated_vision_selected_diag==0u && !shooter_running);
+ REQUIRE(queued[1] && !last_aim.pitch_sampled); // 释放当拍回到人工，不从已缓存的角度判断来源。
  VisualFrame(1u);Cycle(tick+10u,tick+10u);REQUIRE(integrated_vision_selected_diag==1u);
  vision_status.online=0u;Cycle(tick+10u,tick+10u);
  REQUIRE(selected_mode==ROBOT_CONTROL_MANUAL && !shooter_running); // 断线回人工且不续用旧摩擦轮。
+ REQUIRE(queued[1] && !last_aim.pitch_sampled);
  Switch(3u,1u);Cycle(tick+10u,tick+10u); // 原右上档允许人工发射，视觉需等切档后的新帧。
  VisualFrame(1u);Cycle(tick+10u,tick+10u);REQUIRE(selected_mode==ROBOT_CONTROL_ASSIST);
  VisualFrame(0u);Cycle(tick+10u,tick+10u);
@@ -302,6 +304,7 @@ static void VisualTakeoverTest(void)
      REQUIRE(selected_mode == ROBOT_CONTROL_MANUAL && !integrated_vision_selected_diag);
      REQUIRE(selected_functions == ROBOT_CONTROL_GIMBAL && pubs == 1u && !queued[0] && queued[1]);
      REQUIRE(!fire_request && !shooter_running && visual_shooter_steps == old_visual_steps);
+     REQUIRE(!last_aim.pitch_sampled); // 仅云台档即使接收缓存里有角度，来源仍是人工。
  }
  Switch(3u,3u);
  Cycle(tick+10u,tick+10u);
@@ -312,6 +315,23 @@ static void VisualTakeoverTest(void)
 }
 #endif
 #if defined(MC02_HOST_SENTINEL_PITCH)
+// 从同一份哨兵配置建立控制器，避免人工、离散目标和限位测试悄悄使用不同配平。
+static GimbalPitchConfig_s HostPitchConfig(void)
+{
+    const Gimbal_Pitch_Control_s *p = &gimbal.pitch_control;
+    return (GimbalPitchConfig_s){
+        .min_deg = gimbal.gimbal_offset.pitch_min_angle, // 真实车型的物理行程下限。
+        .max_deg = gimbal.gimbal_offset.pitch_max_angle, // 物理抬头为正。
+        .torque_limit = p->torque_limit, // 加配平后仍受这个总上限限制。
+        .gravity_gain = p->gravity_gain,
+        .gravity_offset = p->gravity_offset,
+        .angle_pid = p->angle_pid,
+        .speed_pid = p->speed_pid,
+        .feedback_max_age_ms = p->feedback_max_age_ms,
+        .smc_enabled = p->smc_enabled,
+    };
+}
+
 // 只给主机控制器固定角度，不模拟机械运动。每个工况从失能开始，避免继承上一段滑模输出。
 static float StaticPitchTorque(float goal_deg, float actual_deg)
 {
@@ -336,24 +356,14 @@ static float StaticPitchTorque(float goal_deg, float actual_deg)
 static void ManualPitchTest(void)
 {
     const Gimbal_Pitch_Control_s *p = &gimbal.pitch_control;
-    const GimbalPitchConfig_s pitch = {
-        .min_deg = gimbal.gimbal_offset.pitch_min_angle, // 真实车型的物理行程下限。
-        .max_deg = gimbal.gimbal_offset.pitch_max_angle, // 物理抬头为正。
-        .torque_limit = p->torque_limit, // 加配平后仍受这个总上限限制。
-        .gravity_gain = p->gravity_gain,
-        .gravity_offset = p->gravity_offset,
-        .angle_pid = p->angle_pid,
-        .speed_pid = p->speed_pid,
-        .feedback_max_age_ms = p->feedback_max_age_ms,
-        .smc_enabled = p->smc_enabled,
-    };
+    const GimbalPitchConfig_s pitch = HostPitchConfig();
     REQUIRE(p->torque_limit == 3.6f && p->gravity_offset == 1.2f && p->gravity_gain == 0.0f);
     REQUIRE(gimbal.gimbal_offset.pitch_min_angle == -35.0f && gimbal.gimbal_offset.pitch_max_angle == 25.0f);
     REQUIRE(gimbal.pitch_sign == -1 && p->smc_enabled && GimbalPitchInit(&pitch));
     Ready();
     Switch(3u, 3u); // 跟随档，无视觉帧，右开关保持中位。
     Cycle(tick + 2u, tick + 2u);
-    REQUIRE(queued[1] && last_aim.pitch == 0.0f);
+    REQUIRE(queued[1] && last_aim.pitch == 0.0f && !last_aim.pitch_sampled);
     GimbalPitchSetTargetDeg(0.0f);
     GimbalPitchSetEnabled(1u);
     REQUIRE(GimbalPitchUpdate(0.0f, 0.0f, tick, tick) == 0.0f); // 使能首拍不出力。
@@ -398,21 +408,76 @@ static void ManualPitchTest(void)
     REQUIRE(fabsf(StaticPitchTorque(-35.0f, 25.0f) + 2.4f) < 1e-5f);
 }
 
+// 只用主机里的命令发布和俯仰计算函数。固定反馈，检查每五拍才变化一次的目标。
+static unsigned SampledPitchRamp(float direction, unsigned period_ms)
+{
+    const Gimbal_Pitch_Control_s *p = &gimbal.pitch_control;
+    const GimbalPitchConfig_s pitch = HostPitchConfig();
+    const float origin_deg = 0.938f;
+    const float rad_per_deg = 0.01745329252f;
+    REQUIRE(GimbalPitchInit(&pitch) && p->smc_enabled && gimbal.pitch_sign == -1);
+    ins.pitch_rad = gimbal.pitch_sign * origin_deg * rad_per_deg;
+    Ready();
+    Switch(3u, 3u);
+    Cycle(tick + 2u, tick + 2u); // 进入工作档，不能沿用旧来源的帧。
+    float previous = 0.0f;
+    float sum = 0.0f;
+    unsigned opposite = 0u;
+    for (unsigned ms = 2u; ms <= 1500u; ms += 2u)
+    {
+        // 前 200 ms 静止；匀速走 1 秒，然后保持同一个终点。
+        const unsigned moving = ms <= 200u ? 0u : (ms < 1200u ? ms - 200u : 1000u);
+        const unsigned sample = moving - moving % period_ms; // 保持最近一次已到的目标，不提前使用下一个点。
+        const float desired = origin_deg + direction * 1.5f * (float)sample * 0.001f;
+        if (ms == 2u || ms % period_ms == 0u)
+        {
+            VisualFrame(1u); // 仅用于内存替身选源，不能把这个模式当成实车禁火命令。
+            vision_status.last_rx_ms = tick + 2u;
+            vision_frame.pitch = gimbal.pitch_sign * desired * rad_per_deg;
+        }
+        Cycle(tick + 2u, tick + 2u);
+        REQUIRE(queued[1] && selected_mode == ROBOT_CONTROL_ASSIST && !fire_request);
+        const float goal = gimbal.pitch_sign * last_aim.pitch;
+        REQUIRE(fabsf(goal - desired) < 0.0001f); // 排除先由上游改变目标造成的假改善。
+        REQUIRE(last_aim.pitch_sampled == 1u);
+        REQUIRE(GimbalPitchSetReferenceDeg(goal, last_aim.pitch_sampled));
+        GimbalPitchSetEnabled(1u);
+        const float value = GimbalPitchUpdate(origin_deg * rad_per_deg, 0.0f, tick, tick);
+        REQUIRE(isfinite(value) && fabsf(value) <= p->torque_limit);
+        if (ms == 2u)
+            REQUIRE(value == 0.0f); // 建立时基，配平从下一拍开始。
+        if (ms > 4u)
+            REQUIRE(fabsf(value - previous) <= 0.06001f); // 原 30 单位每秒上限不变。
+        previous = value;
+        if (ms > 400u && ms <= 1200u)
+        {
+            const float correction = value - p->gravity_offset; // 只看额外校正，低头时总参考仍可能为正。
+            sum += correction;
+            if (direction * correction < 0.0f)
+                ++opposite;
+        }
+    }
+    REQUIRE(direction * (previous - p->gravity_offset) > 0.0f);
+    REQUIRE(direction * sum / 400.0f > 0.1f); // 不允许把校正清零来绕开方向检查。
+    printf("period=%u sign=%.0f opposite=%u/400 mean=%.7f\n", period_ms, direction, opposite, sum / 400.0f);
+    GimbalPitchStop();
+    REQUIRE(GimbalPitchUpdate(0.0f, 0.0f, tick, tick) == 0.0f);
+    return opposite;
+}
+
+static void SampledPitchTest(void)
+{
+    unsigned wrong = SampledPitchRamp(-1.0f, 2u);
+    wrong += SampledPitchRamp(1.0f, 2u);
+    wrong += SampledPitchRamp(-1.0f, 10u);
+    wrong += SampledPitchRamp(1.0f, 10u);
+    REQUIRE(wrong == 0u); // 只对固定反馈、单向匀速的例子要求同向，实际运动时可能需要制动。
+}
+
 // 用视觉接管后的话题目标调用共享 pitch 控制器，确认配平和限幅不是另一套参数。
 static void VisionPitchControllerTest(void)
 {
-    const Gimbal_Pitch_Control_s *p = &gimbal.pitch_control;
-    const GimbalPitchConfig_s pitch = {
-        .min_deg = gimbal.gimbal_offset.pitch_min_angle,
-        .max_deg = gimbal.gimbal_offset.pitch_max_angle,
-        .torque_limit = p->torque_limit,
-        .gravity_gain = p->gravity_gain,
-        .gravity_offset = p->gravity_offset,
-        .angle_pid = p->angle_pid,
-        .speed_pid = p->speed_pid,
-        .feedback_max_age_ms = p->feedback_max_age_ms,
-        .smc_enabled = p->smc_enabled,
-    };
+    const GimbalPitchConfig_s pitch = HostPitchConfig();
     REQUIRE(GimbalPitchInit(&pitch));
     Ready();
     Switch(3u, 3u);
@@ -568,6 +633,7 @@ int main(int argc, char **argv)
  radio.remote_online=1u;ins.valid=1u;ins.sequence=1u;REQUIRE(CommissioningIntegratedCmdInit(&manual));
 #if defined(MC02_HOST_SENTINEL_PITCH)
  if(argc==2 && strcmp(argv[1],"pitch")==0){ManualPitchTest();return 0;}
+ if(argc==2 && strcmp(argv[1],"sampled-pitch")==0){SampledPitchTest();return 0;}
 #endif
  Switch(1u,1u);Cycle(tick+10u,tick+10u);REQUIRE(!requested_enable && !shooter_running && !pubs && !enables);
  Ready();REQUIRE(enables==1u && !gestures_calls);
