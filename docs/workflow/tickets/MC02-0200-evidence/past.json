@@ -1,0 +1,137 @@
+{
+  "note": "MC02-0197 slow. Log timestamp sensitivity only. No MCU acceptance or actual torque inferred.",
+  "historical_series_sha": "6b9d9790030ce51ad53eef7344decbe47b63cb93c68197e96e0872556a06a38e",
+  "input_sha": "7f06f1c28b146d4c0f30c0095f3f247267bf170de53af9b5d431fad4e27ba8cd",
+  "csv_sha": "248774db22a45112b27879978db7baba8d96ef4f6f02adf79de85e2357fa0465",
+  "signals": "[06:10:08.000,06:10:10.500)",
+  "period_ms": 2,
+  "steps": 1250,
+  "phase_ms": [
+    0,
+    1
+  ],
+  "shifts_ms": [
+    -50,
+    50,
+    5
+  ],
+  "sampled": {
+    "mean": {
+      "n": 42,
+      "mean": -0.0346234761904762,
+      "sd": 0.002803397744898103,
+      "min": -0.039658,
+      "p05": -0.0389342,
+      "p50": -0.0343275,
+      "p95": -0.03083895,
+      "p99": -0.03029789,
+      "max": -0.030245
+    },
+    "fraction": {
+      "n": 42,
+      "mean": 0.3547047619047619,
+      "sd": 0.010936982964779733,
+      "min": 0.3312,
+      "p05": 0.34164,
+      "p50": 0.3528,
+      "p95": 0.37351999999999996,
+      "p99": 0.377272,
+      "max": 0.3776
+    },
+    "reference": {
+      "case": "60",
+      "format": "sampled",
+      "offset_ms": "0",
+      "phase_ms": "0",
+      "positive_n": 434,
+      "n": 1250,
+      "positive_fraction": 0.3472,
+      "mean_correction": -0.035051,
+      "median_correction": -0.048037,
+      "p95_actual_minus_goal": 1.390963
+    }
+  },
+  "fixed-median": {
+    "mean": {
+      "n": 42,
+      "mean": -0.08847595238095238,
+      "sd": 0.001080587317209201,
+      "min": -0.090859,
+      "p05": -0.090102,
+      "p50": -0.08844850000000001,
+      "p95": -0.086842,
+      "p99": -0.08661544,
+      "max": -0.086458
+    },
+    "fraction": {
+      "n": 42,
+      "mean": 0.0,
+      "sd": 0.0,
+      "min": 0.0,
+      "p05": 0.0,
+      "p50": 0.0,
+      "p95": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "reference": {
+      "case": "61",
+      "format": "fixed-median",
+      "offset_ms": "0",
+      "phase_ms": "0",
+      "positive_n": 0,
+      "n": 1250,
+      "positive_fraction": 0.0,
+      "mean_correction": -0.089368,
+      "median_correction": -0.089113,
+      "p95_actual_minus_goal": 1.041119
+    }
+  },
+  "joined": {
+    "mean": {
+      "n": 42,
+      "mean": -0.10089992857142858,
+      "sd": 0.0013292299129814317,
+      "min": -0.104069,
+      "p05": -0.1029428,
+      "p50": -0.10077,
+      "p95": -0.09882524999999999,
+      "p99": -0.09870251,
+      "max": -0.098698
+    },
+    "fraction": {
+      "n": 42,
+      "mean": 0.14638095238095236,
+      "sd": 0.005279215223751042,
+      "min": 0.1392,
+      "p05": 0.14,
+      "p50": 0.1448,
+      "p95": 0.156,
+      "p99": 0.157272,
+      "max": 0.1576
+    },
+    "reference": {
+      "case": "62",
+      "format": "joined",
+      "offset_ms": "0",
+      "phase_ms": "0",
+      "positive_n": 174,
+      "n": 1250,
+      "positive_fraction": 0.1392,
+      "mean_correction": -0.099927,
+      "median_correction": -0.08947,
+      "p95_actual_minus_goal": 1.392478
+    }
+  },
+  "sampled_minus_joined": {
+    "n": 42,
+    "mean": 0.06627645238095238,
+    "sd": 0.0021903225594416677,
+    "min": 0.062318,
+    "p05": 0.06305519999999999,
+    "p50": 0.06608900000000001,
+    "p95": 0.06955889999999999,
+    "p99": 0.06981145,
+    "max": 0.069834
+  }
+}

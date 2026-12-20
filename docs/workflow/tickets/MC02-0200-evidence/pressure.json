@@ -1,0 +1,179 @@
+{
+  "method": "offline counter timing only; not measured dynamic throughput",
+  "cost": {
+    "measured_groups": 2144,
+    "median_block_ms": {
+      "1": 17.896099999999997,
+      "2": 33.28765,
+      "3": 48.6383
+    },
+    "median_inner_ms": 1.9612,
+    "median_outer_ms": 53.23905,
+    "triple_mean_ms": 48.73889474812433,
+    "pure_read_at_triple_mean": 61.55248319650195,
+    "pure_read_at_triple_median": 61.67978732809329
+  },
+  "scenarios": {
+    "phase0": {
+      "first": 0,
+      "last": 8416,
+      "rows_including_first": 546,
+      "new_rows": 545,
+      "rate_hz": 64.75760456273764,
+      "counter_at_end": 469,
+      "starts": 72,
+      "exceeding_capacity": 72,
+      "row_sha": "a2adfd8896af704b353e16c2ec72048711568fd25a96e48d4db59a0eabca3d38",
+      "peak_pending": [
+        73,
+        73
+      ],
+      "first_overflow_ms": [
+        5979.595949999988,
+        6023.817199999988
+      ]
+    },
+    "phase1": {
+      "first": 0,
+      "last": 8416,
+      "rows_including_first": 550,
+      "new_rows": 549,
+      "rate_hz": 65.23288973384031,
+      "counter_at_end": 469,
+      "starts": 72,
+      "exceeding_capacity": 72,
+      "row_sha": "57849adeedbd5d449fc6926e54396c69348411767e5d1f5378035ac33cdf8480",
+      "peak_pending": [
+        73,
+        74
+      ],
+      "first_overflow_ms": [
+        5618.301949999993,
+        5734.892499999992
+      ]
+    },
+    "static": {
+      "first": 0,
+      "last": 8400,
+      "rows_including_first": 421,
+      "new_rows": 420,
+      "rate_hz": 50.0,
+      "counter_at_end": 0,
+      "starts": 72,
+      "exceeding_capacity": 0,
+      "row_sha": "ae066918f288e4ccc66386f130848a28027a8f854f56f392c4c977e3e6b491b8",
+      "peak_pending": [
+        19,
+        19
+      ],
+      "delivery_p50_ms": [
+        307.70129999998744,
+        311.2916499999783
+      ]
+    }
+  },
+  "sensitivity_cost_scale": {
+    "0.9": {
+      "phase0": {
+        "over_72": 0,
+        "min_peak": 56,
+        "max_peak": 60
+      },
+      "phase1": {
+        "over_72": 0,
+        "min_peak": 60,
+        "max_peak": 61
+      },
+      "static": {
+        "over_72": 0,
+        "min_peak": 13,
+        "max_peak": 14
+      }
+    },
+    "0.95": {
+      "phase0": {
+        "over_72": 72,
+        "min_peak": 73,
+        "max_peak": 73,
+        "cross_range_ms": [
+          7694.546747500014,
+          8119.451677500016
+        ]
+      },
+      "phase1": {
+        "over_72": 72,
+        "min_peak": 73,
+        "max_peak": 73,
+        "cross_range_ms": [
+          7576.138817500015,
+          8059.337362500017
+        ]
+      },
+      "static": {
+        "over_72": 0,
+        "min_peak": 16,
+        "max_peak": 16
+      }
+    },
+    "1.0": {
+      "phase0": {
+        "over_72": 72,
+        "min_peak": 73,
+        "max_peak": 73,
+        "cross_range_ms": [
+          5979.595949999988,
+          6023.817199999988
+        ]
+      },
+      "phase1": {
+        "over_72": 72,
+        "min_peak": 73,
+        "max_peak": 74,
+        "cross_range_ms": [
+          5618.301949999993,
+          5734.892499999992
+        ]
+      },
+      "static": {
+        "over_72": 0,
+        "min_peak": 19,
+        "max_peak": 19
+      }
+    },
+    "1.05": {
+      "phase0": {
+        "over_72": 72,
+        "min_peak": 73,
+        "max_peak": 73,
+        "cross_range_ms": [
+          4914.799307500004,
+          5069.302575000003
+        ]
+      },
+      "phase1": {
+        "over_72": 72,
+        "min_peak": 73,
+        "max_peak": 73,
+        "cross_range_ms": [
+          4847.360330000004,
+          4900.477635000003
+        ]
+      },
+      "static": {
+        "over_72": 0,
+        "min_peak": 24,
+        "max_peak": 25
+      }
+    }
+  },
+  "files": {
+    "check_ring.c": "e1a5e92b9bbf5ce60915caa619a81edcc65576e578f6e6cdcf4eac5898b68d62",
+    "read_budget.py": "c1702429cfeb295587e397dfd8cac777b243446693b6685586566ab4d5825c74",
+    "vary.py": "c70da7fd88d55afa3bd406a7a46457aa191c3050e2d777c2c37cc649b4b868a7"
+  },
+  "record_layer_sha256": "cea1718e8d76f7e5542687c5ed9895d8f295961b0de974b541af309a8d90c005",
+  "original_data_sha256": {
+    "series.csv": "6b9d9790030ce51ad53eef7344decbe47b63cb93c68197e96e0872556a06a38e",
+    "samples.jsonl": "cccf95a9b07e6cfac628486f511950011149e35f9d971d45e227ac44b2c6140a"
+  }
+}

@@ -4,7 +4,7 @@
 
 ## 为什么旧版不动作
 
-已归档的 [MC02-0187 清单](../../../../firmware/latest/manifest.json) 对应源码 `e882b499a318aadd2041e0f0104e541f0280a868`，Build ID `7f6aeba0f6d555a24ad9e6f6d44106a593d6fc17`。核对清单中的 ELF 散列和 Build ID，未重新读取主控。在该提交中，`IntegratedRcModeStep` 只给左中、左上分配运动。左下右中（DBUS 2/3）即使已准备也返回待命。旧命令层还把所有非待命运动都当成需要底盘，只加一项枚举无法实现“仅云台”。
+当时的 [MC02-0187 记录](../MC02-0187-evidence/README.md)（清单见 `git show 46a95a38:firmware/latest/manifest.json`）对应源码 `e882b499a318aadd2041e0f0104e541f0280a868`，Build ID `7f6aeba0f6d555a24ad9e6f6d44106a593d6fc17`。核对清单中的 ELF 散列和 Build ID，未重新读取主控。在该提交中，`IntegratedRcModeStep` 只给左中、左上分配运动。左下右中（DBUS 2/3）即使已准备也返回待命。旧命令层还把所有非待命运动都当成需要底盘，只加一项枚举无法实现“仅云台”。
 
 用 GCC 分别构建归档和新版的开关判定函数。未准备和已准备各测九档，18 项中仅已准备的 2/3 从运动编号 0 变为 4。两边均逐拍核查首次双下、断流和重连。两版双下都立即撤销输出；1 秒只用于确认准备资格。
 

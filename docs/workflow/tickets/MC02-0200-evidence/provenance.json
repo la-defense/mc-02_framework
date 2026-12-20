@@ -1,0 +1,294 @@
+{
+  "firmware": {
+    "task": "MC02-0200",
+    "branch": "sentry",
+    "source": "38bfd2835c13071334d4e99470d05dcb7c5f9734",
+    "pre_delivery_head": "46a95a385bf2fce03682d4c024dbf99af5240815",
+    "preset": "commission-integrated-vision-rel",
+    "build_utc": "2026-12-20T09:55:18.621311+00:00",
+    "build_id": "3a910842ead4c9868d8b6c77ce9d562f3c294e27",
+    "elf": "c080296044d6e5843940c71493cf92ecf5a2e7e52ddc0e3000145d6dc0453ecd",
+    "bin": "64e55210ce7231493317a89b1c53913721df7c058d047d9098e724c20208df11",
+    "old_build_id": "7f6aeba0f6d555a24ad9e6f6d44106a593d6fc17",
+    "old_elf": "687fe83c6caa22c8ec839c85ecd9d815bf129af1659852e071a73072192028e0",
+    "old_bin": "6804f77fa5102af1020f2cbe28a25f0ab48b5d0e36d4cca4fa946057f6d959b1",
+    "before_manifest_sha256": "aaf9bfb9e553614eb99e47fceec4e808759070c04bd4a502123125e554c5a484",
+    "params_backup_sha256": "413f4da1afa9483a6bf156cb7124f05276927eb843ce5d040c85725257120de4",
+    "parameter_reread": false,
+    "program_exit": 0,
+    "program_log": "b88baaa724d257409df5d5f0bc6c104c882c69681b47c9fa07afffffeaa2360a",
+    "start": "2026-12-20T10:24:21.651338+00:00",
+    "end": "2026-12-20T10:24:31.608647+00:00",
+    "additional_erase": [
+      [
+        "0x0804ac20",
+        "0x0805ffff"
+      ]
+    ],
+    "verified": true,
+    "reset": true,
+    "inspection": {
+      "pre": {
+        "raw_sha": "ed725f0115a3a75107edbef1f894547645fb71211c8430a3c4276c4197c35eb5",
+        "build_id": "7f6aeba0f6d555a24ad9e6f6d44106a593d6fc17",
+        "ticks": [
+          2475900,
+          2476533,
+          2477171
+        ],
+        "accepted_remote_frames": [
+          176617,
+          176663,
+          176707
+        ],
+        "rc": [
+          2,
+          2
+        ],
+        "fault_or_output": false,
+        "function_permits": 0,
+        "vision_rx_count": 0,
+        "vision_tx_count": 1,
+        "no_recorded_can_faults": true
+      },
+      "post": {
+        "raw_sha": "cbd0576631447fb166145d07449948d70de841b6583505ea63e099abbd1e2182",
+        "build_id": "3a910842ead4c9868d8b6c77ce9d562f3c294e27",
+        "ticks": [
+          8105,
+          8760,
+          9383
+        ],
+        "accepted_remote_frames": [
+          551,
+          598,
+          643
+        ],
+        "rc": [
+          2,
+          2
+        ],
+        "fault_or_output": false,
+        "function_permits": 0,
+        "vision_rx_count": 0,
+        "vision_tx_count": 1,
+        "no_recorded_can_faults": true
+      }
+    }
+  },
+  "observation": {
+    "start": "2026-12-20T10:26:54.443501+00:00",
+    "end": "2026-12-20T10:28:58.522678+00:00",
+    "port_open_session": [
+      "2026-12-20T10:27:08.286607+00:00",
+      "2026-12-20T10:27:30.534426+00:00"
+    ],
+    "probe_exit": 0,
+    "com_exit": 0,
+    "capture_script": "161e8632b661dd660d860cca94ab639805e79e245f5fca827f38fcb41ceb14f6",
+    "receiver": "f490c5f0f15aa767828d3d7386551d2b8d07c1f05ef7d95ffdc7a25cdb80a918",
+    "samples": "cccf95a9b07e6cfac628486f511950011149e35f9d971d45e227ac44b2c6140a",
+    "sample_events": "1da9b6647179402d50d614a02d0bf781659816c04862582b73c39ff706c07756",
+    "windows_rx": "d3b1f26000ea0c7f1aeaca74c6eeae862bb7a4d813dc1fbfe4a164466cd7c327",
+    "camera_log": "8b59490f0cfbdff2468b4caea71f9a8676314e2f7f98194883d732971a068bf8",
+    "camera_program_session": [
+      "2026-12-20T10:29:50.495491+00:00",
+      "2026-12-20T10:29:59.571229+00:00"
+    ],
+    "camera_files": {
+      "camera-only": "491fa9ed9a5907ed1c1e09140b7bca3354fa9e648706b3894cea0b7e6e7f5d69",
+      "visual-only": "a28e286e1f1a83f9b2d2b456269595972ee4cfdbfc26223ac2181134f6a54273",
+      "sentry.yaml": "89a28949a1b2eaf23af58908836169ba1b6312c3ce93a05228b665dbd4cc17e1",
+      "yolov5.bin": "aeae1db78494b631ddc1420a04714608b5dcf8bdf11f360ce503309757b1a7de",
+      "yolov5.xml": "494544ab90b601aa9212d95e4c8cdda218a6e015d93b913aac0c96b837cb9d3a",
+      "tiny_resnet.onnx": "9f45670da9e61f31b60c12efb08c8a7522ff56cc220c7fa9907283ce7e730179"
+    },
+    "launcher": "44783905bd4b7923f1ba6eaf3a625c1c0a834a771a8d7678bd2ae170060db0db",
+    "camera_restored": true,
+    "tx_control_bytes": 0,
+    "physical_motion_test": false,
+    "vision_base": "e67c4d28ced2387d9db215ea675f19cf4fec67bd",
+    "vision_worktree_dirty": true,
+    "default_config": "a0c994d19c16464df7a2f4da231a32343296e934410c97bef5f49e3742ecfe23"
+  },
+  "local_paths": {
+    "raw": "build/MC02-0200-flash-vision",
+    "backup": "build/MC02-0200-flash-vision/backup",
+    "standby": "build/sentry-pitch/20261220T102657-812663Z",
+    "com": "build/MC02-0200-flash-vision/observation",
+    "camera": "build/MC02-0198-vision-offset/camera-20261220T102948602540Z",
+    "zip": "build/MC02-0200-flash-vision/MC02-0200-offline.zip",
+    "pressure": "build/MC02-0200-flash-vision/read-budget"
+  },
+  "local_zip": {
+    "bytes": 3360309,
+    "sha256": "ad1ede21a6fb93f6138d94d269b780fb99ed18274b9f8c266c3afe91162888dd",
+    "files": 55,
+    "same_after_rebuild": 55,
+    "computed_epochs": 273750,
+    "history_epochs": 189000,
+    "matched_pairs": 1100,
+    "hardware_access": false
+  },
+  "second_parser": {
+    "verified_serial": true,
+    "verified_sp": true,
+    "crc_bytes": 189244,
+    "com_packets": 4401,
+    "matched": 1100,
+    "absolute_tol": 1e-07,
+    "tail_hex": "53",
+    "parser_sha": "d9f9a30fb1e6c6388617fa6441af0caa2d26e02c4d58c2dfe32460f572abed29",
+    "sp_sha": "161e8632b661dd660d860cca94ab639805e79e245f5fca827f38fcb41ceb14f6",
+    "summary_sha": "3bc6db365a32b76527fddb9f530d1687993dfd90ed8c5b00395d6f92a96b8f14"
+  },
+  "steps": {
+    "source-diff": {
+      "exit": 0,
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "binary-previous": {
+      "exit": 0,
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "binary-candidate": {
+      "exit": 0,
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "pre-observe": {
+      "exit": 1,
+      "output_sha256": "d9db69e08609a753f8ff8d8b142340910adf2fe453f3966a0c0a1d5f4915ad13"
+    },
+    "gdb-rc-block-pre": {
+      "exit": 0,
+      "output_sha256": "04c43777410659851f8bf6ca6965d91da15acb62e56cadcdc493df1d3e6e3e66"
+    },
+    "gdb-rc-block-post": {
+      "exit": 0,
+      "output_sha256": "b624179a13528c10605a4917d0fdcf4bb291db2cea1a7a7263984ff30da516ec"
+    },
+    "offline-pre": {
+      "exit": 0,
+      "output_sha256": "a07f4edd6bc9d9e2b26b2aa771a3f9db9f832de1c438acac4d70c39d9b4b3470"
+    },
+    "offline-post": {
+      "exit": 0,
+      "output_sha256": "9c094966b3ed7bd0503e31889993f8cfbe3af8699f3a56ce2ec0a3364b8c7d5d"
+    },
+    "pre-observe-v2": {
+      "exit": 0,
+      "output_sha256": "f283e44c7064d978b10ce88f66cd09075a86f78ae9dcd0f630b013e5b737d131"
+    },
+    "program-openocd": {
+      "exit": 0,
+      "output_sha256": "b88baaa724d257409df5d5f0bc6c104c882c69681b47c9fa07afffffeaa2360a"
+    },
+    "post-observe-v2": {
+      "exit": 0,
+      "output_sha256": "0f6cb9dad862170dbfc08cead1a089ad7f905a1f8a75440ce30944da56d19cd4"
+    },
+    "standby-audit": {
+      "exit": 0,
+      "output_sha256": "2c87479f274788a4d06fedb791a4df0614afbf975ee3ac7a625fcf87d3befe59"
+    },
+    "camera-check": {
+      "exit": 0,
+      "output_sha256": "4682df6f12a97c71f4c24dadd2ebeaf407bdd37da60dbfb57a74618f7989ddd5"
+    },
+    "camera": {
+      "exit": 0,
+      "output_sha256": "ba0291e6eeb96d44c134a4585bbf79afeaa401ea041d6e9d402eb398243a6f09"
+    },
+    "compile-offline-full": {
+      "exit": 0,
+      "output_sha256": "6a35e7cf052bcd1e0ed5511d3faaec72e7e9a3b45d1c7d679f0b578c43d7f8fb"
+    },
+    "classify-offline-0": {
+      "exit": 0,
+      "output_sha256": "d613572a2f47cdce7514d7f949597c6346beedb16f1b38e9b40b33660e4621cb"
+    },
+    "classify-offline-1": {
+      "exit": 1,
+      "output_sha256": "4549979b4b3ad7c32d95e04852b56f05fad1bde13178c106cc11beb4510674e1"
+    },
+    "classify-offline-2": {
+      "exit": 1,
+      "output_sha256": "4549979b4b3ad7c32d95e04852b56f05fad1bde13178c106cc11beb4510674e1"
+    },
+    "audit-v1": {
+      "exit": 0,
+      "output_sha256": "a81a332177f53236321a8b48a3918270af844869096d92df9757333d86b17960"
+    },
+    "offline-matrix": {
+      "exit": 0,
+      "output_sha256": "7bba88b8661429bcb8f12195e9758ea6ca000256c5903156baa32f05f8873a37"
+    },
+    "compute-offline-matrix": {
+      "exit": 0,
+      "output_sha256": "a16f04e3974a52faae51e1e2b7d1229ec06da361c67e8b7d7ba36a0fe8f1738c"
+    },
+    "past-angles-read": {
+      "exit": 0,
+      "output_sha256": "48f29edf50fb87da2593502b0d53114fa7a7244948d19243efe742b78336eeb6"
+    },
+    "past-angles-stats": {
+      "exit": 0,
+      "output_sha256": "745ac50cdc15d7604d2143f1ac052da54123e708647ec52204e6a70ce438b6c1"
+    },
+    "repro-wsl": {
+      "exit": 0,
+      "output_sha256": "352addb46a1316827edb3c08b4ed1179c21056a03f66614f48d0eed537088a80"
+    },
+    "repro-audit": {
+      "exit": 0,
+      "output_sha256": "a81a332177f53236321a8b48a3918270af844869096d92df9757333d86b17960"
+    },
+    "repro-pictures": {
+      "exit": 0,
+      "output_sha256": "c3c80ed7cc179836a448f2fa1955002eb07f45bebb155707e73e8cc3902306f8"
+    },
+    "ring-times": {
+      "exit": 0,
+      "output_sha256": "52a29f355c3a8c7e6c3d17a4576fff4551d697dad2f5408fccf04b5af0098a26"
+    },
+    "host-only-ring": {
+      "exit": 0,
+      "output_sha256": "c6ec74252ecd732d4022377397d1bd8ef7d5090867f0ab4398ca0a4825ab844f"
+    },
+    "ring-estimates": {
+      "exit": 0,
+      "output_sha256": "316e674325a8d5bd0b779901d33abe17da692ec81ca2c1c611fddd56fdebc906"
+    },
+    "read-budget-sensitivity": {
+      "exit": 0,
+      "output_sha256": "d3ef321b03ee657658be699f6b19993d1ac816e40397adabdc45ca09331c58e1"
+    },
+    "budget-copy-rebuild": {
+      "exit": 0,
+      "output_sha256": "a54b582eceae9d37938961464c0017a08182680051bb33b2ccab012b19c0d94a"
+    },
+    "fast-verify-first": {
+      "exit": 0,
+      "output_sha256": "d18d142266f9e5cc74b66cbf8ebafd6c46412ba473e97e2dc95bc9f7fcc140f4"
+    },
+    "layout-wsl": {
+      "exit": 0,
+      "output_sha256": "d908df824afe00a2ebbc93d56e7f51140453b7620231261469fca382a15ab8c6"
+    }
+  },
+  "evidence_sha256_lf": {
+    "camera-seconds.csv": "dc357d724a31c64ef6fde6a1b3d2b21c4a05f13808f9c1db21700f30a4f08711",
+    "camera.png": "e7a053710fc526cf254297c24556b8fd62b1ffa47d33fd4da09f9d104a4cc814",
+    "diagnostic.json": "d3a42c58d7c7aeeab004d7afbc39db7df0c8f0a156e9c0e30fed28d292586ae6",
+    "match-checks.csv": "94c8bc16e0819eb3a704087b0d392e1a5d2d0e5e406d674957e3153ca7213a91",
+    "mechanism.png": "56ee6fff18cb67920a51bfb87198ff3e9ebf9c0241630baae2b6c758c7fb455d",
+    "one-cycle.csv": "42205efc6136293b2b56212ebdbe3f726e797d1a323aa6a53f112f39edd31cd5",
+    "past-shifts.csv": "eb7cab8a8eabfe8049b4a567c6a599526ca9f015b20f65a34d7318a1c2deb144",
+    "past.json": "391d19bda7935f3eb13d6d09bd5dd06dd2b6a8ee0a513cc81c69ead6a8d66eff",
+    "periods.csv": "2ab6fd85986edcd305b4bf025f31e0ce8020ef2a2015f4ced19c2566b9425112",
+    "sensitivity.csv": "c05e2843f7bfb3356111ab7a2b1a187c7efc0da5b8a42943aad2610fe69c8600",
+    "static.json": "3bc6db365a32b76527fddb9f530d1687993dfd90ed8c5b00395d6f92a96b8f14",
+    "static.png": "2bce8fb020e8f580684ffd59c99282bac9f07071f6d940f6f1c0601ebe485532",
+    "pressure.json": "09f7d64105cdbd1fc7c022574d77d52c9aa12b873f09b09b51a38347ab1dd0c6"
+  }
+}
