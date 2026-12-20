@@ -20,11 +20,11 @@
 
 ### 综合视觉版如何处理逐帧更新的 pitch 角
 
-[MC02-0201 的候选实现](../tickets/MC02-0201-evidence/README.md)只在综合视觉版的板内云台命令末尾加 `pitch_sampled`。按 [命令任务](../../../application/cmd/commissioning_integrated_cmd.c) 当拍真正选择的来源，视觉为 1，人工为 0。该字段不授予运动许可。发布、话题登记和订阅必须使用同一份头文件重新构建。ARM 下该话题由 33 字节变为 34 字节；SP 线上格式、SPR2 记录和其他预设的话题长度不变。
+[MC02-0201 的修复](../tickets/MC02-0201-evidence/README.md)只在综合视觉版的板内云台命令末尾加 `pitch_sampled`。按 [命令任务](../../../application/cmd/commissioning_integrated_cmd.c) 当拍真正选择的来源，视觉为 1，人工为 0。该字段不授予运动许可。发布、话题登记和订阅必须使用同一份头文件重新构建。ARM 下该话题由 33 字节变为 34 字节；SP 线上格式、SPR2 记录和其他预设的话题长度不变。
 
 [云台任务](../../../application/gimbal/gimbal.c)在使能前核对类型，非法就停止各轴。离散目标仍按原斜率限制角度，保留位置校正、目标速度估计和实测角速度反馈，但不从保持的角度估算目标加速度。人工目标和双 yaw 保留原算法。连续计算期间切换来源，首个新时间步从零建立目标速度，不跨来源作差；反馈滤波和输出变化率仍接着上一拍。重复毫秒不能推进历史，失能或反馈过期仍清除闭环历史。
 
-这不是已烧录的 [MC02-0200](../../../firmware/latest/README.md)。单独的 `commission-vision-gimbal-rel` 也没有这项行为变化。
+[MC02-0202](../tickets/MC02-0202-evidence/README.md) 已将此版烧录到主控，替换 MC02-0200。复位后身份已核对，尚无视觉闭环跟随记录。单独的 `commission-vision-gimbal-rel` 也没有这项行为变化。
 
 ## 状态上行
 

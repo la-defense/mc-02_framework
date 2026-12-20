@@ -11,59 +11,59 @@
     "ninja": "1.10.1"
   },
   "flashed": true,
-  "source_commit": "38bfd2835c13071334d4e99470d05dcb7c5f9734",
-  "build_id": "3a910842ead4c9868d8b6c77ce9d562f3c294e27",
+  "source_commit": "e4d19eaace56da4394d7509a1f50b6ad59bf274d",
+  "build_id": "2c232bde153051258f2afaa524c302f796dbbcb4",
   "artifacts": {
     "Basic_Framework_MC02_commissioning_integrated_vision.elf": {
-      "sha256": "c080296044d6e5843940c71493cf92ecf5a2e7e52ddc0e3000145d6dc0453ecd",
-      "size": 3744232
+      "sha256": "a9ab069563e8baddd360aed65ce5dca4ed4f923cbda1787a71d8a2e8f6bc83ed",
+      "size": 3745340
     },
     "Basic_Framework_MC02_commissioning_integrated_vision.bin": {
-      "sha256": "64e55210ce7231493317a89b1c53913721df7c058d047d9098e724c20208df11",
-      "size": 306184
+      "sha256": "e405838f71850a4ee4d798054c66c0802599810566d90e75d834dee78abbe69d",
+      "size": 306240
     }
   },
   "memory": {
-    "flash_used_bytes": 306184,
+    "flash_used_bytes": 306240,
     "flash_region_bytes": 786432,
     "ram_used_bytes": 124944,
     "ram_region_bytes": 131072,
-    "flash_load_end_exclusive": "0x0804AC08",
+    "flash_load_end_exclusive": "0x0804AC40",
     "parameter_region_start": "0x080C0000",
     "dtcm_used_bytes": 78816
   },
   "validation": {
-    "ticket": "MC02-0199",
-    "evidence": "docs/workflow/tickets/MC02-0199-evidence/README.md",
+    "ticket": "MC02-0201",
+    "evidence": "docs/workflow/tickets/MC02-0201-evidence/README.md",
     "configure_exit_code": 0,
     "build_exit_code": 0,
     "firmware_profile_check_exit_code": 0,
     "fast_exit_code": 0,
     "tool_tests": 284,
     "tool_skipped": 4,
-    "host_debug_passed": 941,
-    "host_release_passed": 941,
+    "host_debug_passed": 943,
+    "host_release_passed": 943,
     "elf_load_matches_bin": true,
     "on_board_tested": true,
-    "limitations": "MC02-0199 候选在 MC02-0200 烧录。板上只核对静态条件，未测电机带载、视觉接管、任务栈或机械端点。"
+    "limitations": "MC02-0202 烧录并核对启动身份、无输出和零故障。待命 120 秒未通过，未做带载运动、视觉接管、任务栈或机械端点验收。"
   },
   "last_flash": {
-    "ticket": "MC02-0200",
-    "utc": "2026-12-20T10:24:31.608647+00:00",
-    "source_commit": "38bfd2835c13071334d4e99470d05dcb7c5f9734",
-    "build_id": "3a910842ead4c9868d8b6c77ce9d562f3c294e27",
-    "elf_sha256": "c080296044d6e5843940c71493cf92ecf5a2e7e52ddc0e3000145d6dc0453ecd",
+    "ticket": "MC02-0202",
+    "utc": "2026-12-20T12:00:54.033071+00:00",
+    "source_commit": "e4d19eaace56da4394d7509a1f50b6ad59bf274d",
+    "build_id": "2c232bde153051258f2afaa524c302f796dbbcb4",
+    "elf_sha256": "a9ab069563e8baddd360aed65ce5dca4ed4f923cbda1787a71d8a2e8f6bc83ed",
     "probe": "Horco CMSIS-DAP v2",
     "probe_serial": "507211307360",
     "adapter_speed_khz": 100,
     "openocd_exit_code": 0,
     "verified": true,
     "reset": true,
-    "previous_build_id": "7f6aeba0f6d555a24ad9e6f6d44106a593d6fc17",
+    "previous_build_id": "3a910842ead4c9868d8b6c77ce9d562f3c294e27",
     "expected_erase_end_exclusive": "0x08060000",
     "actual_extra_erase_ranges": [
       {
-        "start": "0x0804ac20",
+        "start": "0x0804ac40",
         "end_inclusive": "0x0805ffff"
       }
     ],
@@ -73,8 +73,8 @@
       "samples": 3,
       "new_build_id_matches": true,
       "disabled_and_outputs_zero": true,
-      "tick_start": 8105,
-      "tick_end": 9383,
+      "tick_start": 7019,
+      "tick_end": 8327,
       "init_failed": 0,
       "fault_flags": 0,
       "imu_valid": 1,
@@ -97,64 +97,81 @@
       "vision_tx_count": 1,
       "host_vcp_present": true,
       "host_vcp_name": "COM14",
-      "host_read_tested": true,
+      "host_read_tested": false,
       "ready": 1,
       "functions": 0,
       "rc_left": 2,
       "rc_right": 2,
       "enable_requested": 1,
       "spr2_version": 3,
-      "spr2_row": 460,
-      "angle_deg": -43.704105377197266,
+      "spr2_row": 406,
+      "angle_deg": -43.81135940551758,
       "mode2_count": 0,
       "host_read_during_boot_checks": false,
-      "host_read_note": "复位后前三次检查未打开串口；随后单独以 GENERIC_READ 接收 COM14，见 followup。"
+      "host_read_note": "Windows 枚举 COM14。待命时 pitch 离开水平附近，在打开串口前停止。"
     },
-    "scope": "仅主控供电，执行器和发射机构断电。首次只读预检在本机受格式限制中止，重新确认后通过三次双下预检。一次烧录并校验、复位。复位后检查三次，随后做双下待命回读、串口只收，再单独观察相机。没有下发控制指令或验证带载跟随。",
-    "evidence": "docs/workflow/tickets/MC02-0200-evidence/README.md",
-    "raw_log_directory": "build/MC02-0200-flash-vision",
-    "program_log_sha256": "b88baaa724d257409df5d5f0bc6c104c882c69681b47c9fa07afffffeaa2360a",
-    "preflight_state_sha256": "ed725f0115a3a75107edbef1f894547645fb71211c8430a3c4276c4197c35eb5",
-    "after_state_sha256": "cbd0576631447fb166145d07449948d70de841b6583505ea63e099abbd1e2182",
-    "initial_stop_state_sha256": "87f7a9f40b76b5c79f2c5d3db7fc3727eae894e4ce8044aa395ad8f9dfa4e99a",
-    "host_pnp_sha256": "b6c4b7cb09ea5e025f2cd116363e2bc76caf38898bfe482f7eb2e9b846a00e5b",
+    "scope": "仅主控供电，执行器和发射机构断电。首次旧版预检发现 CAN 故障，现场单独重启主控后复核三次通过。烧录一次，校验复位并做三次静态回读。后续双下待命因下垂提前停止。两次独立识别未开控制串口，未发帧或驱动电机。",
+    "evidence": "docs/workflow/tickets/MC02-0202-evidence/README.md",
+    "raw_log_directory": "build/MC02-0202-flash-pitch",
+    "program_log_sha256": "42c127e1c49c46e9fa4d0f33e0f7ea8b8f8ef5de7d345ded6b9433ec55a579b8",
+    "preflight_state_sha256": "944bd8ac49ff623acc4f42f84493e854240ded32c7f627304f619b7a64234c55",
+    "after_state_sha256": "0bd5870eec197284e87ca6f800ebab9d6ec9962bba519348019881aa7d1f82fb",
+    "initial_stop_state_sha256": "349e2264206a0d22f5d8d6342fdb7d810b758f7fb076c66d3982bbfbbd1e008b",
+    "host_pnp_sha256": "d70353edba5d9611e2a636e7ce485b3167bf61df28a66c4f2c66337c5e4fefa4",
     "followup": {
       "standby": {
-        "outcome": "standby_ok",
-        "strict_idle_passed": false,
-        "standby_is_motion_authorization": false,
-        "elapsed_ms": 120220,
-        "rows": 6012,
+        "outcome": "failed",
+        "error": "前置期间 pitch 离开水平附近",
+        "rows": 278,
+        "elapsed_ms": 5540,
+        "max_gap_ms": 20,
+        "visual_pair": 0,
+        "selected": 0,
+        "published": 0,
+        "reference_updates": 0,
+        "samples_sha256": "609160de70066eb1a543eedfd16883972741c5579f33e310651c4966881d4fb9",
         "seq": [
-          7294,
-          13305
+          6705,
+          6982
         ],
+        "angle_deg": [
+          2.646272897720337,
+          -8.549765586853027
+        ],
+        "last_rate_dps": -46.813968658447266,
         "vision_rx": 0,
         "mode2_count": 0,
         "functions": 0,
         "calculations": 0,
-        "samples_sha256": "cccf95a9b07e6cfac628486f511950011149e35f9d971d45e227ac44b2c6140a"
+        "dm_torque_samples": 0,
+        "strict_idle_passed": false,
+        "recording_accepted": false,
+        "host_vcp_opened": false
       },
       "host_read": {
-        "port": "COM14",
-        "access": "GENERIC_READ",
-        "received": 189244,
-        "transmitted": 0,
-        "valid_packets": 4401,
-        "crc_errors": 0,
-        "tail_hex": "53",
-        "mode": 0,
-        "first_attitude_current": false,
-        "matching_pitch_rate_pairs": 1100,
-        "log_sha256": "d3b1f26000ea0c7f1aeaca74c6eeae862bb7a4d813dc1fbfe4a164466cd7c327"
+        "opened": false,
+        "transmitted": 0
       },
       "camera_only": {
         "simultaneous": false,
-        "frames": 750,
-        "missing_frame_ids": 596,
-        "frames_sha256": "8b59490f0cfbdff2468b4caea71f9a8676314e2f7f98194883d732971a068bf8"
+        "processed": [
+          731,
+          809
+        ],
+        "detected_frames": [
+          0,
+          0
+        ],
+        "image_errors": [
+          0,
+          0
+        ],
+        "source_sha256": [
+          "2a6ba946dcba0b6ca15b6dacafddf2d5779fa76566687bd61d58d7edc65e7c5d",
+          "a391106327d9e5d41681726d606c10122d8f9037400772af1ded09753e1e5481"
+        ]
       },
-      "proof": "docs/workflow/tickets/MC02-0200-evidence/static.json"
+      "proof": "docs/workflow/tickets/MC02-0202-evidence/observation.json"
     }
   },
   "pitch": {
