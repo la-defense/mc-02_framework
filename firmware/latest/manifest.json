@@ -10,42 +10,46 @@
     "cmake": "3.22.1",
     "ninja": "1.10.1"
   },
-  "flashed": true,
-  "source_commit": "2ad9c74edc8bd45fae8103fe2d219b32428fa174",
-  "build_id": "3e21b045f09151c65c7657046a4d0e8c17e8af0f",
+  "flashed": false,
+  "source_commit": "8f3e3a3a98e7378488d8e1d9334087d9838c0d49",
+  "build_id": "61be44e0e984c983f2d4ba06cb41178b671d5753",
   "artifacts": {
     "Basic_Framework_MC02_commissioning_integrated_vision.elf": {
-      "sha256": "ef1a767a325e14a60698e60a25931f1b6eab707286296a52272f9715c95a878f",
-      "size": 3749008
+      "sha256": "a4bb93db1616e81189cfff89d335ab935e8b4d85185564f10d28413de3a06d2c",
+      "size": 3757304
     },
     "Basic_Framework_MC02_commissioning_integrated_vision.bin": {
-      "sha256": "7a154a953d622b72b963c6f515ca3052d24224bf81307421555dfef44f002194",
-      "size": 306800
+      "sha256": "dba62bc7b1d8cee14abc059657c8446da9c88234d3a45f5557da7192ebf07af6",
+      "size": 308608
     }
   },
   "memory": {
-    "flash_used_bytes": 306800,
+    "flash_used_bytes": 308608,
     "flash_region_bytes": 786432,
-    "ram_used_bytes": 124944,
+    "ram_used_bytes": 125008,
     "ram_region_bytes": 131072,
-    "flash_load_end_exclusive": "0x0804AE70",
+    "flash_load_end_exclusive": "0x0804B580",
     "parameter_region_start": "0x080C0000",
     "dtcm_used_bytes": 78816
   },
   "validation": {
-    "ticket": "MC02-0203",
-    "evidence": "docs/workflow/tickets/MC02-0203-evidence/README.md",
+    "ticket": "MC02-0207",
+    "evidence": "docs/workflow/tickets/MC02-0207-evidence/README.md",
     "configure_exit_code": 0,
     "build_exit_code": 0,
     "firmware_profile_check_exit_code": 0,
     "fast_exit_code": 0,
-    "tool_tests": 284,
+    "tool_tests": 290,
     "tool_skipped": 4,
-    "host_debug_passed": 943,
-    "host_release_passed": 943,
+    "host_debug_passed": 947,
+    "host_release_passed": 947,
     "elf_load_matches_bin": true,
-    "on_board_tested": true,
-    "limitations": "MC02-0203 于 MC02-0204 烧录，仅核对主控上电与待命。未验证运动跟随、真实视觉接管、机械限位、实物制动或任务栈余量。"
+    "on_board_tested": false,
+    "limitations": "离线构建与主机测试。未烧录，未验证跨机安装方向、串口时延、真实跟随、上偏、机械限位或运行时任务栈余量。导数比例尚未实车标定。",
+    "sanitizer_passed": 11,
+    "arm_profiles_verified": 8,
+    "hex_matches_bin": true,
+    "workspace_clean_rebuild_identical": true
   },
   "last_flash": {
     "ticket": "MC02-0204",
@@ -153,10 +157,24 @@
     "torque_limit": 3.6
   },
   "uplink": {
-    "pitch_vel_source": "INS.Gyro[X]",
+    "frame_bytes": 43,
+    "period_ms": 5,
+    "max_imu_age_ms": 5,
+    "mode_1": "允许新的合法视觉请求接管云台，未必已接管或执行。",
+    "quaternion_order": "w,x,y,z",
+    "quaternion_source": "原 IMU 解算姿态，安装矩阵仅在上位机应用。",
+    "yaw_source": "INS.Yaw (single turn)",
+    "pitch_source": "INS.Pitch (QuaternionEKF X)",
+    "angle_unit": "rad",
+    "yaw_vel_source": "同帧四元数和机体系陀螺投影得到的 yaw 变化率",
+    "yaw_vel_unit": "rad/s",
+    "yaw_vel_sign": "IMU",
+    "pitch_vel_source": "同帧四元数和机体系陀螺投影得到的 pitch 变化率",
     "pitch_vel_unit": "rad/s",
     "pitch_vel_sign": "IMU",
-    "yaw_vel_source": "INS.Gyro[Z]"
+    "bullet_speed_default_m_s": 30.0,
+    "bullet_count_default": 0,
+    "skip_invalid_or_singular_imu": true
   },
   "remote_control": {
     "standby": [
@@ -172,5 +190,34 @@
     "tracking_blocks_shooter": true,
     "manual_release_required_after_vision": true,
     "tracking_chassis_source": "remote"
+  },
+  "trajectory": {
+    "command_frame_bytes": 29,
+    "integrated_gimbal_topic_bytes": 35,
+    "external_derivative_modes": [
+      1
+    ],
+    "command_max_age_ms": 50,
+    "derivative_max_age_ms": 20,
+    "delay_extrapolation": false,
+    "yaw_angle_slew_deg_s": 120.0,
+    "pitch_angle_slew_deg_s": 75.0,
+    "big_yaw": "保留追中，不重复叠加总偏航速度或加速度。",
+    "mini_yaw": {
+      "rate_gain": 1.0,
+      "accel_gain": 0.1,
+      "rate_limit_rad_s": 3.0,
+      "accel_limit_rad_s2": 30.0,
+      "rate_source": "总目标减大轴实测世界速度",
+      "accel_source": "仅总目标加速度，不估算底盘与大轴加速度。"
+    },
+    "pitch": {
+      "rate_gain": 1.0,
+      "accel_gain": 0.1,
+      "rate_limit_rad_s": 1.0,
+      "accel_limit_rad_s2": 10.0,
+      "imu_to_physical_sign": -1
+    },
+    "gain_order": "先限幅再乘比例。目标加速度在滑模等效项内使用，仍需经过驱动比例和输出限制。"
   }
 }

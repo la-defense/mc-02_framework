@@ -66,7 +66,9 @@
     "ram_used_bytes": 125008,
     "ram_total_bytes": 131072,
     "dtcm_used_bytes": 78816,
-    "runtime_stack_measured": false
+    "runtime_stack_measured": false,
+    "source_commit": "8f3e3a3a98e7378488d8e1d9334087d9838c0d49",
+    "flashed": false
   },
   "tested_sources": {
     "application/cmd/commissioning_integrated_cmd.c": {
@@ -392,6 +394,50 @@
     "uplink-policy-mutants": {
       "exit_code": 0,
       "log_sha256": "35476597ee90e7d3ce3febf2688a4da81a1c0578ddbe43ecc23d1cf1ecebe5f4"
+    },
+    "source-whitespace": {
+      "exit_code": 0,
+      "log_sha256": "1ddf8d87471917f49ec4918ff255b671281898ad9f492c5683664eaca1a55293"
+    },
+    "check-staged": {
+      "exit_code": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "doc-source-final": {
+      "exit_code": 0,
+      "log_sha256": "6bd1737e6ae861c5e3eb675ed82618ddd6f1dbde3bcdaa8fd7a45972dfaa3d84"
+    },
+    "release-recheck": {
+      "exit_code": 0,
+      "log_sha256": "28c74da522597232d971557b3fdcf4cde6fc709e872ce6c794c7a483e82092a9"
+    },
+    "save-commit-delta": {
+      "exit_code": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "reproduce-commit": {
+      "exit_code": 1,
+      "log_sha256": "4a81cd80a213f6b56d180db573e48139823340dc1326176f1090f23d0c56c0f1"
+    },
+    "clean-diff": {
+      "exit_code": 0,
+      "log_sha256": "d37d9907124bdd6d991feb054457ee1a1401575a31db0622d6ba7dffdb6991cf"
+    },
+    "reproduce-path-mapped": {
+      "exit_code": 0,
+      "log_sha256": "0667dc6a948eda1ccc0ae6d322f636ecf6f989991a9dc32a8017c40a7d89d702"
+    },
+    "reproduce-workspace": {
+      "exit_code": 0,
+      "log_sha256": "38b94541054bec846271ac9c5c83153da8cd475289695109225fe65a48adad8e"
+    },
+    "compare-symbols": {
+      "exit_code": 0,
+      "log_sha256": "9714807ddb661e2b51d7b0159ed6458f40ea979bf4ac6287cd440be334e2844e"
+    },
+    "candidate-layout": {
+      "exit_code": 0,
+      "log_sha256": "cc9bc6e128dd313a0da3bb1896ed2212b14774a7e7335678b2a2aa1437832628"
     }
   },
   "fast_source": {
@@ -402,5 +448,63 @@
     "link_count": 3454,
     "missing_links": 0,
     "link_warnings": 17
+  },
+  "reproduction": {
+    "source_commit": "8f3e3a3a98e7378488d8e1d9334087d9838c0d49",
+    "overlay_git_archive_sha256": "404d5f3a493f6d6d1d0f2dce8394c090d392c608f24b0e4ebc215c41e2b71a10",
+    "new_dir_without_mapping": {
+      "profile_valid": true,
+      "comparison_exit_code": 1,
+      "image_len_delta_bytes": -16,
+      "reason": "FreeRTOS 在只读常量中保存 5 个绝对文件路径。"
+    },
+    "new_dir_with_macro_prefix_map": {
+      "checked_bytes": 308608,
+      "different_bytes": 20,
+      "all_differences_in_gnu_build_id": true
+    },
+    "same_path_clean_build_identical": [
+      "elf",
+      "bin",
+      "hex"
+    ]
+  },
+  "elf_symbols_by_build_id": {
+    "3e21b045f09151c65c7657046a4d0e8c17e8af0f": {
+      "sentry_pitch_ring": {
+        "address_hex": "0x20010B40",
+        "size_bytes": 10400
+      },
+      "ins_control_snapshot": {
+        "address_hex": "0x240046D0",
+        "size_bytes": 76
+      },
+      "gimbal_cmd_recv": {
+        "address_hex": "0x24005418",
+        "size_bytes": 34
+      },
+      "sentry_pitch_stage": {
+        "address_hex": "0x240056F4",
+        "size_bytes": 132
+      }
+    },
+    "61be44e0e984c983f2d4ba06cb41178b671d5753": {
+      "sentry_pitch_ring": {
+        "address_hex": "0x20010B40",
+        "size_bytes": 10400
+      },
+      "ins_control_snapshot": {
+        "address_hex": "0x240046D0",
+        "size_bytes": 92
+      },
+      "gimbal_cmd_recv": {
+        "address_hex": "0x24005428",
+        "size_bytes": 35
+      },
+      "sentry_pitch_stage": {
+        "address_hex": "0x24005704",
+        "size_bytes": 132
+      }
+    }
   }
 }

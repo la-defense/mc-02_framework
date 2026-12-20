@@ -187,7 +187,7 @@
 
 第 33 篇用 [MC02-0204 的两分钟波形](../workflow/tickets/MC02-0204-evidence/README.md)示范怎样区分摆放角度、静态漂移和闭环误差，并核对角速度均值。[MC02-0205](../workflow/tickets/MC02-0205-evidence/README.md) 用双下前后的记录区分准备资格、使能请求和机构许可。[MC02-0206](../workflow/tickets/MC02-0206-evidence/README.md) 区分程序运行时间、单帧有效期和真实跟随时长。
 
-第 33 篇的 [MC02-0207](../workflow/tickets/MC02-0207-evidence/README.md) 用 5°/s 匀速对照说明滑模控制如何使用 SP 速度与加速度，给出双 yaw 分配、pitch 符号和上行角速度投影的算例。
+第 33 篇的 [MC02-0207](../workflow/tickets/MC02-0207-evidence/README.md) 用 5°/s 匀速对照说明滑模控制如何使用 SP 速度与加速度，给出双 yaw 分配、pitch 符号和上行角速度投影的算例，并对照两份 ELF 说明为什么 SP 帧长相同，探针却不能沿用旧地址。
 
 第32篇继续补充MC02-0158：HAL毫秒与RTOS拍点不同步时保持有效力矩，保留过期／数值失败／失能立即归零回归。
 

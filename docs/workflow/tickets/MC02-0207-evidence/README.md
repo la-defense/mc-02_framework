@@ -40,6 +40,8 @@
 
 ## 构建、复核与恢复
 
+本次[交付目录](../../../../firmware/latest/README.md)包含 [ELF](../../../../firmware/latest/Basic_Framework_MC02_commissioning_integrated_vision.elf)、[BIN](../../../../firmware/latest/Basic_Framework_MC02_commissioning_integrated_vision.bin) 和[清单](../../../../firmware/latest/manifest.json)。源码提交 `8f3e3a3a98e7378488d8e1d9334087d9838c0d49`。BIN 的 SHA-256 为 `dba62bc7b1d8cee14abc059657c8446da9c88234d3a45f5557da7192ebf07af6`。清单中的 `last_flash` 仍对应 MC02-0203。
+
 基线为 `sentry` 的 `c6efcb7e`。旧版对应[上次烧录记录](../MC02-0204-evidence/README.md)，不代表本轮读取过主控。使用 WSL Ubuntu 22.04、CMake 3.22.1、Arm GCC 10.3.1。`build/MC02-0207-sp-trajectory/` 中的同名 JSON 与日志分别保存实际命令、开始时间、耗时、退出码、散列和原始输出。主机和裸板构建用基线归档加本轮源码副本，交付版直接在仓库根目录构建。主要入口如下：
 
 ```sh
@@ -58,3 +60,7 @@ python3 tools/workflow/check_firmware_profile.py --profile commissioning --commi
 - Build ID：`61be44e0e984c983f2d4ba06cb41178b671d5753`。ELF 的两个可加载段、分别从 HEX 和 ELF 导出的二进制与 BIN 逐字节一致。BIN 308,608 字节，加载范围为 `[0x08000000, 0x0804B580)`，参数区从 `0x080C0000` 起。
 - RAM 125,008 / 131,072 字节，余 6,064 字节。编译器 `-fstack-usage` 给出的单函数栈帧中，命令任务由 1,056 增至 1,104 字节，双 yaw 参考计算由 368 增至 448 字节。这不是完整调用链或运行时栈水位。
 - 未连接探针、相机、串口或主控，没有启动视觉、移动机构、刷写固件或更改板载参数。旧文件可从基线提交或本机 `source-original.tar` 在独立目录恢复。恢复本机文件不会更改主控。
+
+### 用提交重新构建
+
+在原目录用 `cmake --build "$d" --clean-first --parallel 5` 重新构建，ELF、BIN、HEX 三个文件与首次产物逐字节一致。另将基线和本次提交变动的 27 个文件从 Git 归档解到新目录，独立构建也通过配置检查，但首次 BIN 比交付版小 16 字节。检查字符串发现 FreeRTOS 的 5 个文件名带有不同的绝对路径。在对照构建中用 `-fmacro-prefix-map` 把路径映射回原目录后，两个 BIN 只剩 GNU Build ID 的 20 个字节不同。该对照没有替换交付版。复核设备身份应使用交付清单的散列，不能只看提交号或文件大小。
