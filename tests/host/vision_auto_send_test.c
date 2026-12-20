@@ -1,5 +1,5 @@
 /** @file vision_auto_send_test.c
- * @brief 非观察器 SP 组合在从未收到上位机帧时也要发送 43 字节状态帧。
+ * @brief 验证无输入时的状态回传，以及同一 USB 数据块内先跟踪后释放的计数。
  */
 #include "protocol_uart_binding_fake.h"
 #include "crc.h"
@@ -73,5 +73,24 @@ int main(void)
     }
     VisionGetStatus(&status);
     TEST_CHECK(status.rx_count == 0u && !status.has_valid_frame);
+
+    // 只送给主机内存里的 USB 接收替身。一个数据块含两帧，命令任务只见到最后一帧。
+    Vision_Recv_s pair[2] = {{.head = {'S', 'P'}, .mode = 1u}, {.head = {'S', 'P'}}};
+    for (unsigned i = 0; i < 2u; ++i)
+    {
+        uint32_t crc = 0u;
+        TEST_CHECK(CRCCompute(CRC16_SP_REFEREE, (const uint8_t *)&pair[i], sizeof(pair[i]) - 2u, &crc) == CRC_OK);
+        pair[i].crc16 = (uint16_t)crc;
+    }
+    USBTransportOnReceive((const uint8_t *)pair, sizeof(pair));
+    TEST_CHECK(USBTransportProcessRx() == USB_OK);
+    VisionGetStatus(&status);
+    TEST_CHECK(status.rx_count == 2u && status.mode == 0u && status.has_valid_frame);
+    TEST_CHECK(status.request_count == 1u && status.mode2_count == 0u);
+    pair[0].crc16 ^= 1u; // 损坏的跟踪帧不能增加请求计数，后面的释放帧仍有效。
+    USBTransportOnReceive((const uint8_t *)pair, sizeof(pair));
+    TEST_CHECK(USBTransportProcessRx() == USB_OK);
+    VisionGetStatus(&status);
+    TEST_CHECK(status.rx_count == 3u && status.request_count == 1u && status.crc_error_count == 1u);
     return 0;
 }

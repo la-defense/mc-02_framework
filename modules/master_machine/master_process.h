@@ -81,6 +81,7 @@ typedef struct
 	uint16_t bullet_count;
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
 	uint32_t mode2_count; // 本地累计的有效 SP 模式 2 计数；不改串口线上帧。
+	uint32_t request_count; // 模式 1 和 2 合计，供命令任务发现被后续释放帧覆盖的请求。
 #endif
 } Vision_Status_t;
 

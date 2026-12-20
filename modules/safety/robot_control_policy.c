@@ -77,6 +77,10 @@ RobotControlResult_t RobotControlEvaluate(const RobotControlPolicy_t *policy,
             if (available & ROBOT_CONTROL_GIMBAL)
                 candidate.gimbal_source = facts->mode == ROBOT_CONTROL_ASSIST && Fresh(&facts->aim, now_ms) ?
                     ROBOT_CONTROL_SOURCE_VISION : ROBOT_CONTROL_SOURCE_MANUAL;
+            // 只跟踪或视觉过期时，即使命令层漏填禁止位，也不能让右上档补出发射许可。
+            if (facts->mode == ROBOT_CONTROL_ASSIST &&
+                (facts->vision_fire_requested != 1u || candidate.gimbal_source != ROBOT_CONTROL_SOURCE_VISION))
+                candidate.functions &= ~(uint32_t)ROBOT_CONTROL_SHOOTER; // 底盘、云台来源不变。
             candidate.friction_test_only = 1u;
             candidate.loader_test_only = 1u;
         }

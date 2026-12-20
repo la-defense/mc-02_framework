@@ -182,6 +182,10 @@ static void ControlFilterLocalLocked(const RobotControlFacts_t *facts, RobotCont
     }
     if (!(permits->functions & ROBOT_CONTROL_CHASSIS)) permits->chassis_source = ROBOT_CONTROL_SOURCE_NONE; // 被撤销功能不残留来源名称。
     if (!(permits->functions & ROBOT_CONTROL_GIMBAL)) permits->gimbal_source = ROBOT_CONTROL_SOURCE_NONE; // 云台停止时同步撤销来源。
+    // 反馈刚恢复时，上面可能撤销视觉云台或改回人工。不能让发射保留过滤前的许可。
+    if (control_policy.commissioning == 7u && facts->mode == ROBOT_CONTROL_ASSIST &&
+        permits->gimbal_source != ROBOT_CONTROL_SOURCE_VISION)
+        permits->functions &= ~(uint32_t)ROBOT_CONTROL_SHOOTER; // 只撤销发射，保留已通过检查的遥控运动。
     if ((permits->functions & (ROBOT_CONTROL_GIMBAL | ROBOT_CONTROL_SHOOTER)) !=
         (ROBOT_CONTROL_GIMBAL | ROBOT_CONTROL_SHOOTER)) permits->fire_source = ROBOT_CONTROL_SOURCE_NONE; // 任一必要功能失效均禁止击发。
     if (permits->gimbal_source == ROBOT_CONTROL_SOURCE_LOCAL) permits->fire_source = ROBOT_CONTROL_SOURCE_NONE; // 本地重捕获期间不执行旧视觉击发。

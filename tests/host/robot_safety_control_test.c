@@ -209,6 +209,57 @@ static int Autonomous(void)
     return 0;
 }
 
+// 直接查询安全管理，验证两个命令周期之间过期的视觉输入不能再给发射电机授权。
+static int TrackingDropsShooter(void)
+{
+    now = 4000u;
+    Healthy(1u);
+    const RobotControlPolicy_t policy = {ROBOT_CONTROL_ALL, 1u, 0u, 7u};
+    CHECK(RobotSafetyConfigureControl(&policy));
+    RobotSafetyRequestEnable();
+    RobotSafetyUpdate();
+    ++now;
+    RobotSafetyControlInputs_t inputs = Inputs(ROBOT_CONTROL_ASSIST);
+    inputs.vision_fire_requested = 0u; // 故意保留人工请求且漏掉局部禁止，模拟调用者遗漏。
+    CHECK(RobotSafetyPublishControlInputs(&inputs));
+    RobotSafetyUpdate();
+    RobotControlPermits_t permits = {0};
+    const uint32_t motion = ROBOT_CONTROL_CHASSIS | ROBOT_CONTROL_GIMBAL;
+    CHECK(RobotSafetyGetFunctionPermitsAt(now, &permits) && permits.functions == motion);
+    CHECK(permits.gimbal_source == ROBOT_CONTROL_SOURCE_VISION && !permits.fire_allowed);
+    ++now;
+    inputs = Inputs(ROBOT_CONTROL_ASSIST);
+    CHECK(RobotSafetyPublishControlInputs(&inputs));
+    RobotSafetyUpdate();
+    CHECK(RobotSafetyGetFunctionPermitsAt(now, &permits) && (permits.functions & ROBOT_CONTROL_SHOOTER));
+    ++now;
+    inputs.feedback_valid_functions &= ~(uint32_t)ROBOT_CONTROL_GIMBAL;
+    CHECK(RobotSafetyPublishControlInputs(&inputs)); // 模拟仅丢失云台反馈，双轮反馈仍在。
+    CHECK(RobotSafetyGetFunctionPermitsAt(now, &permits) && permits.functions == ROBOT_CONTROL_CHASSIS);
+    ++now;
+    inputs = Inputs(ROBOT_CONTROL_ASSIST);
+    CHECK(RobotSafetyPublishControlInputs(&inputs)); // 本拍刚恢复，视觉目标还不晚于恢复时刻。
+    CHECK(RobotSafetyGetFunctionPermitsAt(now, &permits) && permits.functions == ROBOT_CONTROL_CHASSIS);
+    ++now;
+    inputs = Inputs(ROBOT_CONTROL_ASSIST);
+    CHECK(RobotSafetyPublishControlInputs(&inputs));
+    RobotSafetySnapshot_t previous = {0};
+    CHECK(RobotSafetyGetSnapshot(&previous)); // 仅比较下方跟踪切换前后的代次。
+    now += 21u; // 这个测试中视觉期限为 20 ms，无线期限为 100 ms。
+    CHECK(RobotSafetyGetFunctionPermitsAt(now, &permits) && permits.functions == motion);
+    CHECK(permits.gimbal_source == ROBOT_CONTROL_SOURCE_MANUAL && !permits.fire_allowed);
+    inputs = Inputs(ROBOT_CONTROL_ASSIST);
+    inputs.vision_fire_requested = 0u;
+    inputs.blocked_functions = ROBOT_CONTROL_SHOOTER; // 模拟命令层明确禁止后，排队的旧代次也必须作废。
+    CHECK(RobotSafetyPublishControlInputs(&inputs));
+    RobotSafetyUpdate();
+    RobotSafetySnapshot_t current = {0};
+    CHECK(RobotSafetyGetSnapshot(&current) && current.control_generation != previous.control_generation);
+    CHECK(RobotSafetyGetFunctionPermitsAt(now, &permits) && permits.functions == motion);
+    CHECK(permits.gimbal_source == ROBOT_CONTROL_SOURCE_VISION && !permits.fire_allowed);
+    return 0;
+}
+
 static int VisionGimbalIdleAndAim(void)
 {
     now = 3000u;
@@ -264,5 +315,6 @@ int main(void)
     CHECK(InvalidFeedbackLease() == 0);
     CHECK(Autonomous() == 0);
     CHECK(VisionGimbalIdleAndAim() == 0);
+    CHECK(TrackingDropsShooter() == 0);
     return 0;
 }

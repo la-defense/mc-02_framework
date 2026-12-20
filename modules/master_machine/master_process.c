@@ -30,7 +30,8 @@ static Vision_Send_s send_data;
 static DaemonInstance *vision_daemon_instance;
 static uint32_t vision_rx_count = 0;
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
-static uint32_t vision_mode2_count; // 只用于只读检查，覆盖缓存不会清除此数。
+static uint32_t vision_mode2_count; // 用总数减去它，能发现被后续帧覆盖的跟踪或释放请求。
+static uint32_t vision_request_count; // 同一批还有释放帧时，仍要知道刚收到过非零请求。
 #endif
 static uint32_t vision_tx_count = 0;
 static uint32_t vision_tx_drop_count = 0;
@@ -136,6 +137,7 @@ static void VisionFrameReceived(void *context, const Vision_Recv_s *packet,
         recv_data = *packet;
         vision_rx_count++;
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+        if (packet->mode != 0u) ++vision_request_count; // 只数通过接收检查的帧，不改变最新目标。
         if (packet->mode == 2u) ++vision_mode2_count; // 计入完整有效帧，不代表已授予输出许可。
 #endif
         vision_last_rx_ms = received_ms;
@@ -1080,6 +1082,7 @@ void VisionGetSnapshot(Vision_Recv_s *frame, Vision_Status_t *status)
         status->rx_count = vision_rx_count;
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
         status->mode2_count = vision_mode2_count;
+        status->request_count = vision_request_count; // 和最新帧一起读，避免跨两次接收判断。
 #endif
         status->tx_count = vision_tx_count;
         status->tx_drop_count = vision_tx_drop_count;

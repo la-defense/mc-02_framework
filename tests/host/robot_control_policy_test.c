@@ -196,6 +196,16 @@ static int IntegratedVisionPolicy(void)
           out.gimbal_source==ROBOT_CONTROL_SOURCE_VISION && !out.fire_allowed);
     CHECK(RobotControlEvaluate(&policy,&facts,1021u,&out)==ROBOT_CONTROL_OK &&
           out.gimbal_source==ROBOT_CONTROL_SOURCE_MANUAL && !out.fire_allowed);
+    CHECK(!(out.functions & ROBOT_CONTROL_SHOOTER)); // 上层来不及撤销时，超时也要立即失去驱动许可。
+    facts.vision_fire_requested = 0u;
+    CHECK(RobotControlEvaluate(&policy, &facts, 1000u, &out) == ROBOT_CONTROL_OK);
+    CHECK(out.functions == (ROBOT_CONTROL_CHASSIS | ROBOT_CONTROL_GIMBAL) && !out.fire_allowed);
+    CHECK(out.chassis_source == ROBOT_CONTROL_SOURCE_MANUAL && out.gimbal_source == ROBOT_CONTROL_SOURCE_VISION);
+    facts.vision_fire_requested = 1u;
+    facts.blocked_functions = ROBOT_CONTROL_GIMBAL; // 没有视觉云台许可，不允许仅靠空仓请求保留发射。
+    CHECK(RobotControlEvaluate(&policy, &facts, 1000u, &out) == ROBOT_CONTROL_OK);
+    CHECK(out.functions == ROBOT_CONTROL_CHASSIS);
+    facts.blocked_functions = 0u;
     facts.manual.valid=0u;
     CHECK(RobotControlEvaluate(&policy,&facts,1000u,&out)==ROBOT_CONTROL_OK && out.functions==0u);
     facts=Facts();facts.mode=ROBOT_CONTROL_AUTONOMOUS;

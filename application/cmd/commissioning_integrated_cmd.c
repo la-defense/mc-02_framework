@@ -41,7 +41,34 @@ static uint32_t vision_resume_after_rx_count,vision_target_generation,vision_tar
 static float vision_yaw_target_deg,vision_pitch_target_deg;
 static uint8_t vision_target_valid,vision_was_selected;
 static uint8_t pitch_return_inhibit; // 上端回程只接管角度；回到行程内也不能靠同一帧恢复发射。
+// 无线序号 0 不会通过 fresh 检查，用它表示不再等待右开关离开上档。
+static uint32_t manual_release_after_sequence;
 volatile uint8_t integrated_vision_mode_diag,integrated_vision_selected_diag;
+
+// 跟踪和释放都要停发射。USB 一批可能含多帧，不能只检查最后留下的模式。
+static uint8_t BlockShooter(const Vision_Status_t *vision, const VisionControlInput_s *input,
+                            uint8_t selected, uint32_t radio_sequence, uint8_t manual_shooter)
+{
+    static uint32_t seen_requests, seen_stops;
+    static uint8_t mixed_request;
+    const uint8_t received = vision->request_count != seen_requests; // 先跟踪后释放时，缓存里只剩 0。
+    const uint32_t stops = vision->rx_count - vision->mode2_count; // 模式 0、1 的合计，两个计数均按无符号数回绕。
+    if (received)
+        mixed_request = input->mode == 2u && stops != seen_stops; // 同批有停止要求，重复读最后一帧也不能恢复。
+    seen_requests = vision->request_count; // 下次只判断这次之后的变化。
+    seen_stops = stops;
+
+    // 切档首帧或超界目标可能未接管云台，但不能因此让右上档接手发射。
+    if (received || (input->online && input->mode != 0u && input->now_ms - input->last_rx_ms <= input->max_age_ms))
+        manual_release_after_sequence = radio_sequence; // 记住视觉请求期间最后一份真实遥控数据。
+    else if (!manual_shooter && radio_sequence != manual_release_after_sequence)
+        manual_release_after_sequence = 0u; // 退出视觉后，只有新的非发射档输入才能解除等待。
+
+    if (pitch_return_inhibit) return 1u; // 原有回程保护优先，切源不能解除。
+    if (!selected) return manual_release_after_sequence != 0u; // 人工不继承视觉期间的右上档。
+    return input->mode != 2u || mixed_request; // 模式 1 只跟踪，也不延续旧制动。
+}
+
 // 一帧目标只允许推进当前拍的最大角度，防止首帧大偏差直接跳变。
 static float StepToward(float current,float target,float max_step)
 {
@@ -235,7 +262,8 @@ void CommissioningIntegratedCmdTask(void)
     else if (valid_pose && !above && pose_ok && !mode.shooter && visual_input.online &&
              vision_frame.mode == 0u && now - vision.last_rx_ms <= VISION_CONTROL_MAX_AGE_MS)
         pitch_return_inhibit = 0u; // 只有回到范围且显式释放后，后来的新请求才能重新走原来的许可链。
-    const uint8_t block_shooter = pitch_return_inhibit;
+    const uint8_t block_shooter = BlockShooter(&vision, &visual_input, vision_selected,
+                                              remote.radio_sequence, mode.shooter);
     if (vision_pose_ok && isfinite(actual_deg))
     {
         record->decision_deg = actual_deg;
@@ -244,7 +272,7 @@ void CommissioningIntegratedCmdTask(void)
     if (legal_frame) record->flags |= SP_LEGAL;
     if (vision_selected) record->flags |= SP_SELECTED;
     if (above) record->flags |= SP_ABOVE;
-    if (block_shooter) record->flags |= SP_INHIBIT;
+    if (pitch_return_inhibit) record->flags |= SP_INHIBIT; // 这个记录位只表示越过上限后的回程保护。
     if (vision_selected!=vision_was_selected)
     {
         ClearMotion();RobotStopCommissioningFriction(); // 切源时撤销旧云台积分目标和旧发射参考。
@@ -344,13 +372,21 @@ void CommissioningIntegratedCmdTask(void)
     const PlatformIrqState_t saved=PlatformIrqSaveAndDisable(); // 最终复核与整车提交共用同一个中断屏蔽窗口。
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
     Vision_Recv_s latest_frame={0};Vision_Status_t latest_vision={0};
-    if (vision_selected) VisionGetSnapshot(&latest_frame,&latest_vision);
-    const uint8_t vision_latest_ok=(uint8_t)(!vision_selected ||
-        (latest_vision.online && latest_vision.has_valid_frame && latest_vision.rx_count==vision.rx_count &&
-         latest_vision.last_rx_ms==vision.last_rx_ms && latest_frame.mode==vision_frame.mode &&
-         (latest_frame.mode==1u || latest_frame.mode==2u)));
+    // 人工发射和制动也要复读，防止刚收到跟踪帧却仍提交本拍算好的旧驱动。
+    uint8_t vision_latest_ok = 1u;
+    if (vision_selected || (wanted & ROBOT_CONTROL_SHOOTER))
+    {
+        VisionGetSnapshot(&latest_frame, &latest_vision);
+        if (vision_selected)
+            vision_latest_ok = latest_vision.online && latest_vision.has_valid_frame &&
+                latest_vision.rx_count == vision.rx_count && latest_vision.last_rx_ms == vision.last_rx_ms &&
+                latest_frame.mode == vision_frame.mode; // 必须仍是最初通过选源的同一帧。
+        else
+            vision_latest_ok = latest_vision.request_count == vision.request_count; // 人工提交前不能插入跟踪请求。
+    }
     if (!vision_latest_ok)
     {
+        manual_release_after_sequence = remote.radio_sequence; // 即使下拍就是释放帧，也不能恢复旧右上请求。
         record->flags |= SP_REVOKED; // 收帧在两次检查之间变化，不能把本拍选择当作实际接管。
         ClearMotion();RobotStopCommissioningFriction();
         (void)RobotSafetyPublishControlInputs(NULL);

@@ -94,11 +94,17 @@ static void VisionModes(void)
     TEST_CHECK(VisionCycle(2u) && enabled[0] && enabled[1] && !enabled[2]); // 首帧mode 2先升双轮，不能在零转速送料。
     for(unsigned i=0u;i<55u;++i)TEST_CHECK(VisionCycle(2u));
     TEST_CHECK(enabled[2] && refs[2]==-6.0f);
-    RobotStopCommissioningFriction();measured_speed[0]=measured_speed[1]=0.0f;
-    TEST_CHECK(VisionCycle(1u) && enabled[0] && enabled[1] && !enabled[2]);
-    for(unsigned i=0u;i<55u;++i)TEST_CHECK(VisionCycle(1u));
-    TEST_CHECK(VisionCycle(2u) && enabled[2] && refs[2]==-6.0f);
-    TEST_CHECK(VisionCycle(1u) && !enabled[2] && refs[2]==0.0f);
+    // 模拟误把跟踪帧交给发射入口。上一拍三台电机都在运行，本拍必须全部撤销。
+    TEST_CHECK(!VisionCycle(1u));
+    Stopped();
+    TEST_CHECK(!CommissioningFrictionExternalNeedsPermit(0u)); // 不续用上次制动或运行许可。
+    TEST_CHECK(!VisionCycle(1u)); // 连续跟踪不能重开双轮。
+    Stopped();
+    TEST_CHECK(VisionCycle(2u) && !enabled[2]); // 旧的双轮稳定时间已经清零。
+    TEST_CHECK(!VisionCycle(1u));
+    Stopped();
+    TEST_CHECK(!VisionCycle(3u)); // 未定义的模式也不能保留参考。
+    Stopped();
     TEST_CHECK(!VisionCycle(0u));Stopped();
     permit=0u;TEST_CHECK(!VisionCycle(2u));Stopped();permit=1u;
     fire=1u;TEST_CHECK(!VisionCycle(2u));Stopped();fire=0u;

@@ -3549,6 +3549,8 @@ target_include_directories(vision_auto_send_test PRIVATE ../../bsp/os)
 target_include_directories(vision_auto_send_test BEFORE PRIVATE crc_protocol_fakes can_comm_fakes)
 target_include_directories(vision_auto_send_test PRIVATE ../../modules/master_machine ../../modules/referee
   ../../modules/message_center ../../bsp/usb ../../bsp/usart)
+# 观察综合调试版的请求计数，仍使用主机 USB 替身。
+target_compile_definitions(vision_auto_send_test PRIVATE MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION=1)
 target_compile_options(vision_auto_send_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(vision_auto_send_test PRIVATE mc02_software_crc m)
 add_test(NAME production_vision_auto_send_before_rx COMMAND vision_auto_send_test)

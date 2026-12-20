@@ -1,0 +1,226 @@
+{
+  "ticket": "MC02-0203",
+  "date": "2026-12-20",
+  "scope": "offline-only",
+  "serial_opened": false,
+  "flash": false,
+  "mcu": {
+    "branch": "sentry",
+    "profile": "commission-integrated-vision-rel",
+    "parent": "06e8e6e2a8f23e639b81ec264daab0817b0f989b",
+    "build_id": "3e21b045f09151c65c7657046a4d0e8c17e8af0f",
+    "installed_per_previous_record": {
+      "ticket": "MC02-0202",
+      "build_id": "2c232bde153051258f2afaa524c302f796dbbcb4",
+      "source": "e4d19eaace56da4394d7509a1f50b6ad59bf274d"
+    },
+    "firmware_input_lf_sha256": {
+      "application/cmd/commissioning_integrated_cmd.c": "2e97d092c8d20f9363324a98e2abfcf2dcf9afdb38acebca736223d24d777890",
+      "application/cmd/commissioning_friction.c": "54854f7bbb09b8b68d6d8f14bfdb1d390d8317d0d5bfe3231d5514fc439e9099",
+      "application/cmd/commissioning_friction.h": "65114a706b99df26fd98a1afdb2c48e930635db43306a3491dd5d5b0e0820031",
+      "modules/master_machine/master_process.c": "74016a78b31f6213b72f7dc8c2bc93816d019cfdfdb7385afd87557870b428dd",
+      "modules/master_machine/master_process.h": "7a020bda21dbc02a3e9586d05775225fbb548f93b65d727c3666950b6a709027",
+      "modules/safety/robot_safety.c": "31495cd3d61f923d0d4e10ae5792ce6fdac47aed6f58cf5c3c1be45313d5c924",
+      "modules/safety/robot_control_policy.c": "c185a5059ef2ecc2e863c9729c0db80d268111c52d344205b41b69a8a71f9f0f",
+      "tests/host/commissioning_integrated_cmd_test.c": "22580c157ee6cd4acced610446df70fe82ced438d8568a5cd97397d295e5264d",
+      "tests/host/integrated_shooter_test.c": "0688113ae7a6a192fb21c7ca2194d64004a2f2ef91c2990a1df6ba8be6b1991b",
+      "tests/host/robot_control_policy_test.c": "c26663acfba62bde1ace9227bcc28e70a7e571d0e1b36b264b75f14fdb7e61a9",
+      "tests/host/robot_safety_control_test.c": "8da25c4775a4fab63dec551e493bb2a61deec368513de682e0af6c162d513de9",
+      "tests/host/CMakeLists.txt": "f2f7e6a666d9c179c1a1f288ede668456f7acae2e461b31023ee152d47810786",
+      "tests/host/vision_auto_send_test.c": "687354dc97115604a9df309418c19d64cb08c278b3f9fa921067cffb5a0fc99c"
+    },
+    "host_tests_each_build": {
+      "debug": 943,
+      "release": 943,
+      "asan_ubsan_targeted": 11
+    },
+    "tracking_switch_pairs": 81,
+    "manual_handover_cases": 16
+  },
+  "vision": {
+    "repo": "restar-25-roi",
+    "head": "e67c4d28ced2387d9db215ea675f19cf4fec67bd",
+    "worktree_modified_before_experiment": true,
+    "production_sources_modified_by_experiment": false,
+    "linked_entry": "track_only_mpc_0203",
+    "entry_run": false,
+    "build_id": "32d34c464d3607a4b167e92084dfc945c13fb005",
+    "original_inputs_sha256": {
+      "io/gimbal/gimbal.cpp": "ec1b2dd7d4fc7cef0ab3ce4084a1d716363b4d1d8e04361b02200f43cc23647b",
+      "io/gimbal/gimbal.hpp": "55527bfdf5952cdcdf8c0e9bdfc3b9c67e61a4a65163ddebc10f53ef45e14c09",
+      "tools/thread_safe_queue.hpp": "995e8f6f897368d2f60dd2613158ffbeb4c43d366f9ae6ad58db19fc6bd03aba",
+      "src/auto_aim_debug_mpc.cpp": "c58fced91e7b514e398e14fc550dd3b17cd4244c11d8d8a6e9565d0fe1f31d3e",
+      "src/standard_mpc.cpp": "f8a5af10809e253a9a0df3c995dbfa9c1abe6ace8d7006b82a03166d0f02959f",
+      "research/projects/autoaim-perf-20261218/reproduce/safe_standard_mpc_once.cpp": "c054704f9b156e4badb84c7904655177dff6cef1ee6baf5c2968bb01f6e229a4",
+      "research/projects/autoaim-perf-20261218/reproduce/safe_standard_mpc_guard.hpp": "4b093240c8615da58b3d2b4dc2365853d7a716b15b7a2143d4172acc9e3b7421",
+      "research/projects/autoaim-perf-20261218/reproduce/test_safe_standard_mpc_guard.cpp": "718e3755b6464be513f33897082d82af177dd5c2888ab99b4a3c42ebd7892069",
+      "research/projects/autoaim-perf-20261218/reproduce/test_gimbal_handshake_pty.cpp": "b30ebc408a079a7cd1f6b55f2156110a7f69567a029e791ed91fc237036db4d3",
+      "research/projects/autoaim-perf-20261218/reproduce/CMakeLists.txt": "cee1213d4b37fb97f075fcb0ff276491c7a09d14b9e77872f1a3b402b0446e83",
+      "configs/sentry.yaml": "a0c994d19c16464df7a2f4da231a32343296e934410c97bef5f49e3742ecfe23"
+    },
+    "research_fixture_sha256": {
+      "CMakeLists.txt": "a2b62f388d7de32686ad55d39113ac67c713a5b41a8f76d5b73b1387d4e08d15",
+      "guard.patch": "b43fb9f7f08640f4019d06ed2a52442abc7897d0e242549a59a05b8050d59c03",
+      "memory.yaml": "0ad3e6e0aa13cf900405d4e11f6883cad4c60c242fdd9a41316eb1d502d496ec",
+      "memory_test.cpp": "8ce68feabdb84fdfe2145236ab23e1975cab0bd965097e94f0613af4c5809e20",
+      "mock/serial/serial.h": "8eb4aff8f7de5cdd5baeca5ff0cfd1dcc9760b5f711853e7fbf2d08fca5c70fc",
+      "readback.c": "8d55fefa19c0af2b4266d4556ee34dc456b865fd168cff23748dae30f0d0135b",
+      "README.md": "d8185b21367be2eaaad9abd3e28660f9daefd718a0b20fb9910c9dae779c1b6f"
+    },
+    "candidate_gimbal_cpp_lf_sha256": "7456eff11b51806d62a4794512b43ea1f1828d6211d43743b88020d3393c7a8e",
+    "parser_test_inputs": {
+      "modules/master_machine/vision_protocol.c": "27ff127d6e3a6f8613a60d4dc8ff213bc9cc9a631baf60432aa71d7a040b372a",
+      "modules/algorithm/crc.c": "d1abe6e524249815b3814a28944dba900c483b1df042c5039fded678967f80f5"
+    },
+    "crosscheck_per_run": {
+      "total": 298,
+      "release": 295,
+      "track": 3,
+      "other": 0,
+      "invalid_output": 0,
+      "matched": 298
+    },
+    "repeats_per_build": 3,
+    "reused_fixed_inputs": true
+  },
+  "candidate_files": {
+    "Basic_Framework_MC02_commissioning_integrated_vision.elf": {
+      "bytes": 3749008,
+      "sha256": "ef1a767a325e14a60698e60a25931f1b6eab707286296a52272f9715c95a878f"
+    },
+    "Basic_Framework_MC02_commissioning_integrated_vision.bin": {
+      "bytes": 306800,
+      "sha256": "7a154a953d622b72b963c6f515ca3052d24224bf81307421555dfef44f002194"
+    },
+    "Basic_Framework_MC02_commissioning_integrated_vision.hex": {
+      "bytes": 863001,
+      "sha256": "7592938c74ecbaf62616eab116208e28419067793acbaa8fc228a2c0f47efbb1"
+    },
+    "Basic_Framework_MC02_commissioning_integrated_vision.map": {
+      "bytes": 1867954,
+      "sha256": "baad8b87e16ef07d74dfa5871e95efe2c3876d6830c79d64710ef0060d45c5a3"
+    },
+    "host/track_only_mpc_0203": {
+      "bytes": 2088952,
+      "sha256": "9e3de7e0abdcb674c7e3c7cdc3606432ca4dffe5081a6b773196468351f7c787"
+    }
+  },
+  "local_record_dir": "build/MC02-0203-tracking-only",
+  "logs": {
+    "baseline-ctest": {
+      "exit": 0,
+      "sha256": "5241f7f70a62d986df50f3257f7da004254810ac299f45b3a82669714d371a52"
+    },
+    "red-batch-ctest": {
+      "exit": 8,
+      "sha256": "5cf193ef0d00c08420fad9dfd867d4b46b6229ad85ab56fd1b4d4366b6d9e7a5"
+    },
+    "red-friction-ctest": {
+      "exit": 8,
+      "sha256": "58d2ad0dde9b4995c7d1ae9eb4bf074c99ebdba52f541fc84f5770ad8381c33f"
+    },
+    "red-hidden-stop-ctest": {
+      "exit": 8,
+      "sha256": "24945a52d5bf11916ae7e5106506e2bb00187dbcb2e6ae8b88ad09ca35d42b04"
+    },
+    "red-local-barrier-ctest": {
+      "exit": 8,
+      "sha256": "255c12de77a934d210881b9a7864eaae8b65a33f28b4ead68952d65d2b82cd36"
+    },
+    "red-policy-ctest": {
+      "exit": 8,
+      "sha256": "96d3790e94fc19e49acb4e78f48177c8fb45f176213da714749d1c57cd8213b8"
+    },
+    "red-race-ctest": {
+      "exit": 8,
+      "sha256": "eaa57c1994ce699966db076578b791ddf3b2a8a3331d13c2d71d368a0834770b"
+    },
+    "red-release-ctest": {
+      "exit": 8,
+      "sha256": "10244b8b3d93ebc555108d79060d0c12ad3f523aae96b64d00282b8a8ebf357f"
+    },
+    "red-track-ctest": {
+      "exit": 8,
+      "sha256": "c290991a615d54f170b5d8831eee30103d2f908136ce1ecfb32c1c63f10bc58b"
+    },
+    "verify-host": {
+      "exit": 1,
+      "sha256": "5013ecbf3263b60d2a85cf48b618b90283361f4a92ab543498f4e3547cba3b55"
+    },
+    "green-hidden-stop-ctest": {
+      "exit": 0,
+      "sha256": "ec53851eb60a97fc8828ce22da54f532a1b4d4735b72b90b3b9618c80443c55a"
+    },
+    "final-host": {
+      "exit": 0,
+      "sha256": "621dac32652c80f92adb3be2c0517a4b88f1638df4f1eaaa3c4873741a92090f"
+    },
+    "final-sanitizers": {
+      "exit": 0,
+      "sha256": "e6ea685ea89e61359a29aeb9d56b53ca8870b52455f23cd015b6b90164afd1a6"
+    },
+    "final-firmware": {
+      "exit": 0,
+      "sha256": "a05d47f890e5dff41eb048cd8f7740a579a4098cac624f9c40e1ab50de287d11"
+    },
+    "final-build-commission-integrated-vision-rel": {
+      "exit": 0,
+      "sha256": "35ada3d4e8c74efb063cfa3fa99c337ca85320181d6562d0a43512e9f182acf7"
+    },
+    "final-build-commission-integrated-rel": {
+      "exit": 0,
+      "sha256": "8410f7c9c3840b8f93fc6246c559c0f51868c3f030ae797dff83e65cf3c34d2a"
+    },
+    "final-build-commission-vision-gimbal-rel": {
+      "exit": 0,
+      "sha256": "536535a37b650bded400401330019728101f0b07d704ae767308b6251192e9a2"
+    },
+    "final-candidate": {
+      "exit": 0,
+      "sha256": "68c3a9b3ba07a6163f588cca7ec8a371917f2cad1233559144dbaf78f9fd649d"
+    },
+    "upper-base-red": {
+      "exit": 1,
+      "sha256": "1ad076fe42f588724481857958c70263e92e327b2440d8a81a4b8d72112a6df2"
+    },
+    "upper-green": {
+      "exit": 0,
+      "sha256": "f36e33663c98081547cce7998a347dc365fff7edf3a479b0c511ce86905820ee"
+    },
+    "upper-cross-inspect": {
+      "exit": 0,
+      "sha256": "58130e3e2a3df94e7fc5b71ced8e2fafe43a21b85caef69c800a2c07432faf95"
+    },
+    "upper-cross-ids": {
+      "exit": 0,
+      "sha256": "0cc4bedba77421c5a74539172181871b07bee8b8095c1c5b218a602681b85d3f"
+    },
+    "upper-cross-test": {
+      "exit": 0,
+      "sha256": "442e50078865a7da749d38b6f7e0b93986d39cae57c7f79f6b6177831ebfbe6d"
+    },
+    "upper-default-inspect": {
+      "exit": 0,
+      "sha256": "a39f3b9f34616edea15bd20e2f5ac89fa6c4d4160c52f7274cc8ddc4b2208f61"
+    },
+    "upper-default-cross": {
+      "exit": 0,
+      "sha256": "1d5d446eeee3ab57b7facadf5e570d0fa7043e7f4d913b4c43e83a8a97da8318"
+    },
+    "final-fast": {
+      "exit": 0,
+      "sha256": "ef2bc1463a0c50cc5053e1bda058a6ebe1ddb9d385c09b2a9384dc4ad0ea367e"
+    },
+    "tools-skip-check": {
+      "exit": 0,
+      "sha256": "3cb6cb8e3e0c108713c122d5482a94f096dfa681fdef9c1974c8ad6969adf4ca"
+    }
+  },
+  "workflow": {
+    "tools": 284,
+    "skipped": 4,
+    "failed": 0,
+    "missing_doc_links": 0,
+    "warnings": 17
+  }
+}

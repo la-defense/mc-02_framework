@@ -47,14 +47,14 @@ static Vision_Recv_s vision_frame;
 static Vision_Status_t vision_status;
 static RobotControlMode_t selected_mode;
 static uint8_t visual_shooter_mode, fire_request;
-static uint8_t inject_mode0_on_irq_save;
+static uint8_t inject_mode0_on_irq_save, inject_mode1_on_irq_save;
 static unsigned visual_shooter_steps;
 void VisionGetSnapshot(Vision_Recv_s *frame,Vision_Status_t *status)
 {if(frame)*frame=vision_frame;if(status)*status=vision_status;}
 void VisionGetStatus(Vision_Status_t *status){VisionGetSnapshot(NULL,status);}
 uint8_t CommissioningFrictionExternalVisionStep(const RemoteControlSnapshot_s *p,uint8_t mode,uint32_t gen)
 {REQUIRE(p->radio_sequence==radio.radio_sequence && gen==generation && requested_enable);
- REQUIRE(selected_mode==ROBOT_CONTROL_ASSIST && (mode==1u || mode==2u));
+ REQUIRE(selected_mode == ROBOT_CONTROL_ASSIST && mode == 2u && fire_request); // 跟踪帧不能到发射入口。
  visual_shooter_mode=mode;shooter_running=1u;++visual_shooter_steps;return 1u;}
 #endif
 static uint32_t last_source,last_age;
@@ -70,10 +70,14 @@ PlatformIrqState_t PlatformIrqSaveAndDisable(void)
 {
     uint32_t old=irq;
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
-    if (inject_mode0_on_irq_save)
+    if (inject_mode0_on_irq_save || inject_mode1_on_irq_save)
     {
-        vision_frame.mode=0u;vision_status.last_rx_ms=tick;++vision_status.rx_count;
-        inject_mode0_on_irq_save=0u; // 模拟最终屏蔽中断前刚好收到停止帧。
+        vision_frame.mode = inject_mode1_on_irq_save ? 1u : 0u; // 模拟在提交前收到另一种模式。
+        vision_status.online = vision_status.has_valid_frame = 1u;
+        vision_status.last_rx_ms = tick;
+        ++vision_status.rx_count;
+        vision_status.request_count += inject_mode1_on_irq_save;
+        inject_mode0_on_irq_save = inject_mode1_on_irq_save = 0u;
     }
 #endif
     irq=1u;return old;
@@ -144,9 +148,10 @@ MessageStatus_t MessagePublishAtBounded(MessagePublisher_t *p,const void *data,u
  ++pubs;last_source=source;last_age=max_age;unsigned i=p==CP?0u:1u;
  if(i==1u && fail_second)return MESSAGE_ERR_TYPE;
  queued[i]=1u;if(i==0u)last_chassis=*(const Chassis_Ctrl_Cmd_s*)data;else last_aim=*(const Gimbal_Ctrl_Cmd_s*)data;return MESSAGE_OK;}
-static void Cycle(uint32_t now,uint32_t pose_time)
+// 单独推进控制周期，可以模拟任务连续读到同一份无线输入。
+static void RunWithCurrentRadio(uint32_t now,uint32_t pose_time)
 {
- tick=now;radio.radio_source_time_ms=now;radio.radio_sequence++;
+ tick=now;
  ins.timestamp_ms=now;pose=(MessageFreshness_t){.valid=1u,.sequence=9u,.source_time_ms=pose_time,
  .published_time_ms=pose_time,.received_time_ms=pose_time,.source_clock=MESSAGE_CLOCK_LOCAL,.source_max_age_ms=5u};
  pubs=0u;CommissioningIntegratedCmdTask();REQUIRE(irq==0u);
@@ -154,6 +159,11 @@ static void Cycle(uint32_t now,uint32_t pose_time)
  // 此测试没有实际云台任务。结束这一拍，防止下次主动制造“缺半拍”告警。
  SentryPitchFinish();
 #endif
+}
+static void Cycle(uint32_t now,uint32_t pose_time)
+{
+ radio.radio_source_time_ms=now;radio.radio_sequence++;
+ RunWithCurrentRadio(now,pose_time);
 }
 static void Switch(uint8_t left,uint8_t right)
 {radio.input.rc.switch_left=left;radio.input.rc.switch_right=right;++radio.gesture_switch_generation;++radio.source_selection_generation;}
@@ -165,6 +175,158 @@ static void VisualFrame(uint8_t mode)
  vision_frame.mode=mode;vision_frame.yaw=0.5f;vision_frame.pitch=0.1f;
  vision_status.online=vision_status.has_valid_frame=1u;
  vision_status.last_rx_ms=tick+10u;++vision_status.rx_count;
+ if (mode != 0u) ++vision_status.request_count; // 释放帧不抹掉同一拍内先到的请求。
+ if (mode == 2u) ++vision_status.mode2_count;
+}
+// 保留底盘与云台话题，同时核对功能申请和两条发射路径，不单凭视觉模式判断。
+static void RequireTrackingOnly(void)
+{
+    REQUIRE(selected_mode == ROBOT_CONTROL_ASSIST && integrated_vision_selected_diag);
+    REQUIRE(integrated_vision_mode_diag == 1u && last_aim.pitch_sampled);
+    REQUIRE(selected_functions == (ROBOT_CONTROL_CHASSIS | ROBOT_CONTROL_GIMBAL));
+    REQUIRE(queued[0] && queued[1] && pubs == 2u);
+    REQUIRE(!fire_request && !shooter_running && !shooter_on);
+}
+// 右上持续不动时，切回人工只能恢复运动，不能把旧拨杆位置当作新发射请求。
+static void ManualReleaseTest(void)
+{
+    const uint8_t left[] = {3u, 1u}; // 跟随、小陀螺都保留原来的遥控运动档。
+    for (unsigned i = 0u; i < 2u; ++i)
+    for (uint8_t mode = 1u; mode <= 2u; ++mode) // 只改输入替身，不生成串口帧。
+    for (unsigned cause = 0u; cause < 4u; ++cause)
+    {
+        Ready();
+        Switch(left[i], 1u);
+        Cycle(tick + 10u, tick + 10u);
+        REQUIRE(shooter_on && shooter_running); // 验证此档原本有手动请求，防止测试因总失能而误过。
+        VisualFrame(mode);
+        Cycle(tick + 10u, tick + 10u);
+        REQUIRE(selected_mode == ROBOT_CONTROL_ASSIST && queued[0] && queued[1]);
+        if (mode == 1u) RequireTrackingOnly();
+        const unsigned before = shooter_steps;
+        switch (cause)
+        {
+        case 0u: VisualFrame(0u); break; // 显式交回。
+        case 1u: vision_status.online = 0u; break; // 断线。
+        case 2u: vision_status.last_rx_ms = tick - 41u; break; // 下一拍已经过去 51 ms。
+        default: VisualFrame(mode); vision_frame.pitch = 1.0f; break; // 有限但越过行程的角度被拒绝。
+        }
+        for (unsigned n = 0u; n < 8u; ++n) // 持续右上，等过视觉的 50 ms 期限。
+        {
+            Cycle(tick + 10u, tick + 10u);
+            REQUIRE(selected_mode == ROBOT_CONTROL_MANUAL && !last_aim.pitch_sampled);
+            REQUIRE(queued[0] && queued[1] && selected_functions == (ROBOT_CONTROL_CHASSIS | ROBOT_CONTROL_GIMBAL));
+            REQUIRE(!fire_request && !shooter_on && !shooter_running && shooter_steps == before);
+        }
+        Switch(left[i], 3u);
+        Cycle(tick + 10u, tick + 10u);
+        REQUIRE(!shooter_running && !shooter_on); // 非发射档本身不能申请驱动。
+        Switch(left[i], 1u);
+        Cycle(tick + 10u, tick + 10u);
+        REQUIRE(shooter_on && shooter_steps == before + 1u); // 新请求仍走原人工入口。
+    }
+    Switch(2u, 2u);
+    Cycle(tick + 10u, tick + 10u);
+    REQUIRE(!selected_functions && !shooter_running && !queued[0] && !queued[1]);
+}
+// 跟踪请求可以先于运动档生效；发射禁止不能依赖这拍是否已发布云台目标。
+static void TrackingGuardEdges(void)
+{
+    Ready();
+    Switch(3u, 1u);
+    VisualFrame(1u);
+    Cycle(tick + 10u, tick + 10u);
+    REQUIRE(!integrated_vision_selected_diag && !shooter_running); // 切入联动档，等下一帧才采用角度。
+    REQUIRE(selected_functions == (ROBOT_CONTROL_CHASSIS | ROBOT_CONTROL_GIMBAL));
+    Switch(3u, 3u);
+    VisualFrame(1u);
+    Cycle(tick + 10u, tick + 10u);
+    RequireTrackingOnly();
+    VisualFrame(0u);
+    vision_status.last_rx_ms = tick + 2u;
+    RunWithCurrentRadio(tick + 2u, tick + 2u); // 旧右中仍在租期内，但不能算退出后的新输入。
+    Switch(3u, 1u);
+    Cycle(tick + 10u, tick + 10u);
+    REQUIRE(!shooter_running && !(selected_functions & ROBOT_CONTROL_SHOOTER));
+    Switch(2u, 1u);
+    VisualFrame(1u);
+    Cycle(tick + 10u, tick + 10u);
+    REQUIRE(!selected_functions && !shooter_running); // 即使转到仅发射档，跟踪也不借用它。
+    Switch(3u, 3u);
+    VisualFrame(0u);
+    Cycle(tick + 10u, tick + 10u);
+    Switch(3u, 1u);
+    const unsigned before = shooter_steps;
+    VisualFrame(1u);
+    VisualFrame(0u); // 同一轮 USB 派发含跟踪和释放，缓存只剩释放帧。
+    Cycle(tick + 10u, tick + 10u);
+    REQUIRE(!integrated_vision_selected_diag && shooter_steps == before && !shooter_running);
+    // 同批又出现模式 2 时，跟踪或释放也必须打断旧的发射。重复读取缓存不算新请求。
+    for (uint8_t stop = 0; stop <= 1u; ++stop)
+    {
+        VisualFrame(2u);
+        Cycle(tick + 10u, tick + 10u);
+        REQUIRE(shooter_running); // 上一拍留有活动参考。
+        VisualFrame(stop);
+        VisualFrame(2u);
+        for (unsigned n = 0; n < 2u; ++n)
+        {
+            Cycle(tick + 10u, tick + 10u);
+            REQUIRE(queued[0] && queued[1] && integrated_vision_selected_diag);
+            REQUIRE(!shooter_running && !fire_request && !(selected_functions & ROBOT_CONTROL_SHOOTER));
+        }
+    }
+    Switch(3u, 3u);
+    Cycle(tick + 10u, tick + 10u);
+    Switch(3u, 1u);
+    inject_mode1_on_irq_save = 1u;
+    Cycle(tick + 10u, tick + 10u); // 人工请求已经算出，最终提交前收到跟踪帧。
+    REQUIRE(!inject_mode1_on_irq_save && !shooter_running && shooter_steps == before);
+    REQUIRE((sentry_pitch_stage.flags & SP_REVOKED) && !pubs);
+    VisualFrame(0u);
+    Cycle(tick + 10u, tick + 10u);
+    REQUIRE(!shooter_on && !(selected_functions & ROBOT_CONTROL_SHOOTER)); // 被撤销的那拍也不能留下右上请求。
+    Switch(2u, 2u);
+    Cycle(tick + 10u, tick + 10u);
+    REQUIRE(!selected_functions && !shooter_running);
+}
+// 从九档逐一切向另外九档，全程都有新跟踪帧。按开关表给出预期运动，发射一律不参与。
+static void TrackingSwitchTest(void)
+{
+    const uint32_t both = ROBOT_CONTROL_CHASSIS | ROBOT_CONTROL_GIMBAL;
+    const uint32_t expected[3][3] = {
+        {both, both, both},                 // 左上：小陀螺。
+        {0u, 0u, ROBOT_CONTROL_GIMBAL},     // 左下：仅发射档被禁止，双下卸力，右中手动云台。
+        {both, ROBOT_CONTROL_CHASSIS, both} // 左中：跟随或手动底盘。
+    };
+    Ready();
+    const unsigned calls = shooter_steps + visual_shooter_steps;
+    permitted = both; // 模拟发射机构无反馈，跟踪不应依赖它。
+    for (unsigned pair = 0; pair < 81u; ++pair)
+    {
+        for (unsigned n = 0; n < 2u; ++n)
+        {
+            const unsigned slot = n == 0u ? pair / 9u : pair % 9u;
+            const unsigned left = slot / 3u, right = slot % 3u; // 表下标从 0 开始，开关值从 1 开始。
+            Switch(left + 1u, right + 1u);
+            for (unsigned k = 0; k < 2u; ++k)
+            {
+                VisualFrame(1u);
+                Cycle(tick + 10u, tick + 10u);
+                REQUIRE(selected_functions == expected[left][right]);
+                REQUIRE(queued[0] == !!(selected_functions & ROBOT_CONTROL_CHASSIS));
+                REQUIRE(queued[1] == !!(selected_functions & ROBOT_CONTROL_GIMBAL));
+                REQUIRE(!shooter_running && !fire_request && shooter_steps + visual_shooter_steps == calls);
+                if (k == 1u) // 运动档改变时第一帧只用于分隔旧目标，第二帧才要求接管。
+                    REQUIRE(!!integrated_vision_selected_diag == (expected[left][right] == both));
+            }
+        }
+    }
+    permitted = ROBOT_CONTROL_ALL;
+    Switch(2u, 2u);
+    VisualFrame(0u);
+    Cycle(tick + 10u, tick + 10u);
+    REQUIRE(!selected_functions && !shooter_running);
 }
 static void VisualTakeoverTest(void)
 {
@@ -273,8 +435,8 @@ static void VisualTakeoverTest(void)
  REQUIRE(selected_mode == ROBOT_CONTROL_ASSIST && integrated_vision_selected_diag);
 #endif
  VisualFrame(1u);Cycle(tick+10u,tick+10u);
- REQUIRE(selected_mode==ROBOT_CONTROL_ASSIST && visual_shooter_mode==1u && queued[0] && queued[1]);
- REQUIRE(integrated_vision_selected_diag==1u && visual_shooter_steps>0u);
+ RequireTrackingOnly();
+ REQUIRE(visual_shooter_steps == 0u); // 从开机到这里尚未给过模式 2。
  VisualFrame(1u);inject_mode0_on_irq_save=1u;const unsigned old_revokes=revokes;
  Cycle(tick+10u,tick+10u);
  REQUIRE(!inject_mode0_on_irq_save && revokes>old_revokes && !pubs && !queued[0] && !queued[1] && !shooter_running);
@@ -282,6 +444,10 @@ static void VisualTakeoverTest(void)
  VisualFrame(1u);Cycle(tick+10u,tick+10u);REQUIRE(selected_mode==ROBOT_CONTROL_ASSIST);
  VisualFrame(2u);Cycle(tick+10u,tick+10u);
  REQUIRE(visual_shooter_mode==2u && integrated_vision_mode_diag==2u);
+ REQUIRE(shooter_running && fire_request && visual_shooter_steps == 1u);
+ VisualFrame(1u);Cycle(tick+10u,tick+10u); // 视觉来源没变，模式变了也必须撤销旧参考。
+ RequireTrackingOnly();
+ REQUIRE(visual_shooter_steps == 1u);
  VisualFrame(0u);Cycle(tick+10u,tick+10u);
  REQUIRE(selected_mode==ROBOT_CONTROL_MANUAL && integrated_vision_selected_diag==0u && !shooter_running);
  REQUIRE(queued[1] && !last_aim.pitch_sampled); // 释放当拍回到人工，不从已缓存的角度判断来源。
@@ -290,9 +456,11 @@ static void VisualTakeoverTest(void)
  REQUIRE(selected_mode==ROBOT_CONTROL_MANUAL && !shooter_running); // 断线回人工且不续用旧摩擦轮。
  REQUIRE(queued[1] && !last_aim.pitch_sampled);
  Switch(3u,1u);Cycle(tick+10u,tick+10u); // 原右上档允许人工发射，视觉需等切档后的新帧。
- VisualFrame(1u);Cycle(tick+10u,tick+10u);REQUIRE(selected_mode==ROBOT_CONTROL_ASSIST);
+ VisualFrame(1u);Cycle(tick+10u,tick+10u);
+ RequireTrackingOnly(); // 右开关仍在上，手动请求也不得旁路。
  VisualFrame(0u);Cycle(tick+10u,tick+10u);
- REQUIRE(selected_mode==ROBOT_CONTROL_MANUAL && !integrated_vision_selected_diag && shooter_on && shooter_running);
+ REQUIRE(selected_mode == ROBOT_CONTROL_MANUAL && !integrated_vision_selected_diag);
+ REQUIRE(!shooter_on && !shooter_running && !(selected_functions & ROBOT_CONTROL_SHOOTER));
  VisualFrame(1u);Switch(2u,3u);Cycle(tick+10u,tick+10u);
  REQUIRE(!integrated_vision_selected_diag && !queued[0] && queued[1] && !shooter_running);
  // 切档后新收到的帧也不能在调试档抢走控制，或恢复上个档位的摩擦轮请求。
@@ -666,6 +834,9 @@ int main(int argc, char **argv)
  ManualTransitionsTest();
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
  VisualTakeoverTest();
+ ManualReleaseTest();
+ TrackingGuardEdges();
+ TrackingSwitchTest();
 #if defined(MC02_HOST_SENTINEL_PITCH)
  VisionPitchControllerTest();
 #endif
