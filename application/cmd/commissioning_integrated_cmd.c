@@ -174,6 +174,10 @@ void CommissioningIntegratedCmdTask(void)
     const uint8_t was_ready=radio_state.armed;
     const IntegratedRcMode_s mode=IntegratedRcModeStep(&radio_state,fresh,remote.input.rc.switch_left,
         remote.input.rc.switch_right,remote.radio_sequence,remote.radio_source_time_ms,remote.gesture_switch_generation);
+    const uint8_t gimbal_only = mode.motion == INTEGRATED_GIMBAL_ONLY;
+    const uint8_t coupled = mode.motion == INTEGRATED_FOLLOW || mode.motion == INTEGRATED_SPIN;
+    const uint8_t needs_chassis = coupled || mode.motion == INTEGRATED_CHASSIS;
+    const uint8_t needs_gimbal = coupled || gimbal_only;
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
     // 失能也要看见收帧。记录与仲裁共用这一份数据，绝不在发布后用另一帧替换请求。
     Vision_Recv_s vision_frame = {0};
@@ -191,6 +195,7 @@ void CommissioningIntegratedCmdTask(void)
     if (vision.online) record->flags |= SP_ONLINE;
     if (mode.ready) record->flags |= SP_READY;
     if (mode.shooter) record->flags |= SP_RC_SHOOT;
+    if (gimbal_only) record->flags |= SP_GIMBAL_ONLY; // 第五种运动档另记，不能占用后面的底盘许可位。
     record->request_deg = gimbal->pitch_sign * vision_frame.pitch * RAD_TO_DEG;
 #endif
     if (!mode.ready) {DisableAll(0u);RobotSafetyUpdate();return;} // 保留双下计时，但不授予任何电机许可。
@@ -217,15 +222,15 @@ void CommissioningIntegratedCmdTask(void)
     // 先按原范围校验完整指令。只有实测越过上端、目标严格在上端以内时才允许回程。
     const uint8_t legal_frame = VisionControlBuildGimbalCommand(&visual_input, &vision_command);
     const uint8_t inward = legal_frame && gimbal->pitch_sign * vision_command.pitch < config.pitch_max_deg;
-    const uint8_t gimbal_mode = mode.motion == INTEGRATED_FOLLOW || mode.motion == INTEGRATED_SPIN;
+    // 只有联动档允许视觉接管。仅云台档即使收到新帧也只采用遥控输入。
     const uint8_t after_gate = vision.rx_count != vision_resume_after_rx_count;
-    const uint8_t vision_selected = gimbal_mode && pose_ok && valid_pose && legal_frame &&
+    const uint8_t vision_selected = coupled && pose_ok && valid_pose && legal_frame &&
         after_gate && (!above || inward);
     if (after_gate) record->flags |= SP_AFTER_GATE;
     if (above && !vision_selected)
         vision_resume_after_rx_count = vision.rx_count; // 拒绝的端点帧不能在回到范围后突然接管。
     // 越界请求虽不能接管，也不能因此落回右上手动发射。
-    if (above && gimbal_mode && (vision_was_selected || (vision.has_valid_frame && vision_frame.mode != 0u)))
+    if (above && coupled && (vision_was_selected || (vision.has_valid_frame && vision_frame.mode != 0u)))
         pitch_return_inhibit = 1u;
     else if (valid_pose && !above && pose_ok && !mode.shooter && visual_input.online &&
              vision_frame.mode == 0u && now - vision.last_rx_ms <= VISION_CONTROL_MAX_AGE_MS)
@@ -255,11 +260,12 @@ void CommissioningIntegratedCmdTask(void)
     if (mode.motion!=last_motion) ClearMotion(); // 模式切换先撤销旧参考系和积分目标。
     last_motion=mode.motion;
     uint32_t wanted=0u;
-    if (mode.motion!=INTEGRATED_IDLE) wanted|=ROBOT_CONTROL_CHASSIS;
-    if (mode.motion==INTEGRATED_FOLLOW || mode.motion==INTEGRATED_SPIN) wanted|=ROBOT_CONTROL_GIMBAL;
+    if (needs_chassis) wanted|=ROBOT_CONTROL_CHASSIS;
+    if (needs_gimbal) wanted|=ROBOT_CONTROL_GIMBAL;
     const uint8_t shooter_on = !block_shooter && (vision_selected || mode.shooter);
     const uint8_t idle=!wanted && !shooter_on;
-    if (idle || block_shooter) RobotStopCommissioningFriction(); // 回程也撤销此前的制动和送料请求。
+    // 切入调试档立即撤销发射驱动，不能为了延续上一档的主动制动而申请发射许可。
+    if (idle || gimbal_only || block_shooter) RobotStopCommissioningFriction();
     else if (CommissioningFrictionExternalNeedsPermit(shooter_on)) wanted|=ROBOT_CONTROL_SHOOTER;
     const RobotSafetyControlInputs_t inputs={.mode=vision_selected ? ROBOT_CONTROL_ASSIST : ROBOT_CONTROL_MANUAL,
         .manual={remote.radio_source_time_ms,REMOTE_RADIO_LEASE_MS,1u},
@@ -280,8 +286,8 @@ void CommissioningIntegratedCmdTask(void)
     record->wire |= (permits.functions & 7u) << 24; // 底盘、云台、发射分别占一位。
 #endif
     StdCmdManualIntent_t intent={0};INS_Control_Snapshot_s ins={0};
-    const uint8_t needs_gimbal=(wanted&ROBOT_CONTROL_GIMBAL)!=0u;
-    uint8_t motion_valid=(wanted&ROBOT_CONTROL_CHASSIS) &&
+    // 每档只检查本档所需的运动许可。仅云台不能依赖底盘已经获准。
+    uint8_t motion_valid=(needs_chassis || needs_gimbal) &&
         (permits.functions&(wanted&~ROBOT_CONTROL_SHOOTER))==(wanted&~ROBOT_CONTROL_SHOOTER) &&
         StdCmdAdaptRemote(manual->map,&remote,now,&intent)==STD_CMD_OK;
     if (needs_gimbal && (!pose_ok || !INSGetControlSnapshot(&ins) || !ins.valid || ins.sequence==0u ||
@@ -297,7 +303,9 @@ void CommissioningIntegratedCmdTask(void)
             .pitch_stick=needs_gimbal && !vision_selected ? remote.input.rc.rocker_l1 : 0,
             .yaw_deg=gimbal->yaw_sign*ins.yaw_total_rad*RAD_TO_DEG,.pitch_deg=gimbal->pitch_sign*ins.pitch_rad*RAD_TO_DEG,
             .big_raw_deg=pose_ok ? (float)feedback.yaw_motor_single_round_angle : 0.0f,.now_ms=now,.generation=safety.control_generation,
-            .mode=mode.motion==INTEGRATED_CHASSIS ? VEHICLE_PLAN_CHASSIS : mode.motion==INTEGRATED_SPIN ? VEHICLE_PLAN_SPIN : VEHICLE_PLAN_FOLLOW,
+            .mode=gimbal_only ? VEHICLE_PLAN_GIMBAL_ONLY :
+                  mode.motion==INTEGRATED_CHASSIS ? VEHICLE_PLAN_CHASSIS :
+                  mode.motion==INTEGRATED_SPIN ? VEHICLE_PLAN_SPIN : VEHICLE_PLAN_FOLLOW,
             .requested_wz_rad_s=mode.motion==INTEGRATED_SPIN ? 3.14159265f : intent.axis[STD_CMD_WZ],
             .heading_relative_deg=feedback.heading_relative_deg};
         if (!VehicleManualPlanStep(&pending,&config,&input,&target)) {RobotStopCommissioningIntegratedCommand();return;}
@@ -367,7 +375,10 @@ void CommissioningIntegratedCmdTask(void)
             .wz=target.wz_rad_s*RAD_TO_DEG,.chassis_mode=CHASSIS_NO_FOLLOW,.safety_generation=safety.control_generation};
         const Gimbal_Ctrl_Cmd_s aim={.yaw=target.yaw_deg,.pitch=gimbal->pitch_sign*target.pitch_deg,
             .gimbal_mode=GIMBAL_GYRO_MODE,.safety_generation=safety.control_generation};
-        if (ok) ok=MessagePublishAtBounded(chassis_pub,&chassis,source,source,publish,MESSAGE_CLOCK_LOCAL,max_age)==MESSAGE_OK;
+        if (ok && needs_chassis)
+            ok=MessagePublishAtBounded(chassis_pub,&chassis,source,source,publish,MESSAGE_CLOCK_LOCAL,max_age)==MESSAGE_OK;
+        else if (!needs_chassis)
+            (void)MessagePublisherInvalidate(chassis_pub); // 撤销上一档的话题，不发仍可能让底盘带力的零速命令。
         if (ok && needs_gimbal)
         {
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
@@ -387,7 +398,7 @@ void CommissioningIntegratedCmdTask(void)
 #endif
         }
         else if (!needs_gimbal) (void)MessagePublisherInvalidate(gimbal_pub); // 仅底盘模式不发布保持云台的命令。
-        if (ok) planner=pending; // 成对成功后才保留积分状态。
+        if (ok) planner=pending; // 本档需要的命令都发布成功后才保留积分状态。
     }
     if (ok && (wanted&ROBOT_CONTROL_SHOOTER) && (permits.functions&ROBOT_CONTROL_SHOOTER))
     {

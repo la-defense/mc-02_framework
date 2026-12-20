@@ -4,7 +4,13 @@
 #ifndef INTEGRATED_RC_MODE_H
 #define INTEGRATED_RC_MODE_H
 #include <stdint.h>
-typedef enum {INTEGRATED_IDLE=0, INTEGRATED_CHASSIS, INTEGRATED_FOLLOW, INTEGRATED_SPIN} IntegratedMotion_e;
+typedef enum {
+    INTEGRATED_IDLE=0,
+    INTEGRATED_CHASSIS,
+    INTEGRATED_FOLLOW,
+    INTEGRATED_SPIN,
+    INTEGRATED_GIMBAL_ONLY, ///< 左下右中，仅遥控云台；前四档的回读编号保持不变。
+} IntegratedMotion_e;
 /** @brief READY资格与双下计时；断线或故障后由调用方清零。 */
 typedef struct {uint8_t armed, holding;uint32_t since, last_source, last_sequence, switch_generation;} IntegratedRcState_s;
 /** @brief 独立选择运动和发射，ready为0时两者都禁止。 */

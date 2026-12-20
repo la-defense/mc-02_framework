@@ -72,6 +72,18 @@ int main(void)
     CHECK(VehicleManualPlanStep(&modes,&c,&mi,&mo));start=mo.yaw_deg;
     for(unsigned i=0u;i<100u;++i){mi.now_ms+=10u;CHECK(VehicleManualPlanStep(&modes,&c,&mi,&mo));}
     CHECK(fabsf(mo.wz_rad_s+1.0f)<0.001f && mo.yaw_deg==start && mo.vx_m_s>0.999f && fabsf(mo.vy_m_s)<0.001f);
+    // 调试档不能继承上拍的底盘转速，右杆有输入也不规划底盘平移。
+    mi.mode=VEHICLE_PLAN_GIMBAL_ONLY;
+    mi.big_raw_deg=79.0f; // 前例车头为 359°，跨圈后相对车头为 +80°。
+    mi.pitch_stick=330;
+    mi.now_ms+=10u;
+    CHECK(VehicleManualPlanStep(&modes,&c,&mi,&mo));
+    CHECK(mo.vx_m_s==0.0f && mo.vy_m_s==0.0f && mo.wz_rad_s==0.0f);
+    CHECK(mo.yaw_deg==start && mo.pitch_deg>0.0f); // 偏角超过 70° 时不能再向外推。
+    mi.yaw_stick=-330;
+    mi.now_ms+=10u;
+    CHECK(VehicleManualPlanStep(&modes,&c,&mi,&mo));
+    CHECK(mo.yaw_deg<start && mo.wz_rad_s==0.0f); // 向内回转仍可用，但底盘不跟随。
     puts("vehicle manual plan checks passed");
     return 0;
 }

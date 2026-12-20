@@ -1,7 +1,7 @@
 """哨兵综合视觉版的 DAPLink 只读记录。默认不连接，不能启动服务、复位、写内存或发送控制帧。
 
 --check-elf、--check-recording、--check-stop-tail 只在本机检查文件。实测必须匹配已核验烧录记录和正在运行的主控身份。
---idle 全程检查失能；--passive-after 只在有同版失能记录后被动记录。试验仍须由现场单独授权。
+--idle 要求全程 SAFE 未准备；--standby 单独核对双下 READY 且无许可，不能替代 --passive-after 的前置记录。试验仍须由现场单独授权。
 """
 
 import argparse
@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "firmware" / "latest" / "Basic_Framework_MC02_commissioning_integrated_vision.elf"
 DTCM = (0x20000000, 0x20020000)
 MAIN = (live.SNAPSHOT_RAM_START, live.SNAPSHOT_RAM_END)
-HEADER = (0x32525053, 2, 72, 144, 20)  # SPR2、版本、槽数、每槽字节、普通记录间隔。
+HEADER = (0x32525053, 3, 72, 144, 20)  # SPR2、版本、槽数、每槽字节、普通记录间隔。
 COUNT, SIZE = HEADER[2:4]
 WORDS = SIZE // 4
 BATCH = 128 // WORDS  # 只读接口每条命令最多取 128 字。
@@ -176,12 +176,12 @@ def decode(words, sequence):
         check = ((check ^ value) * 16777619) & MASK
     require(words[-2] == check, "记录校验不符")
     w, f, wire = words, words[7], words[8]
-    require(f >> 25 == 0 and wire >> 31 == 0 and not w[29] and not w[9], f"记录布局、故障或告警异常 {w[9]:#x}/{w[29]:#x}")
+    require(f >> 26 == 0 and wire >> 31 == 0 and not w[29] and not w[9], f"记录布局、故障或告警异常 {w[9]:#x}/{w[29]:#x}")
     # 位序与 sentry_pitch_record.h 相同。电调接受参考不等于总线已经发送或力矩已经建立。
     names = ("rc", "ready", "cached", "online", "legal", "selected", "above", "inhibit",
              "published", "imu", "calculated", "accepted", "shoot", "friction", "safety",
              "healthy", "enabled", "decision", "revoked", "initial", "updated", "held", "wait_dm",
-             "pose_topic", "after_gate")
+             "pose_topic", "after_gate", "gimbal_only")
     d = {name: bool(f & (1 << i)) for i, name in enumerate(names)}
     d.update(seq=sequence, tick=w[1], cycle=w[2], rx=w[3], rx_ms=w[4], crc_errors=w[5],
              mode2_count=w[6], crc16=wire & 65535, mode=wire >> 16 & 3, left=wire >> 18 & 3,
@@ -192,6 +192,15 @@ def decode(words, sequence):
             "遥控、IMU 或安全状态无效")
     require(d["left"] in (1, 2, 3) and d["right"] in (1, 2, 3) and d["state"] in (1, 3)
             and d["mode"] <= 2 and d["motion"] != 3 and not d["shoot"], "意外档位、状态或模式")
+    # 两位只能表示旧的四档。核对独立标志和实体开关后，再还原第五档，避免和停机混淆。
+    debug_position = (d["left"], d["right"]) == (2, 3)
+    require(d["gimbal_only"] == (debug_position and d["ready"]), "仅云台标志与档位或准备资格不符")
+    if debug_position:
+        require(not d["motion"] and not d["selected"] and not d["friction"]
+                and d["functions"] in (0, 2) and (d["ready"] or not d["functions"]),
+                "仅云台档出现不允许的控制来源或许可")
+        if d["gimbal_only"]:
+            d["motion"] = 4
     require(int(d["calculated"]) == sum(d[k] for k in ("initial", "updated", "held"))
             and not (d["wait_dm"] and d["calculated"]), "控制器状态冲突或缺失")
     require(not d["accepted"] or d["calculated"], "驱动结果没有对应计算")
@@ -246,8 +255,8 @@ def decode(words, sequence):
 
 
 def quiet(d):
-    """左下右中、无运动或机构许可。READY 资格可能仍在，不把它写成已解除资格。"""
-    return ((d["left"], d["right"]) == (2, 3) and not d["motion"] and not d["functions"]
+    """只有双下、无运动或机构许可才算停机。左下右中即使还没准备也不算。"""
+    return ((d["left"], d["right"]) == (2, 2) and not d["motion"] and not d["functions"]
             and not d["calculated"] and not d["friction"] and not d["wait_dm"]
             and not d["selected"] and not d["published"] and not d["shoot"])
 
@@ -255,6 +264,12 @@ def quiet(d):
 def idle(d):
     """前置验证比停机尾段更严：必须 SAFE，且没有 READY 资格、使能请求和在途控制帧。"""
     return (quiet(d) and d["state"] == 3 and not d["ready"] and not d["enabled"]
+            and not d["online"] and not d["cached"] and not d["ref_count"])
+
+
+def standby_only(d):
+    """双下保持后可能有 READY 和使能请求；单独验证三类机构均无许可，不替代 SAFE。"""
+    return (quiet(d) and d["state"] == 1 and d["ready"] and d["enabled"]
             and not d["online"] and not d["cached"] and not d["ref_count"])
 
 
@@ -277,12 +292,14 @@ def _bridge(last, d):
 class Timeline:
     """采集和离线校验共用同一组判据。永远用 MCU 的 tick，而不是主机打印间隔算时长。"""
 
-    def __init__(self, passive, prior=None):
+    def __init__(self, passive, prior=None, *, standby=False):
+        require(not standby or (not passive and prior is None), "双下待命只读不得与运动记录合并")
+        self.standby = standby
         self.passive = passive
         self.prior = prior
         self.prev = self.first = self.host_ns = self.span = None
         self.limit = WINDOW_MS
-        self.stats = dict(passive=passive, rows=0, elapsed_ms=0, stop_row=None, last=None,
+        self.stats = dict(passive=passive, standby=standby, rows=0, elapsed_ms=0, stop_row=None, last=None,
                           max_gap_ms=0, max_read_ms=0.0, max_delivery_ms=0.0,
                           rx_not_observed=0, unpaired=0, online_tx_drops=0,
                           selected=0, published=0, accepted=0, updated=0, wait_dm=0,
@@ -330,11 +347,13 @@ class Timeline:
         require(d["tick"] - self.radio_at <= 100, "遥控计数冻结")
         require(d["crc_errors"] == first["crc_errors"], "新增 SP 校验错误")
         if not self.passive or elapsed < 1000:
-            require(idle(d) and d["rx"] == first["rx"] and d["mode2_count"] == first["mode2_count"],
-                    "前置期间不在 SAFE、收到输入或出现输出")
+            stopped = standby_only(d) if self.standby else idle(d)
+            require(stopped and d["rx"] == first["rx"] and d["mode2_count"] == first["mode2_count"],
+                    "双下待命期间档位、许可或输入变化" if self.standby else "前置期间不在 SAFE、收到输入或出现输出")
             require(abs(d["angle_deg"]) <= 8.0, "前置期间 pitch 离开水平附近")
         else:
-            require((d["left"], d["right"]) in ((2, 3), (2, 2), (3, 3)) and d["motion"] in (0, 2),
+            # 视觉观察只覆盖双下和跟随档，不能把刚增加的遥控云台档算成视觉跟随。
+            require((d["left"], d["right"]) in ((2, 2), (3, 3)) and d["motion"] in (0, 2),
                     "偏离允许观察的档位")
         for k in ("selected", "published", "accepted", "updated", "wait_dm", "initial", "held",
                   "paired", "visual_pair", "revoked"):
@@ -362,15 +381,15 @@ class Timeline:
         if self.passive:
             require(s["visual_pair"] > 0, "没有有效的视觉闭环更新，不可作为跟随样本")
             return "passive_complete"
-        return "idle_ok"
+        return "standby_ok" if self.standby else "idle_ok"
 
 
 def collect(folder, channel, bid, *, passive=False, clock=time.perf_counter_ns, notify=_notice,
-            pause=time.sleep, prior=None, elf_sha=None):
+            pause=time.sleep, prior=None, elf_sha=None, standby=False):
     """采集目录只新建。失败保存已读行和原因，不重连、不写目标、不自动复测。"""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=False)
-    timeline = Timeline(passive, prior)
+    timeline = Timeline(passive, prior, standby=standby)
     status = timeline.stats
     status.update(build_id=bid, elf_sha256=elf_sha, reader_sha256=digest(__file__),
                   format_version=HEADER[1], outcome="failed", prior=prior)
@@ -437,7 +456,7 @@ def _sealed(folder):
 
 def _replay(folder, summary):
     """把原始字重新送入采集时的检查器。既不信任汇总行数，也不用 PC 收到告警的时刻代替 MCU 时刻。"""
-    timeline = Timeline(summary["passive"], summary["prior"])
+    timeline = Timeline(summary["passive"], summary["prior"], standby=summary["standby"])
     trigger = None
     tail = []
     with (folder / "samples.jsonl").open(encoding="utf8") as samples:
@@ -460,7 +479,7 @@ def audit(folder):
     """只接受完整合格的采集；禁火告警即使保留了尾段也不能进入正常分析。"""
     folder = Path(folder)
     summary, events = _sealed(folder)
-    require(summary["outcome"] in ("idle_ok", "passive_complete"),
+    require(summary["outcome"] in ("idle_ok", "standby_ok", "passive_complete"),
             "原始采集未通过：" + summary.get("error", "未完成"))
     timeline, _, _ = _replay(folder, summary)
     require(timeline.finish() == summary["outcome"], "采集结果不符")
@@ -507,7 +526,8 @@ def main():
     option.add_argument("--check-elf", type=Path, help="只查本机 ELF，不接探针")
     option.add_argument("--check-recording", type=Path, help="逐行复核已结束的采集，不连接设备")
     option.add_argument("--check-stop-tail", type=Path, help="只读核实告警后的姿态范围；试验仍为失败")
-    option.add_argument("--idle", action="store_true", help="120 秒保持全程停发、失能")
+    option.add_argument("--idle", action="store_true", help="120 秒双下、SAFE 且未准备，收到 READY 即不通过")
+    option.add_argument("--standby", action="store_true", help="120 秒双下 READY、停发、无输出，仅供独立检查")
     option.add_argument("--passive-after", type=Path, help="指定已通过的失能记录目录；仍须另行核对现场和禁火")
     args = parser.parse_args()
     if args.check_elf:
@@ -526,7 +546,7 @@ def main():
     _notice("只读目录：" + str(folder))
     with Channel(info) as channel:
         result = collect(folder, channel, info["build_id"], passive=bool(args.passive_after),
-                         prior=prior, elf_sha=info["sha256"])
+                         prior=prior, elf_sha=info["sha256"], standby=args.standby)
     _notice(f"{result['outcome']}: {result['rows']} 行，{result['elapsed_ms']} ms")
 
 

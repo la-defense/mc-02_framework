@@ -47,7 +47,7 @@ uint8_t VehicleManualPlanStep(VehicleManualState_s *state, const VehicleManualCo
         !isfinite(in->pitch_deg) || !isfinite(in->big_raw_deg) || in->big_raw_deg < 0.0f ||
         in->big_raw_deg >= 360.0f || in->yaw_stick < -660 || in->yaw_stick > 660 ||
         in->pitch_stick < -660 || in->pitch_stick > 660 ||
-        (unsigned)in->mode>VEHICLE_PLAN_SPIN || !isfinite(in->requested_wz_rad_s) ||
+        (unsigned)in->mode>VEHICLE_PLAN_GIMBAL_ONLY || !isfinite(in->requested_wz_rad_s) ||
         fabsf(in->requested_wz_rad_s)>10.0f || !isfinite(in->heading_relative_deg))
         return 0u; // 不让非法输入留下半拍规划结果。
     VehicleManualState_s next = *state; // 成功后才提交本拍状态。
@@ -65,25 +65,34 @@ uint8_t VehicleManualPlanStep(VehicleManualState_s *state, const VehicleManualCo
         const float dt = (float)elapsed * 0.001f;
         const float relative = c->big_sign * remainderf(in->big_raw_deg - c->big_center_deg, 360.0f);
         const float magnitude = fabsf(relative); // 单圈跨界后仍按相对车头的最短角差跟随。
-        const float follow_error = fmaxf(magnitude - c->follow_deadband_deg, 0.0f);
-        const float follow_dps = fminf(c->follow_kp * follow_error, c->follow_max_dps);
-        const float requested_wz = in->mode==VEHICLE_PLAN_FOLLOW ?
-            copysignf(follow_dps * VEHICLE_DEG_TO_RAD, relative) : in->requested_wz_rad_s; // 小陀螺不叠加跟随角速度。
-        const float angular_step = c->angular_accel_rad_s2 * dt;
-        next.output.wz_rad_s += Bound(requested_wz - next.output.wz_rad_s, -angular_step, angular_step);
-        const float angle=in->mode==VEHICLE_PLAN_SPIN ? in->heading_relative_deg*VEHICLE_DEG_TO_RAD : 0.0f;
-        const float vx=in->vx_m_s*cosf(angle)-in->vy_m_s*sinf(angle); // 云台前／左换算为底盘前／左。
-        const float vy=in->vx_m_s*sinf(angle)+in->vy_m_s*cosf(angle); // 正90度时云台前进对应底盘左移。
-        const float dx = vx - next.output.vx_m_s;
-        const float dy = vy - next.output.vy_m_s;
-        const float distance = hypotf(dx, dy); // 平移两个方向共用一个加速度上限。
-        const float linear_step = c->linear_accel_m_s2 * dt;
-        const float scale = distance > linear_step ? linear_step / distance : 1.0f;
-        next.output.vx_m_s += dx * scale;
-        next.output.vy_m_s += dy * scale;
+        if (in->mode==VEHICLE_PLAN_GIMBAL_ONLY)
+        {
+            // 忽略右杆和底盘自转请求，也不让前一档的速度沿减速曲线留在调试档。
+            next.output.vx_m_s = next.output.vy_m_s = next.output.wz_rad_s = 0.0f;
+        }
+        else
+        {
+            const float follow_error = fmaxf(magnitude - c->follow_deadband_deg, 0.0f);
+            const float follow_dps = fminf(c->follow_kp * follow_error, c->follow_max_dps);
+            const float requested_wz = in->mode==VEHICLE_PLAN_FOLLOW ?
+                copysignf(follow_dps * VEHICLE_DEG_TO_RAD, relative) : in->requested_wz_rad_s; // 小陀螺不叠加跟随角速度。
+            const float angular_step = c->angular_accel_rad_s2 * dt;
+            next.output.wz_rad_s += Bound(requested_wz - next.output.wz_rad_s, -angular_step, angular_step);
+            const float angle=in->mode==VEHICLE_PLAN_SPIN ? in->heading_relative_deg*VEHICLE_DEG_TO_RAD : 0.0f;
+            const float vx=in->vx_m_s*cosf(angle)-in->vy_m_s*sinf(angle); // 云台前／左换算为底盘前／左。
+            const float vy=in->vx_m_s*sinf(angle)+in->vy_m_s*cosf(angle); // 正90度时云台前进对应底盘左移。
+            const float dx = vx - next.output.vx_m_s;
+            const float dy = vy - next.output.vy_m_s;
+            const float distance = hypotf(dx, dy); // 平移两个方向共用一个加速度上限。
+            const float linear_step = c->linear_accel_m_s2 * dt;
+            const float scale = distance > linear_step ? linear_step / distance : 1.0f;
+            next.output.vx_m_s += dx * scale;
+            next.output.vy_m_s += dy * scale;
+        }
         float yaw_rate = abs(in->yaw_stick) < c->gimbal.stick_deadband ? 0.0f :
             (float)in->yaw_stick / 660.0f * c->gimbal.yaw_rate_dps;
-        if (in->mode==VEHICLE_PLAN_FOLLOW && yaw_rate * relative > 0.0f)
+        // 调试档的底盘不会跟随回正，保留同样的向外减速和停止角。
+        if ((in->mode==VEHICLE_PLAN_FOLLOW || in->mode==VEHICLE_PLAN_GIMBAL_ONLY) && yaw_rate * relative > 0.0f)
             yaw_rate *= Bound((c->yaw_stop_deg - magnitude) / (c->yaw_stop_deg - c->yaw_slow_deg), 0.0f, 1.0f);
             // 偏角过大时只减小继续向外的瞄准速度，向内回转仍立即放行。
         if (in->mode==VEHICLE_PLAN_CHASSIS) yaw_rate=0.0f; // 左水平已用于底盘自转，不再积累云台目标。

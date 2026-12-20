@@ -18,7 +18,7 @@ def saved_row(seq, tick, *, rx=0, unsafe=0, motion=False, flags=0, alarm=0):
     data = [0] * 36
     data[:7] = [seq, tick, seq * 10, rx, 0, 0, unsafe]
     data[7] = 1 | 512 | 16384 | 32768 | flags
-    data[8] = (2 << 18) | (3 << 20) | (3 << 27)
+    data[8] = (2 << 18) | (2 << 20) | (3 << 27)
     data[10:12] = [100 + tick, tick - 1]
     data[15:17] = [0xC0200000, 0x3E800000]  # -2.5° 与 +0.25°/s。
     data[25] = tick // 14
@@ -163,6 +163,47 @@ class PitchCaptureTest(unittest.TestCase):
         self.assertEqual(self.summary()["last"]["rate_dps"], 0.25)
         self.assertIsNone(result["last"]["torque_ref"])  # 不把失能当作一次有效零力矩计算。
         self.assertTrue((self.dest / "samples.jsonl").is_file())
+
+    def test_gimbal_only_is_never_the_stop_position(self):
+        # 即使上电后还没有 READY 或功能许可，也不能把左下右中写成停机档。
+        raw = saved_row(1, 800)
+        raw[8] |= 1 << 20
+        row = capture.decode(seal(raw), 1)
+        self.assertFalse(capture.quiet(row))
+        self.assertFalse(capture.idle(row))
+        raw = saved_row(2, 820, motion=True)
+        raw[7] |= 1 << 25
+        raw[8] = (2 << 18) | (3 << 20) | (2 << 24) | (1 << 27)
+        row = capture.decode(seal(raw), 2)
+        self.assertEqual((row["motion"], row["functions"]), (4, 2))
+        self.assertFalse(capture.quiet(row))
+        self.assertFalse(row["selected"])
+        for word, bit in ((7, 5), (7, 13), (7, 25), (8, 18), (8, 22), (8, 24), (8, 26)):
+            bad = raw.copy()
+            bad[word] ^= 1 << bit
+            with self.subTest(word=word, bit=bit), self.assertRaises(capture.Stop):
+                capture.decode(seal(bad), 2)
+
+    def test_dual_down_standby_is_not_unarmed(self):
+        def ready(i, raw):
+            raw[7] |= 2 | (1 << 16)  # 双下确认完成，仍无任何机构许可。
+            raw[8] = (2 << 18) | (2 << 20) | (1 << 27)
+            return seal(raw)
+
+        sim = Simulated(ready)
+        result = capture.collect(self.dest, sim, "1" * 40, standby=True, clock=sim.clock,
+                                 notify=self.notices.append, pause=lambda _: None)
+        self.assertEqual(result["outcome"], "standby_ok")
+        self.assertFalse(capture.idle(result["last"]))
+        self.assertTrue(capture.quiet(result["last"]))
+        self.assertEqual(capture.audit(self.dest)["outcome"], "standby_ok")
+        with self.assertRaises(capture.Stop):
+            capture.previous_idle(self.dest, SIM_INFO)  # 不允许拿 READY 记录冒充未准备。
+        row = ready(0, saved_row(77, 1600))
+        row[8] |= 2 << 24  # 低力矩或还没开始计算也不能掩盖云台许可。
+        sample = capture.decode(seal(row), 77)
+        with self.assertRaises(capture.Stop):
+            capture.Timeline(False, standby=True).add(sample, 0, 0, 0)
 
     def test_ref_accepted_does_not_mean_applied(self):
         row = capture.decode(saved_row(1, 800, motion=True), 1)

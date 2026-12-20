@@ -13,7 +13,7 @@ static void Idle(uint32_t tick)
 {
     SentryPitchBegin(tick);
     sentry_pitch_stage.flags = SP_RC | SP_IMU | SP_SAFETY | SP_HEALTHY;
-    sentry_pitch_stage.wire = (2u << 18) | (3u << 20) | (3u << 27);
+    sentry_pitch_stage.wire = (2u << 18) | (2u << 20) | (3u << 27); // 双下，模拟尚未准备。
     sentry_pitch_stage.imu_ms = tick - 1u;
     sentry_pitch_stage.imu_sequence = 100u + tick;
     sentry_pitch_stage.radio_sequence = 1u + tick / 14u;

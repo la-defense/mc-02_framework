@@ -8,7 +8,7 @@
 #include <stdint.h>
 
 #define SP_RING_MAGIC 0x32525053u  // 小端字节为 SPR2。
-#define SP_RING_VERSION 2u
+#define SP_RING_VERSION 3u         // v3 另记仅云台档，旧读数工具不能再把左下右中当成停机。
 #define SP_RING_CAPACITY 72u       // 72 × 144 字节，按 20 ms 定时提交时保留约 1.44 秒。
 #define SP_RECORD_MS 20u           // 持续记录周期；切源和异常另存一行。
 
@@ -40,6 +40,7 @@ enum
     SP_WAIT_DM = 1u << 22,        // 电调反馈缺失或过期，未调用控制器。
     SP_TOPIC = 1u << 23,          // 仲裁时能读到云台反馈话题。
     SP_AFTER_GATE = 1u << 24,     // 本帧不是失能、切档或无有效姿态时被隔离的那一帧。
+    SP_GIMBAL_ONLY = 1u << 25,    // 左下右中且已准备。wire 原有的两位运动档此时为 0。
 };
 
 enum

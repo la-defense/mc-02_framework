@@ -292,7 +292,23 @@ static void VisualTakeoverTest(void)
  VisualFrame(0u);Cycle(tick+10u,tick+10u);
  REQUIRE(selected_mode==ROBOT_CONTROL_MANUAL && !integrated_vision_selected_diag && shooter_on && shooter_running);
  VisualFrame(1u);Switch(2u,3u);Cycle(tick+10u,tick+10u);
- REQUIRE(!integrated_vision_selected_diag && !queued[0] && !queued[1] && !shooter_running);
+ REQUIRE(!integrated_vision_selected_diag && !queued[0] && queued[1] && !shooter_running);
+ // 切档后新收到的帧也不能在调试档抢走控制，或恢复上个档位的摩擦轮请求。
+ const unsigned old_visual_steps = visual_shooter_steps;
+ for (uint8_t mode = 0u; mode <= 2u; ++mode)
+ {
+     VisualFrame(mode); // 只改主机测试桩内存，不连接串口。
+     Cycle(tick+10u,tick+10u);
+     REQUIRE(selected_mode == ROBOT_CONTROL_MANUAL && !integrated_vision_selected_diag);
+     REQUIRE(selected_functions == ROBOT_CONTROL_GIMBAL && pubs == 1u && !queued[0] && queued[1]);
+     REQUIRE(!fire_request && !shooter_running && visual_shooter_steps == old_visual_steps);
+ }
+ Switch(3u,3u);
+ Cycle(tick+10u,tick+10u);
+ REQUIRE(!integrated_vision_selected_diag && !shooter_running); // 离开调试档也不复用旧帧。
+ Switch(2u,2u);
+ Cycle(tick+10u,tick+10u);
+ REQUIRE(!selected_functions && !queued[0] && !queued[1] && !shooter_running);
 }
 #endif
 #if defined(MC02_HOST_SENTINEL_PITCH)
@@ -369,7 +385,7 @@ static void ManualPitchTest(void)
     for (unsigned i = 0; i < 550u; ++i)
         Cycle(tick + 2u, tick + 2u);
     REQUIRE(queued[1] && fabsf(last_aim.pitch - 35.0f) < 1e-5f);
-    Switch(2u, 3u);
+    Switch(2u, 2u); // 双下撤销所有输出，不能再用云台调试档验证停机。
     Cycle(tick + 2u, tick + 2u);
     REQUIRE(!queued[1] && !shooter_running);
 
@@ -447,6 +463,90 @@ static void VisionPitchControllerTest(void)
     SentryPitchFinish();
 }
 #endif
+// 从左下右上的旧请求直接切入调试档，只允许云台话题，不能保留底盘或发射驱动。
+static void GimbalOnlyTest(void)
+{
+    const unsigned steps = shooter_steps;
+    ins.yaw_total_rad = 0.2f;
+    ins.pitch_rad = -0.1f;
+    big_angle = 88u;
+    radio.input.rc.rocker_r1 = 660; // 给足平移输入，验证不会顺带发布底盘命令。
+    radio.input.rc.rocker_l_ = -330;
+    radio.input.rc.rocker_l1 = 330;
+    Switch(2u, 3u);
+    Cycle(tick+10u,tick+10u);
+    REQUIRE(requested_enable && selected_functions == ROBOT_CONTROL_GIMBAL);
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    REQUIRE(sentry_pitch_stage.flags & SP_GIMBAL_ONLY);
+    REQUIRE(((sentry_pitch_stage.wire >> 22) & 3u) == 0u); // 旧两位不能把档号 4 存成新的许可。
+    REQUIRE(((sentry_pitch_stage.wire >> 24) & 7u) == ROBOT_CONTROL_GIMBAL);
+#endif
+    REQUIRE(!shooter_running && !shooter_on && shooter_steps == steps);
+    REQUIRE(pubs == 1u && !queued[0] && queued[1]);
+    REQUIRE(fabsf(last_aim.yaw - gimbal.yaw_sign * 0.2f * 57.29578f) < 0.001f);
+    REQUIRE(fabsf(last_aim.pitch + 0.1f * 57.29578f) < 0.001f); // 入档从实测角开始。
+    const Gimbal_Ctrl_Cmd_s first = last_aim;
+    Cycle(tick+10u,tick+10u);
+    REQUIRE(last_aim.yaw > first.yaw && last_aim.pitch < first.pitch);
+    REQUIRE(pubs == 1u && !queued[0] && queued[1] && !shooter_running);
+    // 只授予云台时仍可工作；若恰好只有底盘许可，不得借用。
+    permitted = ROBOT_CONTROL_GIMBAL;
+    Cycle(tick+10u,tick+10u);
+    REQUIRE(pubs == 1u && !queued[0] && queued[1]);
+    permitted = ROBOT_CONTROL_CHASSIS;
+    Cycle(tick+10u,tick+10u);
+    REQUIRE(!pubs && !queued[0] && !queued[1]);
+    permitted = ROBOT_CONTROL_ALL;
+    Cycle(tick+10u,tick+10u);
+    REQUIRE(queued[1] && fabsf(last_aim.pitch - first.pitch) < 0.001f);
+    ins.valid = 0u;
+    Cycle(tick+10u,tick+10u);
+    REQUIRE(!pubs && !queued[0] && !queued[1]); // 姿态失效不能保留上拍目标。
+    ins.valid = 1u;
+    Cycle(tick+10u,tick+10u);
+    REQUIRE(queued[1]);
+    Switch(2u, 2u);
+    Cycle(tick+10u,tick+10u);
+    REQUIRE(!pubs && !selected_functions && !queued[0] && !queued[1] && !shooter_running);
+    ins.yaw_total_rad = ins.pitch_rad = 0.0f;
+    radio.input.rc.rocker_l_ = radio.input.rc.rocker_l1 = radio.input.rc.rocker_r1 = 0;
+    Switch(2u, 3u);
+    Cycle(tick+10u,tick+10u);
+    REQUIRE(!queued[0] && queued[1]); // 下一拍模拟正在调试时断线。
+}
+
+// 只在主机内存中遍历九档之间的 81 种切换，逐拍检查发布者和留在队列里的目标。
+static void ManualTransitionsTest(void)
+{
+    Ready();
+    for (unsigned from = 0; from < 9; ++from)
+    {
+        for (unsigned to = 0; to < 9; ++to)
+        {
+            // 先回双下清除前一用例的驱动和制动请求，再建立本次起始档。
+            Switch(2u, 2u);
+            Cycle(tick+10u,tick+10u);
+            REQUIRE(!selected_functions && !pubs && !queued[0] && !queued[1] && !shooter_running);
+            Switch(1u + from / 3u, 1u + from % 3u);
+            Cycle(tick+10u,tick+10u);
+            const unsigned left = 1u + to / 3u;
+            const unsigned right = 1u + to % 3u;
+            Switch(left, right);
+            Cycle(tick+10u,tick+10u);
+            const unsigned base_on = left != 2u;
+            const unsigned aim_on = left == 1u || (left == 2u ? right == 3u : right != 2u);
+            REQUIRE(queued[0] == base_on && queued[1] == aim_on && pubs == base_on + aim_on);
+            REQUIRE(!!(selected_functions & ROBOT_CONTROL_CHASSIS) == base_on);
+            REQUIRE(!!(selected_functions & ROBOT_CONTROL_GIMBAL) == aim_on);
+            if (left == 2u && right != 1u) // 双下和仅云台都禁止延续上一档发射驱动，包括制动。
+                REQUIRE(!(selected_functions & ROBOT_CONTROL_SHOOTER) && !shooter_running);
+        }
+    }
+    Switch(2u, 2u);
+    Cycle(tick+10u,tick+10u);
+    REQUIRE(!selected_functions && !queued[0] && !queued[1]);
+}
+
 int main(int argc, char **argv)
 {
  for(unsigned i=0u;i<STD_CMD_AXIS_COUNT;++i){map.remote_map.axis[i].input_limit=660.0f;map.keyboard_map.axis[i].input_limit=1.0f;}
@@ -484,16 +584,22 @@ int main(int argc, char **argv)
  for(unsigned i=0u;i<200u;++i)Cycle(tick+10u,tick+10u);
  REQUIRE(last_chassis.wz>179.0f && fabsf(last_chassis.vx)<0.01f && last_chassis.vy< -490.0f && shooter_on); // 枪口正90度时前推变成底盘左移。
  Switch(2u,1u);Cycle(tick+10u,tick+10u);REQUIRE(!queued[0] && !queued[1] && shooter_on);
- Switch(2u,3u);Cycle(tick+10u,tick+10u);REQUIRE(requested_enable && !shooter_on && !queued[0] && !queued[1]);
+ GimbalOnlyTest();
  radio.remote_online=0u;Cycle(tick+10u,tick+10u);REQUIRE(latched && !requested_enable && !shooter_running);
- radio.remote_online=1u;Switch(1u,1u);Cycle(tick+10u,tick+10u);REQUIRE(!latched && !requested_enable);
+ REQUIRE(!queued[0] && !queued[1]);
+ radio.remote_online=1u;Switch(2u,3u);Cycle(tick+10u,tick+10u);REQUIRE(!latched && !requested_enable);
  for(unsigned i=0u;i<120u;++i){Cycle(tick+10u,tick+10u);}
  REQUIRE(!requested_enable && !shooter_on); // 重连工作档保持不能自启。
+ Ready();Switch(2u,3u);Cycle(tick+10u,tick+10u);fail_second=1u;
+ Cycle(tick+10u,tick+10u);
+ REQUIRE(!queued[0] && !queued[1] && !requested_enable);fail_second=0u;
  Ready();Switch(3u,3u);Cycle(tick+10u,tick+10u);fail_second=1u;Cycle(tick+10u,tick+10u);
  REQUIRE(!queued[0] && !queued[1] && !requested_enable);fail_second=0u;
  Ready();Switch(1u,1u);final_remote=0u;Cycle(tick+10u,tick+10u);REQUIRE(!requested_enable && !shooter_on);
+ final_remote=1u;
+ ManualTransitionsTest();
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
- final_remote=1u;VisualTakeoverTest();
+ VisualTakeoverTest();
 #if defined(MC02_HOST_SENTINEL_PITCH)
  VisionPitchControllerTest();
 #endif
