@@ -17,6 +17,7 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 ## 哨兵近期软件交付
 
 - [x] **MC02-0199** [bug] 整车版双下卸力，左下右中仅遥控云台；两种预设离线通过九档与 81 种切档回归，未烧录。见[开关表与候选校验](../docs/workflow/tickets/MC02-0199-evidence/README.md)。
+- [x] **MC02-0198** [enhancement] 仅检测副本对照 pitch −10°、yaw 0°：1,248 对同帧无差异，独立相机 763 张均有红框；未改默认配置，未发控制指令。见[现场图与录像核对](../docs/workflow/tickets/MC02-0198-evidence/README.md)。
 - [x] **MC02-0197** [bug] 核对[联调日志和手动停稳记录](../docs/workflow/tickets/MC02-0197-evidence/README.md)，区分卸力下垂、下放提前回升与主机请求突变，给出[单轴建模方案](../docs/workflow/tickets/MC02-0197-evidence/model.md)。未改控制或固件，实车根因仍由 MC02-0186 跟踪。
 - [x] **MC02-0196** [enhancement] 完成[本机相机与 COM14 只读记录、绘图开销对照](../docs/workflow/tickets/MC02-0196-evidence/README.md)。首包单列，现场有人扶动，两路时钟不一致，不作跟随验收。
 - [x] **MC02-0195** [enhancement] 核对哨兵上位机 YAML 的 73 个字段及参考入口，按现象整理[只读参数表与记录要求](../docs/workflow/tickets/MC02-0195-evidence/README.md)。保留现场 −5° 作对照，未改运行配置。

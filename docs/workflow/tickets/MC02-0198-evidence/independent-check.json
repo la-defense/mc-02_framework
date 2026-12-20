@@ -1,0 +1,13 @@
+{
+  "independent_numpy": "2.5.1",
+  "raw_rows_verified": 763,
+  "clips_verified": 3,
+  "runs_verified": 24,
+  "nominal_period_ms": 6.041748482010695,
+  "steady_calls_longer_than_period": 762,
+  "single_worker_idealized_hz": 115.50675965521073,
+  "peak_s": 6.66927095,
+  "peak_ms": 70.993588,
+  "coverage_percent": 58.15548780487805,
+  "center_y_percent": 87.28685167100694
+}
