@@ -1,0 +1,114 @@
+{
+  "evidence": "offline-reproduced",
+  "scope": "VIS25-0206 timing only; no device execution or new pitch samples",
+  "mc02_parent": "ed6c9ea887f28150a8b8cdd17247e70e44e5c5ef",
+  "vision_parent": "e67c4d28ced2387d9db215ea675f19cf4fec67bd",
+  "unchanged": {
+    "config_sha256": "3944ead47063fe1b71092a083e501b273d34f0bfab4915a1aa074d58b9232aef",
+    "firmware_elf_sha256": "ef1a767a325e14a60698e60a25931f1b6eab707286296a52272f9715c95a878f",
+    "dap_reader_sha256": "be37f58a4df9c73d9972ad5eae880dda47ed344a804612a7c7587c9158d1c898",
+    "shared_entry_sha256": "c054704f9b156e4badb84c7904655177dff6cef1ee6baf5c2968bb01f6e229a4",
+    "guard_sha256": "4b093240c8615da58b3d2b4dc2365853d7a716b15b7a2143d4172acc9e3b7421",
+    "old_binary_sha256": "9e3de7e0abdcb674c7e3c7cdc3606432ca4dffe5081a6b773196468351f7c787"
+  },
+  "tracking_candidate": {
+    "arch": "ELF64 x86-64",
+    "program": "track_only_mpc_0203",
+    "sha256": "b460805568e32131175525baf0246d2a3889272a6b1b80c9cd63d4987268ebe5",
+    "build_id": "7b22614ece99b984d4c6e625d65e46576bf40624",
+    "tracking_entry_sha256": "2b9fe878444755d679aced71ef9f34938223f0ee71837bf1701e52315d2f6080",
+    "writer_sha256": "7456eff11b51806d62a4794512b43ea1f1828d6211d43743b88020d3393c7a8e",
+    "duration_patch_sha256": "e5a33cdc1b5357f872473c7861a31f5bbcfba32cc3aa1c74441eec006ee3dcf6",
+    "limits_seconds": [
+      3,
+      120
+    ],
+    "linked_only": true,
+    "old_max_s": 20,
+    "old_120_exit": 2,
+    "configuration_applied_to_hardware": false
+  },
+  "offline": {
+    "source": "memory IDLE only, no devices, no visual tracking",
+    "timer": {
+      "file_sha256": "6cdcd8b4e8721f08e5d044d414a0bb9e65d4c07d1e8ea4721b940d8682b42928",
+      "all_rows": 11757,
+      "command_rows": 11755,
+      "elapsed_us": 120004252,
+      "process_s": 120.036803,
+      "columns": 21,
+      "zero_requests_including_stop": 11756,
+      "nonzero_requests": 0,
+      "guard_counts_on_command": {
+        "mode_not_auto": 11755
+      },
+      "gaps_including_boundaries_ms": {
+        "p50": 10.148,
+        "p95": 10.504,
+        "p99": 11.21,
+        "maximum": 20.291
+      },
+      "final_event": "stop",
+      "final_requested_mode": 0
+    },
+    "default": {
+      "repetitions": 3,
+      "tests": 3,
+      "parsed_per_repeat": null,
+      "bytes_cases_per_repeat": 298,
+      "rejected_bad_arguments": 12,
+      "accepted_valid_arguments": 5,
+      "other_modes": 0,
+      "three_second_intervals": [
+        3.004001,
+        3.002529,
+        3.001002
+      ]
+    },
+    "cross": {
+      "repetitions": 3,
+      "tests": 3,
+      "parsed_per_repeat": 298,
+      "bytes_cases_per_repeat": 298,
+      "rejected_bad_arguments": 12,
+      "accepted_valid_arguments": 5,
+      "other_modes": 0,
+      "three_second_intervals": [
+        3.007938,
+        3.006472,
+        3.003752
+      ]
+    }
+  },
+  "simulated_camera_only": [
+    {
+      "test": "delayed",
+      "log_s": 3.005376,
+      "process_s": 4.235681,
+      "exit": 0,
+      "rows": 296,
+      "last_mode": 0
+    },
+    {
+      "test": "failed",
+      "log_s": 0.010322,
+      "process_s": 0.032319,
+      "exit": 4,
+      "rows": 3,
+      "last_mode": 0
+    }
+  ],
+  "dap_preflight": {
+    "os_enumerated": "Horco CMSIS-DAP v2",
+    "records_checked": 3,
+    "eligible_idle_ok": 0,
+    "closed_loop_started": false,
+    "opened_probe": false,
+    "physical_camera": false,
+    "serial_port": false
+  },
+  "recovery_verified": {
+    "vision_logic_patch": "483db4167f6bc63c765cfe23cb3b00ff35f76c4c94c6a3fc235e7e6d490ef3bf",
+    "vision_complete_patch": "874addacf68febb7465f47421a82fd8080db525d0dd963cc2c3de6cb564cf7a4"
+  }
+}
