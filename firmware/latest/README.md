@@ -1,19 +1,19 @@
 # 哨兵综合调试版
 
-**[MC02-0207 离线候选](../../docs/workflow/tickets/MC02-0207-evidence/README.md)，未烧录。** 本目录的 [BIN](Basic_Framework_MC02_commissioning_integrated_vision.bin) 与 [ELF](Basic_Framework_MC02_commissioning_integrated_vision.elf) 来自 `sentry` 的 `8f3e3a3a`，单板预设 `commission-integrated-vision-rel`。它们不是上次主控待命记录使用的文件。
+**[MC02-0207 已烧录，MC02-0208 已核对主控启动与双下卸力](../../docs/workflow/tickets/MC02-0208-evidence/README.md)。未做运动跟随验收。** 本目录的 [BIN](Basic_Framework_MC02_commissioning_integrated_vision.bin) 和 [ELF](Basic_Framework_MC02_commissioning_integrated_vision.elf) 来自源码 `8f3e3a3a`，单板预设 `commission-integrated-vision-rel`。固件交付提交是 `20616240`，当前视觉开发分支为 `sentry-vision`。
 
 - 下行 `mode=1`：接管首拍之后，对已到达本帧目标且未触限的轴，使用同帧速度、加速度。速度替代角度差分，加速度限幅后乘 0.10，再进入滑模等效项。超过 20 ms 后不用这帧导数，合法角度仍按原 50 ms 期限处理。大 yaw 保留追中，小 yaw 不重复补大轴已经完成的偏航运动。
-- 上行 `mode=1`：联动档当前允许视觉接管，不代表某条指令已执行。IMU 原四元数按 w、x、y、z 回传，安装变换只在另一台上位机做。上行速度是 yaw、pitch 各自的瞬时变化率，由同帧姿态和三轴陀螺算出。弹速、发数保留 30 m/s 和 0。
+- 上行 `mode=1`：联动档当前允许视觉接管，不代表某条指令已执行。IMU 原四元数按 w、x、y、z 回传，安装变换只在上位机做一次。上行速度是 yaw、pitch 各自的瞬时变化率，由同帧姿态和三轴陀螺算出。弹速、发数保留 30 m/s 和 0。
 - 遥控、发射保护以及手动和下行 `mode=2` 的角度控制不变。双下卸力。左下／右中只允许手动云台，不能用作停机。综合固件仍含执行器驱动，不是全局禁火固件。下行帧 29 字节，上行 43 字节；板内云台命令从 34 字节变为 35 字节。查看 RAM 时必须使用与板上身份一致的 ELF。
 
-[交付清单](manifest.json)的顶层和 `artifacts` 对应此次候选；`last_flash` 及其中的 `followup` 保留[MC02-0204 烧录与待命记录](../../docs/workflow/tickets/MC02-0204-evidence/README.md)。上次已烧录的 MC02-0203 文件仍在提交 `c6efcb7e` 的同一目录。此次没有连接设备或读写板载参数。
+[交付清单](manifest.json)里的 `build_id` 与 `last_flash.build_id` 一致。`last_flash.followup` 是本次双下记录，不能用作严格 SAFE 记录。构建和离线测试见 [MC02-0207](../../docs/workflow/tickets/MC02-0207-evidence/README.md)。[上一次烧录](../../docs/workflow/tickets/MC02-0204-evidence/README.md)使用的 MC02-0203 文件仍在提交 `c6efcb7e` 的同一目录。
 
 ## 版本对照
 
 | 版本 | 源码提交 | ELF Build ID |
 |---|---|---|
-| **MC02-0207 离线候选**，滑模接入速度和加速度，上报接管许可与角度变化率 | `8f3e3a3a98e7378488d8e1d9334087d9838c0d49` | `61be44e0e984c983f2d4ba06cb41178b671d5753` |
-| 上次烧录，跟踪撤销发射，退出不继承旧右上请求 | `2ad9c74edc8bd45fae8103fe2d219b32428fa174` | `3e21b045f09151c65c7657046a4d0e8c17e8af0f` |
+| **MC02-0207，本次烧录**，滑模接入速度和加速度，上报接管许可与角度变化率 | `8f3e3a3a98e7378488d8e1d9334087d9838c0d49` | `61be44e0e984c983f2d4ba06cb41178b671d5753` |
+| MC02-0203，上次烧录，跟踪撤销发射，退出不继承旧右上请求 | `2ad9c74edc8bd45fae8103fe2d219b32428fa174` | `3e21b045f09151c65c7657046a4d0e8c17e8af0f` |
 | 更早烧录，离散视觉角不再估算目标加速度 | `e4d19eaace56da4394d7509a1f50b6ad59bf274d` | `2c232bde153051258f2afaa524c302f796dbbcb4` |
 | 更早烧录，双下卸力、左下右中仅手动云台，SPR2 v3 | `38bfd2835c13071334d4e99470d05dcb7c5f9734` | `3a910842ead4c9868d8b6c77ce9d562f3c294e27` |
 | 更早烧录，俯仰速度取 X 轴 | `e882b499a318aadd2041e0f0104e541f0280a868` | `7f6aeba0f6d555a24ad9e6f6d44106a593d6fc17` |
@@ -52,6 +52,12 @@ python3 tools/workflow/check_product_layout.py --root .
 ```
 
 MC02-0207 主机测试 Debug 和 Release 各通过 947/947 项。原目录清理构建输出后重新构建，ELF、BIN 和 HEX 均与首次结果逐字节相同。BIN 共 308,608 字节，SHA-256 为 `dba62bc7b1d8cee14abc059657c8446da9c88234d3a45f5557da7192ebf07af6`，加载范围 `[0x08000000, 0x0804B580)`。RAM 使用 125,008 / 131,072 字节（95.37%）。未实测任务栈余量、机械跟随或上偏。不同目录的构建可能因 FreeRTOS 源文件路径、调试信息而改变镜像，详见[复核记录](../../docs/workflow/tickets/MC02-0207-evidence/README.md)。
+
+## 本次烧录的范围（MC02-0208）
+
+仅主控供电。现场确认未改参数，复用本机参数备份，不回读参数区。OpenOCD 在写入前报过一次 DAP 传输计数异常（预期 20，收到 11）。同一次进程随后完成写入、校验和复位，退出码 0。额外擦除到 `0x0805FFFF`，低于参数区起点 `0x080C0000`。没有重烧。现场核实连接后，三次只读检查均匹配本版 Build ID。
+
+双下记录持续 120.20 秒，共 6,011 行，板端每隔 20 ms 一行。全程无功能许可、无视觉收帧。首尾各 5 秒俯仰均值相差 +0.0030°。本次只测了卸力状态，没有可配对的控制目标和力矩。上位机的安装矩阵另用旧录像做了离线核对。
 
 ## 上次烧录的范围（MC02-0204）
 
