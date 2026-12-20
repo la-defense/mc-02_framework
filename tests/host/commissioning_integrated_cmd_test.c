@@ -45,6 +45,22 @@ static uint8_t queued[2];
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
 static Vision_Recv_s vision_frame;
 static Vision_Status_t vision_status;
+// 替代传输层，只保存生产组帧入口收到的字段。实际字节和 CRC 另由 vision_auto_send_test 检查。
+static Vision_Send_s uplink;
+static unsigned sent, prepared;
+void VisionUpdateTx(uint8_t mode, float w, float x, float y, float z,
+    float yaw, float yaw_vel, float pitch, float pitch_vel, float speed, uint16_t count)
+{
+    ++prepared;
+    uplink = (Vision_Send_s){.mode=mode, .q={w,x,y,z}, .yaw=yaw, .yaw_vel=yaw_vel,
+        .pitch=pitch, .pitch_vel=pitch_vel, .bullet_speed=speed, .bullet_count=count};
+}
+void VisionSend(void)
+{
+    REQUIRE(!irq && prepared == sent + 1u); // 一次组帧只发一次，不用旧内容，也不占着中断发送。
+    ++sent;
+}
+
 static RobotControlMode_t selected_mode;
 static uint8_t visual_shooter_mode, fire_request;
 static uint8_t inject_mode0_on_irq_save, inject_mode1_on_irq_save;
@@ -121,7 +137,7 @@ uint8_t RobotSafetyPublishControlInputs(const RobotSafetyControlInputs_t *p)
  selected_functions=ROBOT_CONTROL_ALL&~p->blocked_functions;return !reject_lease;}
 uint8_t RobotSafetyGetSnapshot(RobotSafetySnapshot_t *p){memset(p,0,sizeof(*p));p->control_generation=generation;return 1u;}
 uint8_t RobotSafetyGetOutputPermitsForGeneration(uint32_t now,uint32_t gen,RobotControlPermits_t *p,uint8_t *active)
-{(void)now;REQUIRE(gen==generation);*active=1u;*p=(RobotControlPermits_t){.functions=requested_enable ? permitted&selected_functions : 0u,
+{(void)now;if(gen!=generation)return 0u;*active=1u;*p=(RobotControlPermits_t){.functions=requested_enable ? permitted&selected_functions : 0u,
  .chassis_source=ROBOT_CONTROL_SOURCE_MANUAL,
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
  .gimbal_source=selected_mode==ROBOT_CONTROL_ASSIST ? ROBOT_CONTROL_SOURCE_VISION : ROBOT_CONTROL_SOURCE_MANUAL,
@@ -187,6 +203,170 @@ static void RequireTrackingOnly(void)
     REQUIRE(queued[0] && queued[1] && pubs == 2u);
     REQUIRE(!fire_request && !shooter_running && !shooter_on);
 }
+// 从指定的欧拉角及其变化率反算三轴陀螺输入，覆盖复合转动和 ±π 跳变。
+static void MakeAttitude(float psi, float theta, float phi)
+{
+    const float w = cosf(psi/2), x = sinf(psi/2);
+    const float y = cosf(theta/2), z = sinf(theta/2);
+    const float a = cosf(phi/2), b = sinf(phi/2);
+    ins.q[0] = w*y*a + x*z*b; // Z-Y-X 顺序组合，w、x、y、z 四个分量均不做安装换轴。
+    ins.q[1] = w*y*b - x*z*a;
+    ins.q[2] = w*z*a + x*y*b;
+    ins.q[3] = x*y*a - w*z*b;
+    ins.yaw_rad = psi;
+    ins.yaw_total_rad = psi + 6.283185307f; // 发送单圈角，不能把多圈值误填进去。
+#if MC02_IMU_BACKEND_FUSION
+    ins.pitch_rad = theta;
+#else
+    ins.pitch_rad = phi;
+#endif
+    ins.gyro_rad_s[X] = 0.35f - 0.6f * sinf(theta); // φ′=0.35，θ′=−0.4，ψ′=0.6 rad/s。
+    ins.gyro_rad_s[Y] = -0.4f * cosf(phi) + 0.6f * cosf(theta) * sinf(phi);
+    ins.gyro_rad_s[Z] =  0.4f * sinf(phi) + 0.6f * cosf(theta) * cosf(phi);
+    ins.timestamp_ms = tick;
+}
+
+static void ExpectUplink(uint8_t expected)
+{
+    const unsigned before = sent;
+    CommissioningIntegratedVisionSend();
+    REQUIRE(sent == before + 1u && uplink.mode == expected);
+    REQUIRE(memcmp(ins.q, uplink.q, sizeof(ins.q)) == 0);
+    REQUIRE(uplink.yaw == ins.yaw_rad && uplink.pitch == ins.pitch_rad);
+    REQUIRE(fabsf(uplink.yaw_vel - 0.6f) < 1e-5f);
+#if MC02_IMU_BACKEND_FUSION
+    REQUIRE(fabsf(uplink.pitch_vel + 0.4f) < 1e-5f);
+#else
+    REQUIRE(fabsf(uplink.pitch_vel - 0.35f) < 1e-5f);
+#endif
+    REQUIRE(uplink.bullet_speed == 30.0f && uplink.bullet_count == 0u);
+}
+
+// 上行 1 表示可以接管。等收到下行才报 1 会让两边同时等待。
+static void UplinkTest(void)
+{
+    for (int i = -6; i <= 6; ++i)
+    for (int j = -5; j <= 5; ++j)
+    {
+        MakeAttitude((float)i * 0.49f, (float)i * 0.20f, (float)j * 0.12f);
+        ExpectUplink(0u); // 分开改变三个角度，不让单轴测试掩盖投影误差。
+        for (unsigned k = 0; k < 4u; ++k) ins.q[k] = -ins.q[k];
+        ExpectUplink(0u); // q 和 −q 表示同一姿态，仍须原样回传。
+    }
+    MakeAttitude(3.14f, 0.2f, 0.4f);
+    ExpectUplink(0u);
+    Ready();
+    ExpectUplink(0u); // 双下完成准备也没有运动许可。
+    Switch(2u, 3u);
+    Cycle(tick + 2u, tick + 2u);
+    ExpectUplink(0u); // 仅手动云台。
+    Switch(3u, 2u);
+    Cycle(tick + 2u, tick + 2u);
+    ExpectUplink(0u); // 仅底盘。
+    Switch(3u, 3u);
+    Cycle(tick + 2u, tick + 2u);
+    REQUIRE(!vision_status.rx_count && selected_mode == ROBOT_CONTROL_MANUAL);
+    ExpectUplink(1u); // 首个合法请求到来之前也要上报。
+    permitted &= ~ROBOT_CONTROL_GIMBAL;
+    ExpectUplink(0u); // 发送前许可被撤销，不能沿用上次组帧的模式。
+    permitted = ROBOT_CONTROL_ALL;
+    ++generation;
+    ExpectUplink(0u); // 即使此刻仍有许可，旧代际也不能被当成新的工作档。
+    MakeAttitude(-3.14f, 0.2f, 0.4f);
+    Switch(1u, 3u);
+    Cycle(tick + 2u, tick + 2u);
+    ExpectUplink(1u); // 切进旋转档，偏航角跨圈也不应生成速度尖峰。
+    VisualFrame(1u);
+    Cycle(tick + 10u, tick + 10u);
+    RequireTrackingOnly();
+    ExpectUplink(1u);
+    tick += 6u;
+    ins.timestamp_ms = tick;
+    ExpectUplink(0u); // IMU 仍新鲜，但运动发布已经过期。
+    const unsigned before = sent;
+    ins.valid = 0u;
+    CommissioningIntegratedVisionSend();
+    ins.valid = 1u;
+    ins.timestamp_ms = tick - 6u;
+    CommissioningIntegratedVisionSend();
+    MakeAttitude(0.0f, 1.57079632679f, 0.0f); // 中间轴在奇异位置，偏航变化率没有唯一解。
+    CommissioningIntegratedVisionSend();
+    MakeAttitude(0.0f, 0.0f, 0.0f);
+    ins.q[0] = 0.0f;
+    CommissioningIntegratedVisionSend();
+    ins.q[0] = 1.0f;
+    ins.gyro_rad_s[Y] = NAN;
+    CommissioningIntegratedVisionSend();
+    REQUIRE(sent == before && prepared == before); // 既不发零四元数，也不重发旧帧。
+    MakeAttitude(0.0f, 0.0f, 0.0f);
+    RobotStopCommissioningIntegratedCommand();
+    ExpectUplink(0u);
+}
+
+// 用同一份仅跟踪帧检查角度、导数一起发布；不能把上一帧的速度交给手动来源。
+static void TrajectoryCommandTest(void)
+{
+    const float d = 57.295779513f; // 线协议是弧度，话题是度。
+    tick = UINT32_MAX - 1040u; // 首个跟踪帧在毫秒回绕前收到，20 ms 检查在回绕后执行。
+    Ready();
+    Switch(3u, 3u);
+    Cycle(tick + 2u, tick + 2u);
+    VisualFrame(1u);
+    vision_frame.yaw = 0.001f;
+    vision_frame.pitch = -0.001f;
+    vision_frame.yaw_vel = 0.2f;
+    vision_frame.yaw_acc = -2.5f;
+    vision_frame.pitch_vel = -0.3f;
+    vision_frame.pitch_acc = 1.7f;
+    Cycle(tick + 10u, tick + 10u);
+    RequireTrackingOnly();
+    REQUIRE(last_aim.trajectory_axes == 0u);
+    REQUIRE(last_aim.yaw_vel == 0.0f && last_aim.pitch_acc == 0.0f); // 切源先以实测姿态建起点。
+    Cycle(tick + 2u, tick + 2u);
+    RequireTrackingOnly();
+    REQUIRE(last_aim.trajectory_axes == (GIMBAL_TRAJECTORY_YAW | GIMBAL_TRAJECTORY_PITCH));
+    REQUIRE(fabsf(last_aim.yaw_vel - 0.2f * d) < 0.0001f);
+    REQUIRE(fabsf(last_aim.yaw_acc + 2.5f * d) < 0.0001f);
+    REQUIRE(fabsf(last_aim.pitch_vel + 0.3f * d) < 0.0001f);
+    REQUIRE(fabsf(last_aim.pitch_acc - 1.7f * d) < 0.0001f); // 这里仍沿 IMU 正向，后级才换轴。
+    Cycle(tick + 18u, tick + 18u);
+    REQUIRE(last_aim.pitch_acc != 0.0f && last_source == tick - 20u);
+    Cycle(tick + 1u, tick + 1u);
+    RequireTrackingOnly(); // 21 ms 仍可用角度，不能把最后一帧的速度一直用到 50 ms。
+    REQUIRE(!last_aim.trajectory_axes);
+    REQUIRE(last_aim.yaw_vel == 0.0f && last_aim.pitch_vel == 0.0f);
+    REQUIRE(last_aim.yaw_acc == 0.0f && last_aim.pitch_acc == 0.0f);
+    VisualFrame(1u);
+    vision_frame.pitch = -0.001f;
+    Cycle(tick + 10u, tick + 10u);
+    REQUIRE(last_aim.trajectory_axes == GIMBAL_TRAJECTORY_PITCH);
+    REQUIRE(last_aim.yaw_vel == 0.0f && last_aim.pitch_vel < 0.0f); // 只有 yaw 的目标被限速。
+    VisualFrame(1u);
+    vision_frame.yaw = last_aim.yaw / d;
+    Cycle(tick + 10u, tick + 10u);
+    REQUIRE(last_aim.trajectory_axes == GIMBAL_TRAJECTORY_YAW);
+    REQUIRE(last_aim.yaw_acc < 0.0f && last_aim.pitch_acc == 0.0f); // 只有 pitch 的目标被限速。
+    VisualFrame(1u);
+    vision_frame.yaw = last_aim.yaw / d;
+    vision_frame.pitch = last_aim.pitch / d;
+    vision_frame.yaw_vel = vision_frame.yaw_acc = 0.0f;
+    vision_frame.pitch_vel = vision_frame.pitch_acc = 0.0f;
+    Cycle(tick + 10u, tick + 10u);
+    REQUIRE(last_aim.trajectory_axes == (GIMBAL_TRAJECTORY_YAW | GIMBAL_TRAJECTORY_PITCH)); // 静止的零导数仍然有效。
+    ins.pitch_rad = -26.0f / d;
+    VisualFrame(1u);
+    vision_frame.pitch_vel = 0.4f;
+    Cycle(tick + 10u, tick + 10u);
+    RequireTrackingOnly();
+    REQUIRE(last_aim.trajectory_axes == 0u && last_aim.pitch_vel == 0.0f); // 上限外只允许角度回程。
+    ins.pitch_rad = 0.0f;
+    VisualFrame(0u);
+    Cycle(tick + 10u, tick + 10u);
+    REQUIRE(selected_mode == ROBOT_CONTROL_MANUAL && !last_aim.pitch_sampled && !last_aim.trajectory_axes);
+    REQUIRE(last_aim.yaw_vel == 0.0f && last_aim.pitch_vel == 0.0f);
+    REQUIRE(last_aim.yaw_acc == 0.0f && last_aim.pitch_acc == 0.0f);
+}
+
 // 右上持续不动时，切回人工只能恢复运动，不能把旧拨杆位置当作新发射请求。
 static void ManualReleaseTest(void)
 {
@@ -799,6 +979,10 @@ int main(int argc, char **argv)
  gimbal.pitch_sign=-1;gimbal.yaw_sign=1;gimbal.big_yaw_sign=1;gimbal.directions_confirmed=1u;
 #endif
  radio.remote_online=1u;ins.valid=1u;ins.sequence=1u;REQUIRE(CommissioningIntegratedCmdInit(&manual));
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+ if(argc==2 && strcmp(argv[1],"trajectory")==0){TrajectoryCommandTest();return 0;}
+ if(argc==2 && strcmp(argv[1],"uplink")==0){UplinkTest();return 0;}
+#endif
 #if defined(MC02_HOST_SENTINEL_PITCH)
  if(argc==2 && strcmp(argv[1],"pitch")==0){ManualPitchTest();return 0;}
  if(argc==2 && strcmp(argv[1],"sampled-pitch")==0){SampledPitchTest();return 0;}

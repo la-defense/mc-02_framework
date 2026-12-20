@@ -176,6 +176,12 @@ void GimbalPitchSetEnabled(uint8_t enabled)
 
 float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, uint32_t now_ms)
 {
+    return GimbalPitchUpdateTrajectory(pitch_rad, rate_rad_s, sample_ms, now_ms, NULL);
+}
+
+float GimbalPitchUpdateTrajectory(float pitch_rad, float rate_rad_s, uint32_t sample_ms,
+    uint32_t now_ms, const GimbalSmcTrajectory_t *trajectory)
+{
     if (!pitch_prepared || !pitch_enabled)
         return 0.0f;
     if (!isfinite(pitch_rad) || !isfinite(rate_rad_s) ||
@@ -195,8 +201,8 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
         if (pitch_config.smc_enabled)
         {
             float ignored = 0.0f;
-            if (!GimbalSmcUpdate(&pitch_smc_state, &pitch_smc_config,
-                    pitch_target_rad, pitch_rad, rate_rad_s, now_ms, &ignored))
+            if (!GimbalSmcUpdateTrajectory(&pitch_smc_state, &pitch_smc_config,
+                    pitch_target_rad, pitch_rad, rate_rad_s, now_ms, trajectory, &ignored))
             {
                 GimbalPitchStop();
                 return 0.0f;
@@ -237,8 +243,8 @@ float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, u
     float torque = 0.0f;
     if (pitch_config.smc_enabled)
     {
-        if (!GimbalSmcUpdate(&pitch_smc_state, &pitch_smc_config,
-                pitch_target_rad, pitch_rad, rate_rad_s, now_ms, &torque))
+        if (!GimbalSmcUpdateTrajectory(&pitch_smc_state, &pitch_smc_config,
+                pitch_target_rad, pitch_rad, rate_rad_s, now_ms, trajectory, &torque))
         {
             pitch_has_sample = 0u; // 数值或时序失效后，下一帧重新建立时间基准。
             return 0.0f;

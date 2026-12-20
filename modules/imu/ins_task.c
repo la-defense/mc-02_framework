@@ -527,6 +527,9 @@ static void INSPublishControlSnapshot(void)
         .yaw_total_rad = INS.YawTotalAngle * DEG_2_RAD, // 多圈偏航角换成弧度。
         .pitch_rad = INS.Pitch * DEG_2_RAD, // 俯仰角换成弧度。
         .gyro_rad_s = {INS.Gyro[X], INS.Gyro[Y], INS.Gyro[Z]}, // 三轴角速度已经是 rad/s。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+        .q = {INS.q[0], INS.q[1], INS.q[2], INS.q[3]}, // 和角速度一起交给上行任务，不跨采样拍读取。
+#endif
         .attitude = {
             .Gyro = {INS.Gyro[X], INS.Gyro[Y], INS.Gyro[Z]}, // 兼容消息的角速度仍用 rad/s。
             .Accel = {INS.Accel[X], INS.Accel[Y], INS.Accel[Z]}, // 原始三轴加速度，单位 m/s²。
@@ -622,7 +625,7 @@ void INS_Task(void)
             imu_sample_valid_diag = 0u;
             bmi088_data.valid = 0u;
             RobotSafetySetImuValid(0u);
-#if MC02_FEATURE_VISION
+#if MC02_FEATURE_VISION && !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
             VisionUpdateTx(0u, 0.0f, 0.0f, 0.0f, 0.0f,
                            0.0f, 0.0f, 0.0f, 0.0f,
                            VISION_BULLET_SPEED_DEFAULT, 0u);
@@ -683,7 +686,7 @@ void INS_Task(void)
             INSInvalidateControlSnapshot();
             imu_sample_valid_diag=0u;
             RobotSafetySetImuValid(0u);
-#if MC02_FEATURE_VISION
+#if MC02_FEATURE_VISION && !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
             VisionUpdateTx(0u,0,0,0,0,0,0,0,0,VISION_BULLET_SPEED_DEFAULT,0u);
 #endif
 #if MC02_FEATURE_HEATER
@@ -725,9 +728,9 @@ void INS_Task(void)
         {
             /* 同一份姿态和陀螺快照供云台外环使用，并沿用 BMI088 来源时间。 */
             INSPublishControlSnapshot();
-            // 姿态解算完成后填充视觉上行数据(与 sp_vision_25 GimbalToVision 对齐)
-            // yaw/pitch 需转弧度, gyro 已是 rad/s; 只有READY状态才向NUC报告自瞄模式
-#if MC02_FEATURE_VISION
+            // 综合视觉版由 RobotTask 复核接管条件后组帧，INS 不再同时写入发送缓存。
+            // 其他构建沿用原约定：角度转 rad，角速度直接取机体轴 rad/s。
+#if MC02_FEATURE_VISION && !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
             VisionUpdateTx(
 #if defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
                            RobotSafetyGetState() == ROBOT_READY ? 1u : 0u,

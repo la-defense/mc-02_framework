@@ -23,6 +23,7 @@ uint8_t Chassis_GetVelocityFeedback(ChassisVelocityFeedback_t *p)
 
 #include <math.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -136,6 +137,8 @@ static Gimbal_Config_s gimbal_configuration = {
     .big_follow_start_deg = 15.0f,
     .big_follow_stop_deg = 10.0f,
 };
+static float big_motor_speed; // 大 yaw 相对底盘的实测速度，单位 rad/s。
+static uint32_t command_age_ms; // 最近一次原始收帧距本拍的时间，单位 ms。
 static uint32_t big_feedback_generation; // 模拟大 yaw 编码器换段，检查旧滑模历史不会重放。
 const Gimbal_Config_s *GimbalConfigFeed(void) { return &gimbal_configuration; }
 
@@ -332,7 +335,7 @@ Motor_Feedback_Status_e DJIMotorGetFeedbackSnapshot(const DJIMotorInstance *moto
             (gimbal_configuration.mini_yaw_center_deg + remainderf(motor->measure.angle_single_round -
                 gimbal_configuration.mini_yaw_center_deg, 360.0f) + 360.0f) * DEGREE_2_RAD,.unit=MOTOR_UNIT_RAD,.reference=MOTOR_REFERENCE_OUTPUT_AXIS,
             .source_time_ms=now_ms,.sequence=1u,.valid=1u},
-        .speed={.value=0.0f,.unit=MOTOR_UNIT_RAD_S,.reference=MOTOR_REFERENCE_OUTPUT_AXIS,
+        .speed={.value=motor == &motors[MOTOR_YAW] ? big_motor_speed : 0.0f,.unit=MOTOR_UNIT_RAD_S,.reference=MOTOR_REFERENCE_OUTPUT_AXIS,
             .source_time_ms=now_ms,.sequence=1u,.valid=1u},
         .current={.source_time_ms=now_ms,.valid=1u}};
     if (motor==&motors[MOTOR_YAW]) snapshot->continuity_generation=big_feedback_generation;
@@ -371,8 +374,9 @@ MessageStatus_t MessageReadSnapshot(MessageSubscriber_t *subscriber, void *outpu
 {
     TEST_CHECK(subscriber == &subscriber_storage);
     TEST_CHECK(output != NULL && output_size == sizeof(incoming_command));
-    (void)now_ms;
-    (void)freshness;
+    if (freshness)
+        *freshness = (MessageFreshness_t){.valid=1u, .sequence=1u, .source_clock=MESSAGE_CLOCK_LOCAL,
+            .source_time_ms=now_ms-command_age_ms, .received_time_ms=now_ms-command_age_ms, .published_time_ms=now_ms};
     if (incoming_status == MESSAGE_OK)
         memcpy(output, &incoming_command, sizeof(incoming_command));
     return incoming_status;
@@ -467,6 +471,142 @@ static void RunSampledAxis(uint32_t now)
     GimbalTask();
 }
 
+// 给两个算法完全相同的理想匀速反馈。目标角在两次收帧之间不变，不模拟真实电机。
+static float RampResidual(unsigned interval, float speed, uint8_t use_rate)
+{
+    incoming_command = (Gimbal_Ctrl_Cmd_s){.gimbal_mode=GIMBAL_ZERO_FORCE};
+    RunSampledAxis(current_time_ms + 2u); // 每段都清除控制器历史。
+    incoming_command.gimbal_mode = GIMBAL_GYRO_MODE;
+    incoming_command.pitch_sampled = 1u;
+    incoming_command.trajectory_axes = use_rate ? GIMBAL_TRAJECTORY_PITCH : 0u;
+    incoming_command.pitch_vel = -speed; // 速度输入单位为度/秒；物理抬头在 IMU 上为负。
+    float sum = 0.0f;
+    for (unsigned ms = 0u; ms <= 1200u; ms += 2u)
+    {
+        command_age_ms = ms % interval; // 保持最近的采样，不能预知下一个目标。
+        incoming_command.pitch = -speed * (float)(ms - command_age_ms) * 0.001f;
+        ins_snapshot.pitch_rad = -speed * (float)ms * 0.001f * DEGREE_2_RAD;
+        ins_snapshot.gyro_rad_s[X] = -speed * DEGREE_2_RAD;
+        RunSampledAxis(current_time_ms + 2u);
+        TEST_CHECK(isfinite(dm_pitch_ref) && fabsf(dm_pitch_ref) <= 3.6f);
+        if (ms > 200u) // 不比较起步，剩余 500 拍都在 0.25° 位置死区内。
+        {
+            const float residual = dm_pitch_ref - 1.2f; // 已给出理想跟随反馈，配平外的力矩越小越好。
+            sum += residual * residual;
+        }
+    }
+    return sqrtf(sum / 500.0f);
+}
+
+static void CheckRamp(void)
+{
+    gimbal_configuration.mini_yaw_smc_enabled = 1u;
+    gimbal_configuration.big_yaw_smc_enabled = 1u;
+    gimbal_configuration.pitch_sign = -1;
+    gimbal_configuration.pitch_control.smc_enabled = 1u;
+    gimbal_configuration.pitch_control.gravity_offset = 1.2f;
+    gimbal_configuration.pitch_control.torque_limit = 3.6f;
+    ins_snapshot.yaw_total_rad = 0.0f;
+    current_time_ms = 2000u;
+    base_wz = 0.0f;
+    TEST_CHECK(GimbalInit());
+    motors[MOTOR_MINI_YAW].measure.angle_single_round = gimbal_configuration.mini_yaw_center_deg;
+    incoming_status = MESSAGE_OK;
+    const unsigned periods[] = {2u, 10u, 20u};
+    for (unsigned i = 0u; i < 3u; ++i)
+    {
+        for (int direction = -1; direction <= 1; direction += 2)
+        {
+            const float speed = 5.0f * (float)direction;
+            const float angular = RampResidual(periods[i], speed, 0u);
+            const float with_rate = RampResidual(periods[i], speed, 1u);
+            printf("period_ms=%u speed_dps=%.1f angle_only_rms=%.8f with_rate_rms=%.8f\n",
+                   periods[i], (double)speed, (double)angular, (double)with_rate);
+            TEST_CHECK(with_rate < 1e-5f);
+            if (periods[i] > 2u) TEST_CHECK(angular > 0.01f); // 阶梯目标的角差分确实产生了额外力矩。
+        }
+    }
+}
+
+// 指令走实际取消息和电机接口。反馈固定在零位，只比较控制器请求，不声称电机真的转过。
+static void CheckTrajectoryAxes(void)
+{
+    const float d = 57.295779513f;
+    gimbal_configuration.mini_yaw_smc_enabled = 1u;
+    gimbal_configuration.big_yaw_smc_enabled = 1u;
+    gimbal_configuration.pitch_sign = -1;
+    gimbal_configuration.pitch_control.smc_enabled = 1u;
+    gimbal_configuration.pitch_control.gravity_offset = 1.2f;
+    gimbal_configuration.pitch_control.torque_limit = 3.6f;
+    ins_snapshot.pitch_rad = ins_snapshot.yaw_total_rad = 0.0f;
+    ins_snapshot.gyro_rad_s[X] = 0.0f;
+    base_wz = 0.0f;
+    TEST_CHECK(GimbalInit());
+    motors[MOTOR_MINI_YAW].measure.angle_single_round = gimbal_configuration.mini_yaw_center_deg;
+    incoming_status = MESSAGE_OK;
+    incoming_command = (Gimbal_Ctrl_Cmd_s){
+        .pitch_sampled = 1u, .gimbal_mode = GIMBAL_GYRO_MODE,
+        .trajectory_axes = GIMBAL_TRAJECTORY_YAW | GIMBAL_TRAJECTORY_PITCH,
+        .yaw_acc = 2.0f * d, .pitch_acc = 2.0f * d};
+    RunSampledAxis(1300u);
+    TEST_CHECK(dm_pitch_ref == 0.0f); // 首拍不加配平，也不加外部导数。
+    RunSampledAxis(1302u);
+    TEST_CHECK(fabsf(dm_pitch_ref - 1.16f) < 1e-5f); // 正向 IMU 加速度是物理低头，1.2 − 0.2×0.1×2。
+    TEST_CHECK(fabsf(FindAction(MOTOR_ACTION_SET_REF,MOTOR_MINI_YAW)->reference - 20.0f) < 0.001f);
+    TEST_CHECK(FindAction(MOTOR_ACTION_SET_REF,MOTOR_YAW)->reference == 0.0f); // 不能向两个轴重复加相同前馈。
+    incoming_command.yaw_acc = incoming_command.pitch_acc = 0.0f;
+    incoming_command.yaw_vel = 0.30f * d;
+    incoming_command.pitch_vel = -0.10f * d;
+    base_wz = 0.20f;
+    big_motor_speed = 0.10f;
+    RunSampledAxis(1304u);
+    TEST_CHECK(fabsf(FindAction(MOTOR_ACTION_SET_REF,MOTOR_MINI_YAW)->reference) < 0.001f); // 底盘和大轴已经实现总速度。
+    TEST_CHECK(fabsf(dm_pitch_ref - 1.22f) < 1e-5f); // 本应到 1.248，但从 1.16 起每 2 ms 最多加 0.06。
+    incoming_command.yaw_vel = 0.0f;
+    RunSampledAxis(1306u);
+    TEST_CHECK(FindAction(MOTOR_ACTION_SET_REF,MOTOR_MINI_YAW)->reference < 0.0f); // 零世界速度仍须抵消基座旋转。
+    command_age_ms = 21u;
+    incoming_command.pitch_acc = 3.0f * d;
+    incoming_command.yaw_acc = 3.0f * d;
+    for (unsigned ms = 1308u; ms <= 1316u; ms += 2u)
+        RunSampledAxis(ms);
+    TEST_CHECK(fabsf(dm_pitch_ref - 1.2f) < 1e-5f); // 话题刚发布，但 USB 收到的原帧已过期。
+    TEST_CHECK(fabsf(FindAction(MOTOR_ACTION_SET_REF,MOTOR_MINI_YAW)->reference) < 0.001f);
+    command_age_ms = 0u;
+    incoming_command.gimbal_mode = GIMBAL_ZERO_FORCE;
+    RunSampledAxis(1317u); // 清掉前一段的角度历史，再从端点静止开始。
+    incoming_command.gimbal_mode = GIMBAL_GYRO_MODE;
+    incoming_command.pitch_vel = 0.0f;
+    incoming_command.pitch_acc = -2.0f * d;
+    incoming_command.pitch = -25.0f;
+    ins_snapshot.pitch_rad = -25.0f / d;
+    RunSampledAxis(1318u);
+    RunSampledAxis(1320u);
+    TEST_CHECK(fabsf(dm_pitch_ref - 1.2f) < 1e-5f); // 到达上限后不能再叠加向外的加速度。
+    incoming_command.pitch_vel = NAN;
+    RunSampledAxis(1322u);
+    TEST_CHECK(FindAction(MOTOR_ACTION_STOP,MOTOR_YAW) && dm_pitch_ref == 0.0f);
+    incoming_command.pitch_vel = 0.0f;
+    incoming_command.pitch_sampled = 0u;
+    RunSampledAxis(1324u);
+    TEST_CHECK(FindAction(MOTOR_ACTION_STOP,MOTOR_YAW)); // 来源不符不能采用任一导数。
+    incoming_command.pitch_sampled = 1u;
+    incoming_command.trajectory_axes = 0x80u;
+    RunSampledAxis(1326u);
+    TEST_CHECK(FindAction(MOTOR_ACTION_STOP,MOTOR_MINI_YAW)); // 未定义的轴位也不能放行。
+    // 大轴还没追上时，小轴已经到达独立限位。不能用总目标的速度或加速度继续向外推。
+    motors[MOTOR_MINI_YAW].measure.angle_single_round = gimbal_configuration.mini_yaw_center_deg + 80.0f - 360.0f;
+    ins_snapshot.yaw_total_rad = 80.0f * DEGREE_2_RAD;
+    base_wz = big_motor_speed = 0.0f;
+    incoming_command.trajectory_axes = GIMBAL_TRAJECTORY_YAW;
+    incoming_command.yaw = 90.0f;
+    incoming_command.yaw_vel = 0.4f * d;
+    incoming_command.yaw_acc = 2.0f * d;
+    RunSampledAxis(1328u);
+    RunSampledAxis(1330u);
+    TEST_CHECK(fabsf(FindAction(MOTOR_ACTION_SET_REF,MOTOR_MINI_YAW)->reference) < 0.001f);
+}
+
 static void CheckSampledAxis(void)
 {
     gimbal_configuration.mini_yaw_smc_enabled = 1u;
@@ -516,6 +656,16 @@ static void CheckSampledAxis(void)
 int main(int argc, char **argv)
 {
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    if (argc == 2 && strcmp(argv[1], "ramp") == 0)
+    {
+        CheckRamp();
+        return 0;
+    }
+    if (argc == 2 && strcmp(argv[1], "trajectory") == 0)
+    {
+        CheckTrajectoryAxes();
+        return 0;
+    }
     if (argc == 2 && strcmp(argv[1], "sampled-pitch") == 0)
     {
         CheckSampledAxis();

@@ -173,6 +173,14 @@ typedef struct
 
 } Chassis_Ctrl_Cmd_s;
 
+#define GIMBAL_INS_MAX_AGE_MS 5u // 云台外环和综合版 SP 上行都只用 5 ms 内的 IMU 数据。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+// 只在板内标出能用同帧速度、加速度的轴。两个数都为零也可能是有效的静止目标。
+#define GIMBAL_TRAJECTORY_YAW   0x01u
+#define GIMBAL_TRAJECTORY_PITCH 0x02u
+#define GIMBAL_TRAJECTORY_MAX_AGE_MS 20u // 从 USB 收到该帧算起，重复发布不能延长。
+#endif
+
 // cmd发布的云台控制数据,由gimbal订阅
 typedef struct
 { // 云台角度控制
@@ -191,6 +199,7 @@ typedef struct
     uint32_t safety_generation; // 单板命令所属安全代际。
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
     uint8_t pitch_sampled; // 仅综合视觉版的板内话题：1 表示离散角度样本，0 表示遥控每拍规划的目标。不授予许可。
+    uint8_t trajectory_axes; // 仅跟踪模式下、目标角未被限速的轴；不进入 SP 线协议。
 #endif
 } Gimbal_Ctrl_Cmd_s;
 

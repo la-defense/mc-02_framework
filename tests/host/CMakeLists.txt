@@ -1708,8 +1708,18 @@ target_include_directories(ins_filter_test PRIVATE ../../application ../../modul
 target_compile_definitions(ins_filter_test PRIVATE MC02_VISION_PROTOCOL_V2=1
   MC02_ATTITUDE_FILTER_ENABLE_BOTH_BACKENDS=1 MC02_IMU_BACKEND_FUSION=0)
 target_link_libraries(ins_filter_test PRIVATE mc02_kf mc02_numeric)
-# 使用同一生产姿态路径，模拟车型计划中辅助温控已失败。
 get_target_property(ins_filter_sources ins_filter_test SOURCES)
+# 用真实姿态任务验证综合版 SP 发送的数据来源，不把 V2 的独立 IMU 帧混进来。
+add_executable(ins_sp_sample_test ${ins_filter_sources})
+get_target_property(ins_filter_includes ins_filter_test INCLUDE_DIRECTORIES)
+target_include_directories(ins_sp_sample_test PRIVATE ${ins_filter_includes})
+target_compile_definitions(ins_sp_sample_test PRIVATE MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION=1
+  MC02_ATTITUDE_FILTER_ENABLE_BOTH_BACKENDS=1 MC02_IMU_BACKEND_FUSION=0)
+target_link_libraries(ins_sp_sample_test PRIVATE mc02_kf mc02_numeric)
+add_test(NAME production_integrated_sp_imu_sample COMMAND ins_sp_sample_test)
+mc02_apply_format_diagnostics(ins_sp_sample_test)
+
+# 使用同一生产姿态路径，模拟车型计划中辅助温控已失败。
 add_executable(ins_heater_degraded_test ${ins_filter_sources})
 target_include_directories(ins_heater_degraded_test BEFORE PRIVATE ins_heater_degraded_fakes ins_filter_fakes)
 target_include_directories(ins_heater_degraded_test PRIVATE ../../application ../../modules/imu ../../modules/BMI088
@@ -3464,6 +3474,8 @@ target_compile_definitions(commissioning_integrated_vision_cmd_test PRIVATE ONE_
 target_compile_options(commissioning_integrated_vision_cmd_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(commissioning_integrated_vision_cmd_test PRIVATE m)
 add_test(NAME production_integrated_vision_command COMMAND commissioning_integrated_vision_cmd_test)
+add_test(NAME production_integrated_trajectory_command COMMAND commissioning_integrated_vision_cmd_test trajectory)
+add_test(NAME production_integrated_sp_status COMMAND commissioning_integrated_vision_cmd_test uplink)
 # 只有活动哨兵配置能验证实车的 pitch 参数，不能用 main 留存的历史样例代替。
 if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/../../application/config/sentinel_robot/sentinel_config.c")
     target_sources(commissioning_integrated_vision_cmd_test PRIVATE
@@ -3512,6 +3524,8 @@ foreach(target IN ITEMS integrated_gimbal_test integrated_sampled_gimbal_test)
 endforeach()
 target_compile_definitions(integrated_sampled_gimbal_test PRIVATE MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION=1)
 add_test(NAME production_integrated_sampled_gimbal COMMAND integrated_sampled_gimbal_test sampled-pitch)
+add_test(NAME production_integrated_trajectory_gimbal COMMAND integrated_sampled_gimbal_test trajectory)
+add_test(NAME production_integrated_trajectory_ramp COMMAND integrated_sampled_gimbal_test ramp)
 add_test(NAME production_integrated_gimbal_base_compensation COMMAND integrated_gimbal_test base-compensation)
 add_test(NAME production_integrated_gimbal_smc COMMAND integrated_gimbal_test smc)
 add_test(NAME production_integrated_gimbal_bounded_feedback COMMAND integrated_gimbal_test bounded-feedback) # 间断后新鲜单圈反馈不依赖多圈标志。

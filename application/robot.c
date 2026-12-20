@@ -785,9 +785,15 @@ void RobotTask()
 #else
 #if defined(MC02_CONFIG_GENERATED)
 #if defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
-    // 每个 5 ms 的 RobotTask 都自动发送最新状态；USB 未配置时由传输层拒绝。
+    // 每个 5 ms 的 RobotTask 尝试发送一次状态；USB 未配置时由传输层拒绝。
     if (RobotBuildModuleStarted(ROBOT_MODULE_VISION))
+    {
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+        CommissioningIntegratedVisionSend(); // 发送前用同一份姿态和当下许可准备 SP 上行。
+#else
         VisionSend();
+#endif
+    }
 #endif
 // 只调度启动计划已接受的模块；被依赖失败阻断或初始化失败的模块保持不调用。
 #if MC02_FEATURE_GIMBAL && !MC02_TASK_GIMBAL && !defined(MC02_PROFILE_COMMISSIONING_GIMBAL)

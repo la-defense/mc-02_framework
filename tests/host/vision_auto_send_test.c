@@ -54,12 +54,20 @@ int main(void)
     VisionGetStatus(&status);
     TEST_CHECK(status.rx_count == 0u && !status.has_valid_frame && !status.online);
 
-    VisionUpdateTx(1u, 1.0f, 0.0f, 0.0f, 0.0f, 0.5f, -0.25f, -0.1f, 0.2f, 30.0f, 17u);
+    // 独立按小端 2s、B、9f、H 和前 41 字节的 CRC16 制作，不能用同一结构体自证布局。
+    static const uint8_t expected[] = {
+        0x53,0x50,0x01,0x00,0x00,0x40,0x3f,0x00,0x00,0x80,
+        0xbe,0x00,0x00,0x00,0x3f,0xf3,0x04,0xb5,0x3e,0x00,
+        0x00,0x00,0x3f,0x00,0x00,0x80,0xbe,0xcd,0xcc,0xcc,
+        0xbd,0xcd,0xcc,0x4c,0x3e,0x00,0x00,0xf0,0x41,0x00,
+        0x00,0x2b,0x3e,
+    };
+    VisionUpdateTx(1u, 0.75f, -0.25f, 0.5f, 0.35355339f, 0.5f, -0.25f, -0.1f, 0.2f, 30.0f, 0u);
     VisionSend();
     TEST_CHECK(usb_sends == 1u && sent_length == VISION_STATUS_FRAME_SIZE);
     const Vision_Send_s *frame = (const Vision_Send_s *)sent;
     TEST_CHECK(frame->head[0] == 'S' && frame->head[1] == 'P' && frame->mode == 1u);
-    TEST_CHECK(frame->q[0] == 1.0f && frame->yaw == 0.5f && frame->bullet_count == 17u);
+    TEST_CHECK(sizeof(expected) == sent_length && !memcmp(expected,sent,sizeof(expected)));
     TEST_CHECK(VisionProtocolCheckCRC16(sent, sent_length));
 
     for (unsigned i = 0u; i < 10u; ++i)
@@ -67,7 +75,10 @@ int main(void)
         USBTransportOnTxComplete();
         TEST_CHECK(USBTransportProcess() == USB_OK);
         now_ms += 5u;
+        if (i == 0u)
+            VisionUpdateTx(1u, 1.0f, 0.0f, 0.0f, 0.0f, 0.5f, -0.25f, -0.1f, 0.2f, 30.0f, 17u);
         VisionSend();
+        TEST_CHECK(frame->q[0] == 1.0f && frame->yaw == 0.5f && frame->bullet_count == 17u); // 保留原有非零计数用例。
         TEST_CHECK(usb_sends == 2u + i && sent_length == VISION_STATUS_FRAME_SIZE);
         TEST_CHECK(VisionProtocolCheckCRC16(sent, sent_length));
     }
@@ -92,5 +103,19 @@ int main(void)
     TEST_CHECK(USBTransportProcessRx() == USB_OK);
     VisionGetStatus(&status);
     TEST_CHECK(status.rx_count == 3u && status.request_count == 1u && status.crc_error_count == 1u);
+    // 单独给 USB 替身一帧只跟踪指令，检查真实解析器是否将四个导数分别交给命令入口。
+    static const uint8_t command[] = {
+        0x53,0x50,0x01,0xcd,0xcc,0x4c,0x3c,0x00,0x00,0x80,
+        0xbe,0x00,0x00,0xc0,0x3f,0x00,0x00,0x00,0xbd,0x00,
+        0x00,0xc0,0x3e,0x00,0x00,0x20,0xc0,0x3d,0x7c,
+    };
+    USBTransportOnReceive(command, sizeof(command));
+    TEST_CHECK(USBTransportProcessRx() == USB_OK);
+    Vision_Recv_s received = {0};
+    VisionGetSnapshot(&received, &status);
+    TEST_CHECK(status.rx_count == 4u && status.request_count == 2u && status.mode2_count == 0u);
+    TEST_CHECK(received.mode == 1u && received.yaw == 0.0125f && received.pitch == -0.03125f);
+    TEST_CHECK(received.yaw_vel == -0.25f && received.yaw_acc == 1.5f);
+    TEST_CHECK(received.pitch_vel == 0.375f && received.pitch_acc == -2.5f);
     return 0;
 }

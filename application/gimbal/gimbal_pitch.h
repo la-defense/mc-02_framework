@@ -83,6 +83,17 @@ void GimbalPitchSetEnabled(uint8_t enabled);
  */
 float GimbalPitchUpdate(float pitch_rad, float rate_rad_s, uint32_t sample_ms, uint32_t now_ms);
 
+/** @brief 计算本拍 pitch 力矩，外部导数只在本次调用中使用。
+ * @param[in] pitch_rad 抬头为正的实测角，单位 rad。
+ * @param[in] rate_rad_s 同向实测角速度，单位 rad/s。
+ * @param[in] sample_ms 原始 IMU 样本时刻，单位 ms。
+ * @param[in] now_ms 本机时刻，单位 ms。
+ * @param[in] trajectory 新鲜离散目标的同向导数；NULL 沿用角度算法。PID 不使用此参数。
+ * @return 含配平且已限幅的协议力矩，首拍和失效时为零，同毫秒保持上拍结果。
+ */
+float GimbalPitchUpdateTrajectory(float pitch_rad, float rate_rad_s, uint32_t sample_ms,
+    uint32_t now_ms, const GimbalSmcTrajectory_t *trajectory);
+
 /** @brief 停止输出并清除历史，不改变目标角。 */
 void GimbalPitchStop(void);
 

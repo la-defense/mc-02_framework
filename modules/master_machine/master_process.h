@@ -174,7 +174,7 @@ VisionTimeSyncStatus_t VisionMapRemoteTime(uint32_t remote_ms,
                                            uint32_t *local_ms);
 
 /** @brief 更新待回传的状态内容，本函数不发送、不检查数值范围。
-* @param[in] mode 回传模式，当前调用处用 1 表示 READY，0 表示不允许自瞄。
+* @param[in] mode 回传模式；哨兵综合版 1 表示联动档允许接管，0 表示不可接管，其他构建沿用原定义。
 * @param[in] q0,q1,q2,q3 姿态四元数，顺序为 w、x、y、z，无单位。
 * @param[in] yaw,yaw_vel 左右角度和角速度，单位 rad、rad/s。
 * @param[in] pitch,pitch_vel 上下角度和角速度，单位 rad、rad/s。

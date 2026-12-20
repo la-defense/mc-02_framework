@@ -16,6 +16,7 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 ## 哨兵近期软件交付
 
+- [x] **MC02-0207** [enhancement] [综合版只跟踪帧的速度、加速度接入滑模](../docs/workflow/tickets/MC02-0207-evidence/README.md)，上行按同帧姿态回传角度变化率和接管许可；本机候选构建通过，未烧录，动态验收仍见 MC02-0186。
 - [x] **MC02-0206** [enhancement] [只跟踪副本支持 120 秒窗口](../docs/workflow/tickets/MC02-0206-evidence/README.md)（VIS25-0206），空闲替身实跑 120.004 秒；没有合格的严格 SAFE 记录，未做闭环实测，跟随验收仍见 MC02-0186。
 - [x] **MC02-0205** [bug] [区分双下软件卸力和全程 SAFE](../docs/workflow/tickets/MC02-0205-evidence/README.md)，回放 6,020 行通过卸力检查，本机偏置读回 −10°、0°（VIS25-0205）；未做运动实测，跟随验收仍见 MC02-0186。
 - [x] **MC02-0204** [enhancement] [烧录 MC02-0203 并完成 DAPLink 双下待命记录](../docs/workflow/tickets/MC02-0204-evidence/README.md)，120.38 秒、6,020 行连续。未取得运动记录，视觉上偏和跟随验收仍见 MC02-0186。

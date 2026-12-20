@@ -5,8 +5,47 @@
 #include "test_check.h"
 #include <math.h>
 #include <float.h>
+// 已知角速度进入滑模面；同一帧的加速度只加一次，不对保持不变的角度再作二阶差分。
+static void CheckTrajectory(void)
+{
+    GimbalSmcConfig_t c = {10,10,4,.25f,100,.004363323f,3,30,.008f,100000,6000,20u,1u};
+    GimbalSmcState_t s = {0};
+    GimbalSmcTrajectory_t input = {.rate_rad_s=0.1f, .accel_rad_s2=2.0f, .rate_gain=1.0f, .accel_gain=0.1f};
+    float out = -1.0f;
+    TEST_CHECK(GimbalSmcUpdateTrajectory(&s,&c,0,0,0,100u,&input,&out) && out == 0.0f);
+    // 速度经 2/(8+2) 滤波为 0.02，角度误差为零：100×(0.2+20×0.02+4×0.02/0.25)。
+    TEST_CHECK(GimbalSmcUpdateTrajectory(&s,&c,0,0,0,102u,&input,&out) && fabsf(out-92.0f)<1e-4f);
+    input.accel_gain = 0.0f;
+    TEST_CHECK(GimbalSmcUpdateTrajectory(&s,&c,0,0,0,102u,&input,&out) && fabsf(out-92.0f)<1e-4f);
+    TEST_CHECK(GimbalSmcUpdateTrajectory(&s,&c,0,0,0,104u,&input,&out) && fabsf(out-129.6f)<1e-4f);
+    // 过期时立即舍弃旧速度，不拿前后来源的角度差计算速度。
+    TEST_CHECK(GimbalSmcUpdate(&s,&c,0.3f,0.3f,0,106u,&out) && fabsf(out)<1e-5f);
+    input.rate_rad_s = 0.0f;
+    TEST_CHECK(GimbalSmcUpdateTrajectory(&s,&c,0,0,0,108u,&input,&out) && out == 0.0f);
+    TEST_CHECK(GimbalSmcUpdateTrajectory(&s,&c,0.4f,0.4f,0,110u,&input,&out) && out == 0.0f);
+    input.rate_gain = 0.0f;
+    input.accel_gain = 0.01f;
+    input.accel_rad_s2 = -900.0f;
+    TEST_CHECK(GimbalSmcUpdateTrajectory(&s,&c,0.4f,0.4f,0,112u,&input,&out) && fabsf(out+30.0f)<1e-4f);
+    input.accel_gain = 0.0f; // 两个系数都关掉时，离散角恢复原有的一阶差分。
+    TEST_CHECK(GimbalSmcUpdateTrajectory(&s,&c,0.401f,0.401f,0,114u,&input,&out) && out > 0.0f);
+    input.rate_gain = 1.0f;
+    input.rate_rad_s = -FLT_MAX;
+    TEST_CHECK(GimbalSmcUpdateTrajectory(&s,&c,0,0,0,116u,&input,&out) && fabsf(s.target_rate+0.6f)<1e-5f);
+    TEST_CHECK(isfinite(out) && fabsf(out)<=c.output_max);
+    input.accel_rad_s2 = NAN; // 同毫秒也要拒绝坏数据，不能重放上一次输出。
+    TEST_CHECK(!GimbalSmcUpdateTrajectory(&s,&c,0,0,0,116u,&input,&out) && !s.ready && out == 0.0f);
+    input.accel_rad_s2 = 0.0f;
+    input.rate_gain = 1.01f;
+    TEST_CHECK(!GimbalSmcUpdateTrajectory(&s,&c,0,0,0,118u,&input,&out) && !s.ready);
+    input.rate_gain = 1.0f;
+    c.sampled_target = 0u;
+    TEST_CHECK(!GimbalSmcUpdateTrajectory(&s,&c,0,0,0,118u,&input,&out)); // 手动连续目标不收外部导数。
+}
+
 int main(void)
 {
+    CheckTrajectory();
     const GimbalSmcConfig_t c={10,10,4,.25f,100,.004363323f,3,30,.008f,100000,6000,20u,0u};
     GimbalSmcState_t s={0};float out=99;
     TEST_CHECK(GimbalSmcConfigValid(&c));

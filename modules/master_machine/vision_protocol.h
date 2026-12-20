@@ -29,6 +29,7 @@ typedef struct
 } Vision_Recv_s;
 
 // MC-02 到上位机：mode 为状态模式，q 按 w、x、y、z 排列且无单位。
+// 哨兵综合视觉版上行 1 表示可接管，vel 是同帧 yaw、pitch 标量角的瞬时变化率；安装方向由上位机处理。
 // yaw/pitch 单位 rad，vel 为 rad/s；bullet_speed 为 m/s，bullet_count 为累计发数。
 typedef struct
 {

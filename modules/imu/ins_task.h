@@ -76,6 +76,9 @@ typedef struct
     uint32_t timestamp_ms; /**< 对应 BMI088 样本的本机接收时刻，允许为0。 */
     uint32_t sequence; /**< 对应 BMI088 样本序号，0 表示尚无有效样本。 */
     uint8_t valid; /**< 姿态和角速度均通过本轮有限值检查时为1。 */
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    float q[4]; /**< 与本次角度和陀螺读数对应的原始姿态四元数，顺序 w、x、y、z。 */
+#endif
 } INS_Control_Snapshot_s;
 
 /* 用于修正安装误差的参数 */
@@ -108,7 +111,7 @@ attitude_t *INS_Init(void);
 
 /**
 * @brief 读取一份新样本，更新姿态和视觉上行数据。
-* @note 由 INS 专属任务每1ms调用；样本无效时清除有效状态并向视觉发送零姿态。
+* @note 由 INS 专属任务每 1 ms 调用。样本无效时清除有效状态；综合视觉版跳过该次上行。
  */
 void INS_Task(void);
 

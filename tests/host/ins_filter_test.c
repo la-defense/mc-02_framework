@@ -194,6 +194,29 @@ int main(int argc,char **argv)
 #endif
     TEST_CHECK(INS_Init()!=NULL);
     TEST_CHECK(!INS_ConfigureSensor(PLATFORM_IMU_BOARD_1)); // 初始化后不能改变传感器。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    // 实际 EKF 输出的四元数必须与本拍的标量角、陀螺和时刻一致。不能再由 INS 写第二份 SP 发送缓存。
+    INS_Control_Snapshot_s sp = {0};
+    mode = 99; // 如果误调 VisionUpdateTx，替身会把这个值覆盖成 0 或 1。
+    for (unsigned n = 1u; n <= 100u; ++n)
+    {
+        gyro_input[X] = -0.0025f * (float)n;
+        gyro_input[Y] = 0.5f;
+        gyro_input[Z] = 0.75f;
+        tick();
+        TEST_CHECK(valid && INSGetControlSnapshot(&sp) && sp.timestamp_ms == now && sp.sequence == seq);
+        TEST_CHECK(sp.gyro_rad_s[X] == gyro_input[X] && sp.gyro_rad_s[Y] == 0.5f && sp.gyro_rad_s[Z] == 0.75f);
+        const float w = sp.q[0], x = sp.q[1], y = sp.q[2], z = sp.q[3];
+        TEST_CHECK(fabsf(w*w + x*x + y*y + z*z - 1.0f) < 0.02f);
+        TEST_CHECK(fabsf(sp.yaw_rad - atan2f(2*(w*z+x*y), 2*(w*w+x*x)-1)) < 1e-5f);
+        TEST_CHECK(fabsf(sp.pitch_rad - atan2f(2*(w*x+y*z), 2*(w*w+z*z)-1)) < 1e-5f);
+        TEST_CHECK(mode == 99);
+    }
+    scenario = 3; // 采样失败后不能让发送任务继续拿到可用的旧姿态。
+    tick();
+    TEST_CHECK(!valid && !INSGetControlSnapshot(&sp) && mode == 99);
+    return 0;
+#endif
     tick();TEST_CHECK(valid && mode==1);
     TEST_CHECK(imu_sample_updates==1u && vision_imu_sample.valid==1u &&
         vision_imu_sample.sample_sequence==seq && vision_imu_sample.sample_time_ms==now &&
