@@ -1,0 +1,146 @@
+{
+  "scope": "offline-reproduced",
+  "new_hardware_capture": false,
+  "robot_motion_test": false,
+  "serial_commands_sent": false,
+  "workspace_parent": "ea7ea1f652a9dc302d45ebbf25701bc05dd4b795",
+  "reader_before_sha256": "161e8632b661dd660d860cca94ab639805e79e245f5fca827f38fcb41ceb14f6",
+  "reader_after_sha256": "be37f58a4df9c73d9972ad5eae880dda47ed344a804612a7c7587c9158d1c898",
+  "archived_run": {
+    "source": "build/sentry-pitch/20261220T130402-243947Z",
+    "original_hashes": {
+      "events.jsonl": "a615b62560e875be61635e97f54ec2a2a43ff8f807f17263b514712627dd19a3",
+      "samples.jsonl": "de538a3b64334a907a37ed1a6a1f689436caaef0970a8a66c1b4af441a60cec2",
+      "summary.json": "0a8a40322c9e4814e3bf0067f5488fd2437cf2f3fc00b06cc15b6a8ba4aad362"
+    },
+    "report": {
+      "diagnostic_only": true,
+      "source_outcome": "standby_ok",
+      "software_unloaded": true,
+      "rows": 6020,
+      "elapsed_ms": 120380,
+      "safe_rows": 0,
+      "ready_rows": 6020,
+      "first_ready_ms": 0,
+      "ended_utc": "2026-12-20T13:06:03.023236+00:00",
+      "build_id": "3e21b045f09151c65c7657046a4d0e8c17e8af0f",
+      "samples_sha256": "de538a3b64334a907a37ed1a6a1f689436caaef0970a8a66c1b4af441a60cec2"
+    },
+    "per_field_counts": {
+      "accepted": {
+        "False": 6020
+      },
+      "alarms": {
+        "0": 6020
+      },
+      "calculated": {
+        "False": 6020
+      },
+      "dm_torque": {
+        "None": 6020
+      },
+      "enabled": {
+        "True": 6020
+      },
+      "faults": {
+        "0": 6020
+      },
+      "friction": {
+        "False": 6020
+      },
+      "functions": {
+        "0": 6020
+      },
+      "goal_deg": {
+        "None": 6020
+      },
+      "left": {
+        "2": 6020
+      },
+      "mode2_count": {
+        "0": 6020
+      },
+      "motion": {
+        "0": 6020
+      },
+      "published": {
+        "False": 6020
+      },
+      "ready": {
+        "True": 6020
+      },
+      "ref_count": {
+        "0": 6020
+      },
+      "right": {
+        "2": 6020
+      },
+      "rx": {
+        "0": 6020
+      },
+      "selected": {
+        "False": 6020
+      },
+      "shoot": {
+        "False": 6020
+      },
+      "state": {
+        "1": 6020
+      },
+      "torque_ref": {
+        "None": 6020
+      }
+    },
+    "matches_local_manifest": true,
+    "elf_sha256": "ef1a767a325e14a60698e60a25931f1b6eab707286296a52272f9715c95a878f",
+    "strict_safe": false,
+    "strict_diagnostic": "previous_idle: 记录为双下 READY、无输出；严格前置要求全程 SAFE、未准备"
+  },
+  "other_archived_replays": {
+    "earlier_standby": {
+      "diagnostic_only": true,
+      "source_outcome": "standby_ok",
+      "software_unloaded": true,
+      "rows": 6012,
+      "elapsed_ms": 120220,
+      "safe_rows": 0,
+      "ready_rows": 6012,
+      "first_ready_ms": 0,
+      "ended_utc": "2026-12-20T10:28:58.408039+00:00",
+      "build_id": "3a910842ead4c9868d8b6c77ce9d562f3c294e27",
+      "samples_sha256": "cccf95a9b07e6cfac628486f511950011149e35f9d971d45e227ac44b2c6140a"
+    },
+    "incomplete_rejected": true
+  },
+  "simulated_only": {
+    "source": "IntegratedRcModeStep, synthetic 20 ms frames; probe and clock replaced",
+    "source_outcome": "unloaded_ok",
+    "elapsed_ms": 120000,
+    "safe_rows": 50,
+    "ready_rows": 5951,
+    "rows": 6001,
+    "first_ready_ms": 1000,
+    "accepted_by_previous_idle": false
+  },
+  "local_vision": {
+    "parent": "e67c4d28ced2387d9db215ea675f19cf4fec67bd",
+    "config": "configs/sentry.yaml",
+    "pitch_offset_deg": -10,
+    "yaw_offset_deg": 0,
+    "original": "path=../restar-25-roi/configs/sentry.yaml pitch_offset=5.7 yaw_offset=-2 unit=degrees keys=73",
+    "after": "path=../restar-25-roi/configs/sentry.yaml pitch_offset=-10 yaw_offset=0 unit=degrees keys=73",
+    "sha256": "3944ead47063fe1b71092a083e501b273d34f0bfab4915a1aa074d58b9232aef",
+    "original_sha256": "a0c994d19c16464df7a2f4da231a32343296e934410c97bef5f49e3742ecfe23",
+    "unchanged_items": 71,
+    "existing_repeated_key": "min_confidence=0.8, lines 12 & 60",
+    "isolated_restore_passed": true,
+    "patch_sha256": "eddd0a3c57452b73fab20f2fc0d754246f46bcc262689e14bda8b9aa6dc2385b",
+    "program_executed": false
+  },
+  "tests": {
+    "pitch_tests_each_platform": 42,
+    "windows_passed": true,
+    "wsl_passed": true,
+    "rc_unit_exit": 0
+  }
+}

@@ -1,5 +1,6 @@
 """以假探针校验同拍记录、120 秒时基与停读规则。全程不建网络连接、不发控制帧。"""
 
+import io
 import json
 from pathlib import Path
 import struct
@@ -33,6 +34,13 @@ def saved_row(seq, tick, *, rx=0, unsafe=0, motion=False, flags=0, alarm=0):
         data[27] = tick
         data[30:34] = [1, 0x3F800000, 0x3F800000, 0x3F800000]
     return seal(data)
+
+
+def dual_down_ready(raw):
+    """模拟遥控完成双下准备，软件收到请求，但三项机构都没有许可。"""
+    raw[7] |= 2 | (1 << 16)
+    raw[8] = (2 << 18) | (2 << 20) | (1 << 27)
+    return seal(raw)
 
 
 def seal(data):
@@ -185,25 +193,128 @@ class PitchCaptureTest(unittest.TestCase):
                 capture.decode(seal(bad), 2)
 
     def test_dual_down_standby_is_not_unarmed(self):
-        def ready(i, raw):
-            raw[7] |= 2 | (1 << 16)  # 双下确认完成，仍无任何机构许可。
-            raw[8] = (2 << 18) | (2 << 20) | (1 << 27)
-            return seal(raw)
-
-        sim = Simulated(ready)
+        sim = Simulated(lambda i, raw: dual_down_ready(raw))
         result = capture.collect(self.dest, sim, "1" * 40, standby=True, clock=sim.clock,
                                  notify=self.notices.append, pause=lambda _: None)
         self.assertEqual(result["outcome"], "standby_ok")
         self.assertFalse(capture.idle(result["last"]))
         self.assertTrue(capture.quiet(result["last"]))
         self.assertEqual(capture.audit(self.dest)["outcome"], "standby_ok")
-        with self.assertRaises(capture.Stop):
-            capture.previous_idle(self.dest, SIM_INFO)  # 不允许拿 READY 记录冒充未准备。
-        row = ready(0, saved_row(77, 1600))
+        report = capture.check_unloaded(self.dest)
+        self.assertEqual(report["source_outcome"], "standby_ok")
+        self.assertTrue(report["diagnostic_only"])
+        self.assertEqual((report["safe_rows"], report["ready_rows"], report["first_ready_ms"]),
+                         (0, 6001, 0))
+        with self.assertRaisesRegex(capture.Stop, "READY.*SAFE"):
+            capture.previous_idle(self.dest, SIM_INFO)  # 必须说清是 READY，并非发现电机输出。
+        row = dual_down_ready(saved_row(77, 1600))
         row[8] |= 2 << 24  # 低力矩或还没开始计算也不能掩盖云台许可。
         sample = capture.decode(seal(row), 77)
         with self.assertRaises(capture.Stop):
             capture.Timeline(False, standby=True).add(sample, 0, 0, 0)
+
+    def test_unloaded_across_ready(self):
+        # 无人拨档，1 秒后 READY。按 MCU 时标核对全程 120 秒。
+        sim = Simulated(lambda i, raw: raw if i < 50 else dual_down_ready(raw))
+        result = capture.collect(self.dest, sim, SIM_INFO["build_id"], unloaded=True,
+                                 elf_sha=SIM_INFO["sha256"], clock=sim.clock,
+                                 notify=self.notices.append, pause=lambda _: None)
+        self.assertEqual(result["outcome"], "unloaded_ok")
+        self.assertEqual(result["elapsed_ms"], 120000)
+        self.assertEqual((result["safe_rows"], result["ready_rows"]), (50, 5951))
+        self.assertEqual(result["first_ready_ms"], 1000)
+        self.assertEqual(capture.audit(self.dest)["outcome"], "unloaded_ok")
+        # 时间、工具和固件都一致也不能把独立卸力检查拿去做严格前置。
+        with self.assertRaisesRegex(capture.Stop, "卸力.*SAFE"):
+            capture.previous_idle(self.dest, SIM_INFO)
+
+    def test_unloaded_only_reports_the_sampled_software_state(self):
+        for prepared in (False, True):
+            self.dest = Path(self.tmp.name) / str(prepared)
+            sim = Simulated(lambda i, raw: dual_down_ready(raw) if prepared else raw)
+            with self.subTest(prepared=prepared), patch.object(capture, "WINDOW_MS", 80):
+                capture.collect(self.dest, sim, SIM_INFO["build_id"], unloaded=True,
+                                elf_sha=SIM_INFO["sha256"], clock=sim.clock,
+                                notify=self.notices.append, pause=lambda _: None)
+                report = capture.check_unloaded(self.dest)
+                self.assertTrue(report["software_unloaded"] and report["diagnostic_only"])
+                self.assertEqual(report["source_outcome"], "unloaded_ok")
+                self.assertEqual(report["first_ready_ms"], 0 if prepared else None)
+                self.assertEqual(report["ready_rows"], 5 if prepared else 0)
+                with self.assertRaisesRegex(capture.Stop, "卸力.*SAFE"):
+                    capture.previous_idle(self.dest, SIM_INFO)
+                # 修改统计而不动原始行，也必须被重新计算识别出来。
+                summary = self.summary()
+                summary["ready_rows"] += 1
+                (self.dest / "summary.json").write_text(json.dumps(summary), encoding="utf8")
+                with self.assertRaisesRegex(capture.Stop, "汇总"):
+                    capture.check_unloaded(self.dest)
+
+    def test_unloaded_rejects_single_bad_row_and_never_relabels_it_safe(self):
+        # 只改第 3 行。两侧都是真正的双下 READY，避免只核对首尾也能通过。
+        cases = {"chassis": (8, 24), "gimbal": (8, 25), "shooter": (8, 26),
+                 "online": (7, 3), "cache": (7, 2), "friction": (7, 13), "target": (7, 8),
+                 "no_enable": (7, 16), "no_ready": (7, 1), "motion": (8, 22), "rx": (3, 0),
+                 "mode_count": (6, 0), "fault": (9, 0), "alarm": (29, 0), "torque": (17, 0)}
+        for name in (*cases, "ready_lost", "wrong_switch", "tilt", "driving"):
+            def change(i, raw):
+                if i != 2:
+                    return dual_down_ready(raw)
+                if name == "ready_lost":
+                    return raw  # 本轮已获得 READY，不能无缘无故退回 SAFE。
+                if name == "wrong_switch":
+                    raw[8] |= 1 << 20  # 左下右中，即使没有准备也不能作为双下。
+                    return seal(raw)
+                if name == "driving":
+                    return saved_row(raw[0], raw[1], motion=True)
+                dual_down_ready(raw)
+                if name == "tilt":
+                    raw[15] = 0x41100000  # +9°，超出本项检查允许的姿态范围。
+                else:
+                    word, bit = cases[name]
+                    raw[word] ^= 1 << bit
+                return seal(raw)
+
+            sim = Simulated(change)
+            self.dest = Path(self.tmp.name) / name
+            with self.subTest(name=name), self.assertRaises(capture.Stop):
+                capture.collect(self.dest, sim, "1" * 40, unloaded=True, clock=sim.clock,
+                                notify=self.notices.append, pause=lambda _: None)
+            self.assertEqual(self.summary()["outcome"], "failed")
+            self.assertEqual(sim.calls, 2)
+
+    def test_unloaded_does_not_change_strict_modes(self):
+        for options in (dict(passive=True), dict(passive=False, standby=True),
+                        dict(passive=False, prior={})):
+            with self.subTest(options=options), self.assertRaises(capture.Stop):
+                capture.Timeline(**options, unloaded=True)
+        ready = capture.decode(dual_down_ready(saved_row(77, 1000)), 77)
+        for passive in (False, True):
+            with self.subTest(passive=passive), self.assertRaisesRegex(capture.Stop, "READY.*SAFE"):
+                capture.Timeline(passive).add(ready, 0, 0, 0)
+        safe = capture.decode(saved_row(77, 1000), 77)
+        with self.assertRaises(capture.Stop):
+            capture.Timeline(False, standby=True).add(safe, 0, 0, 0)
+
+    def test_unload_file_check_never_connects(self):
+        with patch.object(capture, "WINDOW_MS", 80):
+            self.record(Simulated())
+            args = ["capture", "--check-unloaded", str(self.dest)]
+            with patch.object(sys, "argv", args), patch("sys.stdout", new_callable=io.StringIO) as out, \
+                    patch.object(capture, "installed", side_effect=AssertionError("离线检查不查设备")):
+                capture.main()
+                result = json.loads(out.getvalue())
+            self.assertEqual(result["safe_rows"], 5)
+            self.assertIsNone(result["first_ready_ms"])
+            self.assertEqual(self.summary()["outcome"], "idle_ok")
+
+    def test_unload_abbreviation_must_not_start_a_probe(self):
+        # 敲了一半的参数不能自动选择需要连接探针的模式。
+        with patch.object(sys, "argv", ["capture", "--unl"]), patch("sys.stderr", new_callable=io.StringIO), \
+                patch.object(capture, "installed", side_effect=AssertionError("不应查设备")):
+            with self.assertRaises(SystemExit) as rejected:
+                capture.main()
+            self.assertEqual(rejected.exception.code, 2)
 
     def test_ref_accepted_does_not_mean_applied(self):
         row = capture.decode(saved_row(1, 800, motion=True), 1)
@@ -434,7 +545,7 @@ class PitchCaptureTest(unittest.TestCase):
             invalid[key] = 0 if key in ("seq", "cycle", "tick") else 1
             with self.subTest(key=key), self.assertRaises(capture.Stop):
                 capture._bridge(last, invalid)
-        # READY 有资格但没有任何许可，仅可作为停机尾行，不可充当 SAFE 前置记录。
+        # READY 有资格但没有任何许可，可以认作双下卸力，不可充当 SAFE 前置记录。
         standby = dict(same, ready=True, enabled=True, state=1)
         self.assertTrue(capture.quiet(standby))
         self.assertFalse(capture.idle(standby))
