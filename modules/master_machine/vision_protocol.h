@@ -13,7 +13,8 @@
 #define VISION_STATUS_FRAME_SIZE 43u
 
 #pragma pack(push, 1)
-// 哨兵综合视觉版：mode 0 释放，1 只跟踪，2 仍请求发射。不能拿模式 2 在综合版试算。
+// 综合视觉跟踪版 integrated_trk：0 释放，1、2 都只跟踪。模式值原样记录，不代表发射许可。
+// 旧 integrated_vis 的 2 会请求发射。帧长度和 CRC 分不出版本，不能据此认定旧板已禁发射。
 // 独立 smc-observer-rel：0 清起点，1 和 2 只做两组数值对照，不发布命令或驱动执行器。
 // yaw/pitch 为左右和上下角度，单位 rad；vel 为 rad/s，acc 为 rad/s²；这里只解析，不检查控制许可。
 typedef struct

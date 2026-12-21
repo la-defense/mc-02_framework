@@ -1,0 +1,181 @@
+{
+  "ticket": "MC02-0212",
+  "build_id": "8ef2914abbd8030f48dee4defb581536cc1d5836",
+  "artifacts": {
+    "Basic_Framework_MC02_commissioning_integrated_vision.bin": {
+      "size": 304560,
+      "sha256": "e09065518a2102ce0922b30554ace20057ac870c9f5468ad886b387b4a5f2a18"
+    },
+    "Basic_Framework_MC02_commissioning_integrated_vision.elf": {
+      "size": 3721188,
+      "sha256": "24a4bd80aa9c968b8764c222c8fa6882fe49b4e475b9c0b8ef37170248b3b7ef"
+    }
+  },
+  "sp": "0x24020000",
+  "reset": "0x8043e49",
+  "flash_end_exclusive": "0x804a5b0",
+  "parameter_start": "0x80c0000",
+  "load_bytes": 304560,
+  "elf_load_matches_bin": true,
+  "hex_matches_bin_with_zero_fill": true,
+  "hex_alignment_gap_bytes": 16,
+  "hex_alignment_gap_start": "0x80002f0",
+  "role_from_generated_config": "integrated_trk",
+  "known_previous_id": "61be44e0e984c983f2d4ba06cb41178b671d5753",
+  "source_profile": "commission-integrated-vision-rel",
+  "driver_symbols_checked": [
+    "ChassisTask",
+    "CommissioningIntegratedCmdTask",
+    "DJIMotorSetRefForGeneration",
+    "DMMotorSetRef",
+    "GimbalPitchUpdateTrajectory",
+    "GimbalSmcUpdateTrajectory",
+    "GimbalTask",
+    "VisionControlBuildGimbalCommand",
+    "VisionInit",
+    "VisionSend"
+  ],
+  "shoot_driver_or_observer_linked": false,
+  "branch_instructions": [
+    "RobotCommissioningVehicleCycle CommissioningIntegratedCmdTask",
+    "RobotCommissioningVehicleCycle GimbalTask",
+    "RobotCommissioningVehicleCycle ChassisTask",
+    "CommissioningIntegratedCmdTask VisionGetSnapshot",
+    "CommissioningIntegratedCmdTask VisionControlBuildGimbalCommand",
+    "CommissioningIntegratedCmdTask MessagePublishAtBounded",
+    "GimbalTask MessageReadSnapshot",
+    "GimbalTask DriveTrackingAxes",
+    "DriveTrackingAxes GimbalPitchUpdateTrajectory",
+    "GimbalPitchUpdateTrajectory GimbalPitchUpdateTrajectory.part.0",
+    "GimbalPitchUpdateTrajectory.part.0 GimbalSmcUpdateTrajectory",
+    "DriveTrackingAxes ComputeThreeAxisYawRefs.constprop.0",
+    "ComputeThreeAxisYawRefs.constprop.0 GimbalSmcUpdateTrajectory",
+    "DriveTrackingAxes DMMotorSetRef",
+    "DriveTrackingAxes DJIMotorSetRefForGeneration"
+  ],
+  "host_only": {
+    "settings": "fixed zero-angle input and feedback, test doubles for motor and IMU",
+    "columns": [
+      "mini_yaw_driver_ref",
+      "pitch_torque_ref"
+    ],
+    "both_modes_equal": true,
+    "values": {
+      "zero": [
+        0.0,
+        1.2
+      ],
+      "yaw_vel_only": [
+        36.0,
+        1.2
+      ],
+      "yaw_acc_only": [
+        10.0,
+        1.2
+      ],
+      "pitch_vel_only": [
+        0.0,
+        1.176
+      ],
+      "pitch_acc_only": [
+        0.0,
+        1.18
+      ]
+    },
+    "single_input_values": {
+      "yaw_vel_rad_s": 0.05,
+      "yaw_acc_rad_s2": 1.0,
+      "pitch_vel_rad_s": 0.05,
+      "pitch_acc_rad_s2": 1.0
+    }
+  },
+  "flashed": false,
+  "toolchain": {
+    "environment": "WSL Ubuntu-22.04",
+    "compiler": "arm-none-eabi-gcc 10.3.1 20210621",
+    "cmake": "3.22.1",
+    "ninja": "1.10.1"
+  },
+  "previous_source_commit": "8f3e3a3a98e7378488d8e1d9334087d9838c0d49",
+  "base_commit": "1d2495f4199633161ac01d8d990984c77bb1da7c",
+  "memory": {
+    "flash_used_bytes": 304560,
+    "flash_region_bytes": 786432,
+    "ram_used_bytes": 124912,
+    "ram_region_bytes": 131072,
+    "flash_load_end_exclusive": "0x0804A5B0",
+    "parameter_region_start": "0x080C0000",
+    "dtcm_used_bytes": 78816
+  },
+  "verification": {
+    "baseline_checks": 11,
+    "new_tests_on_old_code_failed": 3,
+    "focused_passed": 14,
+    "sanitizer_passed": 14,
+    "host_debug_passed": 951,
+    "host_release_passed": 951,
+    "unconfirmed_production_rejections": 6,
+    "bench_isolation_profiles": [
+      "bench-rel",
+      "smc-observer-rel"
+    ],
+    "commissioning_profile": "passed",
+    "previous_elf_rejected": true,
+    "layout_check": "offline only",
+    "imu_and_motor_test_doubles": true,
+    "hardware_connected_by_agent": false,
+    "focused_test_names": [
+      "production_robot_control_policy",
+      "production_safety_control_manager",
+      "production_integrated_vehicle_command",
+      "production_integrated_vision_command",
+      "production_integrated_trajectory_command",
+      "production_integrated_tracking_two",
+      "production_integrated_no_fire",
+      "production_integrated_sp_status",
+      "production_sentry_manual_pitch",
+      "production_sentry_sampled_pitch",
+      "production_integrated_sampled_gimbal",
+      "production_integrated_trajectory_gimbal",
+      "production_integrated_trajectory_ramp",
+      "production_integrated_tracking_chain"
+    ],
+    "arm_build_warning_count": 0,
+    "limitations": "未接设备、未烧录；未测实际跟随误差、机械力矩或运行时栈余量。",
+    "fast_exit_code": 0,
+    "tool_tests": 303,
+    "tool_skipped": 4,
+    "tool_passed": 299
+  },
+  "hex_local_validation_only": {
+    "size": 856701,
+    "sha256": "8f39928aadf4eeecd6fe18670eaf690254be30115035b879e2ddcfe06648059d"
+  },
+  "protocol": {
+    "mode0": "release",
+    "mode1": "tracking only",
+    "mode2": "tracking only",
+    "vision_derivative_ms": 20,
+    "vision_angle_ms": 50,
+    "downlink_bytes": 29,
+    "uplink_bytes": 43,
+    "manual_shooter": false,
+    "automatic_shooter": false,
+    "remote_chassis": true
+  },
+  "branch_instructions_checked": 15,
+  "per_function_static_bytes": {
+    "CommissioningIntegratedVisionSend": 144,
+    "CommissioningIntegratedCmdTask": 1088,
+    "ComputeThreeAxisYawRefs.constprop": 448,
+    "DriveTrackingAxes": 192,
+    "GimbalTask": 152,
+    "GimbalPitchUpdateTrajectory.part.0": 72,
+    "GimbalPitchUpdateTrajectory": 0,
+    "GimbalSmcUpdateTrajectory": 24,
+    "RobotCommissioningVehicleCycle": 48,
+    "RobotControlEvaluate": 72,
+    "RobotSafetyGetOutputPermitsForGeneration": 56,
+    "VisionControlBuildGimbalCommand": 8
+  }
+}

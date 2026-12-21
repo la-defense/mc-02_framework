@@ -22,13 +22,13 @@ enum
     SP_LEGAL = 1u << 4,           // 请求本身通过角度、模式和时间检查。
     SP_SELECTED = 1u << 5,        // 本拍选择视觉；仍可能在最后复查时撤销。
     SP_ABOVE = 1u << 6,           // 仲裁使用的实测角在上端之外。
-    SP_INHIBIT = 1u << 7,         // 回程期间禁止发射。
+    SP_INHIBIT = 1u << 7,         // 曾越过上限，回到行程内并收到释放帧后清除。
     SP_PUBLISHED = 1u << 8,       // 目标已写入云台命令话题。
     SP_IMU = 1u << 9,             // 有新鲜的姿态和角速度；失能时为现场姿态。
     SP_CALCULATED = 1u << 10,     // 已取得新鲜 DM 反馈，并调用力矩控制器。
     SP_ACCEPTED = 1u << 11,       // DMMotorSetRef 返回 OK，不能据此认定电机已执行。
-    SP_RC_SHOOT = 1u << 12,       // 遥控请求发射。
-    SP_FRICTION = 1u << 13,       // 摩擦轮请求非零。
+    SP_RC_SHOOT = 1u << 12,       // 旧版遥控发射请求，跟踪版始终为 0。
+    SP_FRICTION = 1u << 13,       // 旧版摩擦轮请求，跟踪版始终为 0。
     SP_SAFETY = 1u << 14,         // 成功取得安全状态。
     SP_HEALTHY = 1u << 15,        // 姿态、标定、任务及遥控均正常，未急停。
     SP_ENABLE = 1u << 16,         // 安全管理收到使能请求。
@@ -70,7 +70,7 @@ typedef struct
     float dm_pos, dm_vel, dm_torque;      // DM 同一反馈帧的协议原值，未换算为标定力矩。
     uint32_t generation;
     int32_t stick;
-    float loader_ref;
+    float loader_ref; // 旧版拨弹参考，跟踪版不接该驱动，保留 0。
     uint32_t radio_sequence;
     float decision_deg;                   // 选来源的姿态可能比闭环计算早一帧。
     uint32_t calc_ms, tx_drops, alarms;

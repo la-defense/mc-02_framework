@@ -37,11 +37,15 @@ COMMISSIONING_VISION_GIMBAL_ACTUATORS = (COMMISSIONING_GIMBAL_ACTUATORS - {"Comm
 COMMISSIONING_VEHICLE_ACTUATORS = (COMMISSIONING_GIMBAL_ACTUATORS - {"CommissioningGimbalCmdTask"}) | {
     "ChassisInit", "ChassisTask", "CommissioningVehicleCmdInit", "CommissioningVehicleCmdTask",
     "RobotStopCommissioningVehicleCommand"}
-COMMISSIONING_INTEGRATED_ACTUATORS = (COMMISSIONING_VEHICLE_ACTUATORS - COMMISSIONING_VEHICLE_COMMANDS) | (COMMISSIONING_FRICTION_ACTUATORS - {"CommissioningFrictionTask"}) | {
+# 两种整车版共用遥控底盘、云台和命令入口。另一个人工整车版才需要原有机构驱动。
+COMMISSIONING_INTEGRATED_VISION_ACTUATORS = (COMMISSIONING_VEHICLE_ACTUATORS - COMMISSIONING_VEHICLE_COMMANDS) | {
     "CommissioningIntegratedCmdInit", "CommissioningIntegratedCmdTask", "RobotStopCommissioningIntegratedCommand",
-    "CommissioningFrictionExternalStep", "CommissioningFrictionExternalNeedsPermit", "CommissioningFrictionExternalSuspend"}
-COMMISSIONING_INTEGRATED_VISION_ACTUATORS = COMMISSIONING_INTEGRATED_ACTUATORS | {"CommissioningFrictionExternalVisionStep"}
-ACTUATORS |= COMMISSIONING_INTEGRATED_VISION_ACTUATORS | COMMISSIONING_VISION_GIMBAL_ACTUATORS
+}
+COMMISSIONING_INTEGRATED_ACTUATORS = (COMMISSIONING_INTEGRATED_VISION_ACTUATORS |
+    (COMMISSIONING_FRICTION_ACTUATORS - {"CommissioningFrictionTask"}) |
+    {"CommissioningFrictionExternalStep", "CommissioningFrictionExternalNeedsPermit", "CommissioningFrictionExternalSuspend"})
+# 旧视觉发射入口在新构建中没有合法用途，也要能检出混用的旧目标文件。
+ACTUATORS |= COMMISSIONING_INTEGRATED_ACTUATORS | COMMISSIONING_VISION_GIMBAL_ACTUATORS | {"CommissioningFrictionExternalVisionStep"}
 CONSUMERS = {"CANProcessRx", "USARTProcessRx", "USBTransportProcessRx", "USBTransportProcess", "MotorControlTask"}
 ROLE_INITIALIZERS = {
     "single": {"ChassisInit", "GimbalInit", "ShootInit", "RobotCMDInit"},
@@ -292,7 +296,10 @@ def main():
         missing |= (allowed_vehicle | {"RobotCommissioningVehicleCycle",
                     "RobotCanRuntimeInstall", "ChassisMotionDiagnosticInit"}) - functions
         if integrated_vision_commissioning:
-            missing |= {"VisionInit", "VisionSend", "MX_USB_DEVICE_Init"} - functions
+            # 不能拿只收包的诊断镜像或不含轨迹控制的旧镜像冒充跟踪版。
+            missing |= {"VisionInit", "VisionSend", "MX_USB_DEVICE_Init", "CommissioningIntegratedVisionSend",
+                        "VisionControlBuildGimbalCommand", "GimbalPitchUpdateTrajectory",
+                        "GimbalSmcUpdateTrajectory"} - functions
         if "StartCHASSISTASK" in functions:
             raise SystemExit("vehicle commissioning must keep both controls in the same 1ms pipeline")
     elif chassis_commissioning:
@@ -308,7 +315,11 @@ def main():
     # 当前工程用 ELF 文件名和 CMake 选择报告标识配置；旧的全局标记从未由源码定义。
     missing |= STARTUP_DIAGNOSTICS - symbols
     if integrated_commissioning:
-        missing |= {"shooter_loader_motor","shooter_loader_ref_diag","integrated_ready_diag"}-symbols
+        missing |= {"integrated_ready_diag"} - symbols
+        if integrated_vision_commissioning:
+            missing |= {"sentry_pitch_ring", "integrated_vision_selected_diag"} - symbols
+        else:
+            missing |= {"shooter_loader_motor", "shooter_loader_ref_diag"} - symbols
     if args.profile == "robot":
         missing |= ROLE_INITIALIZERS[args.role] - functions
     if args.usb_diagnostics:
@@ -362,6 +373,10 @@ def main():
         forbidden |= {"CommissioningFrictionInit", "CommissioningFrictionTask", "RobotStopCommissioningFriction"} & functions
     if not loader_commissioning:
         forbidden |= {"CommissioningLoaderInit", "CommissioningLoaderTask", "RobotStopCommissioningLoader"} & functions
+    if integrated_vision_commissioning:
+        forbidden |= {"shooter_loader_motor", "shooter_loader_ref_diag", "friction_test_on_diag",
+                      "VisionControlBuildShootCommand", "VisionControlSelectShootCommand",
+                      "VisionControlBuildRemoteShootCommand", "VisionControlBuildMouseKeyShootCommand"} & symbols
     if shooter_commissioning:
         missing |= {"shooter_loader_motor", "shooter_loader_ref_diag"} - symbols
     elif friction_commissioning and "shooter_loader_motor" in symbols:
@@ -403,13 +418,13 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
         config = (build_dir / "generated" / "mc02_build_config.h").read_text(encoding="utf-8")
         if f"commissioning_target={commissioning_target}" not in lines:
             raise SystemExit("commissioning target does not match the selected-source report")
-        identity = "integrated_vis" if integrated_vision_commissioning else "integrated_car" if integrated_commissioning else "shooter_test" if shooter_commissioning else "friction_test" if friction_commissioning else "loader_test" if loader_commissioning else "commission_car" if vehicle_commissioning else "commission_base" if chassis_commissioning else "commissioning"
+        identity = "integrated_trk" if integrated_vision_commissioning else "integrated_car" if integrated_commissioning else "shooter_test" if shooter_commissioning else "friction_test" if friction_commissioning else "loader_test" if loader_commissioning else "commission_car" if vehicle_commissioning else "commission_base" if chassis_commissioning else "commissioning"
         if f'#define MC02_BUILD_ROLE_NAME "{identity}"' not in config:
             raise SystemExit("commissioning build identity is missing")
         motion = ("COMMAND", "CHASSIS", "MOTOR_CONTROL")
         if integrated_vision_commissioning:
-            disabled=("HEATER","SUPERCAP","UI")
-            enabled=("COMMAND","CHASSIS","GIMBAL","SHOOTER","VISION","MOTOR_CONTROL","REMOTE","IMU","COMM_DISPATCH")
+            disabled = ("SHOOTER", "HEATER", "SUPERCAP", "UI")
+            enabled = ("COMMAND", "CHASSIS", "GIMBAL", "VISION", "MOTOR_CONTROL", "REMOTE", "IMU", "COMM_DISPATCH")
         elif integrated_commissioning:
             disabled=("HEATER","VISION","SUPERCAP","UI")
             enabled=("COMMAND","CHASSIS","GIMBAL","SHOOTER","MOTOR_CONTROL","REMOTE","IMU","COMM_DISPATCH")
@@ -525,7 +540,11 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
             "modules/motor/DJImotor/dji_motor.c", "modules/motor/DMmotor/dmmotor.c"}
         if integrated_commissioning:
             required_vehicle_sources.discard("application/cmd/commissioning_vehicle_cmd.c")
-            required_vehicle_sources |= {"application/cmd/commissioning_integrated_cmd.c","application/cmd/integrated_rc_mode.c","application/cmd/commissioning_friction.c"}
+            required_vehicle_sources |= {"application/cmd/commissioning_integrated_cmd.c", "application/cmd/integrated_rc_mode.c"}
+            if integrated_vision_commissioning:
+                unexpected |= {"application/cmd/commissioning_friction.c", "application/cmd/commissioning_loader.c"} & compiled
+            else:
+                required_vehicle_sources.add("application/cmd/commissioning_friction.c")
             unexpected |= {"application/cmd/commissioning_vehicle_cmd.c"} & compiled
         if integrated_vision_commissioning:
             required_vehicle_sources |= {"modules/master_machine/master_process.c",

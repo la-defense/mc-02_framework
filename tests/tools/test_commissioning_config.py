@@ -74,6 +74,34 @@ class CommissioningConfigTest(unittest.TestCase):
                         self.assertIn(reason, result.stdout + result.stderr)
 
 
+    def test_integrated_tracking_profile(self):
+        """综合视觉跟踪版保留电机、底盘和云台，既不是裸板试算，也不能混入发射。"""
+        product = json.loads((ROOT / "repository/product.json").read_text(encoding="utf-8"))
+        if not product["configured"] or product["product"] != "sentinel":
+            self.skipTest("仅哨兵活动配置生成综合视觉跟踪固件")
+        with tempfile.TemporaryDirectory(prefix="mc02-integrated-tracking-") as temp:
+            build = Path(temp)
+            result = subprocess.run(
+                ["cmake", "--preset", "commission-integrated-vision-rel", "-B", str(build),
+                 "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"],
+                cwd=ROOT, capture_output=True, text=True, timeout=90)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            header = (build / "generated/mc02_build_config.h").read_text(encoding="utf-8")
+            self.assertIn('#define MC02_BUILD_ROLE_NAME "integrated_trk"', header)
+            self.assertIn("#define MC02_FEATURE_SHOOTER 0", header)
+            for feature in ("COMMAND", "REMOTE", "CHASSIS", "GIMBAL", "VISION", "MOTOR_CONTROL"):
+                self.assertIn(f"#define MC02_FEATURE_{feature} 1", header)
+            # 查实际编译命令，不以预设名或配置页的显示名称作为控制器已接入的证据。
+            database = (build / "compile_commands.json").read_text(encoding="utf-8")
+            compiled = {Path(entry["file"]).name for entry in json.loads(database)}
+            expected = {"commissioning_integrated_cmd.c", "gimbal.c", "gimbal_pitch.c", "gimbal_smc.c",
+                        "chassis.c", "master_process.c", "vision_control.c", "dmmotor.c", "dji_motor.c"}
+            self.assertFalse(expected - compiled, expected - compiled)
+            self.assertFalse({"commissioning_friction.c", "commissioning_loader.c", "shoot.c",
+                              "vision_smc_observer.c", "vision_protocol_observer.c"} & compiled)
+            self.assertNotIn("-DMC02_PROFILE_COMMISSIONING_SHOOTER", database)
+            self.assertIn("-DMC02_PROFILE_COMMISSIONING_INTEGRATED_VISION=1", database)
+
     def test_unconfirmed_source_still_rejects_command_line_override(self):
         # 在隔离脚本中模拟未确认的车型源码；实际项目确认数据不改写。
         with tempfile.TemporaryDirectory(prefix="mc02-confirmation-rule-") as temp:

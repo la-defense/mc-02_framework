@@ -2,29 +2,13 @@
  * @file vision_control.c
  * @brief 检查视觉数据、换算云台角度，并计算这次使用的发射命令。
  *
- * 供 robot_cmd.c 调用，只计算命令，不直接控制电机或保存旧命令。
+ * 由命令层调用，不直接控制电机或保存旧命令。综合视觉跟踪版只编译云台部分。
  * 参数和返回值见 vision_control.h。
  */
 #include "vision_control.h"
 
 #include <math.h>
 #include <stddef.h>
-
-/* 生成关闭命令，command 不能为 NULL。 */
-static void ResetShootCommand(VisionControlShootCommand_s *command)
-{
-    command->shoot_enabled = 0u;
-    command->friction_enabled = 0u;
-    command->load_mode = VISION_CONTROL_LOAD_STOP;
-    command->shoot_rate = 0.0f;
-}
-
-/* 有摩擦轮或供弹请求时，设 shoot_enabled 为 1；command 不能为 NULL。 */
-static void EnableManualShootIfRequested(VisionControlShootCommand_s *command)
-{
-    command->shoot_enabled = (uint8_t)(command->friction_enabled ||
-                                       command->load_mode != VISION_CONTROL_LOAD_STOP);
-}
 
 uint8_t VisionControlInputIsUsable(const VisionControlInput_s *input)
 {
@@ -85,6 +69,24 @@ uint8_t VisionControlBuildGimbalCommand(const VisionControlInput_s *input,
     // 全部检查通过后，才写入完整结果。
     *command = converted;
     return 1u;
+}
+
+#if !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+// 综合视觉跟踪版只需要上面的数据校验和云台换算，不编译其余配置的发射命令。
+/* 生成关闭命令，command 不能为 NULL。 */
+static void ResetShootCommand(VisionControlShootCommand_s *command)
+{
+    command->shoot_enabled = 0u;
+    command->friction_enabled = 0u;
+    command->load_mode = VISION_CONTROL_LOAD_STOP;
+    command->shoot_rate = 0.0f;
+}
+
+/* 有摩擦轮或供弹请求时，设 shoot_enabled 为 1；command 不能为 NULL。 */
+static void EnableManualShootIfRequested(VisionControlShootCommand_s *command)
+{
+    command->shoot_enabled = (uint8_t)(command->friction_enabled ||
+                                       command->load_mode != VISION_CONTROL_LOAD_STOP);
 }
 
 uint8_t VisionControlBuildShootCommand(const VisionControlInput_s *input,
@@ -172,3 +174,4 @@ void VisionControlBuildMouseKeyShootCommand(uint8_t load_cycle,
     command->friction_enabled = (uint8_t)(friction_cycle % 2u != 0u);
     EnableManualShootIfRequested(command);
 }
+#endif

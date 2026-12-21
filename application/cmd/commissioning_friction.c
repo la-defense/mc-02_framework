@@ -1,6 +1,9 @@
 /** @file commissioning_friction.c
  * @brief 右开关中→上→中切换双轮；三档4000/6000/8000rpm，当前6000；正常关闭主动减速，联动配置加入空仓拨弹。
  */
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+#error "The integrated tracking image must not compile the friction driver."
+#endif
 #include "commissioning_friction.h"
 #include "dji_motor.h"
 #include "remote_control.h"
@@ -372,44 +375,4 @@ uint8_t CommissioningFrictionExternalStep(const RemoteControlSnapshot_s *remote,
     const float loader_ref=braking ? 0.0f : LoaderReference(remote,now,speeds,rate);
     return CommitReferences(remote,refs,loader_ref,generation); // 共用已验收的双轮和拨弹提交。
 }
-#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
-// 只有原有的模式 2 空仓请求能到这里；换成跟踪后必须清掉双轮稳定计时。
-static float VisionLoaderReference(uint8_t mode,uint32_t now,const float speeds[2],float target)
-{
-    const uint8_t ready=fabsf(speeds[0]-pair_direction*target)<=0.05f*target &&
-        fabsf(speeds[1]+pair_direction*target)<=0.05f*target;
-    if (!ready) {ResetLoader();return 0.0f;}
-    if (!wheels_ready_seen) {wheels_ready_seen=1u;wheels_ready_since=now;}
-    if (now-wheels_ready_since<100u) {StopLoader();return 0.0f;}
-    shooter_wheels_ready_diag=1u;
-    if (mode!=2u) {StopLoader();return 0.0f;} // 供弹前再次确认本拍不是跟踪请求。
-    return -6.0f; // 沿用已确认的空仓送料方向和6 rad/s测试上限；带弹尚未验收。
-}
-uint8_t CommissioningFrictionExternalVisionStep(const RemoteControlSnapshot_s *remote,uint8_t mode,uint32_t generation)
-{
-    const uint32_t now=PlatformTimeNowMs();
-    if (mode != 2u || !remote || !friction_test_motors[0] ||
-        !friction_test_motors[1] || !shooter_loader_motor)
-    {
-        RobotStopCommissioningFriction(); // 即使命令层误调用，也撤销两轮和拨弹的旧参考、计时与制动。
-        return 0u; // 跟踪或停止帧不属于发射入口。
-    }
-    float speeds[2]={0.0f,0.0f};RobotControlPermits_t permits={0};uint8_t active=0u;
-    // 双轮反馈必须新鲜；视觉接管、发射专用许可和拨弹反馈由当前安全许可再复核。
-    if (!ReadWheelSpeeds(now,speeds) ||
-        !RobotSafetyGetOutputPermitsForGeneration(now,generation,&permits,&active) || !active ||
-        !(permits.functions&ROBOT_CONTROL_SHOOTER) || !(permits.functions&ROBOT_CONTROL_GIMBAL) ||
-        permits.gimbal_source!=ROBOT_CONTROL_SOURCE_VISION || !permits.friction_test_only ||
-        !permits.loader_test_only || permits.fire_allowed)
-    {RobotStopCommissioningFriction();return 0u;}
-    if (!had_permit) last_update=now; // 第一个视觉帧不继承上次人工发射的调用间隔。
-    if (now-last_update>20u) {RobotStopCommissioningFriction();return 0u;}
-    last_update=now;requested_on=enable_sent=had_permit=friction_test_on_diag=1u;
-    braking=brake_zero_seen=friction_brake_active_diag=0u;
-    const float rate=speed_levels_rpm[speed_level]*0.104719755f;
-    const float refs[2]={pair_direction*rate,-pair_direction*rate};
-    const float loader_ref=VisionLoaderReference(mode,now,speeds,rate);
-    return CommitReferences(remote,refs,loader_ref,generation);
-}
-#endif
 #endif

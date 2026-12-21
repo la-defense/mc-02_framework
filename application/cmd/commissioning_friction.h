@@ -36,14 +36,5 @@ void CommissioningFrictionExternalSuspend(void);
  * @return 正常执行或停稳1；反馈、代际、提交或制动超时失败0，由调用方撤销整车动作。
  */
 uint8_t CommissioningFrictionExternalStep(const RemoteControlSnapshot_s *remote,uint8_t on,uint32_t generation);
-#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
-/** @brief 综合调试版的空仓测试入口，仍须双轮稳定 100 ms 才能送料。
- * @param[in] remote 当前无线输入，用于提交前复查总失能状态。
- * @param[in] mode 只接受已校验的模式 2；跟踪、释放和其他值均撤销三台电机的参考并返回 0。
- * @param[in] generation 当前安全代际，调用前必须已校验视觉来源。
- * @return 成功提交1；反馈、许可或提交失败0，调用方应撤销整车动作。
- */
-uint8_t CommissioningFrictionExternalVisionStep(const RemoteControlSnapshot_s *remote,uint8_t mode,uint32_t generation);
-#endif
 #endif
 #endif

@@ -35,7 +35,7 @@ RobotControlResult_t RobotControlEvaluate(const RobotControlPolicy_t *policy,
         (policy->commissioning >= 2u && policy->commissioning <= 4u && policy->enabled_functions != ROBOT_CONTROL_SHOOTER) ||
         (policy->commissioning == 5u && policy->enabled_functions != ROBOT_CONTROL_ALL) ||
         (policy->commissioning == 6u && policy->enabled_functions != ROBOT_CONTROL_GIMBAL) ||
-        (policy->commissioning == 7u && policy->enabled_functions != ROBOT_CONTROL_ALL))
+        (policy->commissioning == 7u && policy->enabled_functions != (ROBOT_CONTROL_CHASSIS | ROBOT_CONTROL_GIMBAL)))
         return ROBOT_CONTROL_BAD_CONFIG;
     // 在枚举选择和位操作前验证事实，四种来源期限各自检查。
     if ((unsigned)facts->mode > ROBOT_CONTROL_AUTONOMOUS ||
@@ -66,7 +66,7 @@ RobotControlResult_t RobotControlEvaluate(const RobotControlPolicy_t *policy,
         *output = candidate; // 击发来源和两种发射测试权限始终为零。
         return ROBOT_CONTROL_OK;
     }
-    // 综合视觉调试仍要求遥控准备。视觉只接管云台来源，发射只使用专用测试用途。
+    // 综合视觉跟踪版只允许两种运动功能，自动和手动请求都不能增加发射许可。
     if (policy->commissioning == 7u)
     {
         if ((facts->mode == ROBOT_CONTROL_MANUAL || facts->mode == ROBOT_CONTROL_ASSIST) &&
@@ -77,14 +77,8 @@ RobotControlResult_t RobotControlEvaluate(const RobotControlPolicy_t *policy,
             if (available & ROBOT_CONTROL_GIMBAL)
                 candidate.gimbal_source = facts->mode == ROBOT_CONTROL_ASSIST && Fresh(&facts->aim, now_ms) ?
                     ROBOT_CONTROL_SOURCE_VISION : ROBOT_CONTROL_SOURCE_MANUAL;
-            // 只跟踪或视觉过期时，即使命令层漏填禁止位，也不能让右上档补出发射许可。
-            if (facts->mode == ROBOT_CONTROL_ASSIST &&
-                (facts->vision_fire_requested != 1u || candidate.gimbal_source != ROBOT_CONTROL_SOURCE_VISION))
-                candidate.functions &= ~(uint32_t)ROBOT_CONTROL_SHOOTER; // 底盘、云台来源不变。
-            candidate.friction_test_only = 1u;
-            candidate.loader_test_only = 1u;
         }
-        *output = candidate; // 不生成正式击发许可，专用执行路径仍须检查视觉模式和双轮反馈。
+        *output = candidate; // 未选中的来源和两项发射测试许可保留初始化时的 0。
         return ROBOT_CONTROL_OK;
     }
     // 调试模式始终只接受纯人工来源；错误选择不能降级成其他有动作的模式。

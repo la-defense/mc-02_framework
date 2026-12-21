@@ -16,7 +16,8 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 ## 哨兵近期软件交付
 
-- [x] **MC02-0211** [enhancement] [新增只收不发的 SP 滑模试算版](../docs/workflow/tickets/MC02-0211-evidence/README.md)，模式 2 的两轴速度和加速度参与虚拟轴计算，未编入执行器、未烧录；原综合版模式 2 仍请求发射。
+- [x] **MC02-0212** [enhancement] [综合视觉版模式 1、2 均只跟踪](../docs/workflow/tickets/MC02-0212-evidence/README.md)。两轴速度和加速度经三轴云台任务改变对应驱动参考。已构建无发射驱动的整车候选，未烧录。
+- [x] **MC02-0211** [enhancement] [新增只收不发的 SP 滑模试算版](../docs/workflow/tickets/MC02-0211-evidence/README.md)，模式 2 的两轴速度和加速度参与虚拟轴计算，未编入执行器、未烧录；当时的 MC02-0207 综合版模式 2 仍请求发射。
 - [x] **MC02-0210** [bug] [对照上位机日志中的请求、回传和角差](../docs/workflow/tickets/MC02-0210-evidence/README.md)，7,414 条非零请求全为模式 2，17:33:51～56 的下降请求与回传不同向；缺少同期板内记录，不能判断实际出力。
 - [x] **MC02-0209** [enhancement] [哨兵只读采集先保存整块数据再判定](../docs/workflow/tickets/MC02-0209-evidence/README.md)，双下停发时可独立记录 SAFE 与 READY 变化，离线回放 12,309 行一致；未改变运动和发射许可。
 - [x] **MC02-0208** [enhancement] [烧录 MC02-0207 并对照双下记录](../docs/workflow/tickets/MC02-0208-evidence/README.md)：6,011 行连续，已核对 VIS25-0208 安装矩阵；实车未收控制帧，运动验收仍见 MC02-0186。

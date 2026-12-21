@@ -44,7 +44,7 @@ typedef struct
 typedef struct
 {
     uint8_t online;       /* 非 0 表示通信在线。 */
-    uint8_t mode;         /* 1=瞄准并让摩擦轮转动，2=再加上连续送弹；其他值不使用视觉目标。 */
+    uint8_t mode;         /* 1、2 为云台跟踪，0 释放；综合视觉跟踪版不接受任何发射命令。 */
     uint32_t last_rx_ms;  /* 最近一次收到合法视觉数据的时刻，ms。 */
     uint32_t now_ms;      /* 这次计算的当前时刻，ms。 */
     uint32_t max_age_ms;  /* 数据可使用的时长，0～50 ms；等于时长仍允许，为 0 时仅接受同一毫秒的数据。 */
@@ -64,6 +64,7 @@ typedef struct
     float yaw_vel, yaw_acc, pitch_vel, pitch_acc; /* vel 表示速度，deg/s；acc 表示速度每秒的变化量，deg/s^2。 */
 } VisionControlGimbalCommand_s;
 
+#if !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
 /** @brief 待执行的发射命令。 */
 typedef struct
 {
@@ -83,6 +84,7 @@ enum
     VISION_CONTROL_LOAD_THREE_BULLETS = 3u,
     VISION_CONTROL_LOAD_BURSTFIRE = 4u
 };
+#endif
 
 /**
  * @brief 检查这份视觉数据能不能用于控制云台。
@@ -104,6 +106,7 @@ uint8_t VisionControlInputIsUsable(const VisionControlInput_s *input);
 uint8_t VisionControlBuildGimbalCommand(const VisionControlInput_s *input,
                                       VisionControlGimbalCommand_s *command);
 
+#if !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
 /**
  * @brief 通过云台数据检查后，按 mode 生成视觉发射命令。
  * @param[in] input 视觉数据，NULL 时返回 0。
@@ -149,5 +152,6 @@ void VisionControlBuildRemoteShootCommand(int16_t dial,
 void VisionControlBuildMouseKeyShootCommand(uint8_t load_cycle,
                                             uint8_t friction_cycle,
                                             VisionControlShootCommand_s *command);
+#endif
 
 #endif

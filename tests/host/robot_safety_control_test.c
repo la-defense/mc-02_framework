@@ -209,12 +209,12 @@ static int Autonomous(void)
     return 0;
 }
 
-// 直接查询安全管理，验证两个命令周期之间过期的视觉输入不能再给发射电机授权。
+// 直接查询安全管理，验证两个运动功能独立撤销。即使上游误报发射请求，也不能出现第三项许可。
 static int TrackingDropsShooter(void)
 {
     now = 4000u;
     Healthy(1u);
-    const RobotControlPolicy_t policy = {ROBOT_CONTROL_ALL, 1u, 0u, 7u};
+    const RobotControlPolicy_t policy = {ROBOT_CONTROL_CHASSIS | ROBOT_CONTROL_GIMBAL, 1u, 0u, 7u};
     CHECK(RobotSafetyConfigureControl(&policy));
     RobotSafetyRequestEnable();
     RobotSafetyUpdate();
@@ -231,10 +231,11 @@ static int TrackingDropsShooter(void)
     inputs = Inputs(ROBOT_CONTROL_ASSIST);
     CHECK(RobotSafetyPublishControlInputs(&inputs));
     RobotSafetyUpdate();
-    CHECK(RobotSafetyGetFunctionPermitsAt(now, &permits) && (permits.functions & ROBOT_CONTROL_SHOOTER));
+    CHECK(RobotSafetyGetFunctionPermitsAt(now, &permits) && permits.functions == motion);
+    CHECK(!permits.fire_allowed && !permits.friction_test_only && !permits.loader_test_only);
     ++now;
     inputs.feedback_valid_functions &= ~(uint32_t)ROBOT_CONTROL_GIMBAL;
-    CHECK(RobotSafetyPublishControlInputs(&inputs)); // 模拟仅丢失云台反馈，双轮反馈仍在。
+    CHECK(RobotSafetyPublishControlInputs(&inputs)); // 模拟仅丢失云台反馈，底盘反馈仍在。
     CHECK(RobotSafetyGetFunctionPermitsAt(now, &permits) && permits.functions == ROBOT_CONTROL_CHASSIS);
     ++now;
     inputs = Inputs(ROBOT_CONTROL_ASSIST);
@@ -250,13 +251,20 @@ static int TrackingDropsShooter(void)
     CHECK(permits.gimbal_source == ROBOT_CONTROL_SOURCE_MANUAL && !permits.fire_allowed);
     inputs = Inputs(ROBOT_CONTROL_ASSIST);
     inputs.vision_fire_requested = 0u;
-    inputs.blocked_functions = ROBOT_CONTROL_SHOOTER; // 模拟命令层明确禁止后，排队的旧代次也必须作废。
+    inputs.blocked_functions = ROBOT_CONTROL_SHOOTER; // 跟踪策略本来就没有发射，重复禁止不应打断运动。
     CHECK(RobotSafetyPublishControlInputs(&inputs));
     RobotSafetyUpdate();
     RobotSafetySnapshot_t current = {0};
-    CHECK(RobotSafetyGetSnapshot(&current) && current.control_generation != previous.control_generation);
+    CHECK(RobotSafetyGetSnapshot(&current) && current.control_generation == previous.control_generation);
     CHECK(RobotSafetyGetFunctionPermitsAt(now, &permits) && permits.functions == motion);
     CHECK(permits.gimbal_source == ROBOT_CONTROL_SOURCE_VISION && !permits.fire_allowed);
+    ++now;
+    inputs.blocked_functions |= ROBOT_CONTROL_GIMBAL; // 实际撤销云台时，排队的旧运动目标必须失效。
+    CHECK(RobotSafetyPublishControlInputs(&inputs));
+    CHECK(RobotSafetyGetSnapshot(&current) && current.control_generation != previous.control_generation);
+    CHECK(RobotSafetyGetFunctionPermitsAt(now, &permits) && permits.functions == ROBOT_CONTROL_CHASSIS);
+    uint8_t active = 0u;
+    CHECK(!RobotSafetyGetOutputPermitsForGeneration(now, previous.control_generation, &permits, &active));
     return 0;
 }
 

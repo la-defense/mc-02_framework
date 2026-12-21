@@ -171,9 +171,8 @@ static void ControlFilterLocalLocked(const RobotControlFacts_t *facts, RobotCont
     }
     if ((control_local_wait & ROBOT_CONTROL_SHOOTER) && (permits->functions & ROBOT_CONTROL_SHOOTER))
     {
-        const RobotControlLease_t *lease = facts->mode == ROBOT_CONTROL_AUTONOMOUS ||
-            (control_policy.commissioning == 7u && facts->mode == ROBOT_CONTROL_ASSIST) ?
-            &facts->aim : &facts->manual; // 综合视觉供弹恢复也须等新的视觉帧。
+        const RobotControlLease_t *lease = facts->mode == ROBOT_CONTROL_AUTONOMOUS ?
+            &facts->aim : &facts->manual;
         if (!ControlSourceAfter(lease, control_local_barrier[2]))
         {
             permits->fire_source = ROBOT_CONTROL_SOURCE_NONE; // 无论何种模式都不能重放恢复前的击发请求。
@@ -182,10 +181,13 @@ static void ControlFilterLocalLocked(const RobotControlFacts_t *facts, RobotCont
     }
     if (!(permits->functions & ROBOT_CONTROL_CHASSIS)) permits->chassis_source = ROBOT_CONTROL_SOURCE_NONE; // 被撤销功能不残留来源名称。
     if (!(permits->functions & ROBOT_CONTROL_GIMBAL)) permits->gimbal_source = ROBOT_CONTROL_SOURCE_NONE; // 云台停止时同步撤销来源。
-    // 反馈刚恢复时，上面可能撤销视觉云台或改回人工。不能让发射保留过滤前的许可。
-    if (control_policy.commissioning == 7u && facts->mode == ROBOT_CONTROL_ASSIST &&
-        permits->gimbal_source != ROBOT_CONTROL_SOURCE_VISION)
-        permits->functions &= ~(uint32_t)ROBOT_CONTROL_SHOOTER; // 只撤销发射，保留已通过检查的遥控运动。
+    // 跟踪版即使在反馈恢复、视觉超时转人工的那一拍，也只有底盘和云台两项许可。
+    if (control_policy.commissioning == 7u)
+    {
+        permits->functions &= ROBOT_CONTROL_CHASSIS | ROBOT_CONTROL_GIMBAL;
+        permits->loader_test_only = 0u;
+        permits->friction_test_only = 0u;
+    }
     if ((permits->functions & (ROBOT_CONTROL_GIMBAL | ROBOT_CONTROL_SHOOTER)) !=
         (ROBOT_CONTROL_GIMBAL | ROBOT_CONTROL_SHOOTER)) permits->fire_source = ROBOT_CONTROL_SOURCE_NONE; // 任一必要功能失效均禁止击发。
     if (permits->gimbal_source == ROBOT_CONTROL_SOURCE_LOCAL) permits->fire_source = ROBOT_CONTROL_SOURCE_NONE; // 本地重捕获期间不执行旧视觉击发。

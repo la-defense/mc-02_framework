@@ -337,7 +337,7 @@
     {
       "name": "commission-integrated-vision-rel",
       "inherits": "commission-integrated-rel",
-      "displayName": "整车、三轴滑模、USB/SP视觉与发射联动候选版",
+      "displayName": "哨兵综合视觉跟踪版：遥控底盘、三轴滑模、USB/SP，无发射驱动",
       "binaryDir": "${sourceDir}/build/wsl/commission-integrated-vision-rel",
       "cacheVariables": {
         "MC02_COMMISSIONING_TARGET": "integrated_vision",

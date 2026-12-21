@@ -1,5 +1,5 @@
 /** @file commissioning_integrated_cmd.h
- * @brief 单MC02整车调试：开关选择底盘、云台及发射，综合版另接视觉来源。
+ * @brief 单 MC02 整车命令。综合视觉跟踪版只接管云台，底盘保留遥控。
  */
 #ifndef COMMISSIONING_INTEGRATED_CMD_H
 #define COMMISSIONING_INTEGRATED_CMD_H
@@ -9,7 +9,7 @@
  * @return 全部登记成功1，失败0，失败后禁止创建运行任务。
  */
 uint8_t CommissioningIntegratedCmdInit(const RobotManualInputConfig_s *input);
-/** @brief 单一2ms电机任务调用；读取无线与可选视觉、选来源、发布运动并更新发射，不接键鼠。 */
+/** @brief 单一 2 ms 电机任务调用；选来源并发布运动。仅独立的人工整车版更新发射。 */
 void CommissioningIntegratedCmdTask(void);
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
 /** @brief 由 RobotTask 在视觉模块启动后调用，提交一帧 SP 状态，不下发控制指令。

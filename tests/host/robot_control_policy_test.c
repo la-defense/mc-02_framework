@@ -185,31 +185,32 @@ static int VisionGimbalDiagnosticPolicy(void)
 
 static int IntegratedVisionPolicy(void)
 {
-    const RobotControlPolicy_t policy={ROBOT_CONTROL_ALL,1u,0u,7u};
-    RobotControlFacts_t facts=Facts();RobotControlPermits_t out={0};
-    CHECK(RobotControlEvaluate(&policy,&facts,1000u,&out)==ROBOT_CONTROL_OK);
-    CHECK(out.functions==ROBOT_CONTROL_ALL && out.gimbal_source==ROBOT_CONTROL_SOURCE_MANUAL &&
-          out.loader_test_only && out.friction_test_only && !out.fire_allowed);
-    facts.mode=ROBOT_CONTROL_ASSIST;
-    CHECK(RobotControlEvaluate(&policy,&facts,1000u,&out)==ROBOT_CONTROL_OK);
-    CHECK(out.chassis_source==ROBOT_CONTROL_SOURCE_MANUAL &&
-          out.gimbal_source==ROBOT_CONTROL_SOURCE_VISION && !out.fire_allowed);
-    CHECK(RobotControlEvaluate(&policy,&facts,1021u,&out)==ROBOT_CONTROL_OK &&
-          out.gimbal_source==ROBOT_CONTROL_SOURCE_MANUAL && !out.fire_allowed);
-    CHECK(!(out.functions & ROBOT_CONTROL_SHOOTER)); // 上层来不及撤销时，超时也要立即失去驱动许可。
-    facts.vision_fire_requested = 0u;
+    const uint32_t motion = ROBOT_CONTROL_CHASSIS | ROBOT_CONTROL_GIMBAL;
+    const RobotControlPolicy_t policy = {motion, 1u, 0u, 7u};
+    const RobotControlPolicy_t old_policy = {ROBOT_CONTROL_ALL, 1u, 0u, 7u};
+    RobotControlFacts_t facts = Facts(); // 两个发射请求都置位，模拟错误的上游输入。
+    RobotControlPermits_t out = {0};
+    CHECK(RobotControlEvaluate(&old_policy, &facts, 1000u, &out) == ROBOT_CONTROL_BAD_CONFIG);
     CHECK(RobotControlEvaluate(&policy, &facts, 1000u, &out) == ROBOT_CONTROL_OK);
-    CHECK(out.functions == (ROBOT_CONTROL_CHASSIS | ROBOT_CONTROL_GIMBAL) && !out.fire_allowed);
-    CHECK(out.chassis_source == ROBOT_CONTROL_SOURCE_MANUAL && out.gimbal_source == ROBOT_CONTROL_SOURCE_VISION);
-    facts.vision_fire_requested = 1u;
-    facts.blocked_functions = ROBOT_CONTROL_GIMBAL; // 没有视觉云台许可，不允许仅靠空仓请求保留发射。
+    CHECK(out.functions == motion && out.gimbal_source == ROBOT_CONTROL_SOURCE_MANUAL);
+    CHECK(!out.fire_allowed && out.fire_source == ROBOT_CONTROL_SOURCE_NONE);
+    CHECK(!out.loader_test_only && !out.friction_test_only);
+    facts.mode = ROBOT_CONTROL_ASSIST;
+    CHECK(RobotControlEvaluate(&policy, &facts, 1000u, &out) == ROBOT_CONTROL_OK);
+    CHECK(out.functions == motion && out.chassis_source == ROBOT_CONTROL_SOURCE_MANUAL);
+    CHECK(out.gimbal_source == ROBOT_CONTROL_SOURCE_VISION && !out.fire_allowed);
+    CHECK(!out.loader_test_only && !out.friction_test_only && out.fire_source == ROBOT_CONTROL_SOURCE_NONE);
+    CHECK(RobotControlEvaluate(&policy, &facts, 1021u, &out) == ROBOT_CONTROL_OK);
+    CHECK(out.functions == motion && out.gimbal_source == ROBOT_CONTROL_SOURCE_MANUAL && !out.fire_allowed);
+    facts.blocked_functions = ROBOT_CONTROL_GIMBAL; // 云台失去许可时仍可单独保留遥控底盘。
     CHECK(RobotControlEvaluate(&policy, &facts, 1000u, &out) == ROBOT_CONTROL_OK);
     CHECK(out.functions == ROBOT_CONTROL_CHASSIS);
     facts.blocked_functions = 0u;
-    facts.manual.valid=0u;
-    CHECK(RobotControlEvaluate(&policy,&facts,1000u,&out)==ROBOT_CONTROL_OK && out.functions==0u);
-    facts=Facts();facts.mode=ROBOT_CONTROL_AUTONOMOUS;
-    CHECK(RobotControlEvaluate(&policy,&facts,1000u,&out)==ROBOT_CONTROL_OK && out.functions==0u);
+    facts.manual.valid = 0u;
+    CHECK(RobotControlEvaluate(&policy, &facts, 1000u, &out) == ROBOT_CONTROL_OK && out.functions == 0u);
+    facts = Facts();
+    facts.mode = ROBOT_CONTROL_AUTONOMOUS;
+    CHECK(RobotControlEvaluate(&policy, &facts, 1000u, &out) == ROBOT_CONTROL_OK && out.functions == 0u);
     return 0;
 }
 

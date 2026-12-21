@@ -3437,12 +3437,6 @@ target_compile_definitions(integrated_shooter_test PRIVATE ONE_BOARD=1 MC02_CONF
 target_compile_options(integrated_shooter_test PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(integrated_shooter_test PRIVATE m)
 add_test(NAME production_integrated_shooter_external COMMAND integrated_shooter_test)
-add_executable(integrated_vision_shooter_test integrated_shooter_test.c ../../application/cmd/commissioning_friction.c)
-target_include_directories(integrated_vision_shooter_test PRIVATE ${vehicle_command_includes})
-target_compile_definitions(integrated_vision_shooter_test PRIVATE ONE_BOARD=1 MC02_CONFIG_GENERATED=1 MC02_PROFILE_COMMISSIONING_INTEGRATED=1 MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION=1 MC02_PROFILE_COMMISSIONING_SHOOTER=1)
-target_compile_options(integrated_vision_shooter_test PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(integrated_vision_shooter_test PRIVATE m)
-add_test(NAME production_integrated_vision_shooter COMMAND integrated_vision_shooter_test)
 add_executable(commissioning_integrated_cmd_test commissioning_integrated_cmd_test.c
     ../../application/cmd/commissioning_integrated_cmd.c ../../application/cmd/integrated_rc_mode.c
     ../../application/cmd/commissioning_vehicle_plan.c ../../application/config/commissioning_gimbal_config.c
@@ -3470,11 +3464,13 @@ add_executable(commissioning_integrated_vision_cmd_test commissioning_integrated
     ../../application/gimbal/gimbal_follow.c ../../modules/standard_cmd/std_cmd.c
     ../../modules/standard_cmd/std_cmd_remote.c ../../modules/master_machine/vision_control.c)
 target_include_directories(commissioning_integrated_vision_cmd_test PRIVATE ${vehicle_command_includes} ../../application/gimbal ../../modules/master_machine)
-target_compile_definitions(commissioning_integrated_vision_cmd_test PRIVATE ONE_BOARD=1 MC02_CONFIG_GENERATED=1 MC02_PROFILE_COMMISSIONING_INTEGRATED=1 MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION=1 MC02_PROFILE_COMMISSIONING_SHOOTER=1 MC02_PROFILE_COMMISSIONING_VEHICLE=1 MC02_PROFILE_COMMISSIONING_GIMBAL=1 MC02_PROFILE_COMMISSIONING_CHASSIS=1)
+target_compile_definitions(commissioning_integrated_vision_cmd_test PRIVATE ONE_BOARD=1 MC02_CONFIG_GENERATED=1 MC02_PROFILE_COMMISSIONING_INTEGRATED=1 MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION=1 MC02_PROFILE_COMMISSIONING_VEHICLE=1 MC02_PROFILE_COMMISSIONING_GIMBAL=1 MC02_PROFILE_COMMISSIONING_CHASSIS=1)
 target_compile_options(commissioning_integrated_vision_cmd_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(commissioning_integrated_vision_cmd_test PRIVATE m)
 add_test(NAME production_integrated_vision_command COMMAND commissioning_integrated_vision_cmd_test)
 add_test(NAME production_integrated_trajectory_command COMMAND commissioning_integrated_vision_cmd_test trajectory)
+add_test(NAME production_integrated_tracking_two COMMAND commissioning_integrated_vision_cmd_test tracking-two)
+add_test(NAME production_integrated_no_fire COMMAND commissioning_integrated_vision_cmd_test no-fire)
 add_test(NAME production_integrated_sp_status COMMAND commissioning_integrated_vision_cmd_test uplink)
 # 只有活动哨兵配置能验证实车的 pitch 参数，不能用 main 留存的历史样例代替。
 if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/../../application/config/sentinel_robot/sentinel_config.c")
@@ -3526,6 +3522,11 @@ target_compile_definitions(integrated_sampled_gimbal_test PRIVATE MC02_PROFILE_C
 add_test(NAME production_integrated_sampled_gimbal COMMAND integrated_sampled_gimbal_test sampled-pitch)
 add_test(NAME production_integrated_trajectory_gimbal COMMAND integrated_sampled_gimbal_test trajectory)
 add_test(NAME production_integrated_trajectory_ramp COMMAND integrated_sampled_gimbal_test ramp)
+add_test(NAME production_integrated_tracking_chain
+    COMMAND ${CMAKE_COMMAND}
+        -DCOMMAND_TEST=$<TARGET_FILE:commissioning_integrated_vision_cmd_test>
+        -DGIMBAL_TEST=$<TARGET_FILE:integrated_sampled_gimbal_test>
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/check_tracking_chain.cmake)
 add_test(NAME production_integrated_gimbal_base_compensation COMMAND integrated_gimbal_test base-compensation)
 add_test(NAME production_integrated_gimbal_smc COMMAND integrated_gimbal_test smc)
 add_test(NAME production_integrated_gimbal_bounded_feedback COMMAND integrated_gimbal_test bounded-feedback) # 间断后新鲜单圈反馈不依赖多圈标志。

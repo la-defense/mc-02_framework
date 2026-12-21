@@ -529,9 +529,8 @@ static void CheckRamp(void)
 }
 
 // 指令走实际取消息和电机接口。反馈固定在零位，只比较控制器请求，不声称电机真的转过。
-static void CheckTrajectoryAxes(void)
+static void InitTrajectoryAxes(void)
 {
-    const float d = 57.295779513f;
     gimbal_configuration.mini_yaw_smc_enabled = 1u;
     gimbal_configuration.big_yaw_smc_enabled = 1u;
     gimbal_configuration.pitch_sign = -1;
@@ -544,6 +543,63 @@ static void CheckTrajectoryAxes(void)
     TEST_CHECK(GimbalInit());
     motors[MOTOR_MINI_YAW].measure.angle_single_round = gimbal_configuration.mini_yaw_center_deg;
     incoming_status = MESSAGE_OK;
+}
+
+// 接收生产命令任务发布的话题，使用生产 GimbalTask 计算，电机替身只记录最终参考。
+static void CheckTrackingTopic(void)
+{
+    InitTrajectoryAxes();
+    float yaw[5] = {0}, pitch[5] = {0};
+    for (unsigned sample = 0u; sample < 5u; ++sample)
+    for (unsigned mode = 1u; mode <= 2u; ++mode)
+    {
+        // 各组从相同静止反馈开始，不让上一次残留的输出影响对照。
+        incoming_command = (Gimbal_Ctrl_Cmd_s){.gimbal_mode = GIMBAL_ZERO_FORCE};
+        RunSampledAxis(current_time_ms + 2u);
+        unsigned id, source_mode, age, generation, axes;
+        // 云台话题按字节紧凑排列，不能把成员地址作为要求自然对齐的 float * 交给 scanf。
+        float yaw_deg, pitch_deg, yaw_vel, yaw_acc, pitch_vel, pitch_acc;
+        TEST_CHECK(scanf("%u %u %u %u %u %f %f %f %f %f %f", &id, &source_mode, &age, &generation, &axes,
+                         &yaw_deg, &pitch_deg, &yaw_vel, &yaw_acc, &pitch_vel, &pitch_acc) == 11);
+        TEST_CHECK(id == sample && source_mode == mode && age <= 2u);
+        TEST_CHECK(yaw_deg == 0.0f && pitch_deg == 0.0f);
+        TEST_CHECK(axes == (GIMBAL_TRAJECTORY_YAW | GIMBAL_TRAJECTORY_PITCH));
+        incoming_command = (Gimbal_Ctrl_Cmd_s){
+            .gimbal_mode = GIMBAL_GYRO_MODE, .pitch_sampled = 1u,
+            .safety_generation = generation, .trajectory_axes = (uint8_t)axes,
+            .yaw = yaw_deg, .pitch = pitch_deg, .yaw_vel = yaw_vel, .yaw_acc = yaw_acc,
+            .pitch_vel = pitch_vel, .pitch_acc = pitch_acc,
+        };
+        command_age_ms = age;
+        RunSampledAxis(current_time_ms + 2u); // 首拍只建立控制器时间基准。
+        TEST_CHECK(dm_pitch_ref == 0.0f);
+        command_age_ms += 2u;
+        RunSampledAxis(current_time_ms + 2u);
+        const MotorAction_s *mini = FindAction(MOTOR_ACTION_SET_REF, MOTOR_MINI_YAW);
+        const MotorAction_s *big = FindAction(MOTOR_ACTION_SET_REF, MOTOR_YAW);
+        TEST_CHECK(mini && big && big->reference == 0.0f);
+        TEST_CHECK(isfinite(mini->reference) && isfinite(dm_pitch_ref));
+        printf("case=%u mode=%u mini_ref=%.6f pitch_ref=%.6f\n", sample, mode, mini->reference, dm_pitch_ref);
+        if (mode == 1u)
+        {
+            yaw[sample] = mini->reference;
+            pitch[sample] = dm_pitch_ref;
+        }
+        else
+        {
+            TEST_CHECK(mini->reference == yaw[sample] && dm_pitch_ref == pitch[sample]);
+        }
+    }
+    // 相同角度下，单独改变速度或加速度必须只改变对应轴，不能只在记录中看见非零数。
+    TEST_CHECK(fabsf(pitch[0] - 1.2f) < 1e-5f && fabsf(yaw[0]) < 1e-5f);
+    TEST_CHECK(yaw[1] > yaw[0] && yaw[2] > yaw[0] && yaw[3] == yaw[0] && yaw[4] == yaw[0]);
+    TEST_CHECK(pitch[3] < pitch[0] && pitch[4] < pitch[0] && pitch[1] == pitch[0] && pitch[2] == pitch[0]);
+}
+
+static void CheckTrajectoryAxes(void)
+{
+    const float d = 57.295779513f;
+    InitTrajectoryAxes();
     incoming_command = (Gimbal_Ctrl_Cmd_s){
         .pitch_sampled = 1u, .gimbal_mode = GIMBAL_GYRO_MODE,
         .trajectory_axes = GIMBAL_TRAJECTORY_YAW | GIMBAL_TRAJECTORY_PITCH,
@@ -659,6 +715,11 @@ int main(int argc, char **argv)
     if (argc == 2 && strcmp(argv[1], "ramp") == 0)
     {
         CheckRamp();
+        return 0;
+    }
+    if (argc == 2 && strcmp(argv[1], "tracking-topic") == 0)
+    {
+        CheckTrackingTopic();
         return 0;
     }
     if (argc == 2 && strcmp(argv[1], "trajectory") == 0)

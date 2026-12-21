@@ -13,7 +13,7 @@ typedef enum {
 } IntegratedMotion_e;
 /** @brief READY资格与双下计时；断线或故障后由调用方清零。 */
 typedef struct {uint8_t armed, holding;uint32_t since, last_source, last_sequence, switch_generation;} IntegratedRcState_s;
-/** @brief 独立选择运动和发射，ready为0时两者都禁止。 */
+/** @brief ready 为 0 时禁止运动；综合视觉跟踪版的 shooter 始终为 0。 */
 typedef struct {uint8_t ready, shooter;IntegratedMotion_e motion;} IntegratedRcMode_s;
 /** @brief 用新鲜遥控帧选择模式，双下保持1000ms进入READY但没有动作。
  * @param[in,out] state 单一命令任务持有的状态；失联时清空。

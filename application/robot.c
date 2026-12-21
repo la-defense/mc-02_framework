@@ -10,8 +10,8 @@
 #include "robot.h"
 #if defined(MC02_PROFILE_COMMISSIONING_LOADER)
 #include "commissioning_loader.h"
-#elif defined(MC02_PROFILE_COMMISSIONING_FRICTION) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
-#include "commissioning_friction.h"
+#elif defined(MC02_PROFILE_COMMISSIONING_FRICTION) || defined(MC02_PROFILE_COMMISSIONING_SHOOTER)
+#include "commissioning_friction.h" // 只由独立机构测试和人工整车版声明；综合视觉跟踪版不登记发射电机。
 #endif
 #include "robot_startup.h"
 #include "robot_param_guard.h"
@@ -207,7 +207,7 @@ static uint8_t RobotStartConfiguredModule(void *context, unsigned module)
         return 0u;
 #endif
     case ROBOT_MODULE_SHOOTER:
-#if defined(MC02_PROFILE_COMMISSIONING_FRICTION) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#if defined(MC02_PROFILE_COMMISSIONING_FRICTION) || defined(MC02_PROFILE_COMMISSIONING_SHOOTER)
         return PlatformFeatureCanReady(config->shoot_param.friction_motor_config.can_init_config.can_bus) && CommissioningFrictionInit(config);
 #elif defined(MC02_PROFILE_COMMISSIONING_LOADER)
         return PlatformFeatureCanReady(config->shoot_param.loader_motor_config.can_init_config.can_bus) && CommissioningLoaderInit(config);
@@ -300,7 +300,7 @@ uint8_t RobotRecheckCanAfterDiagnostics(void)
     }
 #endif
     uint8_t released = 1u; // 所有辅助清理都要尝试，不能被短路条件跳过。
-#if defined(MC02_PROFILE_COMMISSIONING_FRICTION) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#if defined(MC02_PROFILE_COMMISSIONING_FRICTION) || defined(MC02_PROFILE_COMMISSIONING_SHOOTER)
     if (!RobotBuildModuleStarted(ROBOT_MODULE_SHOOTER) && !CommissioningFrictionReleaseStartup()) released=0u;
 #elif defined(MC02_PROFILE_COMMISSIONING_LOADER)
     if (!RobotBuildModuleStarted(ROBOT_MODULE_SHOOTER) && !CommissioningLoaderReleaseStartup()) released=0u;
@@ -389,13 +389,12 @@ uint8_t RobotInit(void)
     const PlatformPeriodicConfig_t *command_timing = RobotGetTaskPeriod(ROBOT_PERIODIC_COMM);
     const RobotModulePlan_t *vehicle_modules = RobotBuildGetPlan();
     const RobotControlPolicy_t vehicle_policy = {
-#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
-        .enabled_functions = ROBOT_CONTROL_ALL,
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
-        .configured=1u,.formal_autonomous=0u,.commissioning=7u}; // 视觉与人工二选一，保留调试专用发射用途。
-#else
-        .configured=1u,.formal_autonomous=0u,.commissioning=5u}; // 仅人工整车，普通自动发射不放行。
-#endif
+        .enabled_functions = ROBOT_CONTROL_CHASSIS | ROBOT_CONTROL_GIMBAL,
+        .configured = 1u, .formal_autonomous = 0u, .commissioning = 7u}; // 视觉只换云台来源，不能增加机构。
+#elif defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+        .enabled_functions = ROBOT_CONTROL_ALL,
+        .configured = 1u, .formal_autonomous = 0u, .commissioning = 5u}; // 原人工整车配置。
 #else
         .enabled_functions = ROBOT_CONTROL_CHASSIS | ROBOT_CONTROL_GIMBAL,
         .configured = 1u, .formal_autonomous = 0u, .commissioning = 1u};
@@ -865,10 +864,8 @@ volatile PlatformProbe_t integrated_phase_probe[4]; // 按反馈、整车命令�
 #endif
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
 #include "sentry_pitch_record.h"
-extern volatile float shooter_loader_ref_diag;
-extern volatile uint8_t friction_test_on_diag;
 
-/* 云台任务已处理完本拍命令。此处只读安全状态和空仓调试量，不向任何机构写参考。 */
+/* 云台任务已处理完本拍命令。此处只读安全状态，不向任何机构写参考。 */
 static void FinishPitchRecord(void)
 {
     RobotSafetySnapshot_t status;
@@ -885,8 +882,7 @@ static void FinishPitchRecord(void)
         if (status.rc_online && status.imu_valid && status.calib_valid && status.task_healthy && !status.estop_latched)
             sentry_pitch_stage.flags |= SP_HEALTHY;
     }
-    sentry_pitch_stage.loader_ref = shooter_loader_ref_diag;
-    if (friction_test_on_diag) sentry_pitch_stage.flags |= SP_FRICTION;
+    sentry_pitch_stage.loader_ref = 0.0f; // 只跟踪版没有拨弹驱动，保留旧记录的字段位置。
     SentryPitchFinish();
 }
 #endif

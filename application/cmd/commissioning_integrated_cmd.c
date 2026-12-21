@@ -1,8 +1,12 @@
 /** @file commissioning_integrated_cmd.c
- * @brief 整车唯一命令入口；双下准备后按九档选机构，综合版可用USB/SP接管云台与空仓发射。
+ * @brief 整车唯一命令入口。综合视觉跟踪版只把 USB/SP 目标交给云台，不接发射驱动。
  */
 #include "commissioning_integrated_cmd.h"
+#if !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
 #include "commissioning_friction.h"
+#elif defined(MC02_PROFILE_COMMISSIONING_SHOOTER) || (defined(MC02_FEATURE_SHOOTER) && MC02_FEATURE_SHOOTER)
+#error "The integrated tracking image cannot include a shooter."
+#endif
 #include "commissioning_vehicle_plan.h"
 #include "integrated_rc_mode.h"
 #include "daemon.h"
@@ -40,10 +44,8 @@ static VisionControlLimits_s vision_limits;
 static uint32_t vision_resume_after_rx_count,vision_target_generation,vision_target_time_ms;
 static float vision_yaw_target_deg,vision_pitch_target_deg;
 static uint8_t vision_target_valid,vision_was_selected;
-static uint8_t tracking_last_step; // 前一拍也是只跟踪时，才允许把速度交给控制器。
-static uint8_t pitch_return_inhibit; // 上端回程只接管角度；回到行程内也不能靠同一帧恢复发射。
-// 无线序号 0 不会通过 fresh 检查，用它表示不再等待右开关离开上档。
-static uint32_t manual_release_after_sequence;
+static uint8_t tracking_last_step; // 上一拍已接管且不在越界回程，才允许使用参考导数。
+static uint8_t pitch_return_seen; // 只供波形标记，保留到实测回到范围内且上位机发来释放帧。
 volatile uint8_t integrated_vision_mode_diag,integrated_vision_selected_diag;
 
 // 命令任务在整组发布成功后更新。发送任务在同一中断保护下取值，不读可能来自不同拍的诊断变量。
@@ -77,6 +79,14 @@ static uint8_t StatusRates(const INS_Control_Snapshot_s *ins, float *yaw_rate, f
     return isfinite(*yaw_rate) && isfinite(*pitch_rate);
 }
 
+// 读取许可时和提交命令前都复核，防止误用旧版允许发射的策略。
+static uint8_t MotionOnly(const RobotControlPermits_t *permits)
+{
+    return !(permits->functions & ROBOT_CONTROL_SHOOTER) &&
+        permits->fire_source == ROBOT_CONTROL_SOURCE_NONE && !permits->fire_allowed &&
+        !permits->friction_test_only && !permits->loader_test_only;
+}
+
 // 这是能否接收新视觉请求的状态，不要求已经收到第一帧，也不授予任何输出许可。
 static uint8_t CanTakeVision(uint32_t now, float pitch_rad)
 {
@@ -89,7 +99,7 @@ static uint8_t CanTakeVision(uint32_t now, float pitch_rad)
         now - vision_offer.source_ms <= vision_offer.max_age_ms &&
         gimbal->pitch_sign * pitch_rad * RAD_TO_DEG >= config.pitch_min_deg && // 上端之外仍可接受向内回程。
         RobotSafetyGetOutputPermitsForGeneration(now, vision_offer.generation, &permits, &active) &&
-        active && !permits.fire_allowed && (permits.functions & both) == both &&
+        active && MotionOnly(&permits) && (permits.functions & both) == both &&
         (permits.gimbal_source == ROBOT_CONTROL_SOURCE_MANUAL || permits.gimbal_source == ROBOT_CONTROL_SOURCE_VISION);
     PlatformIrqRestore(saved); // 组帧、CRC 和 USB 提交都留在临界区之外。
     return ready;
@@ -112,30 +122,6 @@ void CommissioningIntegratedVisionSend(void)
     VisionSend();
 }
 
-
-// 跟踪和释放都要停发射。USB 一批可能含多帧，不能只检查最后留下的模式。
-static uint8_t BlockShooter(const Vision_Status_t *vision, const VisionControlInput_s *input,
-                            uint8_t selected, uint32_t radio_sequence, uint8_t manual_shooter)
-{
-    static uint32_t seen_requests, seen_stops;
-    static uint8_t mixed_request;
-    const uint8_t received = vision->request_count != seen_requests; // 先跟踪后释放时，缓存里只剩 0。
-    const uint32_t stops = vision->rx_count - vision->mode2_count; // 模式 0、1 的合计，两个计数均按无符号数回绕。
-    if (received)
-        mixed_request = input->mode == 2u && stops != seen_stops; // 同批有停止要求，重复读最后一帧也不能恢复。
-    seen_requests = vision->request_count; // 下次只判断这次之后的变化。
-    seen_stops = stops;
-
-    // 切档首帧或超界目标可能未接管云台，但不能因此让右上档接手发射。
-    if (received || (input->online && input->mode != 0u && input->now_ms - input->last_rx_ms <= input->max_age_ms))
-        manual_release_after_sequence = radio_sequence; // 记住视觉请求期间最后一份真实遥控数据。
-    else if (!manual_shooter && radio_sequence != manual_release_after_sequence)
-        manual_release_after_sequence = 0u; // 退出视觉后，只有新的非发射档输入才能解除等待。
-
-    if (pitch_return_inhibit) return 1u; // 原有回程保护优先，切源不能解除。
-    if (!selected) return manual_release_after_sequence != 0u; // 人工不继承视觉期间的右上档。
-    return input->mode != 2u || mixed_request; // 模式 1 只跟踪，也不延续旧制动。
-}
 
 // 一帧目标只允许推进当前拍的最大角度，防止首帧大偏差直接跳变。
 static float StepToward(float current,float target,float max_step)
@@ -163,11 +149,14 @@ static void DisableAll(uint8_t forget_ready)
 {
     RobotSafetyRequestDisable(); // 先使所有排队电机参考的旧代际失效。
     (void)RobotSafetyPublishControlInputs(NULL);
-    ClearMotion();RobotStopCommissioningFriction(); // 整车构建中此函数只停止发射本身，不覆盖全局来源。
+    ClearMotion();
+#if !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    RobotStopCommissioningFriction();
+#endif
     if (forget_ready) memset(&radio_state,0,sizeof(radio_state)); // 失联和故障后必须重新双下。
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
     vision_target_valid=vision_was_selected=integrated_vision_mode_diag=integrated_vision_selected_diag=0u;
-    pitch_return_inhibit=0u; // 失能已撤销整车许可，重新准备还要等切档后的新帧。
+    pitch_return_seen=0u; // 失能已撤销整车许可，重新准备还要等切档后的新帧。
     Vision_Status_t vision={0};VisionGetStatus(&vision);
     vision_resume_after_rx_count=vision.rx_count; // 再次准备后不复用停止前的最后一帧。
 #endif
@@ -329,14 +318,12 @@ void CommissioningIntegratedCmdTask(void)
     if (after_gate) record->flags |= SP_AFTER_GATE;
     if (above && !vision_selected)
         vision_resume_after_rx_count = vision.rx_count; // 拒绝的端点帧不能在回到范围后突然接管。
-    // 越界请求虽不能接管，也不能因此落回右上手动发射。
+    // 保留旧波形的回程记录位，是否只许向内运动仍取决于当前实测角。
     if (above && coupled && (vision_was_selected || (vision.has_valid_frame && vision_frame.mode != 0u)))
-        pitch_return_inhibit = 1u;
-    else if (valid_pose && !above && pose_ok && !mode.shooter && visual_input.online &&
+        pitch_return_seen = 1u;
+    else if (valid_pose && !above && pose_ok && visual_input.online &&
              vision_frame.mode == 0u && now - vision.last_rx_ms <= VISION_CONTROL_MAX_AGE_MS)
-        pitch_return_inhibit = 0u; // 只有回到范围且显式释放后，后来的新请求才能重新走原来的许可链。
-    const uint8_t block_shooter = BlockShooter(&vision, &visual_input, vision_selected,
-                                              remote.radio_sequence, mode.shooter);
+        pitch_return_seen = 0u;
     if (vision_pose_ok && isfinite(actual_deg))
     {
         record->decision_deg = actual_deg;
@@ -345,10 +332,10 @@ void CommissioningIntegratedCmdTask(void)
     if (legal_frame) record->flags |= SP_LEGAL;
     if (vision_selected) record->flags |= SP_SELECTED;
     if (above) record->flags |= SP_ABOVE;
-    if (pitch_return_inhibit) record->flags |= SP_INHIBIT; // 这个记录位只表示越过上限后的回程保护。
+    if (pitch_return_seen) record->flags |= SP_INHIBIT; // 这个记录位只表示越过上限后的回程保护。
     if (vision_selected!=vision_was_selected)
     {
-        ClearMotion();RobotStopCommissioningFriction(); // 切源时撤销旧云台积分目标和旧发射参考。
+        ClearMotion(); // 人工与视觉互换时撤销旧角度和参考导数。
         vision_target_valid=0u;
     }
     vision_was_selected=vision_selected;
@@ -356,30 +343,34 @@ void CommissioningIntegratedCmdTask(void)
     integrated_vision_mode_diag=vision_selected ? vision_frame.mode : 0u;
 #else
     const uint8_t vision_selected=0u;
-    const uint8_t block_shooter=0u;
 #endif
     if (mode.motion!=last_motion) ClearMotion(); // 模式切换先撤销旧参考系和积分目标。
     last_motion=mode.motion;
     uint32_t wanted=0u;
     if (needs_chassis) wanted|=ROBOT_CONTROL_CHASSIS;
     if (needs_gimbal) wanted|=ROBOT_CONTROL_GIMBAL;
-    const uint8_t shooter_on = !block_shooter && (vision_selected || mode.shooter);
-    const uint8_t idle=!wanted && !shooter_on;
-    // 切入调试档立即撤销发射驱动，不能为了延续上一档的主动制动而申请发射许可。
-    if (idle || gimbal_only || block_shooter) RobotStopCommissioningFriction();
-    else if (CommissioningFrictionExternalNeedsPermit(shooter_on)) wanted|=ROBOT_CONTROL_SHOOTER;
+#if !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    // 仅原人工整车版保留原来的机构选择和制动。视觉版的 wanted 只能含底盘和云台。
+    if ((!wanted && !mode.shooter) || gimbal_only) RobotStopCommissioningFriction();
+    else if (CommissioningFrictionExternalNeedsPermit(mode.shooter)) wanted |= ROBOT_CONTROL_SHOOTER;
+#endif
     const RobotSafetyControlInputs_t inputs={.mode=vision_selected ? ROBOT_CONTROL_ASSIST : ROBOT_CONTROL_MANUAL,
         .manual={remote.radio_source_time_ms,REMOTE_RADIO_LEASE_MS,1u},
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
         .aim={vision.last_rx_ms,VISION_CONTROL_MAX_AGE_MS,vision_selected},
-        .vision_fire_requested=(uint8_t)(vision_selected && !block_shooter && vision_frame.mode==2u),
+        .vision_fire_requested = 0u, // 1、2 都只跟踪；回到手动也不请求发射。
 #endif
         .blocked_functions=ROBOT_CONTROL_ALL&~wanted};
     if (!RobotSafetyPublishControlInputs(&inputs)) {RobotStopCommissioningIntegratedCommand();return;}
     RobotSafetyUpdate();
     RobotSafetySnapshot_t safety={0};RobotControlPermits_t permits={0};uint8_t active=0u;
     if (!RobotSafetyGetSnapshot(&safety) || !RobotSafetyGetOutputPermitsForGeneration(now,safety.control_generation,&permits,&active) ||
-        !active || permits.fire_allowed ||
+        !active ||
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+        !MotionOnly(&permits) ||
+#else
+        permits.fire_allowed ||
+#endif
         (vision_selected && permits.gimbal_source!=ROBOT_CONTROL_SOURCE_VISION))
     {RobotStopCommissioningIntegratedCommand();return;}
     integrated_functions_diag=permits.functions; // READY且此值为0表示整车准备但全部失能。
@@ -433,7 +424,8 @@ void CommissioningIntegratedCmdTask(void)
             if (!above || gimbal->pitch_sign * (vision_command.pitch - vision_pitch_target_deg) < 0.0f)
                 vision_pitch_target_deg=StepToward(vision_pitch_target_deg,vision_command.pitch,INTEGRATED_VISION_PITCH_RATE_DPS*dt_s);
             // 限速时板内目标还没到达视觉给的位置。该轴只用实际规划角，不能提前用终点处的导数。
-            if (tracking_last_step && vision_frame.mode == 1u && dt_ms != 0u && !above &&
+            // vision_selected 已确认模式为 1 或 2。两者同属视觉跟踪，互换时不重置参考。
+            if (tracking_last_step && dt_ms != 0u && !above &&
                 now - vision.last_rx_ms <= GIMBAL_TRAJECTORY_MAX_AGE_MS)
             {
                 if (vision_yaw_target_deg == goal_yaw) // StepToward 到达时原样返回目标。
@@ -443,37 +435,33 @@ void CommissioningIntegratedCmdTask(void)
                     actual_deg > config.pitch_min_deg && actual_deg < config.pitch_max_deg)
                     trajectory_axes |= GIMBAL_TRAJECTORY_PITCH; // 目标和实测都须在行程内部。
             }
-            tracking_last_step = vision_frame.mode == 1u && !above;
+            tracking_last_step = !above;
             target.yaw_deg=gimbal->yaw_sign*vision_yaw_target_deg; // 与目标速度一样换到物理左转为正。
             target.pitch_deg=gimbal->pitch_sign*vision_pitch_target_deg;
             pending.output.yaw_deg=target.yaw_deg;pending.output.pitch_deg=target.pitch_deg;
         }
 #endif
     }
-    else ClearMotion(); // 姿态暂不可用时不给半套运动目标，发射仍独立检查自身许可。
+    else ClearMotion(); // 姿态暂不可用时不给半套运动目标。
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
     if (vision_selected && !motion_valid) {RobotStopCommissioningIntegratedCommand();return;}
 #endif
     const PlatformIrqState_t saved=PlatformIrqSaveAndDisable(); // 最终复核与整车提交共用同一个中断屏蔽窗口。
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
     Vision_Recv_s latest_frame={0};Vision_Status_t latest_vision={0};
-    // 人工发射和制动也要复读，防止刚收到跟踪帧却仍提交本拍算好的旧驱动。
+    // 即使两种非零模式含义相同，也不能把不同帧的角度和速度拼在一次提交里。
     uint8_t vision_latest_ok = 1u;
-    if (vision_selected || (wanted & ROBOT_CONTROL_SHOOTER))
+    if (vision_selected)
     {
         VisionGetSnapshot(&latest_frame, &latest_vision);
-        if (vision_selected)
-            vision_latest_ok = latest_vision.online && latest_vision.has_valid_frame &&
-                latest_vision.rx_count == vision.rx_count && latest_vision.last_rx_ms == vision.last_rx_ms &&
-                latest_frame.mode == vision_frame.mode; // 必须仍是最初通过选源的同一帧。
-        else
-            vision_latest_ok = latest_vision.request_count == vision.request_count; // 人工提交前不能插入跟踪请求。
+        vision_latest_ok = latest_vision.online && latest_vision.has_valid_frame &&
+            latest_vision.rx_count == vision.rx_count && latest_vision.last_rx_ms == vision.last_rx_ms &&
+            latest_frame.mode == vision_frame.mode;
     }
     if (!vision_latest_ok)
     {
-        manual_release_after_sequence = remote.radio_sequence; // 即使下拍就是释放帧，也不能恢复旧右上请求。
         record->flags |= SP_REVOKED; // 收帧在两次检查之间变化，不能把本拍选择当作实际接管。
-        ClearMotion();RobotStopCommissioningFriction();
+        ClearMotion();
         (void)RobotSafetyPublishControlInputs(NULL);
         PlatformIrqRestore(saved);RobotSafetyUpdate();
         return; // 采样与提交之间收到mode 0或断线，只跳过本拍；下拍仍可回遥控。
@@ -482,7 +470,7 @@ void CommissioningIntegratedCmdTask(void)
     const uint32_t publish=PlatformTimeNowMs();
     uint8_t ok=RemoteControlRecoveryStillValid(&remote,publish);
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
-    ok=(uint8_t)(ok && vision_latest_ok && (!vision_selected || publish-vision.last_rx_ms<=VISION_CONTROL_MAX_AGE_MS));
+    ok=(uint8_t)(ok && (!vision_selected || publish-vision.last_rx_ms<=VISION_CONTROL_MAX_AGE_MS));
 #endif
     uint32_t source=0u,max_age=0u;
     if (ok && motion_valid)
@@ -491,6 +479,9 @@ void CommissioningIntegratedCmdTask(void)
             (!needs_gimbal || MessageSnapshotSourceIsCurrent(ROBOT_TOPIC_GIMBAL_FEEDBACK,pose.sequence,publish)) &&
             RobotSafetyGetOutputPermitsForGeneration(publish,safety.control_generation,&permits,&active) && active &&
             (permits.functions&(wanted&~ROBOT_CONTROL_SHOOTER))==(wanted&~ROBOT_CONTROL_SHOOTER) &&
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+            MotionOnly(&permits) &&
+#endif
             (!vision_selected || permits.gimbal_source==ROBOT_CONTROL_SOURCE_VISION);
         const Chassis_Ctrl_Cmd_s chassis={.vx=target.vx_m_s*1000.0f,.vy=-target.vy_m_s*1000.0f,
             .wz=target.wz_rad_s*RAD_TO_DEG,.chassis_mode=CHASSIS_NO_FOLLOW,.safety_generation=safety.control_generation};
@@ -538,17 +529,12 @@ void CommissioningIntegratedCmdTask(void)
         else if (!needs_gimbal) (void)MessagePublisherInvalidate(gimbal_pub); // 仅底盘模式不发布保持云台的命令。
         if (ok) planner=pending; // 本档需要的命令都发布成功后才保留积分状态。
     }
+#if !defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
     if (ok && (wanted&ROBOT_CONTROL_SHOOTER) && (permits.functions&ROBOT_CONTROL_SHOOTER))
-    {
-#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
-        if (vision_selected) ok=CommissioningFrictionExternalVisionStep(&remote,vision_frame.mode,safety.control_generation);
-        else
-#endif
-            ok=CommissioningFrictionExternalStep(&remote,mode.shooter,safety.control_generation);
-    }
+        ok=CommissioningFrictionExternalStep(&remote,mode.shooter,safety.control_generation);
     else if (ok && (wanted&ROBOT_CONTROL_SHOOTER)) CommissioningFrictionExternalSuspend(); // 切档接管等待不误报长调用间隔。
     else if (!(wanted&ROBOT_CONTROL_SHOOTER)) RobotStopCommissioningFriction(); // 不给任何未选中的发射驱动。
-#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+#else
     vision_offer.generation = safety.control_generation;
     vision_offer.source_ms = source; // 使用原始遥控、反馈的剩余时间，不用视觉收帧时间延长。
     vision_offer.max_age_ms = max_age;

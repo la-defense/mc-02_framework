@@ -36,7 +36,7 @@ typedef struct {
     uint32_t enabled_functions; // 三个功能位，0表示纯观察，未知位拒绝。
     uint8_t configured; // 只有车型配置完整且校验通过后置1。
     uint8_t formal_autonomous; // 是否允许正式自主资格，不代替比赛阶段条件。
-    uint8_t commissioning; // 0正式；1运动禁发射；2仅拨弹；3仅摩擦轮；4空仓联动；5整车人工；6仅视觉云台；7整车人工/视觉调试。
+    uint8_t commissioning; // 0正式；1运动禁发射；2仅拨弹；3仅摩擦轮；4空仓联动；5整车人工；6仅视觉云台；7综合视觉跟踪（仅底盘和云台）。
 } RobotControlPolicy_t;
 
 typedef struct {
