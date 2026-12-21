@@ -7,6 +7,9 @@
 #if MC02_BENCH_PROTOCOL_OBSERVER
 #include "vision_protocol_observer.h"
 #endif
+#if MC02_BENCH_SMC_OBSERVER
+#include "vision_smc_observer.h"
+#endif
 #include "crc.h"
 #include "vision_protocol_v2.h"
 #include "message_freshness.h"
@@ -134,7 +137,10 @@ static void VisionFrameReceived(void *context, const Vision_Recv_s *packet,
 #endif
     if (current)
     {
+#if !MC02_BENCH_SMC_OBSERVER
+        // 试算版只更新接收统计，保留初始化时的全零命令。
         recv_data = *packet;
+#endif
         vision_rx_count++;
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
         if (packet->mode != 0u) ++vision_request_count; // 只数通过接收检查的帧，不改变最新目标。
@@ -515,9 +521,12 @@ Vision_Recv_s *VisionInit(PlatformUartPort_t port)
     // USB 模式没有 UART 依赖，未选择传输方式时也无需查询串口。
     (void)port;
 #endif
-    #if MC02_BENCH_PROTOCOL_OBSERVER
+#if MC02_BENCH_PROTOCOL_OBSERVER
     VisionProtocolObserverInit();
-    #endif
+#endif
+#if MC02_BENCH_SMC_OBSERVER
+    VisionSmcObserverInit();
+#endif
     memset(&recv_data, 0, sizeof(recv_data));
     memset(&send_data, 0, sizeof(send_data));
     vision_last_rx_ms = 0u;
@@ -1019,6 +1028,16 @@ void VisionSend(void)
 #if defined(MC02_VISION_PROTOCOL_V2)
     VisionSendV2();
     return;
+#elif MC02_BENCH_SMC_OBSERVER
+    // 裸板试算只接收。临界区内复制完整记录，退出后再计算，不向 USB 提交任何包。
+    PlatformTaskCriticalEnter();
+    const uint32_t now_ms = PlatformTimeNowMs(); // 接收回调不能在取时刻与复制之间换帧。
+    const uint8_t current = !vision_stream_reset_requested &&
+        USBTransportGenerationIsCurrent(vision_protocol_observer.generation); // 断链后先清有效数据。
+    VisionProtocolObserverPoll(now_ms, current, vision_crc_error_count); // CRC 错误也会打断连续样本。
+    const VisionProtocolObserver_t record = vision_protocol_observer;
+    PlatformTaskCriticalExit();
+    VisionSmcObserverStep(&record, now_ms);
 #else
     VisionExpireIfStale(PlatformTimeNowMs());
 #if MC02_BENCH_PROTOCOL_OBSERVER

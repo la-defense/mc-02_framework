@@ -1,0 +1,98 @@
+{
+  "ticket": "MC02-0211",
+  "preset": "smc-observer-rel",
+  "base_commit": "324d6d2417fc01208034ffbb082b93c7392e9c29",
+  "build_type": "RelWithDebInfo",
+  "toolchain": "arm-none-eabi-gcc 10.3.1",
+  "build_id": "572746c05eec11228e79ce377acefee82586adf9",
+  "artifacts": {
+    "Basic_Framework_MC02_smc_observer_bench_safe.bin": {
+      "sha256": "2cc5ba2a2df0beb983f8bf3472542e36bbfe62317b4ad7213fcd2df44ebee7aa",
+      "size": 224212
+    },
+    "Basic_Framework_MC02_smc_observer_bench_safe.elf": {
+      "sha256": "ffd6ab3fc80d424ed9fb170b68f92c7006fe6ca12894e6fa3bcf5efde7770a9d",
+      "size": 3028320
+    },
+    "Basic_Framework_MC02_smc_observer_bench_safe.hex": {
+      "sha256": "a1777f3eb7bda2f1104ad721c8011cf1288480fea7c2567d4df73c90d2382759",
+      "size": 630702
+    },
+    "Basic_Framework_MC02_smc_observer_bench_safe.map": {
+      "sha256": "d816ce72b9fe57b3617a7a2c49ddd4dbec17f5e76360c9b027fe28fd6527880a",
+      "size": 1619503
+    },
+    "mc02-selected-sources.txt": {
+      "sha256": "a353a5fa82353f7d48d46763dcc590444f75477ea4c6cc1978f563a30f5666a4",
+      "size": 7284
+    },
+    "mc02_build_config.h": {
+      "sha256": "33c66ea84dc440ccd3c8cb297c4cf84a9c4df33de2a1de11b936fe83424de0d9",
+      "size": 1882
+    }
+  },
+  "profile": "bench_safe/single/usb/sp",
+  "protocol": {
+    "receive_size": 29,
+    "sp_tx": false,
+    "mode_0": "清除起点",
+    "mode_1": "第一组虚拟轴试算",
+    "mode_2": "第二组虚拟轴试算，无发射请求"
+  },
+  "scope": {
+    "hardware_connected_by_tool": false,
+    "flashed": false,
+    "drives_actuators": false,
+    "closed_loop_tested": false,
+    "production_replaced": false
+  },
+  "layout": {
+    "observer_bytes": 112,
+    "smc_bytes": 92,
+    "smc_magic": "0x534D4331",
+    "image_bytes": 224212,
+    "hex_padding_bytes": 16,
+    "elf_bin_hex_match": true
+  },
+  "validation": {
+    "host": {
+      "Debug": 949,
+      "Release": 949
+    },
+    "asan_ubsan": true,
+    "mode2_ignored_input_test_rejected": [
+      "yaw_vel",
+      "yaw_acc",
+      "pitch_vel",
+      "pitch_acc"
+    ],
+    "firmware_profile_pass": [
+      "smc-observer-rel",
+      "bench-rel"
+    ],
+    "invalid_combinations_rejected": [
+      "protocol-off",
+      "wrong-mode",
+      "rc",
+      "uart",
+      "heat",
+      "robot",
+      "self-log",
+      "protocol-v2",
+      "motor-id",
+      "wrong-role",
+      "other-target"
+    ],
+    "unconfirmed_robot_configs_rejected": 6,
+    "independent_log_replay_sha256": "e26672fcef90e01bbc2c14c1c4050fb63fb8aa2680c85735a1ab74efb4491189",
+    "log_summary": "../MC02-0210-evidence/observations.json"
+  },
+  "retained_integrated": {
+    "source_commit": "8f3e3a3a98e7378488d8e1d9334087d9838c0d49",
+    "build_id": "61be44e0e984c983f2d4ba06cb41178b671d5753",
+    "bin_sha256": "dba62bc7b1d8cee14abc059657c8446da9c88234d3a45f5557da7192ebf07af6",
+    "manifest_sha256": "5daf88083750061b95c8c273c4428c9b0f6f8d4c2b7b364e53b4032beb317f01",
+    "mode_2": "原综合版仍请求发射，不能作为诊断档",
+    "preprocessed_master_process_sha256": "bc5d003076375a6a6d750775fbfce4bf19718d07bc21c0bc5fe0de25f32e2620"
+  }
+}

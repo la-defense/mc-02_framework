@@ -16,12 +16,22 @@
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "MC02_ENABLE_HEATER": "OFF",
         "MC02_ENABLE_REFEREE_UI": "OFF",
+        "MC02_BENCH_SMC_OBSERVER": "OFF",
         "MC02_BENCH_RC_DIAGNOSTICS": "OFF",
         "MC02_BENCH_REFEREE_DIAGNOSTICS": "OFF",
         "MC02_BENCH_LCD_DIAGNOSTICS": "OFF",
         "MC02_BENCH_USB_DIAGNOSTICS": "OFF",
         "MC02_LOG_COMPILED_MAX_LEVEL": "VERBOSE",
         "MC02_LOG_TEST": "OFF"
+      }
+    },
+    {
+      "name": "smc-observer-rel",
+      "displayName": "SP 滑模试算：只收不发，无执行器",
+      "inherits": "protocol-observer-rel",
+      "cacheVariables": {
+        "MC02_BENCH_SMC_OBSERVER": "ON",
+        "MC02_ENABLE_LCD": "OFF"
       }
     },
     {
@@ -337,6 +347,7 @@
     }
   ],
   "buildPresets": [
+    {"name": "smc-observer-rel", "configurePreset": "smc-observer-rel"},
     {"name": "protocol-observer-rel", "configurePreset": "protocol-observer-rel"},
     {"name": "bench-debug", "configurePreset": "bench-debug", "jobs": 4},
     {"name": "bench-rel", "configurePreset": "bench-rel", "jobs": 4},

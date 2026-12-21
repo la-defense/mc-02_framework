@@ -284,11 +284,16 @@ endif()
 if(MC02_FEATURE_VISION)
     if(MC02_BENCH_PROTOCOL_OBSERVER)
         list(APPEND MC02_COMMON_MODULE_C_SOURCES modules/master_machine/vision_protocol_observer.c) # 只读接收结果。
+        if(MC02_BENCH_SMC_OBSERVER)
+            list(APPEND MC02_COMMON_MODULE_C_SOURCES
+                modules/master_machine/vision_smc_observer.c # 两帧间只统计导数造成的差异。
+                application/gimbal/gimbal_smc.c) # 只引用数学函数，不编入云台任务或电机。
+        endif()
     endif()
-    # 视觉适配与控制仅在车型启用视觉时进入固件。
-    list(APPEND MC02_COMMON_MODULE_C_SOURCES
-        modules/master_machine/master_process.c
-        modules/master_machine/vision_control.c)
+    list(APPEND MC02_COMMON_MODULE_C_SOURCES modules/master_machine/master_process.c)
+    if(NOT MC02_BENCH_SMC_OBSERVER)
+        list(APPEND MC02_COMMON_MODULE_C_SOURCES modules/master_machine/vision_control.c) # 试算版不编入视觉命令转换。
+    endif()
     if(MC02_VISION_PROTOCOL STREQUAL "v2")
         list(APPEND MC02_COMMON_MODULE_C_SOURCES modules/master_machine/vision_protocol_v2.c)
         set(MC02_NEEDS_TIME_MAPPING TRUE)

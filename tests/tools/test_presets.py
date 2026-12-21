@@ -64,6 +64,21 @@ class PresetTests(unittest.TestCase):
             self.assertTrue(row["artifact"].endswith(".elf"))
             self.assertEqual(row["profile"], "bench_safe")
 
+    def test_smc_observer_is_opt_in_and_receive_only(self) -> None:
+        """只在点名时验证这个裸板产物，并拒绝误继承成普通协议观察版。"""
+        name = "smc-observer-rel"
+        (preset,) = presets.selected(name)
+        self.assertEqual(presets.artifact_name(preset), "Basic_Framework_MC02_smc_observer_bench_safe.elf")
+        self.assertNotIn(preset, presets.selected(None))
+        self.assertNotIn(name, {p["name"] for p in presets.github_matrix(configured=True)})
+        data = json.loads((ROOT / "CMakePresets.json").read_text(encoding="utf-8"))
+        entry = next(p for p in data["configurePresets"] if p["name"] == name)
+        entry["cacheVariables"]["MC02_BENCH_SMC_OBSERVER"] = "OFF"
+        with tempfile.TemporaryDirectory(prefix="smc-preset-") as directory:
+            path = Path(directory) / "CMakePresets.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            self.assertTrue(any("MC02_BENCH_SMC_OBSERVER" in msg for msg in presets.check_cmake(path)))
+
     def test_commissioning_observation_is_opt_in(self) -> None:
         name = "commission-observe-rcdiag-debug"
         (preset,) = presets.selected(name)

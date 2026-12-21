@@ -39,6 +39,7 @@ set_property(CACHE MC02_IMU_BACKEND PROPERTY STRINGS quaternion_ekf fusion)
 
 option(MC02_ENABLE_HEATER "显式允许机器人配置使用 IMU 加热器" OFF)
 option(MC02_BENCH_PROTOCOL_OBSERVER "仅裸板USB/SP接收诊断，不编入执行器" OFF)
+option(MC02_BENCH_SMC_OBSERVER "只收 SP 并用虚拟轴试算导数，限独立裸板观察版" OFF)
 option(MC02_BENCH_RC_DIAGNOSTICS "裸板遥控接收诊断；禁止请求 READY" OFF)
 option(MC02_BENCH_REFEREE_DIAGNOSTICS "裸板裁判有限负载诊断；默认关闭" OFF)
 option(MC02_LOG_TEST "编入类型化日志自测事件" OFF)
@@ -238,6 +239,13 @@ if(MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS AND
     MC02_BENCH_TIM5_DIAGNOSTICS))
     message(FATAL_ERROR "电机识别诊断仅允许禁热、无冲突诊断的bench_safe/single配置")
 endif()
+# 依赖原观察器的全部限制；额外排除日志自测和残留的整车目标，不能附加到运动固件。
+if(MC02_BENCH_SMC_OBSERVER)
+    if(NOT MC02_BENCH_PROTOCOL_OBSERVER OR MC02_LOG_TEST OR NOT MC02_COMMISSIONING_TARGET STREQUAL "observe")
+        message(FATAL_ERROR "滑模试算只允许独立 SP 裸板观察配置")
+    endif()
+    add_compile_definitions(MC02_BENCH_SMC_OBSERVER=1)
+endif()
 if(MC02_BENCH_PROTOCOL_OBSERVER AND
    (NOT MC02_PROFILE STREQUAL "bench_safe" OR NOT MC02_BOARD_ROLE STREQUAL "single" OR
     NOT MC02_VISION_TRANSPORT STREQUAL "usb" OR NOT MC02_VISION_PROTOCOL STREQUAL "sp" OR
@@ -277,6 +285,11 @@ if(MC02_COMMISSIONING_GIMBAL)
     set(MC02_ENABLE_LCD OFF CACHE BOOL "云台调试无底盘显示" FORCE) # 避免 LCD 读取底盘摘要。
 endif()
 include(cmake/mc02_configure_vehicle.cmake)
+if(MC02_BENCH_SMC_OBSERVER AND
+   (NOT MC02_FEATURE_VISION OR MC02_FEATURE_COMMAND OR MC02_FEATURE_REMOTE OR MC02_FEATURE_CHASSIS OR
+    MC02_FEATURE_GIMBAL OR MC02_FEATURE_SHOOTER OR MC02_FEATURE_MOTOR_CONTROL))
+    message(FATAL_ERROR "滑模试算只允许接收视觉数据，不允许遥控、动作或发射模块")
+endif()
 set(MC02_PLATFORM_TIM5_PERIODIC FALSE) # 资源选择仅由已校验的车型功能和裸板诊断决定。
 if(MC02_BENCH_TIM5_DIAGNOSTICS OR MC02_FEATURE_CHASSIS)
     # 只接管未交给 CubeMX 的 TIM5；底盘运行时仍要按车型周期选择是否申请通道。
@@ -331,6 +344,8 @@ elseif(MC02_BENCH_CRASH_DIAGNOSTICS)
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_crashdiag_bench_safe")
 elseif(MC02_BENCH_LCD_DIAGNOSTICS)
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_lcdtest_bench_safe")
+elseif(MC02_BENCH_SMC_OBSERVER)
+    set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_smc_observer_bench_safe") # 与只读协议版、整车版分开。
 elseif(MC02_BENCH_PROTOCOL_OBSERVER)
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_protocol_observer_bench_safe")
 elseif(MC02_BENCH_USB_DIAGNOSTICS)
@@ -456,6 +471,7 @@ set(MC02_OPTIONAL_PORTABLE_SOURCES
     modules/master_machine/vision_control.c # 视觉数据到控制命令的检查和换算。
     modules/master_machine/vision_protocol.c # SP 协议帧查找与校验。
     modules/master_machine/vision_protocol_observer.c # 只读字段检查和诊断期限。
+    modules/master_machine/vision_smc_observer.c # 仅裸板虚拟轴试算。
     modules/master_machine/vision_protocol_v2.c # V2 协议帧编解码和校验。
     modules/power/power_manager.c # 当前功率管理占位实现。
     modules/lcd/lcd_font_cn.c # LCD 中文字模数据。

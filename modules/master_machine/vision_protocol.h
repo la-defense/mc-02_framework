@@ -13,7 +13,8 @@
 #define VISION_STATUS_FRAME_SIZE 43u
 
 #pragma pack(push, 1)
-// 上位机到 MC-02：mode 0 不使用视觉，1 瞄准并停止供弹，2 请求连续供弹。
+// 哨兵综合视觉版：mode 0 释放，1 只跟踪，2 仍请求发射。不能拿模式 2 在综合版试算。
+// 独立 smc-observer-rel：0 清起点，1 和 2 只做两组数值对照，不发布命令或驱动执行器。
 // yaw/pitch 为左右和上下角度，单位 rad；vel 为 rad/s，acc 为 rad/s²；这里只解析，不检查控制许可。
 typedef struct
 {

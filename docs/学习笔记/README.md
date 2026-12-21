@@ -191,6 +191,8 @@
 
 第 33 篇的 [MC02-0208](../workflow/tickets/MC02-0208-evidence/README.md) 用两次双下记录区分初始摆角、静止漂移和跟踪误差，解释为什么目标角速度与力矩必须留空，以及同一颗 IMU 的两种读数能验证什么。[MC02-0209](../workflow/tickets/MC02-0209-evidence/README.md) 用一次四行回放解释探针读回、写入原始文件、解码和验收的区别。
 
+第 33 篇的 [MC02-0210](../workflow/tickets/MC02-0210-evidence/README.md) 用最后一秒的角度范围检查配对时差能否解释上偏。[MC02-0211](../workflow/tickets/MC02-0211-evidence/README.md) 从同一个起点试算三次，区分上位机写入导数、滑模计算值变化和实物跟随。
+
 第32篇继续补充MC02-0158：HAL毫秒与RTOS拍点不同步时保持有效力矩，保留过期／数值失败／失能立即归零回归。
 
 第33篇补充实际话题目录遗漏、整车motortask栈溢出及1ms预算不足的启动诊断，区分保留崩溃记录的固件身份、CRC和本次运行。

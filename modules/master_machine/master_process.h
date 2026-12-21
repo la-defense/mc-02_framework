@@ -131,6 +131,7 @@ typedef struct
 * SP构建沿用固定帧解析；V2构建使用12字节头、精确负载长度和CRC16，
 * 以组成帧首块的本机接收时刻记录来源接收时间，块中断、连接代号变化或组帧超时会清残帧。
 * V2命令通过消息中心话题读取，返回对象只为保持初始化调用兼容。
+* smc-observer-rel 只将样本交给观察器，返回的兼容命令对象保持全零。
  */
 Vision_Recv_s *VisionInit(PlatformUartPort_t port);
 
@@ -140,6 +141,7 @@ Vision_Recv_s *VisionInit(PlatformUartPort_t port);
 *       姿态与裁判摘要保持现有字段和源时间，IMU使用BMI088样本时刻。
 *       USB使用单份在途复制缓冲，UART使用复制队列；忙时拒绝本次，不积压旧状态。
 *       接口不返回结果，提交和传输计数由VisionGetStatus读取。
+*       smc-observer-rel 例外：这里只做虚拟轴对照，不发送上行帧。
  */
 void VisionSend(void);
 
@@ -153,6 +155,7 @@ void VisionGetStatus(Vision_Status_t *status);
 * @param[out] status 可为 NULL；online 还要求离线计时未到，last_rx_ms 使用原RxEvent通知时间。
 * @note 单纯到时会保留上次接收时间，但 has_valid_frame 清零；离线回调另将时间清零。
 *       USB连接代号失效时，即使尚未执行连接通知，也立即撤销旧命令。
+*       smc-observer-rel 的有效标记只反映收帧，frame 与 status->mode 始终为零。
  */
 void VisionGetSnapshot(Vision_Recv_s *frame, Vision_Status_t *status);
 

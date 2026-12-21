@@ -3554,6 +3554,23 @@ target_sources(crc_protocol_test PRIVATE ../../modules/master_machine/vision_pro
 target_compile_definitions(crc_protocol_test PRIVATE MC02_BENCH_PROTOCOL_OBSERVER=1)
 mc02_apply_format_diagnostics(crc_protocol_test)
 
+# 只读滑模试算与 USB 接收一起验证。这个目标不链接任何电机或整车仲裁代码。
+add_executable(vision_smc_observer_test vision_smc_observer_test.c
+  ../../bsp/usb/usb_transport.c ../../bsp/os/platform_sync_freertos.c
+  ../../modules/master_machine/master_process.c ../../modules/master_machine/vision_protocol.c
+  ../../modules/master_machine/vision_protocol_observer.c ../../modules/master_machine/vision_smc_observer.c
+  ../../application/gimbal/gimbal_smc.c)
+target_include_directories(vision_smc_observer_test BEFORE PRIVATE crc_protocol_fakes can_comm_fakes)
+target_include_directories(vision_smc_observer_test PRIVATE ../../bsp/os ../../modules/master_machine
+  ../../application/gimbal ../../modules/referee ../../modules/message_center ../../bsp/usb ../../bsp/usart)
+target_compile_definitions(vision_smc_observer_test PRIVATE MC02_PROFILE_BENCH_SAFE=1
+  MC02_BENCH_PROTOCOL_OBSERVER=1 MC02_BENCH_SMC_OBSERVER=1)
+target_compile_options(vision_smc_observer_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+target_link_libraries(vision_smc_observer_test PRIVATE mc02_software_crc m)
+mc02_apply_format_diagnostics(vision_smc_observer_test)
+add_test(NAME production_vision_smc_observer COMMAND vision_smc_observer_test)
+set_tests_properties(production_vision_smc_observer PROPERTIES TIMEOUT 10)
+
 # 非观察器组合的 SP 状态上行：没有收到过任何帧也能先提交。
 add_executable(vision_auto_send_test vision_auto_send_test.c
   ../../bsp/usb/usb_transport.c

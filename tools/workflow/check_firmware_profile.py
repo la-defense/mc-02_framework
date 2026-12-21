@@ -108,6 +108,7 @@ PORTABLE_FRAMEWORK_SOURCES = {
 # 可选文件只有被车型清单选中时才进入独立框架目标。
 OPTIONAL_PORTABLE_FRAMEWORK_SOURCES = {
     "modules/master_machine/vision_protocol_observer.c",  # 仅协议观察配置选择，不要求运动固件编入。
+    "modules/master_machine/vision_smc_observer.c",  # 只允许独立的无执行器滑模试算版。
     "application/config/sentinel_robot/sentinel_chassis_config.c",  # 实测底盘几何、限值与人工映射。
     "modules/standard_cmd/std_cmd.c",  # 人工 SI 意图及来源期限。
     "modules/standard_cmd/std_cmd_remote.c",  # 遥控与键盘输入映射。
@@ -268,6 +269,14 @@ def main():
     symbols = {line.split()[-1] for line in result.stdout.splitlines() if len(line.split()) >= 3}
     functions = {line.split()[-1] for line in result.stdout.splitlines() if len(line.split()) >= 3 and line.split()[-2] in ("T", "t")}
     missing = CONSUMERS - functions
+    smc_observer = args.elf.name.endswith("_smc_observer_bench_safe.elf")
+    if smc_observer:
+        if (args.profile, args.role, args.vision_transport) != ("bench_safe", "single", "usb"):
+            parser.error("SMC observer requires bench_safe/single/usb")
+        missing |= {"VisionProtocolObserverReceive", "VisionSmcObserverStep", "GimbalSmcUpdateTrajectory"} - functions
+        missing |= {"vision_protocol_observer", "vision_smc_observer"} - symbols
+    elif {"VisionSmcObserverStep", "vision_smc_observer"} & symbols:
+        raise SystemExit("non-diagnostic firmware contains the SMC observer")
     if (args.profile == "robot" or chassis_commissioning) and "MotorTaskRunScheduled" in functions:
         missing.discard("MotorControlTask")  # 分开拍点的正式电机任务仍独占通信派发。
     if friction_commissioning:
@@ -357,17 +366,20 @@ def main():
         missing |= {"shooter_loader_motor", "shooter_loader_ref_diag"} - symbols
     elif friction_commissioning and "shooter_loader_motor" in symbols:
         forbidden |= {"shooter_loader_motor"} # 单独摩擦轮配置不能混入拨弹实例。
+    if smc_observer:
+        forbidden |= {"USBTransportSubmit", "RemoteBenchTask", "RemoteControlInit"} & functions  # 只接收，不回包或接入遥控。
     if missing or forbidden:
         raise SystemExit(f"profile check failed: missing={sorted(missing)}, forbidden={sorted(forbidden)}")
 
     if args.build_dir is not None:
         check_source_selection(args.build_dir.resolve(), args.profile, args.role,
-                               args.vision_transport, args.ui_disabled, args.commissioning_target)
+                               args.vision_transport, args.ui_disabled, args.commissioning_target, smc_observer)
     print(f"PASS: {args.profile}/{args.role} linked profile, receive consumers, and selected sources: {args.elf}")
 
 
 def check_source_selection(build_dir: Path, profile: str, role: str,
-                           vision_transport: str, ui_disabled: bool, commissioning_target: str = "observe") -> None:
+                           vision_transport: str, ui_disabled: bool, commissioning_target: str = "observe",
+                           smc_observer: bool = False) -> None:
     """与配置报告、编译数据库和 Ninja 命令逐一比较已登记源码。"""
     report = build_dir / "mc02-selected-sources.txt"
     database = build_dir / "compile_commands.json"
@@ -456,6 +468,32 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
     missing = expected_compiled - compiled
     unexpected_compiled = compiled - expected_compiled
     unexpected = OPTIONAL_SOURCES & compiled
+    observer_source = "modules/master_machine/vision_smc_observer.c"
+    if smc_observer:
+        # 有数学函数不等于有驱动：生成配置、实际编译清单和链接符号要同时成立。
+        if "vision_protocol=sp" not in lines or "target=Basic_Framework_MC02_smc_observer_bench_safe.elf" not in lines:
+            raise SystemExit("SMC observer requires its own SP bench build")
+        config = (build_dir / "generated" / "mc02_build_config.h").read_text(encoding="utf-8").splitlines()
+        if '#define MC02_BUILD_ROLE_NAME "bench"' not in config:
+            raise SystemExit("SMC observer must retain the bench role")
+        for name in ("COMMAND", "REMOTE", "GIMBAL", "CHASSIS", "MOTOR_CONTROL", "SHOOTER", "HEATER"):
+            if f"#define MC02_FEATURE_{name} 0" not in config:
+                raise SystemExit(f"SMC observer cannot enable {name}")
+        for driver in ("DJI", "DM", "HT", "LK"):
+            if f"#define MC02_SELECTED_DRIVER_{driver} 0" not in config:
+                raise SystemExit(f"SMC observer cannot select {driver}")
+        if "#define MC02_FEATURE_VISION 1" not in config:
+            raise SystemExit("SMC observer is missing the vision receiver")
+        for rail in ("24V_1", "24V_2", "5V"):
+            if not any(line.startswith(f"#define MC02_POWER_{rail}_STAGE 0u ") for line in config):
+                raise SystemExit(f"SMC observer unexpectedly enables {rail}")
+        math_source = "application/gimbal/gimbal_smc.c"
+        missing |= {observer_source, math_source, "modules/master_machine/vision_protocol_observer.c"} - compiled
+        unexpected |= {"modules/master_machine/vision_control.c"} & compiled
+        unexpected |= {s for s in compiled if s != math_source and s.startswith(
+            ("application/cmd/", "application/gimbal/", "application/shoot/", "application/chassis/"))}
+    else:
+        unexpected |= {observer_source} & compiled
     trace_source = "application/gimbal/sentry_pitch_record.c"
     if integrated_vision_commissioning:
         missing |= {trace_source} - compiled

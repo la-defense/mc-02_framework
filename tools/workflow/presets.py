@@ -43,6 +43,7 @@ OFFICIAL: tuple[Preset, ...] = (
     Preset("rcdiag-rel", "bench_safe", "single", "RelWithDebInfo", "rc"),
     Preset("commission-observe-rcdiag-debug", "commissioning", "single", "Debug", "rc"),  # 显式选择的无动作遥控观察入口。
     Preset("identdiag-debug", "bench_safe", "single", "Debug", "ident"),  # 只登记电机反馈，不使能不发送。
+    Preset("smc-observer-rel", "bench_safe", "single", "RelWithDebInfo", "smc"),  # 本机只收试算，不加入默认矩阵。
     Preset("robot-single-debug", "robot", "single", "Debug"),
     Preset("robot-single-rel", "robot", "single", "RelWithDebInfo"),
     Preset("robot-chassis-debug", "robot", "chassis", "Debug"),
@@ -52,7 +53,7 @@ OFFICIAL: tuple[Preset, ...] = (
 )
 
 # 默认构建及 CI 保留裸板基线。本机观察预设按名称选择。
-BUILDABLE = tuple(preset for preset in OFFICIAL if preset.profile == "bench_safe")
+BUILDABLE = tuple(preset for preset in OFFICIAL if preset.profile == "bench_safe" and preset.diagnostics != "smc")
 
 
 def artifact_name(preset: Preset) -> str:
@@ -64,6 +65,8 @@ def artifact_name(preset: Preset) -> str:
         return "Basic_Framework_MC02_rcdiag_bench_safe.elf"
     if preset.diagnostics == "ident":
         return "Basic_Framework_MC02_ident_bench_safe.elf"  # 只读电机识别固件有独立名字。
+    if preset.diagnostics == "smc":
+        return "Basic_Framework_MC02_smc_observer_bench_safe.elf"
     if preset.profile == "bench_safe":
         return "Basic_Framework_MC02_bench_safe.elf"
     if preset.role == "single":
@@ -165,6 +168,15 @@ def check_cmake(path: Path | None = None, product_path: Path | None = None) -> l
                 "MC02_BENCH_RC_DIAGNOSTICS": "ON",  # 检查实际继承来的遥控观察开关。
                 "MC02_ENABLE_HEATER": "OFF",  # 保证继承后的加热输出关闭。
                 "MC02_ENABLE_LCD": "OFF",  # 观察不使用暂停的板载显示。
+            })
+        if preset.diagnostics == "smc":
+            expected.update({
+                "MC02_BENCH_PROTOCOL_OBSERVER": "ON",  # 先做 SP 字段和期限检查。
+                "MC02_BENCH_SMC_OBSERVER": "ON",  # 只在这一版加入虚拟轴计算。
+                "MC02_ENABLE_LCD": "OFF",  # 不在裸板上驱动显示。
+                "MC02_VISION_TRANSPORT": "usb",
+                "MC02_VISION_PROTOCOL": "sp",
+                "MC02_ENABLE_HEATER": "OFF",
             })
         for key, value in expected.items():
             if str(values.get(key)) != value:
