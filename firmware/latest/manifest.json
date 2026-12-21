@@ -10,46 +10,51 @@
     "cmake": "3.22.1",
     "ninja": "1.10.1"
   },
-  "flashed": true,
-  "source_commit": "8f3e3a3a98e7378488d8e1d9334087d9838c0d49",
-  "build_id": "61be44e0e984c983f2d4ba06cb41178b671d5753",
+  "flashed": false,
+  "source_commit": "0a476cf7b948b2c684c2da52c4202d28d2092aed",
+  "build_id": "8ef2914abbd8030f48dee4defb581536cc1d5836",
   "artifacts": {
-    "Basic_Framework_MC02_commissioning_integrated_vision.elf": {
-      "sha256": "a4bb93db1616e81189cfff89d335ab935e8b4d85185564f10d28413de3a06d2c",
-      "size": 3757304
-    },
     "Basic_Framework_MC02_commissioning_integrated_vision.bin": {
-      "sha256": "dba62bc7b1d8cee14abc059657c8446da9c88234d3a45f5557da7192ebf07af6",
-      "size": 308608
+      "size": 304560,
+      "sha256": "e09065518a2102ce0922b30554ace20057ac870c9f5468ad886b387b4a5f2a18"
+    },
+    "Basic_Framework_MC02_commissioning_integrated_vision.elf": {
+      "size": 3721188,
+      "sha256": "24a4bd80aa9c968b8764c222c8fa6882fe49b4e475b9c0b8ef37170248b3b7ef"
     }
   },
   "memory": {
-    "flash_used_bytes": 308608,
+    "flash_used_bytes": 304560,
     "flash_region_bytes": 786432,
-    "ram_used_bytes": 125008,
+    "ram_used_bytes": 124912,
     "ram_region_bytes": 131072,
-    "flash_load_end_exclusive": "0x0804B580",
+    "flash_load_end_exclusive": "0x0804A5B0",
     "parameter_region_start": "0x080C0000",
     "dtcm_used_bytes": 78816
   },
   "validation": {
-    "ticket": "MC02-0207",
-    "evidence": "docs/workflow/tickets/MC02-0207-evidence/README.md",
+    "ticket": "MC02-0212",
+    "evidence": "docs/workflow/tickets/MC02-0212-evidence/README.md",
     "configure_exit_code": 0,
     "build_exit_code": 0,
     "firmware_profile_check_exit_code": 0,
     "fast_exit_code": 0,
-    "tool_tests": 290,
+    "tool_tests": 303,
     "tool_skipped": 4,
-    "host_debug_passed": 947,
-    "host_release_passed": 947,
+    "host_debug_passed": 951,
+    "host_release_passed": 951,
     "elf_load_matches_bin": true,
-    "on_board_tested": true,
-    "limitations": "MC02-0208 只核对主控烧录、启动和双下状态。未验证实车跨机安装方向、串口时延、跟随误差、上偏、机械限位或运行时任务栈余量。导数比例尚未实车标定。",
-    "sanitizer_passed": 11,
-    "arm_profiles_verified": 8,
-    "hex_matches_bin": true,
-    "workspace_clean_rebuild_identical": true
+    "on_board_tested": false,
+    "limitations": "未接设备、未烧录；未测实际跟随误差、机械力矩或运行时栈余量。",
+    "sanitizer_passed": 14,
+    "arm_profiles_verified": 3,
+    "unconfirmed_production_rejections": 6,
+    "hex_matches_bin_with_zero_fill": true,
+    "hex_alignment_gap_bytes": 16,
+    "workspace_clean_rebuild_identical": true,
+    "old_elf_rejected": true,
+    "reference_comparison": "两种模式五组对照相等。命令任务及云台任务使用生产代码，驱动和反馈使用替身。",
+    "static_ram_free_bytes": 6160
   },
   "last_flash": {
     "ticket": "MC02-0208",
@@ -187,14 +192,15 @@
     "gimbal_only_accepts_vision": false,
     "standby_ready_hold_ms": 1000,
     "tracking_blocks_shooter": true,
-    "manual_release_required_after_vision": true,
-    "tracking_chassis_source": "remote"
+    "tracking_chassis_source": "remote",
+    "manual_shooter_enabled": false
   },
   "trajectory": {
     "command_frame_bytes": 29,
     "integrated_gimbal_topic_bytes": 35,
     "external_derivative_modes": [
-      1
+      1,
+      2
     ],
     "command_max_age_ms": 50,
     "derivative_max_age_ms": 20,
@@ -218,5 +224,21 @@
       "imu_to_physical_sign": -1
     },
     "gain_order": "先限幅再乘比例。目标加速度在滑模等效项内使用，仍需经过驱动比例和输出限制。"
+  },
+  "ticket": "MC02-0212",
+  "profile": "commissioning",
+  "build_role": "integrated_trk",
+  "branch": "sentry-vision",
+  "shooter": {
+    "compiled": false,
+    "manual_enabled": false,
+    "vision_enabled": false
+  },
+  "downlink": {
+    "mode_0": "release",
+    "mode_1": "tracking-only",
+    "mode_2": "tracking-only",
+    "wire_bytes": 29,
+    "warning": "MC02-0207 的模式 2 仍请求发射。未核对板上身份时不可按新语义发送。"
   }
 }

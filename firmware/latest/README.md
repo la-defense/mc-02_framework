@@ -1,19 +1,27 @@
-# 哨兵综合调试版
+# MC02-0212 哨兵综合视觉跟踪版
 
-**[MC02-0207 已烧录，MC02-0208 已核对主控启动与双下卸力](../../docs/workflow/tickets/MC02-0208-evidence/README.md)。未做运动跟随验收。** 本目录的 [BIN](Basic_Framework_MC02_commissioning_integrated_vision.bin) 和 [ELF](Basic_Framework_MC02_commissioning_integrated_vision.elf) 来自源码 `8f3e3a3a`，单板预设 `commission-integrated-vision-rel`。固件交付提交是 `20616240`，当前视觉开发分支为 `sentry-vision`。
+**已编译，未烧录。** [BIN](Basic_Framework_MC02_commissioning_integrated_vision.bin) 和 [ELF](Basic_Framework_MC02_commissioning_integrated_vision.elf) 由 `sentry-vision` 的源码提交 `0a476cf7b948b2c684c2da52c4202d28d2092aed` 构建。预设 `commission-integrated-vision-rel`，生成配置标识 `integrated_trk`。本版包含实际云台和底盘驱动，不是 MC02-0211 的裸板试算固件。
 
-- 下行 `mode=1`：接管首拍之后，对已到达本帧目标且未触限的轴，使用同帧速度、加速度。速度替代角度差分，加速度限幅后乘 0.10，再进入滑模等效项。超过 20 ms 后不用这帧导数，合法角度仍按原 50 ms 期限处理。大 yaw 保留追中，小 yaw 不重复补大轴已经完成的偏航运动。
-- 上行 `mode=1`：联动档当前允许视觉接管，不代表某条指令已执行。IMU 原四元数按 w、x、y、z 回传，安装变换只在上位机做一次。上行速度是 yaw、pitch 各自的瞬时变化率，由同帧姿态和三轴陀螺算出。弹速、发数保留 30 m/s 和 0。
-- 遥控、发射保护以及手动和下行 `mode=2` 的角度控制不变。双下卸力。左下／右中只允许手动云台，不能用作停机。综合固件仍含执行器驱动，不是全局禁火固件。下行帧 29 字节，上行 43 字节；板内云台命令从 34 字节变为 35 字节。查看 RAM 时必须使用与板上身份一致的 ELF。
+**不要按新含义向旧板发送模式 2。** [清单](manifest.json)中 `build_id` 是本次候选，`last_flash` 保留[上次烧录记录](../../docs/workflow/tickets/MC02-0208-evidence/README.md)。那次写入的 MC02-0207 在收到 `mode=2` 时仍会请求发射。新旧文件名相同，不能混用 ELF 解读内存。
 
-[交付清单](manifest.json)里的 `build_id` 与 `last_flash.build_id` 一致。`last_flash.followup` 是本次双下记录，不能用作严格 SAFE 记录。构建和离线测试见 [MC02-0207](../../docs/workflow/tickets/MC02-0207-evidence/README.md)。[上一次烧录](../../docs/workflow/tickets/MC02-0204-evidence/README.md)使用的 MC02-0203 文件仍在提交 `c6efcb7e` 的同一目录。
+| 下行 | 这一版的处理 |
+| --- | --- |
+| `mode=0`、失联或过期 | 撤销视觉目标和导数，按当前有效遥控档处理运动。 |
+| `mode=1` 或 `mode=2` | 满足接管条件后，只跟踪。底盘继续由遥控选择。两种模式使用相同的云台控制路径。 |
+
+本版不编入发射机构驱动，任何档位都不请求摩擦轮或拨弹。双下卸力；左下／右中只允许手动云台，不能用作停机。原人工整车预设不变。
+
+- 小 yaw 和 pitch 的同帧角速度、角加速度参与滑模控制。大 yaw 保留追中。切源首拍、上端越界回程、单轴仍受角度斜率限制时，相应轴不使用终点导数。导数期限 20 ms，角度期限 50 ms，均从 MCU 收帧时起算。
+- 上行 `mode=1` 表示允许视觉接管，不表示某条指令已执行。原 IMU 四元数按 w、x、y、z 回传，安装变换只在上位机做一次。上行速度是标量角的变化率；弹速、发数保留默认的 30 m/s 和 0。SP 下行 29 字节，上行 43 字节，板内云台话题 35 字节。
+- 只读采集工具的身份核验和模式 2 停止条件没有改动。见[核验记录](../../docs/workflow/tickets/MC02-0212-evidence/README.md)、[版别和许可](../../docs/workflow/specs/commissioning-integrated-vision.md)和[第 33 篇学习笔记](../../docs/学习笔记/33-受限整车联测与统一人工来源.md)。
 
 ## 版本对照
 
 | 版本 | 源码提交 | ELF Build ID |
 |---|---|---|
-| **MC02-0207，本次烧录**，滑模接入速度和加速度，上报接管许可与角度变化率 | `8f3e3a3a98e7378488d8e1d9334087d9838c0d49` | `61be44e0e984c983f2d4ba06cb41178b671d5753` |
-| MC02-0203，上次烧录，跟踪撤销发射，退出不继承旧右上请求 | `2ad9c74edc8bd45fae8103fe2d219b32428fa174` | `3e21b045f09151c65c7657046a4d0e8c17e8af0f` |
+| **MC02-0212，本次编译，未烧录**。模式 1 和 2 同为只跟踪；无发射机构驱动 | `0a476cf7b948b2c684c2da52c4202d28d2092aed` | `8ef2914abbd8030f48dee4defb581536cc1d5836` |
+| MC02-0207，最近一次有烧录记录的版本，模式 2 仍会请求发射 | `8f3e3a3a98e7378488d8e1d9334087d9838c0d49` | `61be44e0e984c983f2d4ba06cb41178b671d5753` |
+| MC02-0203，MC02-0204 烧录，跟踪撤销发射，退出不继承旧右上请求 | `2ad9c74edc8bd45fae8103fe2d219b32428fa174` | `3e21b045f09151c65c7657046a4d0e8c17e8af0f` |
 | 更早烧录，离散视觉角不再估算目标加速度 | `e4d19eaace56da4394d7509a1f50b6ad59bf274d` | `2c232bde153051258f2afaa524c302f796dbbcb4` |
 | 更早烧录，双下卸力、左下右中仅手动云台，SPR2 v3 | `38bfd2835c13071334d4e99470d05dcb7c5f9734` | `3a910842ead4c9868d8b6c77ce9d562f3c294e27` |
 | 更早烧录，俯仰速度取 X 轴 | `e882b499a318aadd2041e0f0104e541f0280a868` | `7f6aeba0f6d555a24ad9e6f6d44106a593d6fc17` |
@@ -26,6 +34,8 @@
 
 ## 旧版本沿革与沿用的约束
 
+- [MC02-0207](../../docs/workflow/tickets/MC02-0207-evidence/README.md) 在模式 1 跟踪时使用外部速度和加速度，模式 2 只给云台角度并会请求发射。旧版空仓测试规则不适用于 MC02-0212。
+
 - [MC02-0203](../../docs/workflow/tickets/MC02-0203-evidence/README.md) 只在综合视觉版调整发射禁止和切源处理。跟踪不申请摩擦轮或拨弹，底盘仍按遥控档。视觉退出后，右上保持不动不能恢复手动请求。模式 2 的原有空仓检查不变。MC02-0203 当时没有修改 pitch 控制或上位机配置。下位机和只跟踪发送副本只在内存中交叉核对过，实车未接收控制帧。
 
 - [MC02-0201](../../docs/workflow/tickets/MC02-0201-evidence/README.md) 只对当拍选中的视觉俯仰角省略二次差分，保留目标速度、反馈阻尼和输出限制。板内云台命令由 33 字节变为 34 字节，SP 线序和 SPR2 v3 不变。旧 ELF 不能用于解释新版 RAM。
@@ -37,29 +47,33 @@
 - MC02-0185 烧录后，无上位机读取时的 USB 状态为 `ready`：`usb_accepted=1`、`usb_completed=0`、`usb_timeouts=0`、`usb_restart_attempts=0`、`usb_exhausted=0`、`usb_tx_buffer_held=1`；tick 104274→105735 时 `vision_tx_count=1` 不变，`vision_tx_drop_count` 仍以约 200 次/秒增长。当时复位后 Windows 未出现 ST VCP 端口，未能确认主机读取后的完成计数和持续上行；详见 [MC02-0185 记录](../../docs/workflow/tickets/MC02-0185-evidence/README.md)。
 - MC02-0184 让视觉模块启动且 USB 配置后，每个 5 ms 的 `RobotTask` 自动调用 `VisionSend()`，不再等上位机先发帧。上一次 0184 烧录的无读取现场中，自动上行 4 次提交后触发 4 次 100 ms 超时、3 次重建并进入 USB exhausted，这是 0185 取消该机制的直接原因。见 [MC02-0184 记录](../../docs/workflow/tickets/MC02-0184-evidence/README.md)。
 - 本版沿用 MC02-0182 的限位和配平：视觉 `VisionControlLimits_s` 与手动共用 `gimbal_offset` 的 pitch 软件限位 −35°～+25°（`pitch_sign=-1` 时 SP/IMU 原始 pitch 为 −25°～+35°），并共用 pitch 控制器的配平 1.2、正弦增益 0、总限幅 3.6、`drive_gain=0.2` 及其余 SMC 参数。详见 [MC02-0182 记录](../../docs/workflow/tickets/MC02-0182-evidence/README.md)。
-- 此前的 1.8 与 1.2 对比来自人工遥控，不是本版的视觉闭环数据；[综合版](../../docs/workflow/specs/commissioning-integrated-vision.md)含底盘、云台、摩擦轮与拨弹驱动路径，`fire_allowed=0` 不表示所有电机已断电。本版仅供空仓调试，不用于带弹验收。
+- 1.8 与 1.2 的对比来自人工遥控，不代表本版的视觉闭环表现。跟踪固件能驱动底盘和云台，不能把“无发射驱动”理解为所有电机都已卸力。
 
 ## 构建与核对
 
 在 WSL Ubuntu-22.04 的仓库根目录执行：
 
 ```sh
-d=/home/mc02/build/MC02-0207-sp-trajectory/release/commission-integrated-vision-rel
+d=/home/mc02/build/MC02-0212-tracking/integrated
 cmake --preset commission-integrated-vision-rel -B "$d" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-cmake --build "$d" --parallel 5
+cmake --build "$d" --parallel 4
 python3 tools/workflow/check_firmware_profile.py --profile commissioning --commissioning-target integrated_vision --role single --vision-transport usb --ui-disabled --build-dir "$d" --nm arm-none-eabi-nm "$d/Basic_Framework_MC02_commissioning_integrated_vision.elf"
 python3 tools/workflow/check_product_layout.py --root .
 ```
 
+MC02-0212 通过主机 Debug、Release 各 951 项，14 项 AddressSanitizer / UndefinedBehaviorSanitizer 回归和 ARM 配置检查。源码提交后，在原构建目录清理输出并重新编译，ELF、BIN 和 HEX 与首次产物逐字节相同。BIN 加载范围为 `[0x08000000, 0x0804A5B0)`。主 RAM 静态占用 124,912 / 131,072 字节。未验证实物运动、跟随误差、上偏或任务栈余量。不同构建目录可能改变调试信息与 Build ID。
+
+### 旧版构建记录
+
 MC02-0207 主机测试 Debug 和 Release 各通过 947/947 项。原目录清理构建输出后重新构建，ELF、BIN 和 HEX 均与首次结果逐字节相同。BIN 共 308,608 字节，SHA-256 为 `dba62bc7b1d8cee14abc059657c8446da9c88234d3a45f5557da7192ebf07af6`，加载范围 `[0x08000000, 0x0804B580)`。RAM 使用 125,008 / 131,072 字节（95.37%）。未实测任务栈余量、机械跟随或上偏。不同目录的构建可能因 FreeRTOS 源文件路径、调试信息而改变镜像，详见[复核记录](../../docs/workflow/tickets/MC02-0207-evidence/README.md)。
 
-## 本次烧录的范围（MC02-0208）
+## 上次烧录的范围（MC02-0208，固件 MC02-0207）
 
-仅主控供电。现场确认未改参数，复用本机参数备份，不回读参数区。OpenOCD 在写入前报过一次 DAP 传输计数异常（预期 20，收到 11）。同一次进程随后完成写入、校验和复位，退出码 0。额外擦除到 `0x0805FFFF`，低于参数区起点 `0x080C0000`。没有重烧。现场核实连接后，三次只读检查均匹配本版 Build ID。
+仅主控供电。现场确认未改参数，复用本机参数备份，不回读参数区。OpenOCD 在写入前报过一次 DAP 传输计数异常（预期 20，收到 11）。同一次进程随后完成写入、校验和复位，退出码 0。额外擦除到 `0x0805FFFF`，低于参数区起点 `0x080C0000`。没有重烧。现场核实连接后，三次只读检查均匹配 MC02-0207 的 Build ID。
 
-双下记录持续 120.20 秒，共 6,011 行，板端每隔 20 ms 一行。全程无功能许可、无视觉收帧。首尾各 5 秒俯仰均值相差 +0.0030°。本次只测了卸力状态，没有可配对的控制目标和力矩。上位机的安装矩阵另用旧录像做了离线核对。
+双下记录持续 120.20 秒，共 6,011 行，板端每隔 20 ms 一行。全程无功能许可、无视觉收帧。首尾各 5 秒俯仰均值相差 +0.0030°。当时只测了卸力状态，没有可配对的控制目标和力矩。上位机的安装矩阵另用旧录像做了离线核对。
 
-## 上次烧录的范围（MC02-0204）
+## 历史烧录的范围（MC02-0204，固件 MC02-0203）
 
 当时只有主控供电，执行器和发射机构断电。现场检查并重启主控后，烧录前后各核对三次，均为双下、无功能许可、无输出、故障为零。DAPLink 记录 120.38 秒，共 6,020 行。未启动视觉控制程序，未发送控制帧。双下待命通过不代表运动跟随通过。
 
