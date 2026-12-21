@@ -2,7 +2,7 @@
 
 预设 `commission-integrated-vision-rel`，生成配置标识 `integrated_trk`。这份固件编入遥控底盘、USB/SP、三轴云台、滑模控制器和 DJI、达妙电机驱动。没有摩擦轮和拨弹驱动，右上档也不再请求发射。独立的人工整车预设不变。详见[协议约定](../../specs/commissioning-integrated-vision.md)、[开关表](../../specs/integrated-vehicle-remote.md)和[学习笔记](../../../学习笔记/33-受限整车联测与统一人工来源.md)。
 
-**只在本机编译和验证，未烧录。** [上一份烧录记录](../MC02-0208-evidence/README.md)对应 MC02-0207。它的下行 `mode=2` 会请求发射。文件名、29 字节下行、43 字节上行和 CRC 都不能区分新旧语义；不要向旧板或身份不明的主控发送 2。查看[交付清单](../../../../firmware/latest/manifest.json)时分开看候选 `build_id` 和 `last_flash.build_id`。
+**本票只在本机编译和验证。** 后续 [MC02-0213](../MC02-0213-evidence/README.md) 已烧录本版并独立核对启动身份。[MC02-0208](../MC02-0208-evidence/README.md) 写入的 MC02-0207 收到 `mode=2` 仍会请求发射。文件名、帧长和 CRC 都不能区分新旧语义。请核对[清单](../../../../firmware/latest/manifest.json)和实际板上 Build ID，不要向旧板或身份不明的主控发送 2。
 
 ## 角速度和角加速度接在哪里
 

@@ -90,6 +90,6 @@ USB 收到 CRC 正确、六个浮点值有限且目标在软件角度范围内�
 
 ## 验收范围
 
-MC02-0212 的[离线对照](../tickets/MC02-0212-evidence/README.md)从解码后的目标开始，用真实命令任务和云台任务核对驱动接口处的参考。没有运行上位机、烧录或驱动实物。独立的 `smc-observer-rel` 只做数值试算，不能代替这份固件。旧的 [MC02-0203](../tickets/MC02-0203-evidence/README.md) 和 [MC02-0207](../tickets/MC02-0207-evidence/README.md) 按各自的历史规则解释，不能套用新表。
+MC02-0212 的[离线对照](../tickets/MC02-0212-evidence/README.md)从解码后的目标开始，用真实命令任务和云台任务核对驱动接口处的参考。这组对照没有运行上位机、烧录或驱动实物。随后 [MC02-0213](../tickets/MC02-0213-evidence/README.md) 写入同一 ELF 并核对了启动身份。独立的 `smc-observer-rel` 只做数值试算，不能代替这份固件。旧的 [MC02-0203](../tickets/MC02-0203-evidence/README.md) 和 [MC02-0207](../tickets/MC02-0207-evidence/README.md) 按各自的历史规则解释，不能套用新表。
 
 [上车调试手册](../../development/哨兵实车上车调试.md)中的物理断电、卸力、身份与参数核对要求仍然适用。只读采集工具的模式 2 停止条件没有改动。现场跟随误差、滞后和上偏要靠同一时段的命令、实际角度和力矩记录判定。

@@ -1,0 +1,174 @@
+{
+  "ticket": "MC02-0213",
+  "firmware": "MC02-0212",
+  "release": "18c8e9084e25a9fb1f9960d705679ed765d4037e",
+  "source": "0a476cf7b948b2c684c2da52c4202d28d2092aed",
+  "probe_configuration": {
+    "interface": "cmsis-dap",
+    "target": "stm32h7x",
+    "inspection_khz": 400,
+    "program_khz": 100
+  },
+  "first_inspection": {
+    "result": "CMD_INFO failed",
+    "recorded_samples": 0,
+    "sha256": "3ddb6e50af3d58a9f7cb1bcf760ef284af1df3544b2d2439a365c90c59407663",
+    "field_check": "用户确认断电检查并重插后，重新预检一次。"
+  },
+  "before": {
+    "samples": 3,
+    "disabled_and_outputs_zero": true,
+    "tick_start": 237208,
+    "tick_end": 238424,
+    "radio_frames": [
+      16915,
+      16958,
+      17002
+    ],
+    "init_failed": 0,
+    "fault_flags": 0,
+    "fault_generation": 0,
+    "imu_valid": 1,
+    "state": 1,
+    "rc_left": 2,
+    "rc_right": 2,
+    "pitch": {
+      "smc": 1,
+      "drive_gain": 0.2,
+      "min_deg": -35.0,
+      "max_deg": 25.0,
+      "offset": 1.2,
+      "limit": 3.6
+    },
+    "vision_limits": {
+      "pitch_min_deg": -25.0,
+      "pitch_max_deg": 35.0
+    },
+    "vision_rx_count": 0,
+    "vision_crc_errors": 0,
+    "vision_tx_count": 1,
+    "mode2_count": 0,
+    "ready": 1,
+    "functions": 0,
+    "enable_requested": 1,
+    "spr2_version": 3,
+    "spr2_row": 11910,
+    "angle_deg": -41.200260162353516,
+    "rate_dps": 1.3427734375,
+    "alarm": 0,
+    "torque_reference": null,
+    "host_read_tested": false,
+    "no_halt_or_reset_or_ram_write_in_inspection": true,
+    "previous_build_id_matches": true
+  },
+  "backup": {
+    "previous_elf_sha256": "a4bb93db1616e81189cfff89d335ab935e8b4d85185564f10d28413de3a06d2c",
+    "parameter_bytes": 262144
+  },
+  "image": {
+    "bin_sha256": "e09065518a2102ce0922b30554ace20057ac870c9f5468ad886b387b4a5f2a18",
+    "segments": [
+      [
+        "0x8000000",
+        "0x804a1a4"
+      ],
+      [
+        "0x804a1a4",
+        "0x804a5b0"
+      ]
+    ],
+    "size": 304560,
+    "sp": "0x24020000",
+    "reset_vector": "0x8043e49",
+    "erase_end_exclusive": "0x8060000",
+    "parameters_at": "0x080c0000"
+  },
+  "inspection_fields": {
+    "pre": 49,
+    "post": 45
+  },
+  "control_frames_sent": 0,
+  "executions": 1,
+  "flash": {
+    "ticket": "MC02-0213",
+    "utc": "2026-12-21T11:36:54.075060+00:00",
+    "source_commit": "0a476cf7b948b2c684c2da52c4202d28d2092aed",
+    "build_id": "8ef2914abbd8030f48dee4defb581536cc1d5836",
+    "elf_sha256": "24a4bd80aa9c968b8764c222c8fa6882fe49b4e475b9c0b8ef37170248b3b7ef",
+    "probe": "Horco CMSIS-DAP v2",
+    "adapter_speed_khz": 100,
+    "openocd_exit_code": 0,
+    "verified": true,
+    "reset": true,
+    "previous_build_id": "61be44e0e984c983f2d4ba06cb41178b671d5753",
+    "expected_erase_end_exclusive": "0x08060000",
+    "actual_extra_erase_ranges": [
+      {
+        "start": "0x0804a5c0",
+        "end_inclusive": "0x0805ffff"
+      }
+    ],
+    "program_padding": {
+      "start": "0x0804a5b0",
+      "bytes": 16
+    },
+    "parameters_re_read": false,
+    "parameter_backup_sha256": "413f4da1afa9483a6bf156cb7124f05276927eb843ce5d040c85725257120de4",
+    "postflash": {
+      "samples": 3,
+      "new_build_id_matches": true,
+      "disabled_and_outputs_zero": true,
+      "tick_start": 9177,
+      "tick_end": 10357,
+      "radio_frames": [
+        626,
+        669,
+        710
+      ],
+      "init_failed": 0,
+      "fault_flags": 0,
+      "fault_generation": 0,
+      "imu_valid": 1,
+      "state": 1,
+      "rc_left": 2,
+      "rc_right": 2,
+      "pitch": {
+        "smc": 1,
+        "drive_gain": 0.2,
+        "min_deg": -35.0,
+        "max_deg": 25.0,
+        "offset": 1.2,
+        "limit": 3.6
+      },
+      "vision_limits": {
+        "pitch_min_deg": -25.0,
+        "pitch_max_deg": 35.0
+      },
+      "vision_rx_count": 0,
+      "vision_crc_errors": 0,
+      "vision_tx_count": 1,
+      "mode2_count": 0,
+      "ready": 1,
+      "functions": 0,
+      "enable_requested": 1,
+      "spr2_version": 3,
+      "spr2_row": 506,
+      "angle_deg": -41.50341033935547,
+      "rate_dps": -0.30517578125,
+      "alarm": 0,
+      "torque_reference": null,
+      "host_read_tested": false,
+      "no_halt_or_reset_or_ram_write_in_inspection": true,
+      "host_vcp_present": true,
+      "host_vcp_name": "COM14",
+      "host_read_note": "仅核对主机设备枚举与 DAPLink，未打开串口、未发帧。"
+    },
+    "scope": "仅主控供电。首次预检在 DAP 初始化失败，现场检查重插后重新核验通过；一次写入、校验并复位。未接入执行器，未做运动。",
+    "evidence": "docs/workflow/tickets/MC02-0213-evidence/README.md",
+    "raw_log_directory": "build/MC02-0213-flash-capture",
+    "program_log_sha256": "155829908ece93abb0bd5f34081d3716d66cf38d2c1450fe84f5f6c5b3195fa7",
+    "preflight_state_sha256": "92367b904f860e60d7b897e3491fd3eefa92e755346ff152c032c08a79874f6e",
+    "after_state_sha256": "10809fd8975544f74ae4707a458d2be1ddcaeb581b517baf885df9aeb3722f7a",
+    "host_pnp_sha256": "34e09ca77ff5127f236415c42a6dec50e3e34df88765860994ad1545ab1ad600"
+  }
+}

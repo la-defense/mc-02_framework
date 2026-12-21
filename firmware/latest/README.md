@@ -1,8 +1,8 @@
 # MC02-0212 哨兵综合视觉跟踪版
 
-**已编译，未烧录。** [BIN](Basic_Framework_MC02_commissioning_integrated_vision.bin) 和 [ELF](Basic_Framework_MC02_commissioning_integrated_vision.elf) 由 `sentry-vision` 的源码提交 `0a476cf7b948b2c684c2da52c4202d28d2092aed` 构建。预设 `commission-integrated-vision-rel`，生成配置标识 `integrated_trk`。本版包含实际云台和底盘驱动，不是 MC02-0211 的裸板试算固件。
+**已烧录，并已核对板上版本。** [BIN](Basic_Framework_MC02_commissioning_integrated_vision.bin) 和 [ELF](Basic_Framework_MC02_commissioning_integrated_vision.elf) 由 `sentry-vision` 的源码提交 `0a476cf7b948b2c684c2da52c4202d28d2092aed` 构建。预设 `commission-integrated-vision-rel`，生成配置标识 `integrated_trk`。本版包含实际云台和底盘驱动，不是 MC02-0211 的裸板试算固件。
 
-**不要按新含义向旧板发送模式 2。** [清单](manifest.json)中 `build_id` 是本次候选，`last_flash` 保留[上次烧录记录](../../docs/workflow/tickets/MC02-0208-evidence/README.md)。那次写入的 MC02-0207 在收到 `mode=2` 时仍会请求发射。新旧文件名相同，不能混用 ELF 解读内存。
+[MC02-0213 写入记录](../../docs/workflow/tickets/MC02-0213-evidence/README.md)与[清单](manifest.json)内的 `build_id` 和 `last_flash.build_id` 一致。更早的 [MC02-0207](../../docs/workflow/tickets/MC02-0208-evidence/README.md) 收到 `mode=2` 仍会请求发射。两版文件同名，不能混用 ELF 解读内存。
 
 | 下行 | 这一版的处理 |
 | --- | --- |
@@ -19,8 +19,8 @@
 
 | 版本 | 源码提交 | ELF Build ID |
 |---|---|---|
-| **MC02-0212，本次编译，未烧录**。模式 1 和 2 同为只跟踪；无发射机构驱动 | `0a476cf7b948b2c684c2da52c4202d28d2092aed` | `8ef2914abbd8030f48dee4defb581536cc1d5836` |
-| MC02-0207，最近一次有烧录记录的版本，模式 2 仍会请求发射 | `8f3e3a3a98e7378488d8e1d9334087d9838c0d49` | `61be44e0e984c983f2d4ba06cb41178b671d5753` |
+| **MC02-0212，MC02-0213 烧录并核对**。模式 1 和 2 同为只跟踪；无发射机构驱动 | `0a476cf7b948b2c684c2da52c4202d28d2092aed` | `8ef2914abbd8030f48dee4defb581536cc1d5836` |
+| MC02-0207，MC02-0208 烧录，模式 2 仍会请求发射 | `8f3e3a3a98e7378488d8e1d9334087d9838c0d49` | `61be44e0e984c983f2d4ba06cb41178b671d5753` |
 | MC02-0203，MC02-0204 烧录，跟踪撤销发射，退出不继承旧右上请求 | `2ad9c74edc8bd45fae8103fe2d219b32428fa174` | `3e21b045f09151c65c7657046a4d0e8c17e8af0f` |
 | 更早烧录，离散视觉角不再估算目标加速度 | `e4d19eaace56da4394d7509a1f50b6ad59bf274d` | `2c232bde153051258f2afaa524c302f796dbbcb4` |
 | 更早烧录，双下卸力、左下右中仅手动云台，SPR2 v3 | `38bfd2835c13071334d4e99470d05dcb7c5f9734` | `3a910842ead4c9868d8b6c77ce9d562f3c294e27` |
@@ -67,7 +67,11 @@ MC02-0212 通过主机 Debug、Release 各 951 项，14 项 AddressSanitizer / U
 
 MC02-0207 主机测试 Debug 和 Release 各通过 947/947 项。原目录清理构建输出后重新构建，ELF、BIN 和 HEX 均与首次结果逐字节相同。BIN 共 308,608 字节，SHA-256 为 `dba62bc7b1d8cee14abc059657c8446da9c88234d3a45f5557da7192ebf07af6`，加载范围 `[0x08000000, 0x0804B580)`。RAM 使用 125,008 / 131,072 字节（95.37%）。未实测任务栈余量、机械跟随或上偏。不同目录的构建可能因 FreeRTOS 源文件路径、调试信息而改变镜像，详见[复核记录](../../docs/workflow/tickets/MC02-0207-evidence/README.md)。
 
-## 上次烧录的范围（MC02-0208，固件 MC02-0207）
+## 本次烧录（MC02-0213，固件 MC02-0212）
+
+2026-12-21，仅主控供电。首次只读预检在 DAP 初始化时失败，现场检查并重插后重新预检通过。OpenOCD 以 100 kHz 写入一次，校验通过并复位。独立读回三次均为本版 Build ID，遥控双下，功能许可、输出与故障为零。最后一条姿态约 −41.50°，不作为运动起点。参数区沿用经核对的本机备份，未重新回读。
+
+## 历史烧录的范围（MC02-0208，固件 MC02-0207）
 
 仅主控供电。现场确认未改参数，复用本机参数备份，不回读参数区。OpenOCD 在写入前报过一次 DAP 传输计数异常（预期 20，收到 11）。同一次进程随后完成写入、校验和复位，退出码 0。额外擦除到 `0x0805FFFF`，低于参数区起点 `0x080C0000`。没有重烧。现场核实连接后，三次只读检查均匹配 MC02-0207 的 Build ID。
 
