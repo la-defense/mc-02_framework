@@ -1,0 +1,520 @@
+{
+  "analysis": {
+    "ticket": "MC02-0215",
+    "scope": "host only; prescribed feedback, not a motor plant or new test on hardware",
+    "test_grid": {
+      "static_deg": [
+        -10,
+        10,
+        0.05
+      ],
+      "velocity_dps_at_plus_one_deg": [
+        -8,
+        8,
+        0.1
+      ],
+      "topics": [
+        "continuous",
+        "sampled with valid zero derivatives"
+      ],
+      "period_ms": 2,
+      "ticks_with_prescribed_feedback": 200,
+      "rows": 4174,
+      "distinct_points": 4168
+    },
+    "inputs_sha256": {
+      "static_probe.c": "5d9aa28c49ffcb2e78bd8804ef5fe501ac969401fbde2deaf307ea076797acf2",
+      "fixture.py": "acee344fa980fdde4cb29917e19b37104c8ef58f6b3985247262c7c65492b592",
+      "quant.py": "28a714af8f99dbd306095ff797923f378f40d14551ecee403c4cf5abddd629c9",
+      "derive.py": "612ce028d4e4577f162f8a4c9088e20755c4c748250ae25c5b314ce1a90d09da",
+      "release.csv": "b796c6264aa0bef83ecc98e7ac77f8e9e2daa6a247e04c00a87a8b7c9d3515e0",
+      "sanitize.csv": "b796c6264aa0bef83ecc98e7ac77f8e9e2daa6a247e04c00a87a8b7c9d3515e0",
+      "pitch-quant.csv": "747c861bcc9a85b5e095c49e2e7548ea9126afc34e5f2f5e9e015fb92aad0742",
+      "axis_summary.csv": "8afac6a941a7048f5163c4d7a5a649c5ee9ddf878faa86857f7ded7de6886a24"
+    },
+    "axes": {
+      "big": {
+        "unit": "GM raw reference",
+        "lambda": 6,
+        "reach_gain": 8,
+        "switch_accel": 2,
+        "boundary_rate": 0.25,
+        "drive_gain": 100,
+        "deadband_deg": 0.25,
+        "rate_filter_s": 0.008,
+        "slew_per_s": 100000,
+        "limit": 6000,
+        "local_position_slope_per_rad": 9600.0,
+        "local_braking_slope_per_rad_s": 2200.0,
+        "edge_deg_when_still": 2.637324,
+        "baseline": 0.0,
+        "static_driver_ref_range_pm10": [
+          -1016.81384277,
+          1016.81384277
+        ],
+        "abs_difference_vs_formula": {
+          "steady_all_static": 0.00059581,
+          "steady_sampled_velocity": 0.000274272
+        },
+        "max_continuous_vs_sampled_moving_difference": 0.0,
+        "zero_of_correction_at_1deg_dps_not_speed_limit": 3.272727,
+        "correction_at_rest": {
+          "0.25": 0.0,
+          "0.3": 8.37798309,
+          "0.5": 41.88742828,
+          "1": 125.66390228,
+          "3": 430.38320923,
+          "5": 597.93499756,
+          "10": 1016.81384277
+        },
+        "correction_at_1deg": {
+          "-2": 202.45837402,
+          "0": 125.66390228,
+          "1": 87.2666626,
+          "2": 48.86943054,
+          "3": 10.47218418,
+          "4": -27.92503738,
+          "5": -66.32228088,
+          "6": -104.7195282
+        },
+        "pct_remaining_at_1deg_and_2dps": 38.889,
+        "theory_zero_deadband_relative_change_pct_not_a_setting": {
+          "1": 33.333,
+          "3": 4.866,
+          "5": 3.503
+        }
+      },
+      "mini": {
+        "unit": "GM raw reference",
+        "lambda": 10,
+        "reach_gain": 10,
+        "switch_accel": 4,
+        "boundary_rate": 0.25,
+        "drive_gain": 100,
+        "deadband_deg": 0.25,
+        "rate_filter_s": 0.008,
+        "slew_per_s": 100000,
+        "limit": 6000,
+        "local_position_slope_per_rad": 26000.0,
+        "local_braking_slope_per_rad_s": 3600.0,
+        "edge_deg_when_still": 1.682394,
+        "baseline": 0.0,
+        "static_driver_ref_range_pm10": [
+          -2101.69604492,
+          2101.69604492
+        ],
+        "abs_difference_vs_formula": {
+          "steady_all_static": 0.000277725,
+          "steady_sampled_velocity": 0.000152539
+        },
+        "max_continuous_vs_sampled_moving_difference": 1.69984436,
+        "zero_of_correction_at_1deg_dps_not_speed_limit": 5.416667,
+        "correction_at_rest": {
+          "0.25": 0.0,
+          "0.3": 22.68927956,
+          "0.5": 113.4464035,
+          "1": 340.33920288,
+          "3": 879.96557617,
+          "5": 1229.03137207,
+          "10": 2101.69604492
+        },
+        "correction_at_1deg": {
+          "-2": 466.00292969,
+          "0": 340.33920288,
+          "1": 277.50735474,
+          "2": 214.67552185,
+          "3": 151.84367371,
+          "4": 89.01185608,
+          "5": 26.18001175,
+          "6": -36.6518631
+        },
+        "pct_remaining_at_1deg_and_2dps": 63.0769,
+        "theory_zero_deadband_relative_change_pct_not_a_setting": {
+          "1": 33.333,
+          "3": 4.959,
+          "5": 3.55
+        }
+      },
+      "pitch": {
+        "unit": "DM reference",
+        "lambda": 5,
+        "reach_gain": 5,
+        "switch_accel": 0.2,
+        "boundary_rate": 0.1,
+        "drive_gain": 0.2,
+        "deadband_deg": 0.25,
+        "rate_filter_s": 0.008,
+        "slew_per_s": 30,
+        "limit": 3.6,
+        "local_position_slope_per_rad": 7.0,
+        "local_braking_slope_per_rad_s": 2.4,
+        "edge_deg_when_still": 1.395916,
+        "baseline": 1.200000048,
+        "static_driver_ref_range_pm10": [
+          0.309152067,
+          2.090847969
+        ],
+        "abs_difference_vs_formula": {
+          "steady_all_static": 1.54e-07,
+          "steady_sampled_velocity": 1.12e-07
+        },
+        "max_continuous_vs_sampled_moving_difference": 0.0,
+        "zero_of_correction_at_1deg_dps_not_speed_limit": 2.1875,
+        "correction_at_rest": {
+          "0.25": 0.0,
+          "0.3": 0.006108641,
+          "0.5": 0.030543208,
+          "1": 0.091629743,
+          "3": 0.279982805,
+          "5": 0.454515695,
+          "10": 0.890847921
+        },
+        "correction_at_1deg": {
+          "-2": 0.175263047,
+          "0": 0.091629743,
+          "1": 0.049741864,
+          "2": 0.007853985,
+          "3": -0.034033895,
+          "4": -0.075921774,
+          "5": -0.117809654,
+          "6": -0.159697533
+        },
+        "pct_remaining_at_1deg_and_2dps": 8.5714,
+        "theory_zero_deadband_relative_change_pct_not_a_setting": {
+          "1": 33.333,
+          "3": 7.792,
+          "5": 4.8
+        }
+      }
+    },
+    "yaw_static_at_plus_one_deg_big_mini_ref": {
+      "big": [
+        125.66390228,
+        340.33920288
+      ],
+      "mini": [
+        0.0,
+        340.33920288
+      ],
+      "counter": [
+        125.66390228,
+        0.0
+      ]
+    },
+    "pitch_quantization": {
+      "step": 0.008791208791208791,
+      "rows": 1124,
+      "examples": [
+        {
+          "e_deg": -0.3,
+          "v_dps": 0,
+          "reference": 1.193891406,
+          "code12": 2183
+        },
+        {
+          "e_deg": 0,
+          "v_dps": 0,
+          "reference": 1.200000048,
+          "code12": 2184
+        },
+        {
+          "e_deg": 0.3,
+          "v_dps": 0,
+          "reference": 1.206108689,
+          "code12": 2184
+        },
+        {
+          "e_deg": 0.35,
+          "v_dps": 0,
+          "reference": 1.212217331,
+          "code12": 2185
+        },
+        {
+          "e_deg": 1,
+          "v_dps": 0,
+          "reference": 1.291629791,
+          "code12": 2194
+        },
+        {
+          "e_deg": 1,
+          "v_dps": 2,
+          "reference": 1.207854033,
+          "code12": 2184
+        }
+      ]
+    },
+    "archive_thresholds": {
+      "slew_per_2ms": 0.06,
+      "near_slew_if_abs_delta_ge": 0.0594,
+      "limit_if_abs_ge": 3.5999
+    },
+    "unmatched_legacy_motion": [
+      {
+        "file": "pitch-move-trigger-01.jsonl",
+        "sha256": "babef7f5f810ce9ecb7609cced52bd3e77f6d271ce701a4b2474cdf22140fba3",
+        "build_id": "2ed662892252afa7da585e37ca3acfec0a12c401",
+        "gain": 0.4,
+        "samples": 192,
+        "steps": 191,
+        "old_gravity_offset": 1.8,
+        "target_deg_start_end": [
+          -19.459,
+          1.095
+        ],
+        "steps_ge_99pct_slew": 189,
+        "rows_at_final_limit": 7
+      },
+      {
+        "file": "pitch-gain-01-trace-01.jsonl",
+        "sha256": "ee2989c9995a0e8fd419f094e03e073d571dae5e3a2401f1eb1c0af76afe03bd",
+        "build_id": "510400db6932dadb08cef9dbfba9100a2b290750",
+        "gain": 0.1,
+        "samples": 192,
+        "steps": 191,
+        "old_gravity_offset": 1.8,
+        "target_deg_start_end": [
+          -9.492,
+          -32.149
+        ],
+        "steps_ge_99pct_slew": 10,
+        "rows_at_final_limit": 0
+      },
+      {
+        "file": "pitch-gain-02-trace-01.jsonl",
+        "sha256": "e9fb52fba9a97c8197d20ddb7de834beb96765beb315ca193b4b151dc5540c38",
+        "build_id": "dacc48b65a180cf8f3c49426af3b96b193f114f1",
+        "gain": 0.2,
+        "samples": 192,
+        "steps": 191,
+        "old_gravity_offset": 1.8,
+        "target_deg_start_end": [
+          19.248,
+          -1.921
+        ],
+        "steps_ge_99pct_slew": 16,
+        "rows_at_final_limit": 0
+      }
+    ]
+  },
+  "firmware": {
+    "ticket": "MC02-0212",
+    "source_commit": "0a476cf7b948b2c684c2da52c4202d28d2092aed",
+    "build_id": "8ef2914abbd8030f48dee4defb581536cc1d5836",
+    "artifacts": {
+      "Basic_Framework_MC02_commissioning_integrated_vision.bin": {
+        "size": 304560,
+        "sha256": "e09065518a2102ce0922b30554ace20057ac870c9f5468ad886b387b4a5f2a18"
+      },
+      "Basic_Framework_MC02_commissioning_integrated_vision.elf": {
+        "size": 3721188,
+        "sha256": "24a4bd80aa9c968b8764c222c8fa6882fe49b4e475b9c0b8ef37170248b3b7ef"
+      }
+    },
+    "preset": "commission-integrated-vision-rel"
+  },
+  "input_git_blob_sha256": {
+    "application/gimbal/gimbal_smc.c": "612dd09417031948fd0ca26dddd21e3aa695be55bc0793b46dce3919ba22a0cd",
+    "application/gimbal/gimbal_smc.h": "0e61c3585c434518a2cf00b2418445f74ecfdf2a4886b86fb99f2c5dd4343e51",
+    "application/gimbal/gimbal.c": "eae7d748f9ba8c09f0792223614a181f84b8ebe765d870bc0dcf3b71b8aff3ec",
+    "application/gimbal/gimbal_pitch.c": "db52a9418b647ba8026033c7f5efd618ed66c0e5f90bdfe8ba241b4b9e1dc562",
+    "application/gimbal/gimbal_follow.c": "4a1e9ba90b4df9413e167e95cafc758251ea8f4a84ccf746e110764e4a2e278d",
+    "application/config/sentinel_robot/sentinel_config.c": "0b8bcea73b12dfa8b08f6812f4fadc6ee75eeb611603d8372f191890c97545f1",
+    "modules/motor/DJImotor/dji_motor.c": "9cbddef4860323528838b301142182fc3a176901a1d187cdc8e6761a7ef2d022",
+    "modules/motor/DMmotor/dmmotor.c": "1c53dd628dd792a918261dbeba24c64ba0e9aa7a8c3927b0713c280827dd4851",
+    "tests/host/gimbal_three_axis_test.c": "13fcaec30273b5a2c24c195282b23046df148073854b81f2b141785708d1cbe2",
+    "tests/host/CMakeLists.txt": "b42e3d1e7c7f337ddf5fa0641ff5ae31f3f8dddf56bc26b0a2d57f359a60bb51",
+    "application/gimbal/sentry_pitch_record.h": "dcb72ba9b1853f104ff92c6a609a24cb12d35535716527f83d0bc4fe007c6c47",
+    "application/cmd/commissioning_integrated_cmd.c": "aad07c6000a77bc4f537b54a0462d3afc39eb5cb8a3d14ed67e898c7823f932a",
+    "modules/motor/DMmotor/dmmotor.h": "2fdfcec01eb44b95b0e0a4b899d504da607053951795773bd39b8a7b5044a1a7",
+    "modules/general_def.h": "a470bee9b68ce3e5d5be21305af80ca01d5c696ec29e2ac17fd530cc44f8602a",
+    "application/cmd/commissioning_vehicle_plan.c": "3c868da6e710398234b65840d28fbb8007d8be252eb88f084ba3ce4c5841df36",
+    "application/gimbal/sentry_pitch_record.c": "17278decf20c626c387dea20b7f829775143c4f20a53f17701a56ba8a252276b",
+    "modules/algorithm/controller.c": "4181ffff5cd56010e1e3aa83236be1adeb55c26b9e866784b5af4e13ae82e8a7"
+  },
+  "image_offline_checks": {
+    "big": {
+      "address": "080461c8",
+      "bytes": 52,
+      "first_11_float": [
+        6.0,
+        8.0,
+        2.0,
+        0.25,
+        100.0,
+        0.004363323096185923,
+        3.0,
+        30.0,
+        0.00800000037997961,
+        100000.0,
+        6000.0
+      ],
+      "max_dt_ms": 20,
+      "sampled_flag": 0
+    },
+    "mini": {
+      "address": "080461fc",
+      "bytes": 52,
+      "first_11_float": [
+        10.0,
+        10.0,
+        4.0,
+        0.25,
+        100.0,
+        0.004363323096185923,
+        3.0,
+        30.0,
+        0.00800000037997961,
+        100000.0,
+        6000.0
+      ],
+      "max_dt_ms": 20,
+      "sampled_flag": 0
+    },
+    "pitch": {
+      "ram_symbol": "240055ac",
+      "init_pool_start": "0801c518",
+      "pool_values_not_a_struct": [
+        5.0,
+        0.20000000298023224,
+        0.10000000149011612,
+        0.004363323096185923,
+        30.0,
+        0.00800000037997961,
+        10.0
+      ],
+      "limit_from_profile": 3.6,
+      "profile": {
+        "gravity_offset": 1.2,
+        "gravity_gain": 0.0,
+        "drive_gain": 0.2,
+        "manual_min_deg": -35.0,
+        "manual_max_deg": 25.0,
+        "vision_min_deg": -35.0,
+        "vision_max_deg": 25.0,
+        "torque_limit": 3.6
+      }
+    }
+  },
+  "previous_snapshot": {
+    "ticket": "MC02-0214",
+    "source_sha256_lf": "544affe1f449abc7e1bed61b409f97417ba41093148060dea3f7714231e49779",
+    "not_a_time_series": true,
+    "one_row": {
+      "calc_ms": 605094,
+      "dm_ms": 605091,
+      "rx": 0,
+      "selected": false,
+      "goal_minus_angle_deg": 3.404945969581604,
+      "ref_count": 10,
+      "ref_min": 1.5196179151535034,
+      "ref_max": 1.527111291885376,
+      "torque_ref": 1.5217750072479248,
+      "dm_torque": 1.5164833068847656
+    }
+  },
+  "host_tests": [
+    "production_gimbal_pitch_loop",
+    "production_gimbal_follow",
+    "production_commissioning_vehicle_plan",
+    "production_gimbal_smc_continuity",
+    "production_integrated_vision_command",
+    "production_integrated_trajectory_command",
+    "production_integrated_tracking_two",
+    "production_integrated_no_fire",
+    "production_integrated_sp_status",
+    "production_integrated_sampled_gimbal",
+    "production_integrated_trajectory_gimbal",
+    "production_integrated_trajectory_ramp"
+  ],
+  "offline_commands": {
+    "toolchain": {
+      "exit": 0,
+      "log_sha256": "02ddfba93a314de6f3b94f60bb1ab7b4a6bbd4bd234dbb24b8d8161d89af78dc"
+    },
+    "elf-notes": {
+      "exit": 0,
+      "log_sha256": "d9489d623d783c8c96f8796b332db2f3941d33e1cedb26a36b7328da17c4fc46"
+    },
+    "nm-fixed": {
+      "exit": 0,
+      "log_sha256": "2bf7e8481fb8ea35299cc1f08eaebf9b1d2f56dc3e04813c40183da348f15f4e"
+    },
+    "pitch-code": {
+      "exit": 0,
+      "log_sha256": "d5ad7e2d996f73cb9ad7b22f7771fc20e8f7c3cf4a5b811cdc3cc984990c1b0a"
+    },
+    "original-tests": {
+      "exit": 0,
+      "log_sha256": "680822ea07c230cfc0dce3f2acd35de35949c2e9b84a17f6f1b00cec04adc5c7"
+    },
+    "host6": {
+      "exit": 0,
+      "log_sha256": "d30e879ec6d29db6921383ee35c43614f3dca0bdc343f2882e1b4e4628b81392"
+    },
+    "fixed-v1": {
+      "exit": 0,
+      "log_sha256": "1a4eb2fef27189fe66552d704ec48b3760feaba817fc55af07c54684bf8da23c"
+    },
+    "check-quant": {
+      "exit": 0,
+      "log_sha256": "22d71b64f5931bcd2ad0b7b501b338524c8cbfc019f285f1309f0b5d50bdeac8"
+    },
+    "derive": {
+      "exit": 0,
+      "log_sha256": "e63631b66a8274c7f8dc6f141254cc4642781d488cc913afd93dc2eef55fad05"
+    },
+    "plot-final": {
+      "exit": 0,
+      "log_sha256": "33c14241f5ee5c3e24cdd2fe0b4a3e85d0d66994802ccf00bd11bf92eeb67374"
+    },
+    "host12": {
+      "exit": 0,
+      "log_sha256": "01fb5258b531d617371bcf4a1d9267fac47efd070914bb74ae9808b1982b7f8d"
+    },
+    "prove-files": {
+      "exit": 0,
+      "log_sha256": "cef9c2a4e1cafcae351952276a614d30a784beecf935aae22e2f7f0725aeef76"
+    },
+    "replica": {
+      "exit": 1,
+      "log_sha256": "308620a6e7d51f8530f471dd1814af0d8013bfceb87a5d575f1ccaf230984006"
+    },
+    "replica-check": {
+      "exit": 0,
+      "log_sha256": "193cf1c71f1bf2a3d07c1bc03fc813ff825068355d458b27e64586d51164657c"
+    },
+    "replay-check": {
+      "exit": 0,
+      "log_sha256": "4266325160bc438a18cd72fad51f3161bf4c17a41b728c0c1240059950f0881b"
+    },
+    "wsl-test-replay": {
+      "exit": 0,
+      "log_sha256": "db2c4366cc297f5154c3a7322a225308a64c9a58c4b6f491404a4bd33260382a"
+    },
+    "fast": {
+      "exit": 0,
+      "log_sha256": "b82d0fc8ee22a04564a2ad295b1c824d7cda8ceaf330dafb5d568039423a325e"
+    }
+  },
+  "plot_sha256": "4af7c074d8c5b17971a1ea029e8969be3978d64879b7daca1de994be09d3a002",
+  "plot_script_sha256": "e310d981f878ce5243aee41ef5e005091c2eef487ee43196dc5b864bf9b8d5b1",
+  "independent_run": {
+    "csv_equal": [
+      "release.csv",
+      "sanitize.csv",
+      "pitch-quant.csv",
+      "axis_summary.csv"
+    ],
+    "analysis_json": "replica: byte comparison failed at byte 2. replica-check: Windows CRLF and WSL LF only; identical after LF normalization, equal JSON objects.",
+    "analysis_sha256_lf": "1ce16aa7f7ef7049a4bc95a29f94850dc6a394d0a46e23ba3208fbd6a4b0c40f",
+    "tests_each_windows_wsl": 6,
+    "tests_sha256": "60943d1f66fed57ec7b6d9f7ef54e8b5a20513cbd96f12736992dfe3a2de471f"
+  },
+  "fast_verification": {
+    "tools_run": 315,
+    "skipped": 4,
+    "failed": 0,
+    "missing_doc_links": 0,
+    "warnings_preexisting": 17
+  }
+}
