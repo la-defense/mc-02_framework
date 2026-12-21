@@ -13,7 +13,7 @@
 
 - 小 yaw 和 pitch 的同帧角速度、角加速度参与滑模控制。大 yaw 保留追中。切源首拍、上端越界回程、单轴仍受角度斜率限制时，相应轴不使用终点导数。导数期限 20 ms，角度期限 50 ms，均从 MCU 收帧时起算。
 - 上行 `mode=1` 表示允许视觉接管，不表示某条指令已执行。原 IMU 四元数按 w、x、y、z 回传，安装变换只在上位机做一次。上行速度是标量角的变化率；弹速、发数保留默认的 30 m/s 和 0。SP 下行 29 字节，上行 43 字节，板内云台话题 35 字节。
-- 只读采集工具的身份核验和模式 2 停止条件没有改动。见[核验记录](../../docs/workflow/tickets/MC02-0212-evidence/README.md)、[版别和许可](../../docs/workflow/specs/commissioning-integrated-vision.md)和[第 33 篇学习笔记](../../docs/学习笔记/33-受限整车联测与统一人工来源.md)。
+- 普通只读入口遇到模式 2 仍告警。[专用记录](../../docs/workflow/tickets/MC02-0214-evidence/README.md)只认本版 Build ID、ELF 散列和已核验的烧录清单。两次待命检查均未通过，尚无新版本的视觉跟随实测结果。见[核验记录](../../docs/workflow/tickets/MC02-0212-evidence/README.md)、[版别和许可](../../docs/workflow/specs/commissioning-integrated-vision.md)和[第 33 篇学习笔记](../../docs/学习笔记/33-受限整车联测与统一人工来源.md)。
 
 ## 版本对照
 

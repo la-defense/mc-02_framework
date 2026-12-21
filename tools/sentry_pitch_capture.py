@@ -2,6 +2,7 @@
 
 --check-* 只查本机文件。实测须核对已烧录固件和主控身份。--unloaded 检查双下无输出，允许准备完成。
 --standby 要求全程 READY；--idle 要求全程 SAFE 未准备。只有后者能用于核对 --passive-after 的前置条件。
+--track-0212-after 只认已烧录的 MC02-0212 和独立的 --standby 全程记录，不能给其他版本使用。
 每次完整读回的数据先写 raw.jsonl。--record-only 记录双下停发时的状态变化，不作为接入凭证。
 现场试验仍须另行授权，任何只读结果都不授予动作许可。
 """
@@ -32,6 +33,11 @@ WORDS = SIZE // 4
 BATCH = 128 // WORDS  # 只读接口每条命令最多取 128 字。
 WINDOW_MS, TAIL_MS = 120000, 5000
 MASK = 0xFFFFFFFF
+
+
+# SP 帧长没有变化。只有这一对已验证的镜像标识才能把模式 2 解释为只跟踪。
+TRACK_ID = "8ef2914abbd8030f48dee4defb581536cc1d5836"
+TRACK_ELF = "24a4bd80aa9c968b8764c222c8fa6882fe49b4e475b9c0b8ef37170248b3b7ef"
 
 
 class Stop(RuntimeError):
@@ -308,15 +314,48 @@ def _bridge(last, d):
             "与失能记录不连续或空窗内有新输入，不能继续")
 
 
+def _tracking_input(bid, elf_sha, prior):
+    """现场与离线重算都要核对版本和上一段最后一行，普通记录不能被改成新模式。"""
+    require((bid, elf_sha) == (TRACK_ID, TRACK_ELF), "不是已核对的 MC02-0212 ELF")
+    require(prior and standby_only(prior) and abs(prior["angle_deg"]) <= 8.0 and
+            not any(prior[k] for k in ("rx", "crc_errors", "mode2_count", "faults", "alarms")),
+            "缺少本版双下停发、已准备且无输出的前置行")
+
+
+def _tracking_state(d, prev):
+    """只观察实物拨杆和板上结果。任何发射相关状态、失去准备或越界都要求停止。"""
+    require(d["ready"] and d["enabled"] and d["state"] == 1, "准备状态变化，停止跟踪观察")
+    require(not (d["functions"] & 4 or d["friction"] or d["shoot"]), "出现发射许可或机构请求")
+    require(-35.001 <= d["angle_deg"] <= 25.001, "实测俯仰角离开软件行程")
+    # 单帧接收时使用本帧模式校对计数。多帧跨过本拍时只能保留原始数据，不能逐帧验收。
+    if prev is not None:
+        rx = d["rx"] - prev["rx"]
+        count = d["mode2_count"] - prev["mode2_count"]
+        require(0 <= count <= rx and (rx != 1 or count == int(d["mode"] == 2)),
+                "模式 2 计数与收帧不符")
+    if (d["left"], d["right"]) == (2, 2):
+        require(quiet(d), "双下仍有机构许可或输出")
+    elif (d["left"], d["right"]) == (2, 3):
+        # 允许观察单独的手动云台档，但不能把它算作双下停机，或算作视觉跟踪。
+        require(d["gimbal_only"] and d["motion"] == 4 and not d["selected"]
+                and d["functions"] in (0, 2), "手动云台档有其他来源或许可")
+    else:
+        require((d["left"], d["right"]) == (3, 3) and d["motion"] == 2,
+                "出现非跟随档位，停止跟踪观察")
+
+
 class Timeline:
     """采集和离线校验用同一套检查。时长用 MCU 的 tick 计算，不能用主机打印间隔。"""
 
-    def __init__(self, passive, prior=None, *, standby=False, unloaded=False, record_only=False):
+    def __init__(self, passive, prior=None, *, standby=False, unloaded=False, record_only=False,
+                 tracking_0212=False):
         require(not standby or (not passive and prior is None), "双下待命只读不得与运动记录合并")
         # 卸力核对只看双下，不接续上一次记录，也不能兼作严格 SAFE 或运动检查。
         require(not unloaded or (not standby and not passive and prior is None), "双下卸力检查必须独立进行")
         require(not record_only or (not passive and not standby and not unloaded and prior is None),
                 "独立记录不得与验收或运动记录合并")
+        require(not tracking_0212 or (passive and prior is not None), "新跟踪观察必须有前置记录")
+        self.tracking_0212 = tracking_0212
         self.record_only = record_only
         self.unloaded = unloaded
         self.standby = standby
@@ -329,6 +368,8 @@ class Timeline:
                           rx_not_observed=0, unpaired=0, online_tx_drops=0,
                           selected=0, published=0, accepted=0, updated=0, wait_dm=0,
                           initial=0, held=0, paired=0, visual_pair=0, revoked=0, reference_updates=0)
+        if tracking_0212:
+            self.stats.update(tracking_0212=True, mode2_updates=0)
         if record_only:
             self.stats.update(record_only=True, safe_rows=0, ready_rows=0)
         if unloaded:
@@ -355,7 +396,7 @@ class Timeline:
                 if self.stats["first_ready_ms"] is None:
                     self.stats["first_ready_ms"] = elapsed  # 可能从首行起就已准备，并非手势开始时刻。
                 self.stats["ready_rows"] += 1
-        elif self.standby:
+        elif self.standby or self.tracking_0212:
             require(standby_only(d), "双下待命期间档位、许可或输入变化")
         else:
             # --idle 以及被动记录的首秒必须全程未准备。不能因双下没有许可就放宽。
@@ -404,9 +445,13 @@ class Timeline:
             self.radio_at = d["tick"]
         require(d["tick"] - self.radio_at <= 100, "遥控计数冻结")
         require(d["crc_errors"] == first["crc_errors"], "新增 SP 校验错误")
+        if self.tracking_0212:
+            _tracking_state(d, prev)
+            if d["mode"] == 2 and d["visual_pair"]:
+                s["mode2_updates"] += 1
         if not self.passive or elapsed < 1000:
             self._check_stopped(d, elapsed)
-        else:
+        elif not self.tracking_0212:
             # 视觉观察只覆盖双下和跟随档，不能把刚增加的遥控云台档算成视觉跟随。
             require((d["left"], d["right"]) in ((2, 2), (3, 3)) and d["motion"] in (0, 2),
                     "偏离允许观察的档位")
@@ -418,7 +463,8 @@ class Timeline:
             s["unpaired"] += 1
         self.prev, self.host_ns, self.span = d, now, (start, end)
         unsafe = d["mode2_count"] != first["mode2_count"] or (d["mode"] == 2 and d["cached"])
-        if unsafe and s["stop_row"] is None:
+        # 旧版与普通入口见到模式 2 仍停试。专用入口已核对镜像，并逐行检查机构状态。
+        if not self.tracking_0212 and unsafe and s["stop_row"] is None:
             s["stop_row"] = s["rows"]
             self.limit = max(WINDOW_MS, min(elapsed, WINDOW_MS) + TAIL_MS)
             return True
@@ -435,6 +481,9 @@ class Timeline:
         require(not s["online_tx_drops"], "在线期间回传提交有丢失")
         if self.record_only:
             return "recorded_only"  # 即使恰好全程 SAFE，也不能用作严格前置记录。
+        if self.tracking_0212:
+            require(s["mode2_updates"] > 0, "没有已配对的模式 2 跟踪更新")
+            return "tracking_0212_complete"
         if self.passive:
             require(s["visual_pair"] > 0, "没有有效的视觉闭环更新，不可作为跟随样本")
             return "passive_complete"
@@ -444,14 +493,22 @@ class Timeline:
 
 
 def collect(folder, channel, bid, *, passive=False, clock=time.perf_counter_ns, notify=_notice,
-            pause=time.sleep, prior=None, elf_sha=None, standby=False, unloaded=False, record_only=False):
+            pause=time.sleep, prior=None, elf_sha=None, standby=False, unloaded=False, record_only=False,
+            tracking_0212=False):
     """原始行先于解码和结果写入独立文件。失败不重连、不写目标、不自动复测。"""
-    timeline = Timeline(passive, prior, standby=standby, unloaded=unloaded, record_only=record_only)
+    if tracking_0212:
+        _tracking_input(bid, elf_sha, prior)
+    timeline = Timeline(passive, prior, standby=standby, unloaded=unloaded,
+                        record_only=record_only, tracking_0212=tracking_0212)
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=False)
     status = timeline.stats
     status.update(build_id=bid, elf_sha256=elf_sha, reader_sha256=digest(__file__),
                   format_version=HEADER[1], outcome="failed", prior=prior, raw_rows=0, sample_rows=0)
+
+    if standby:
+        # 内存回放也能覆盖完整的 120 秒。标明来源，避免把测试数据作为下一次现场记录的依据。
+        status["probe_read"] = type(channel) is Channel and clock is time.perf_counter_ns
 
     def save_block(rows, start, end):
         # 只用本机计数编号。不能依赖还没核查的 MCU 序号，也不能拿已解码行数当原始行数。
@@ -489,14 +546,20 @@ def collect(folder, channel, bid, *, passive=False, clock=time.perf_counter_ns, 
                         notify("STOP_TRIAL 发现模式 2：立即停发、失能并核实卸力。余下只保存停机过程。")
                         _line(events, dict(event="trial_stop", idx=i, elapsed_ms=elapsed))
                     if elapsed >= report_ms:
+                        if tracking_0212 and elapsed >= 90000 and report_ms == 90000:
+                            notify("记录还剩约 30 秒。请结束动作、停发并核实双下卸力，余下记录只观察。")
                         label = "AFTER_STOP" if status["stop_row"] else "READ_ONLY"
                         notify(f"{label} {elapsed / 1000:.2f}s, rows={i}, pitch={d['angle_deg']:.2f}°")
+                        if tracking_0212:
+                            notify(f"TRACK_0212 rx={d['rx']}, mode2={d['mode2_count']}, "
+                                   f"paired2={status['mode2_updates']}, permits={d['functions']}")
                         report_ms += 10000
                 now = clock()
                 require(now - last_seen <= 650_000_000 and now - started <= 127_000_000_000, "无新数据或超时")
                 if status["elapsed_ms"] >= timeline.limit:
                     break
-                pause(0.035)  # 正常每批约两行，少发重复的状态查询；绝不靠重读旧槽补采。
+                # 联测时每次新收帧都会写一行。减少批次之间的空等，不改变单次超时或每次允许读的字数。
+                pause(0.002 if tracking_0212 else 0.035)
             require(status["raw_rows"] == status["sample_rows"] == status["rows"], "原始行与解码行数不符")
             status["outcome"] = timeline.finish()
             _line(events, dict(event="end", rows=status["rows"], result=status["outcome"]))
@@ -591,7 +654,10 @@ def _sealed(folder):
 
 def _replay(folder, summary):
     """把原始字重新送入采集时的检查器。既不信任汇总行数，也不用 PC 收到告警的时刻代替 MCU 时刻。"""
-    timeline = Timeline(summary["passive"], summary["prior"], standby=summary["standby"],
+    tracking = summary.get("tracking_0212", False)
+    if tracking:
+        _tracking_input(summary["build_id"], summary["elf_sha256"], summary["prior"])
+    timeline = Timeline(summary["passive"], summary["prior"], standby=summary["standby"], tracking_0212=tracking,
                         unloaded=summary.get("unloaded", False), record_only=summary.get("record_only", False))
     trigger = None
     tail = []
@@ -626,7 +692,7 @@ def audit(folder):
     folder = Path(folder)
     summary, events = _sealed(folder)
     require(summary["outcome"] != "recorded_only", "独立记录已保存，请用 --check-raw 复核，不能用于验收或接入")
-    require(summary["outcome"] in ("idle_ok", "standby_ok", "unloaded_ok", "passive_complete"),
+    require(summary["outcome"] in ("idle_ok", "standby_ok", "unloaded_ok", "passive_complete", "tracking_0212_complete"),
             "原始采集未通过：" + summary.get("error", "未完成"))
     timeline, _, _ = _replay(folder, summary)
     require(timeline.finish() == summary["outcome"], "采集结果不符")
@@ -675,6 +741,50 @@ def check_stop_tail(folder):
                 last_deg=tail[-1], last_quiet=quiet(timeline.prev), samples_sha256=summary["samples_sha256"])
 
 
+def tracking_image(info):
+    """先用 installed 核对当前 ELF，再核对发布时登记的固件版本和机构选择。"""
+    m = json.loads((APP.parent / "manifest.json").read_bytes())
+    flash = m["last_flash"]
+    require(info["build_id"] == m["build_id"] == flash["build_id"] == TRACK_ID and
+            info["sha256"] == flash["elf_sha256"] == TRACK_ELF and
+            m["ticket"] == "MC02-0212" and m["build_role"] == "integrated_trk" and
+            m["flashed"] is True and flash["reset"] is True and flash["verified"] is True and
+            flash["openocd_exit_code"] == 0 and
+            all(m["shooter"].get(k) is False for k in ("compiled", "manual_enabled", "vision_enabled")) and
+            all(m["downlink"].get(k) == "tracking-only" for k in ("mode_1", "mode_2")),
+            "不是已烧录并核验的 MC02-0212 只跟踪清单")
+
+
+def _standby_row(result, info):
+    """独立核对双下 READY，无收帧和输出；不把此结果当成旧版的 SAFE。"""
+    age = datetime.now(timezone.utc) - datetime.fromisoformat(result["ended_utc"])
+    require(result["outcome"] == "standby_ok" and result["standby"] and not result["passive"]
+            and not result["prior"] and result.get("raw_rows") == result["rows"]
+            and result["build_id"] == info["build_id"] and result["elf_sha256"] == info["sha256"]
+            and result["reader_sha256"] == digest(__file__) and 0 <= age.total_seconds() <= 1800,
+            "需要 30 分钟内同一镜像和采集器的完整双下 READY 记录")
+    _tracking_input(info["build_id"], info["sha256"], result["last"])
+    return result["last"]
+
+
+def previous_tracking(folder, info):
+    """离线复核一段完整记录。单元测试也走这条路径，现场还要检查数据来源。"""
+    return _standby_row(audit(folder), info)
+
+
+def site_standby(folder, info):
+    """接入前只认最近一次探针实测。若后来有停读或中断，不能退回之前通过的记录。"""
+    parent = (ROOT / "build" / "sentry-pitch").resolve()
+    folder = Path(folder).resolve()
+    require(folder.parent == parent and folder.is_dir(), "只接受本机最近一次采集目录")
+    result = audit(folder)
+    require(result.get("probe_read") is True, "缺少探针实测来源，模拟或旧记录仅可离线复核")
+    # 目录名采用固定宽度的 UTC 时刻。即使新一轮只留下空目录，也不能再用本轮结果。
+    names = (p.name for p in parent.glob("????????T??????-??????Z") if p.is_dir())
+    require(folder.name == max(names, default=""), "这不是最近一次采集，不能跳过较新的记录")
+    return _standby_row(result, info)
+
+
 def previous_idle(folder, info):
     """不把别的版本、模拟目录或中断会话作为本次接入依据。只读验收不授予运动许可。"""
     result = audit(folder)
@@ -704,6 +814,7 @@ def main():
     option.add_argument("--idle", action="store_true", help="120 秒双下、SAFE 且未准备，收到 READY 即不通过")
     option.add_argument("--standby", action="store_true", help="120 秒双下 READY、停发、无输出，仅供独立检查")
     option.add_argument("--passive-after", type=Path, help="仅接受严格 --idle 记录；仍须另行核对现场和禁火")
+    option.add_argument("--track-0212-after", type=Path, help="仅 MC02-0212：接续同版双下待命检查，只读观察跟踪")
     args = parser.parse_args()
     if args.check_elf:
         print(json.dumps(layout(args.check_elf), indent=2))
@@ -722,13 +833,18 @@ def main():
         print(json.dumps(check_stop_tail(args.check_stop_tail), indent=2, ensure_ascii=False))
         return
     info = installed()
-    prior = previous_idle(args.passive_after, info) if args.passive_after else None
+    tracking = args.track_0212_after is not None
+    if tracking:
+        tracking_image(info)
+        prior = site_standby(args.track_0212_after, info)
+    else:
+        prior = previous_idle(args.passive_after, info) if args.passive_after else None
     folder = ROOT / "build" / "sentry-pitch" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S-%fZ")
     _notice("只读目录：" + str(folder))
     with Channel(info) as channel:
-        result = collect(folder, channel, info["build_id"], passive=bool(args.passive_after),
+        result = collect(folder, channel, info["build_id"], passive=tracking or bool(args.passive_after),
                          prior=prior, elf_sha=info["sha256"], standby=args.standby, unloaded=args.unloaded,
-                         record_only=args.record_only)
+                         record_only=args.record_only, tracking_0212=tracking)
     if args.record_only:
         _notice(f"独立记录：SAFE {result['safe_rows']} 行，READY {result['ready_rows']} 行，不作验收。")
     if args.unloaded or args.standby:

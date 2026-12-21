@@ -1,0 +1,285 @@
+{
+  "ticket": "MC02-0214",
+  "product": "MC02-0212",
+  "original_source": "0a476cf7b948b2c684c2da52c4202d28d2092aed",
+  "flash_evidence_commit": "1f7b02e8ca8666a1ee82b0b99ce5e0af7082e8a5",
+  "scope": "two independent first rows only; no continuous tracking record",
+  "field": {
+    "rows": [
+      {
+        "session": "20261221T114632-829666Z",
+        "utc": "2026-12-21T11:46:32.870732+00:00",
+        "reason": "前置期间 pitch 离开水平附近",
+        "seq": 28440,
+        "tick": 569226,
+        "left": 2,
+        "right": 2,
+        "ready": true,
+        "motion": 0,
+        "functions": 0,
+        "state": 1,
+        "rx": 0,
+        "mode": 0,
+        "mode2_count": 0,
+        "selected": false,
+        "visual_pair": false,
+        "stick": 0,
+        "request_deg": null,
+        "published_deg": null,
+        "goal_deg": null,
+        "angle_deg": 11.33205795288086,
+        "rate_dps": -0.42724609375,
+        "torque_ref": null,
+        "dm_torque": null,
+        "ref_count": 0,
+        "ref_min": null,
+        "ref_max": null,
+        "ref_mean": null,
+        "dm_ms": null,
+        "calc_ms": null,
+        "generation": 1028,
+        "accepted": false,
+        "faults": 0,
+        "alarms": 0,
+        "shoot": false,
+        "friction": false,
+        "goal_minus_angle_deg": null,
+        "host_requested_rate_dps": null,
+        "internal_target_rate_dps": null
+      },
+      {
+        "session": "20261221T114708-700106Z",
+        "utc": "2026-12-21T11:47:08.737813+00:00",
+        "reason": "双下待命期间档位、许可或输入变化",
+        "seq": 30236,
+        "tick": 605094,
+        "left": 3,
+        "right": 3,
+        "ready": true,
+        "motion": 2,
+        "functions": 3,
+        "state": 1,
+        "rx": 0,
+        "mode": 0,
+        "mode2_count": 0,
+        "selected": false,
+        "visual_pair": false,
+        "stick": 0,
+        "request_deg": null,
+        "published_deg": 0.9779616594314575,
+        "goal_deg": 0.9779616594314575,
+        "angle_deg": -2.4269843101501465,
+        "rate_dps": -0.42724609375,
+        "torque_ref": 1.5217750072479248,
+        "dm_torque": 1.5164833068847656,
+        "ref_count": 10,
+        "ref_min": 1.5196179151535034,
+        "ref_max": 1.527111291885376,
+        "ref_mean": 1.5243099927902222,
+        "dm_ms": 605091,
+        "calc_ms": 605094,
+        "generation": 1029,
+        "accepted": true,
+        "faults": 0,
+        "alarms": 0,
+        "shoot": false,
+        "friction": false,
+        "goal_minus_angle_deg": 3.404945969581604,
+        "host_requested_rate_dps": null,
+        "internal_target_rate_dps": null
+      }
+    ],
+    "checks": [
+      {
+        "folder": "20261221T114632-829666Z",
+        "reader_exit": 1,
+        "openocd_closed": true,
+        "sha256": {
+          "summary.json": "96403a5b4e790b708767a8a6e0388a65102e2c57dc103a002f33d496f1cf0c40",
+          "events.jsonl": "da7eb2bd2c990e2ebe45061cf42af738146dbbb31e3d2f84858817713e9b3aff",
+          "raw.jsonl": "faa1386bc040ba4f10a3deb0cfa3e1afbcc302c29f6416ffc02473225ce1faa6",
+          "samples.jsonl": "7857eff530b2d2fa0bc6d6871a8229fde654181cda31a5e00199133f76976282"
+        },
+        "reader_sha256": "b2e7069fc019c210b7d7b4fc9503aa9e06a295ba00ee89dae0518f1906712318",
+        "board_build": "8ef2914abbd8030f48dee4defb581536cc1d5836",
+        "elf_sha256": "24a4bd80aa9c968b8764c222c8fa6882fe49b4e475b9c0b8ef37170248b3b7ef",
+        "gap_inside_window_ms": 0,
+        "check_raw": {
+          "diagnostic_only": true,
+          "sealed": true,
+          "source_outcome": "failed",
+          "source_error": "前置期间 pitch 离开水平附近",
+          "raw_rows": 1,
+          "sample_rows": 1,
+          "raw_only_rows": 0,
+          "first_seq": 28440,
+          "last_seq": 28440,
+          "invalid_rows": 0,
+          "sequence_breaks": 0,
+          "truncated_tail": false,
+          "raw_sha256": "faa1386bc040ba4f10a3deb0cfa3e1afbcc302c29f6416ffc02473225ce1faa6"
+        }
+      },
+      {
+        "folder": "20261221T114708-700106Z",
+        "reader_exit": 1,
+        "openocd_closed": true,
+        "sha256": {
+          "summary.json": "a0e76d387836d049e27eb6cd32fd2937f260e979a666c78202b02de8364ceb64",
+          "events.jsonl": "3fc85df456b09dbbc24f0d190c541a84e5f66dcec3271ecd824ba027447bcb04",
+          "raw.jsonl": "56e8bac760308b222c905d68382bf36354a2d2dec4375dc0a69ecd1ec4c3b68d",
+          "samples.jsonl": "70d4629bbf4a01a1bec40726942f4b679a3da976d2180867384d23d7768d2cea"
+        },
+        "reader_sha256": "b2e7069fc019c210b7d7b4fc9503aa9e06a295ba00ee89dae0518f1906712318",
+        "board_build": "8ef2914abbd8030f48dee4defb581536cc1d5836",
+        "elf_sha256": "24a4bd80aa9c968b8764c222c8fa6882fe49b4e475b9c0b8ef37170248b3b7ef",
+        "gap_inside_window_ms": 0,
+        "check_raw": {
+          "diagnostic_only": true,
+          "sealed": true,
+          "source_outcome": "failed",
+          "source_error": "双下待命期间档位、许可或输入变化",
+          "raw_rows": 1,
+          "sample_rows": 1,
+          "raw_only_rows": 0,
+          "first_seq": 30236,
+          "last_seq": 30236,
+          "invalid_rows": 0,
+          "sequence_breaks": 0,
+          "truncated_tail": false,
+          "raw_sha256": "56e8bac760308b222c905d68382bf36354a2d2dec4375dc0a69ecd1ec4c3b68d"
+        }
+      }
+    ],
+    "unobserved_ms": 35868,
+    "host_utc_gap_s": 35.867081,
+    "continuous_after_ms": 0,
+    "visual_pairs": 0,
+    "host_control_frames": 0,
+    "comparison_valid": false
+  },
+  "onsite_report": "现场确认有人给整车上电并拨到双中；询问时未能确认安全停机，转现场处置。此后未再次接入。",
+  "prior_host": {
+    "source": "2026-12-21_17-31-59.log",
+    "sha256": "d1c75a3534ac22931893111819c0baf23e435cc74644af25d0e6102107117bf9",
+    "pairs": 7413,
+    "abs_deg": {
+      "median": 1.0549058281674764,
+      "p95": 4.671121297419523,
+      "max": 7.243866843779386
+    },
+    "signed_mean_deg": -0.09612205994653787,
+    "host_rate_windows": 3,
+    "distinct_jump_events": 1,
+    "jump": [
+      {
+        "host_time": "17:32:25.309",
+        "tx_line": 6402,
+        "rx_line": 6401,
+        "rx_age_ms": 5,
+        "tx_deg": -8.8834298641838,
+        "rx_deg": -1.6395630204044143,
+        "tx_dps": -3.163215361050934,
+        "rx_dps": -0.883164192795531,
+        "rx_minus_tx": 7.243866843779386
+      },
+      {
+        "host_time": "17:32:25.349",
+        "tx_line": 6411,
+        "rx_line": 6410,
+        "rx_age_ms": 5,
+        "tx_deg": -5.721218497077274,
+        "rx_deg": -1.6429117868296155,
+        "tx_dps": 1.1076959821712087,
+        "rx_dps": -0.6612674936154395,
+        "rx_minus_tx": 4.0783067102476585
+      }
+    ],
+    "step_deg": 3.1622113671065257,
+    "jump_duration_ms": 40,
+    "prior_torque": null,
+    "prior_control_permission_verified": false,
+    "speed_threshold_dps": 30,
+    "interval_ms": [
+      90,
+      110
+    ],
+    "txrx_display_age_ms": [
+      0,
+      10
+    ]
+  },
+  "offline_checks": {
+    "memory_only": true,
+    "standby_rows": 6001,
+    "simulation_rows": 6001,
+    "simulated_mode2_updates": 4,
+    "reader_after_stops": "5e903fd07d677eb6b3d38977fae74e89104280a5c2b460566d787337eb410cac",
+    "matcher": "ba1cc1fa0f8ee2fdff1aef199af42d9ada4412f9b540f55a9647c0f2277708cf",
+    "tests": "97e15bc84da141ab5e7ea693eca15d1aaa9cdb461bf7c94a9741f47c8edfa5a1",
+    "tested_synthetic_seconds_per_window": 120,
+    "tests_passed_local": 65,
+    "fast_wsl": {
+      "discovered": 315,
+      "passed": 311,
+      "skipped": 4,
+      "failed": 0,
+      "broken_doc_links": 0,
+      "existing_link_warnings": 17
+    }
+  },
+  "logs": {
+    "capture-standby": {
+      "exit": 1,
+      "sha256": "725632f5614b7fb7a7698567c0f508db8ca3dcdfd9b365674b6f543b9e41b490"
+    },
+    "capture-standby2": {
+      "exit": 1,
+      "sha256": "891a6b680ee9f7c611e99328abcdc1138708df70b05d65014a62c8576baef92b"
+    },
+    "originals-standby": {
+      "exit": 0,
+      "sha256": "f34b0af5db78cb7818c50e1167ae92d1664f573624c5f171b026f68efa980b73"
+    },
+    "originals-standby2": {
+      "exit": 0,
+      "sha256": "d55df9b5985338bacf3a7efd24e9806e7e1ae2928543169ae88b74c3fe285235"
+    },
+    "suite-final-0214": {
+      "exit": 0,
+      "sha256": "920538c52b483aa2d6c1c0626b8cda9dcdc73d05b78453d223ec7d6e1eb0f569"
+    },
+    "full-final-120": {
+      "exit": 0,
+      "sha256": "7828370b5ddec51032f9cfb3e4e6271b6fd91bdfb9798c9ff7b89c7277fbfb2f"
+    },
+    "review-first-rows": {
+      "exit": 0,
+      "sha256": "5e360b0e4c5c81cd93460698ab6820de859ec9c75a4ea2acc348934eede7715a"
+    },
+    "draw-pitch": {
+      "exit": 0,
+      "sha256": "32546dc9694257d10fbf073a5d684c192487a78dce3abf51509ded16c5ec9f1b"
+    },
+    "fast-0214": {
+      "exit": 0,
+      "sha256": "19c3b7bd48c7e1733731d4182b9cf6c44999979e9585b5ec4196a649f87e9525"
+    },
+    "layout-local": {
+      "exit": 0,
+      "sha256": "cc9bc6e128dd313a0da3bb1896ed2212b14774a7e7335678b2a2aa1437832628"
+    },
+    "elf-local": {
+      "exit": 0,
+      "sha256": "4eadf8dd34272a23f86f489ba58941180e970d32ae6e2694af5dfb480b1df2a6"
+    }
+  },
+  "derived_sha256": {
+    "first-rows.csv": "75fa0a3dc22de2838907e62e5219cd6c4855fcd70a458fb83e526272db2802db",
+    "prior-host-window.csv": "8b95482f358a56633ec655a1897bdbc9c50c42eae1570d2ddc1c7951c45f2db7",
+    "pitch-evidence.png": "713f82887c08ad55c2c1ae66dbc1747938cffda675596eb86b7d4e2e1d3e9cf3",
+    "recheck.py": "97f7c33400defe6cb1cc1cff52e15efb0597744e8e69864fc00320e62627e590",
+    "draw.py": "3535fe1a7734c38cd0ad85f869d8446af28efa6b46e85cb5c05c84ab6d4930f5"
+  },
+  "no_additional_board_writes_by_this_session": true
+}
