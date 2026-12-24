@@ -1,0 +1,62 @@
+{
+  "source": "user_dmtool_display_not_can_capture",
+  "observed_date": "2026-12-24",
+  "hip": "RB",
+  "segment": "右大腿 H→K",
+  "axis_definition": "车体正下为 0°，朝车头为正",
+  "tool": "DM调试工具 v2.1.9.4",
+  "user_confirmations": {
+    "body_level": true,
+    "hip_to_knee_centers": true,
+    "same_power_session": true,
+    "restarted": false,
+    "zero_or_calibration_changed": false
+  },
+  "readings": [
+    {
+      "pose": "下",
+      "nominal_q_deg": 0,
+      "can_id": 3,
+      "mst_id": 3,
+      "display_position_rad": 1.919013,
+      "display_velocity_rad_s": -0.01099,
+      "display_torque_Nm": -0.039562,
+      "display_enabled": true,
+      "display_periodic_send_checked": true,
+      "display_send_period_ms": 1,
+      "file": ".assets/wheel_leg_dm8009/poses/RB_down_20261224.png",
+      "sha256": "9ee6ae45aa378cff01167a9754fd62d87a8ede766d1c96188c03b2cf4ec7dc18"
+    },
+    {
+      "pose": "前平",
+      "nominal_q_deg": 90,
+      "can_id": 3,
+      "mst_id": 3,
+      "display_position_rad": 3.459411,
+      "display_velocity_rad_s": -0.01099,
+      "display_torque_Nm": -0.039562,
+      "display_enabled": true,
+      "display_periodic_send_checked": true,
+      "display_send_period_ms": 1,
+      "file": ".assets/wheel_leg_dm8009/poses/RB_forward_20261224.png",
+      "sha256": "e4101c067964e9985d22f5a16725c6839b85f3d32d9782709cd42673278d3f0d"
+    }
+  ],
+  "offline_comparison": {
+    "observed_sign_forward": 1,
+    "delta_position_rad": 1.540398,
+    "delta_position_deg": 88.25830417,
+    "difference_from_quarter_turn_deg": -1.74169583,
+    "measured_down_rad": 1.919013,
+    "unit_gain_zero_implied_by_forward_rad": 1.888614673,
+    "equal_weight_unit_gain_zero_estimate_rad": 1.903813837,
+    "endpoint_abs_difference_with_estimate_deg": 0.870847915
+  },
+  "raw_feedback_available": false,
+  "output_axis_verified": false,
+  "independent_third_pose": null,
+  "post_restart_reference_checked": false,
+  "qualified_for_calibration": false,
+  "approved_offset_rad": null,
+  "motor_output_authorized": false
+}

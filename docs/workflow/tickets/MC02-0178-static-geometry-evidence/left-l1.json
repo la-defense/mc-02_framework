@@ -1,0 +1,246 @@
+{
+  "project": "Infantry",
+  "id": "L1",
+  "record_date": "2026-12-24",
+  "source": "user_dmtool_display_not_can_capture",
+  "tool": "DM调试工具 v2.1.9.4",
+  "side": "L",
+  "user_confirmations": {
+    "same_pose": true,
+    "no_power_reset_or_zero_change_between_images": true,
+    "power_cycle_or_restart_after_r1": true,
+    "zero_changed_since_r1": false,
+    "intentionally_matched_to_r1": false,
+    "placement": "各自放置，没有刻意对齐",
+    "qualitative_observation": "膝轴在后，轮轴几乎正下",
+    "chassis_pitch_observation": null,
+    "observation_type": "现场回忆，非定量测量",
+    "same_pose_photo": true
+  },
+  "readings": [
+    {
+      "image": 1,
+      "hip": "LF",
+      "can_id": 1,
+      "mst_id": 1,
+      "display_position_rad": -1.772907,
+      "display_velocity_rad_s": -0.01099,
+      "display_torque_Nm": 0.013187,
+      "display_enabled": false,
+      "display_status_text": "电机未使能",
+      "display_periodic_send_checked": true,
+      "display_send_period_ms": 1,
+      "file": ".assets/wheel_leg_dm8009/static/L1_LF_20261224.png",
+      "sha256": "3d6d39619a3e9f2345800b618381a9879461355f5d12079fb43cc44f3c9dd5df"
+    },
+    {
+      "image": 2,
+      "hip": "LB",
+      "can_id": 4,
+      "mst_id": 4,
+      "display_position_rad": 0.238232,
+      "display_velocity_rad_s": -0.01099,
+      "display_torque_Nm": -0.013187,
+      "display_enabled": false,
+      "display_status_text": "电机未使能",
+      "display_periodic_send_checked": true,
+      "display_send_period_ms": 1,
+      "file": ".assets/wheel_leg_dm8009/static/L1_LB_20261224.png",
+      "sha256": "c6c7c9efec03c371235645e8ad4576f895f7bed66204b955f06c4a252e118b6e"
+    }
+  ],
+  "repeat_position_rad": null,
+  "raw_can_capture": null,
+  "synchronized_feedback_proven": false,
+  "position_reference_reverified_after_restart": false,
+  "measured_wheel_position_mm": null,
+  "actual_error_mm": null,
+  "calculation": {
+    "status": "hypothesis_using_pre_restart_estimates",
+    "reference_file": "docs/workflow/tickets/MC02-0178-hip-capture-evidence/four-hip-zero-estimates.json",
+    "reference_sha256": "28f0a6fb093c11593636ba1e6dcf88fa66f8d70522be878cfd7c09ab3ac19d3d",
+    "signs": {
+      "LB": -1,
+      "LF": -1
+    },
+    "p0_rad": {
+      "LB": -0.1901655,
+      "LF": -1.1917295
+    },
+    "link_lengths_mm": [
+      210,
+      250
+    ],
+    "basis": "车体坐标；从正下向前为正。膝、轮坐标均相对髋轴，单位 mm，向下为正。左侧两杆角均为 p0−p。",
+    "prediction": {
+      "alpha_deg": -24.545368703955685,
+      "beta_deg": 33.2990178979644,
+      "length_mm": 403.0920001323524,
+      "swing_deg": 7.127572892326243,
+      "knee_forward_mm": -87.23686653685333,
+      "knee_down_mm": 191.0228497244014,
+      "wheel_forward_mm": 50.01525631696736,
+      "wheel_down_mm": 399.97704272401484
+    },
+    "branch_sign_sin_beta_minus_alpha": 1,
+    "other_branch_knee_forward_mm": 131.58826997823755,
+    "comparison": "同姿态侧照支持膝在后、轮轴略偏前。照片的整腿投影摆角约 6.92° 和 7.33°，与模型的 7.13° 接近。单段投影和实际距离仍有待核实，不修正零位。",
+    "host_c_library_sha256": "ba79a513ee7f3fa3c5acb0d98d69b554132aded430be3d510a8c3c8617cea259",
+    "m7_instruction_emulation": {
+      "target": "Cortex-M7 instruction emulation; not hardware",
+      "elf_sha256": "cd49b91f5ce6023d9115f35d9edb72c50a6f070f03f45aa339db53ec3590c847",
+      "calls": 12
+    },
+    "max_absolute_difference_to_python_by_runtime_and_id_order": {
+      "host_1_4": 0,
+      "host_4_1": 0,
+      "m7_1_4": 0,
+      "m7_4_1": 0
+    },
+    "geometric_cross_check": {
+      "knee_forward_down_mm": [
+        -87.23686653685334,
+        191.02284972440137
+      ],
+      "law_of_cosines_length_mm": 403.0920001323524
+    },
+    "sensitivity_only": {
+      "basis": "固定 1:1 假设，两路各用旧前平、后平独立推算正下参考，共四种组合。结果并非实车误差范围或置信区间。",
+      "zero_by_old_end_rad": {
+        "LB": {
+          "front": -0.20020367320510335,
+          "rear": -0.18012732679489663
+        },
+        "LF": {
+          "front": -1.1863176732051035,
+          "rear": -1.1971413267948965
+        }
+      },
+      "four_corner_range": {
+        "wheel_forward_mm": [
+          46.96933495246576,
+          53.06594821122759
+        ],
+        "wheel_down_mm": [
+          398.34589353956585,
+          401.58282385952634
+        ],
+        "length_mm": [
+          401.37655571261723,
+          404.7836983882693
+        ],
+        "swing_deg": [
+          6.69999064220349,
+          7.555193130127758
+        ]
+      }
+    },
+    "comparison_to_r1": {
+      "basis": "独立摆放且中间断电或重启，以下只比较两组模型预测，不能解释为装配不对称或零位误差。",
+      "length_delta_mm": -1.960972884774776,
+      "swing_delta_deg": 7.041193655672397,
+      "wheel_forward_delta_mm": 49.40459784164787,
+      "wheel_down_delta_mm": -5.075469978029844
+    }
+  },
+  "qualified_for_calibration": false,
+  "approved_offset_rad": null,
+  "motor_output_authorized": false,
+  "photo": {
+    "image_file": ".assets/wheel_leg_dm8009/static/L1_left_20261224.jpg",
+    "sha256": "586cd6175a280a54ffcfd4a6551f9c79adc877a403571312e66ec0d6a37b05f2",
+    "dimension_px": [
+      1280,
+      1706
+    ],
+    "source": "user_provided_same_left_pose_no_synchronized_timestamp",
+    "coordinate_basis": "原图左上为原点，u 向右、v 向下。按未镜像的左侧视角，车头朝画面左侧。",
+    "measurement": "OpenCV 5.0.0；在手选局部区域找可见圆心。F/B 为两链轮轴孔暗区中心，F2/B2 为两端小轮中心，W 为近侧浅色轮盖中心，暗区与轮盖取三档阈值的中心中位数。点位为图像投影。",
+    "landmarks_px": {
+      "H": [
+        628.5,
+        273.5
+      ],
+      "K": [
+        838.5,
+        777.5
+      ],
+      "F2": [
+        99.5,
+        566.5
+      ],
+      "B2": [
+        1167.5,
+        538.5
+      ],
+      "U": [
+        494.5,
+        523.5
+      ],
+      "M": [
+        731.5,
+        535.5
+      ],
+      "V": [
+        604.5,
+        742.5
+      ],
+      "S": [
+        766.5,
+        334.5
+      ],
+      "T": [
+        876.5,
+        596.5
+      ],
+      "F": [
+        418.7,
+        401.6
+      ],
+      "B": [
+        840.1,
+        387.5
+      ],
+      "W": [
+        534.4,
+        1266.4
+      ]
+    },
+    "raw_HW_delta_px": [
+      -94.1,
+      992.9
+    ],
+    "image_down_to_HW_deg": 5.413916023576571,
+    "projection_angles": {
+      "sprockets": {
+        "reference_tilt_deg": 1.916395837104481,
+        "HW_deg": 7.330311860681052,
+        "HK_deg": -20.703469110935945,
+        "KW_deg": 33.79836288017076,
+        "UV_deg": -24.75320956609701,
+        "ST_deg": -20.85857371178196,
+        "HU_deg": 30.107704210897623,
+        "MV_deg": 33.44661760754032
+      },
+      "rollers": {
+        "reference_tilt_deg": 1.501792522359346,
+        "HW_deg": 6.915708545935917,
+        "HK_deg": -21.11807242568108,
+        "KW_deg": 33.38375956542562,
+        "UV_deg": -25.167812880842146,
+        "ST_deg": -21.273177026527097,
+        "HU_deg": 29.693100896152487,
+        "MV_deg": 33.03201429279518
+      }
+    },
+    "scale_diagnostic": {
+      "HK_px_per_nominal_mm": 2.6,
+      "KW_px_per_nominal_mm": 2.3030415367509116,
+      "scale_ratio": 1.1289418616687357
+    },
+    "absolute_wheel_position_measured_mm": null,
+    "position_reference_verified": false,
+    "assumed_reference": "两只链轮中心连线或车架两端小轮中心连线近似车架前后方向，不用地面水平代替车架基准。",
+    "conclusion": "两种参照所得整腿摆角同为向前约 7°，膝轴在后。相机未标定，单段杆的投影方向存在差异，不估计毫米精度。"
+  }
+}

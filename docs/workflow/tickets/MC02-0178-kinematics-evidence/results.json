@@ -1,0 +1,179 @@
+{
+  "project": "Infantry",
+  "ticket": "MC02-0174",
+  "base_commit": "98379729b8d1e63cc0e5c6c301bbf8b24bd79d03",
+  "test_date": "2026-12-24",
+  "environment": {
+    "host": "WSL GCC 11.4.0 Debug / Release",
+    "arm": "arm-none-eabi-gcc 10.3.1 Cortex-M7 Thumb-2 fpv5-d16 hard-float O2",
+    "emulation": "Unicorn 2.1.4 Cortex-M7 / pyelftools 0.32",
+    "physical_feedback": false,
+    "controller_or_actuator_enabled": false
+  },
+  "arm_archive_sha256": "e097d2160749ca739d1ae513f92e65d37961d45833b17969b72f3d15d5cda5b6",
+  "verification": {
+    "debug_tests_passed": 913,
+    "release_tests_passed": 913,
+    "existing_bench_profiles_checked": 5,
+    "additional_trials_source_mutations_rejected": 6
+  },
+  "host_debug": {
+    "synthetic_poses": 20000,
+    "coverage": {
+      "random": 10000,
+      "cad_grid": 10000,
+      "left": 10000,
+      "right": 10000,
+      "positive": 5000,
+      "negative": 15000
+    },
+    "edge_cases": 11,
+    "max_abs_difference": {
+      "angle_rad": 0.0,
+      "wheel_m": 0.0,
+      "length_m": 5.551115123125783e-17,
+      "swing_rad": 0.0,
+      "jacobian_m_per_rad": 0.0,
+      "inverse_rad": 3.552713678800501e-15,
+      "roundtrip_rad": 1.2878587085651816e-14,
+      "differential_m": 1.412752137497364e-10,
+      "work_j": 1.4352874444512054e-10
+    },
+    "tolerance": {
+      "angle_rad": 1e-12,
+      "wheel_m": 1e-12,
+      "length_m": 1e-12,
+      "swing_rad": 1e-12,
+      "jacobian_m_per_rad": 1e-12,
+      "inverse_rad": 1e-10,
+      "roundtrip_rad": 1e-10,
+      "differential_m": 4e-10,
+      "work_j": 6e-10
+    },
+    "near_limits": {
+      "samples": 3120,
+      "singular": 1300,
+      "regular": 1820,
+      "angle_roundtrip_max_rad": 2.0868640149274142e-10,
+      "wheel_roundtrip_max_m": 2.220446049250313e-16
+    }
+  },
+  "host_release": {
+    "synthetic_poses": 20000,
+    "coverage": {
+      "random": 10000,
+      "cad_grid": 10000,
+      "left": 10000,
+      "right": 10000,
+      "positive": 5000,
+      "negative": 15000
+    },
+    "edge_cases": 11,
+    "max_abs_difference": {
+      "angle_rad": 0.0,
+      "wheel_m": 5.551115123125783e-17,
+      "length_m": 5.551115123125783e-17,
+      "swing_rad": 4.440892098500626e-16,
+      "jacobian_m_per_rad": 2.7755575615628914e-17,
+      "inverse_rad": 3.552713678800501e-15,
+      "roundtrip_rad": 1.2878587085651816e-14,
+      "differential_m": 1.412752137497364e-10,
+      "work_j": 1.4352874444512054e-10
+    },
+    "tolerance": {
+      "angle_rad": 1e-12,
+      "wheel_m": 1e-12,
+      "length_m": 1e-12,
+      "swing_rad": 1e-12,
+      "jacobian_m_per_rad": 1e-12,
+      "inverse_rad": 1e-10,
+      "roundtrip_rad": 1e-10,
+      "differential_m": 4e-10,
+      "work_j": 6e-10
+    },
+    "near_limits": {
+      "samples": 3120,
+      "singular": 1300,
+      "regular": 1820,
+      "angle_roundtrip_max_rad": 2.0868640149274142e-10,
+      "wheel_roundtrip_max_m": 2.220446049250313e-16
+    }
+  },
+  "m7": {
+    "target": "Cortex-M7 instruction emulation",
+    "calls": 68071,
+    "synthetic_poses": 20000,
+    "coverage": {
+      "random": 10000,
+      "cad_grid": 10000,
+      "left": 10000,
+      "right": 10000,
+      "positive": 5000,
+      "negative": 15000
+    },
+    "edge_cases": 11,
+    "max_abs_difference": {
+      "angle_rad": 0.0,
+      "wheel_m": 7.850462293418876e-17,
+      "length_m": 1.1102230246251565e-16,
+      "swing_rad": 8.881784197001252e-16,
+      "jacobian_m_per_rad": 2.7755575615628914e-17,
+      "inverse_rad": 7.105427357601002e-15,
+      "roundtrip_rad": 1.2878587085651816e-14,
+      "differential_m": 1.412752137497364e-10,
+      "work_j": 1.4352874444512054e-10
+    },
+    "tolerance": {
+      "angle_rad": 1e-12,
+      "wheel_m": 1e-12,
+      "length_m": 1e-12,
+      "swing_rad": 1e-12,
+      "jacobian_m_per_rad": 1e-12,
+      "inverse_rad": 1e-10,
+      "roundtrip_rad": 1e-10,
+      "differential_m": 4e-10,
+      "work_j": 6e-10
+    },
+    "near_limits": {
+      "samples": 3120,
+      "singular": 1300,
+      "regular": 1820,
+      "angle_roundtrip_max_rad": 2.0868640149274142e-10,
+      "wheel_roundtrip_max_m": 2.423651445728339e-16
+    }
+  },
+  "dm_host_debug": {
+    "synthetic_cad_poses": 10000,
+    "synthetic_feedback_payloads": 20000,
+    "max_abs_difference": {
+      "cad_vs_c_mm": 0.0001848139558699978,
+      "quantized_vs_c_mm": 0.08620218938982303,
+      "quantized_vs_cad_mm": 0.08614559447395416,
+      "position_rad": 0.00019015765264418505
+    }
+  },
+  "dm_host_release": {
+    "synthetic_cad_poses": 10000,
+    "synthetic_feedback_payloads": 20000,
+    "max_abs_difference": {
+      "cad_vs_c_mm": 0.0001848139558699978,
+      "quantized_vs_c_mm": 0.08620218938982303,
+      "quantized_vs_cad_mm": 0.08614559447395416,
+      "position_rad": 0.00019015765264418505
+    }
+  },
+  "scope": "offline_only_no_hardware",
+  "sha256": {
+    "application/chassis/wheel_leg_kinematics.c": "31444dd2784a8f3127c7e9eb5aa0c9dc5640389c373b4c34a479e29c0445e9be",
+    "application/chassis/wheel_leg_kinematics.h": "d698bbc68ecb1f9bdefe57167ff19997bc088cf745182a81cfd68c9b918dc1cd",
+    "tools/wheel_leg/leg_kinematics.py": "21c6d27f180ac31ac417a70b1d731fa79a4a03ba173d79d89960a20e0e92caed",
+    "tools/wheel_leg/compare_kinematics.py": "509b7273e5b83c4858f8ce2af3cc90fb2d1714532790a00804918b955ca61f9b",
+    "docs/workflow/tickets/MC02-0174-hip-capture-evidence/four-hip-zero-estimates.json": "28f0a6fb093c11593636ba1e6dcf88fa66f8d70522be878cfd7c09ab3ac19d3d",
+    "docs/workflow/tickets/MC02-0174-kinematics-evidence/compare_feedback.py": "8670bd414b6e18eb02eb62efcb95fcc35a2130575a6d83378aaff4a3a74b818b",
+    "docs/workflow/tickets/MC02-0174-kinematics-evidence/compare_m7.py": "0ae10e00247e4641e3bc8e5f00e7c07f0d908503c10ab7fa17949558c2ab1de6",
+    "tests/host/wheel_leg_kinematics_test.c": "986bfa8267c50a12cf7598d95acd3d18f2624ff48bf12c9dc77f5e8737c53686",
+    "tests/host/CMakeLists.txt": "88881bb79b7bb29f5a26d02252a5c767077d343fb7ca6871dcaf6c99e14d4614",
+    "modules/motor/DMmotor/dm_protocol.c": "6ae0848a3500c6d95ae56ab62a4f4c92a3fdb34ca8f01bff9ba79d76c8fb1424",
+    "docs/workflow/tickets/MC02-0174-leg-observation-evidence/cad-axes.json": "4d3623e934da5a06ce8b83e03c8e5c15caaf40eea960af92409efc87107a0bbc"
+  }
+}

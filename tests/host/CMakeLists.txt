@@ -423,7 +423,8 @@ set(MC02_HOST_DJI_SOURCES
   ../../bsp/board/platform_time_us_stm32.c) # 沿用测试的微秒时间来源。
 set(MC02_HOST_LK_SOURCES ../../modules/motor/LKmotor/LK9025.c ../../bsp/board/board_can_stm32.c) # LK 及逻辑 CAN 绑定。
 set(MC02_HOST_HT_SOURCES ../../modules/motor/HTmotor/HT04.c) # HT 使用逻辑 CAN 端点替身。
-set(MC02_HOST_DM_SOURCES ../../modules/motor/DMmotor/dmmotor.c ../../bsp/board/board_can_stm32.c) # DM 及逻辑 CAN 绑定。
+set(MC02_HOST_DM_SOURCES ../../modules/motor/DMmotor/dmmotor.c ../../modules/motor/DMmotor/dm_protocol.c
+  ../../bsp/board/board_can_stm32.c) # DM逐实例换算及逻辑CAN绑定。
 # 裁判裸板诊断使用框架时钟和任务锁替身，验证完成通知的竞争窗口。
 add_executable(referee_bench_platform_test referee_bench_platform_test.c
   ../../modules/referee/referee_bench.c) # 使用生产诊断状态机和主机时间替身。
@@ -1270,6 +1271,15 @@ target_compile_options(dm_gimbal_dispatch_test PRIVATE -Wall -Wextra -Werror -Wn
 target_link_options(dm_gimbal_dispatch_test PRIVATE -Wl,--gc-sections)
 add_test(NAME production_dm_gimbal_shared_bus COMMAND dm_gimbal_dispatch_test shared-bus)
 set_tests_properties(production_dm_gimbal_shared_bus PROPERTIES TIMEOUT 10)
+
+# 只给四髋用例所在的目标增加参数表，其他复用 dm_motor_test.c 的测试不需要车型配置。
+target_sources(dm_motor_test PRIVATE ../../application/config/wheel_leg_robot/hip_dm_config.c)
+target_include_directories(dm_motor_test PRIVATE ../../application/config/wheel_leg_robot)
+target_compile_definitions(dm_motor_test PRIVATE DM_TEST_HIP_READBACK=1)
+foreach(scenario IN ITEMS range-config range-mixed readback-rx-only)
+  add_test(NAME production_dm_motor_${scenario} COMMAND dm_motor_test ${scenario})
+  set_tests_properties(production_dm_motor_${scenario} PROPERTIES TIMEOUT 10)
+endforeach()
 
 # PID 本身只依赖标准 C；Linux 用真实线程检查不同实例同时计算。
 add_executable(pid_test pid_test.c ../../modules/algorithm/controller.c ../../modules/motor/motor_pid.c)
@@ -3525,3 +3535,48 @@ add_test(NAME protocol_observer_readback_decoder COMMAND ${Python3_EXECUTABLE}
 set_tests_properties(protocol_observer_readback_decoder PROPERTIES TIMEOUT 10)
 
 mc02_apply_format_diagnostics(vision_protocol_observer_test) # 新目标也执行仓库统一格式检查。
+
+# 轮腿截图参数只读表；没有链接任何电机驱动或总线实现。
+add_executable(wheel_leg_motor_readback_test wheel_leg_motor_readback_test.c)
+target_include_directories(wheel_leg_motor_readback_test PRIVATE . ../../application/config/wheel_leg_robot)
+target_compile_options(wheel_leg_motor_readback_test PRIVATE -Wall -Wextra -Werror)
+mc02_apply_format_diagnostics(wheel_leg_motor_readback_test)
+add_test(NAME wheel_leg_motor_readback_units_and_disabled_output COMMAND wheel_leg_motor_readback_test)
+
+# MC02-0178：C 手算测试和 Python 对照加载同一份实现。这里只建主机库，不把它接入车型。
+add_library(wheel_leg_kinematics_host SHARED
+  ../../application/chassis/wheel_leg_kinematics.c
+  ../../application/chassis/wheel_leg_state.c)
+target_include_directories(wheel_leg_kinematics_host PUBLIC ../../application/chassis)
+target_compile_features(wheel_leg_kinematics_host PUBLIC c_std_11)
+target_compile_options(wheel_leg_kinematics_host PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+set_target_properties(wheel_leg_kinematics_host PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
+if(UNIX)
+  target_link_libraries(wheel_leg_kinematics_host PUBLIC m)
+endif()
+mc02_apply_format_diagnostics(wheel_leg_kinematics_host)
+add_executable(wheel_leg_kinematics_test wheel_leg_kinematics_test.c ../../application/chassis/wheel_leg.c)
+target_link_libraries(wheel_leg_kinematics_test PRIVATE wheel_leg_kinematics_host)
+target_compile_options(wheel_leg_kinematics_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+mc02_apply_format_diagnostics(wheel_leg_kinematics_test)
+add_test(NAME wheel_leg_kinematics_boundaries COMMAND wheel_leg_kinematics_test)
+add_test(NAME wheel_leg_kinematics_python_comparison
+  COMMAND ${Python3_EXECUTABLE} -B -X utf8 ${CMAKE_CURRENT_SOURCE_DIR}/../../tools/wheel_leg/compare_kinematics.py
+          $<TARGET_FILE:wheel_leg_kinematics_host>)
+
+# MC02-0178：同一状态解算库分别跑 C 手算和 Python 独立公式、轨迹差分对照。
+add_executable(wheel_leg_state_test wheel_leg_state_test.c)
+target_link_libraries(wheel_leg_state_test PRIVATE wheel_leg_kinematics_host)
+target_compile_options(wheel_leg_state_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+mc02_apply_format_diagnostics(wheel_leg_state_test)
+add_test(NAME wheel_leg_state_boundaries COMMAND wheel_leg_state_test)
+add_test(NAME wheel_leg_state_python_comparison
+  COMMAND ${Python3_EXECUTABLE} -B -X utf8 ${CMAKE_CURRENT_SOURCE_DIR}/../../tools/wheel_leg/compare_leg_state.py
+          $<TARGET_FILE:wheel_leg_kinematics_host>)
+
+# 纯协议换算不依赖芯片或调度器，用固定报文字节检查各台量程。
+add_executable(dm_protocol_test dm_protocol_test.c ../../modules/motor/DMmotor/dm_protocol.c)
+target_include_directories(dm_protocol_test PRIVATE . ../../modules/motor/DMmotor)
+target_compile_options(dm_protocol_test PRIVATE -Wall -Wextra -Werror)
+mc02_apply_format_diagnostics(dm_protocol_test)
+add_test(NAME production_dm_protocol_per_motor_ranges COMMAND dm_protocol_test)

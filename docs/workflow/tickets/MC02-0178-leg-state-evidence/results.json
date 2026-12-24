@@ -1,0 +1,489 @@
+{
+  "base": "b7e78078385c4340e3fc2c2fbbbf856571f56e90",
+  "scope": "body-frame single leg, offline only",
+  "measured_dynamic_samples": 0,
+  "hardware_access": false,
+  "calibration_written": false,
+  "motor_output_authorized": false,
+  "integrated_into_firmware": false,
+  "python": "Python 3.10.12",
+  "cc": "cc (Ubuntu 11.4.0-1ubuntu1~22.04.5) 11.4.0",
+  "arm_gcc": "arm-none-eabi-gcc (15:10.3-2021.07-4) 10.3.1 20210621 (release)",
+  "sha256_text_lf": {
+    "application/chassis/wheel_leg_state.h": "f23694a867aff7eb24bc9420a4c319c325b005ad23709e77f9b8e09dbcdb970d",
+    "application/chassis/wheel_leg_state.c": "13179f32e44b0c9fd9c84588022a27b5b8d7a20382d5f6d83827e5a007921ddb",
+    "tests/host/wheel_leg_state_test.c": "f3d4963cce504c48e7b05f5cb4c0948c75146b9a5975db8d18dc4198e6154d27",
+    "tools/wheel_leg/leg_state.py": "6878bff4c347ea116c34c3f49a05f6e16f9b56b491faa6f82b8ee4bc97e5b37c",
+    "tools/wheel_leg/compare_leg_state.py": "d4dfa8c140d9122ae35b468565709ccc02f7212fe1e9ceeda895cca81c675e24",
+    "tests/tools/test_leg_state.py": "45cc95015f3cea284851b074f84519a332c71e305683e603fa579025546bbc7e",
+    "docs/workflow/tickets/MC02-0174-leg-state-evidence/compare_state_m7.py": "520333b31fddab867016de7abab022155c56fc2ed0f69caa96ed38cccc4096f6",
+    "docs/workflow/tickets/MC02-0174-leg-state-evidence/compare_state_feedback.py": "c8521d13f89eaaa27e1d89fe17b25a23cc0daa5f1c6c43937416d59e9e5b596f",
+    "docs/workflow/tickets/MC02-0174-leg-state-evidence/example.c": "5c96d7905cbef683fa755ac26f2b0e4b2d04342c0d551a51f0eedae303939a3c",
+    "tests/host/CMakeLists.txt": "560dc1ca3509343f8afb6b8021bcbbe9dfe85ce255e989b6f4aca5c550cfe8d1",
+    "application/chassis/wheel_leg_kinematics.c": "31444dd2784a8f3127c7e9eb5aa0c9dc5640389c373b4c34a479e29c0445e9be",
+    "application/chassis/wheel_leg_kinematics.h": "d698bbc68ecb1f9bdefe57167ff19997bc088cf745182a81cfd68c9b918dc1cd",
+    "application/config/wheel_leg_robot/motor_readback.json": "3b67bd50de2563ac766b97d57e6e488ae27e5e8e40c368572b216b92dc192617",
+    "tools/wheel_leg/leg_kinematics.py": "21c6d27f180ac31ac417a70b1d731fa79a4a03ba173d79d89960a20e0e92caed",
+    "tools/wheel_leg/compare_kinematics.py": "509b7273e5b83c4858f8ce2af3cc90fb2d1714532790a00804918b955ca61f9b",
+    "docs/workflow/tickets/MC02-0174-hip-capture-evidence/four-hip-zero-estimates.json": "28f0a6fb093c11593636ba1e6dcf88fa66f8d70522be878cfd7c09ab3ac19d3d",
+    "docs/workflow/tickets/MC02-0174-static-geometry-evidence/right-r1.json": "00ac2e7f173d4f57e709953bced7ca202bbf090770c4d228b2bc6b56ed3e0a93",
+    "docs/workflow/tickets/MC02-0174-static-geometry-evidence/left-l1.json": "4b04f874243f25d63f94a799fae43bcc1760b89e8e394e70e01566ed89c40818",
+    "modules/motor/DMmotor/dm_protocol.c": "ce80c9eaf86ed122e067efeaf2ce3f651505d6d10ea2e99e5ebf71435fe5015e",
+    "modules/motor/DMmotor/dm_protocol.h": "ecec1390ba928e83dbe72bccac2b8c6d115978ebb577048af6404b308fa1808f",
+    "tests/host/test_check.h": "265eb2975d967f96384ddd60b5ae9e5e7a762670aa52d7cf08cad467159ec4d8",
+    "docs/workflow/tickets/MC02-0174-kinematics-evidence/compare_m7.py": "0ae10e00247e4641e3bc8e5f00e7c07f0d908503c10ab7fa17949558c2ab1de6",
+    "docs/workflow/tickets/MC02-0174-leg-observation-evidence/cad-axes.json": "4d3623e934da5a06ce8b83e03c8e5c15caaf40eea960af92409efc87107a0bbc"
+  },
+  "sha256_arm": {
+    "libwheel_leg_state.a": "fd155c4941d29489528771313b1c015e60669cf56693f8a0c771fd498975e5b5",
+    "leg_state.elf": "2d57f18e0a63d97c664b96bd1afc21812e2c315b96d2e64dc8babd3e689a3d1e"
+  },
+  "host_debug": {
+    "source": "synthetic_only",
+    "counts": {
+      "random": 10000,
+      "cad_grid": 10000
+    },
+    "id_orders": {
+      "1_4": 5000,
+      "4_1": 5000,
+      "2_3": 5000,
+      "3_2": 5000
+    },
+    "limit": {
+      "length_m": 1e-12,
+      "swing_rad": 1e-12,
+      "length_rate_m_s": 1e-12,
+      "swing_rate_rad_s": 1e-10
+    },
+    "time_difference_limit": {
+      "length_rate_m_s": 2e-09,
+      "swing_rate_rad_s": 1e-07
+    },
+    "direct_max_abs": {
+      "length_m": 1.1102230246251565e-16,
+      "swing_rad": 1.7763568394002505e-15,
+      "length_rate_m_s": 2.6645352591003757e-14,
+      "swing_rate_rad_s": 1.0800249583553523e-12
+    },
+    "feedback_max_abs": {
+      "length_m": 2.0816681711721685e-16,
+      "swing_rad": 5.662137425588298e-15,
+      "length_rate_m_s": 4.796163466380676e-14,
+      "swing_rate_rad_s": 1.8189894035458565e-12
+    },
+    "max_time_difference": {
+      "length_rate_m_s": 8.285638841698528e-11,
+      "swing_rate_rad_s": 1.4554188965121284e-09
+    },
+    "near_collinear": {
+      "total": 3120,
+      "singular": 1300,
+      "regular": 1820,
+      "max_abs": {
+        "length_m": 1.1102230246251565e-16,
+        "swing_rad": 2.220446049250313e-15,
+        "length_rate_m_s": 3.4638958368304884e-14,
+        "swing_rate_rad_s": 1.9895196601282805e-12
+      }
+    },
+    "trajectory": {
+      "count": 2049,
+      "wrap_crossings": 4,
+      "max_abs": {
+        "length_m": 1.1102230246251565e-16,
+        "swing_rad": 8.881784197001252e-16,
+        "length_rate_m_s": 1.942890293094024e-16,
+        "swing_rate_rad_s": 1.3322676295501878e-15
+      },
+      "max_time_difference": {
+        "length_rate_m_s": 1.8215984276537256e-12,
+        "swing_rate_rad_s": 1.3254286557184969e-11
+      }
+    },
+    "rejected_feedback": 10,
+    "motor_output_authorized": false
+  },
+  "host_release": {
+    "source": "synthetic_only",
+    "counts": {
+      "random": 10000,
+      "cad_grid": 10000
+    },
+    "id_orders": {
+      "1_4": 5000,
+      "4_1": 5000,
+      "2_3": 5000,
+      "3_2": 5000
+    },
+    "limit": {
+      "length_m": 1e-12,
+      "swing_rad": 1e-12,
+      "length_rate_m_s": 1e-12,
+      "swing_rate_rad_s": 1e-10
+    },
+    "time_difference_limit": {
+      "length_rate_m_s": 2e-09,
+      "swing_rate_rad_s": 1e-07
+    },
+    "direct_max_abs": {
+      "length_m": 1.1102230246251565e-16,
+      "swing_rad": 1.7763568394002505e-15,
+      "length_rate_m_s": 2.6645352591003757e-14,
+      "swing_rate_rad_s": 1.0800249583553523e-12
+    },
+    "feedback_max_abs": {
+      "length_m": 2.0816681711721685e-16,
+      "swing_rad": 5.662137425588298e-15,
+      "length_rate_m_s": 4.796163466380676e-14,
+      "swing_rate_rad_s": 1.8189894035458565e-12
+    },
+    "max_time_difference": {
+      "length_rate_m_s": 8.285638841698528e-11,
+      "swing_rate_rad_s": 1.4554188965121284e-09
+    },
+    "near_collinear": {
+      "total": 3120,
+      "singular": 1300,
+      "regular": 1820,
+      "max_abs": {
+        "length_m": 1.1102230246251565e-16,
+        "swing_rad": 2.220446049250313e-15,
+        "length_rate_m_s": 3.4638958368304884e-14,
+        "swing_rate_rad_s": 1.9895196601282805e-12
+      }
+    },
+    "trajectory": {
+      "count": 2049,
+      "wrap_crossings": 4,
+      "max_abs": {
+        "length_m": 1.1102230246251565e-16,
+        "swing_rad": 8.881784197001252e-16,
+        "length_rate_m_s": 1.942890293094024e-16,
+        "swing_rate_rad_s": 1.3322676295501878e-15
+      },
+      "max_time_difference": {
+        "length_rate_m_s": 1.8215984276537256e-12,
+        "swing_rate_rad_s": 1.3254286557184969e-11
+      }
+    },
+    "rejected_feedback": 10,
+    "motor_output_authorized": false
+  },
+  "m7": {
+    "target": "Cortex-M7 instruction emulation",
+    "calls": 45180,
+    "source": "synthetic_only",
+    "counts": {
+      "random": 10000,
+      "cad_grid": 10000
+    },
+    "id_orders": {
+      "1_4": 5000,
+      "4_1": 5000,
+      "2_3": 5000,
+      "3_2": 5000
+    },
+    "limit": {
+      "length_m": 1e-12,
+      "swing_rad": 1e-12,
+      "length_rate_m_s": 1e-12,
+      "swing_rate_rad_s": 1e-10
+    },
+    "time_difference_limit": {
+      "length_rate_m_s": 2e-09,
+      "swing_rate_rad_s": 1e-07
+    },
+    "direct_max_abs": {
+      "length_m": 1.1102230246251565e-16,
+      "swing_rad": 1.9984014443252818e-15,
+      "length_rate_m_s": 2.6645352591003757e-14,
+      "swing_rate_rad_s": 1.0800249583553523e-12
+    },
+    "feedback_max_abs": {
+      "length_m": 2.220446049250313e-16,
+      "swing_rad": 5.773159728050814e-15,
+      "length_rate_m_s": 4.796163466380676e-14,
+      "swing_rate_rad_s": 1.8758328224066645e-12
+    },
+    "max_time_difference": {
+      "length_rate_m_s": 8.285638841698528e-11,
+      "swing_rate_rad_s": 1.4554188965121284e-09
+    },
+    "near_collinear": {
+      "total": 3120,
+      "singular": 1300,
+      "regular": 1820,
+      "max_abs": {
+        "length_m": 9.020562075079397e-17,
+        "swing_rad": 2.220446049250313e-15,
+        "length_rate_m_s": 3.4638958368304884e-14,
+        "swing_rate_rad_s": 1.9895196601282805e-12
+      }
+    },
+    "trajectory": {
+      "count": 2049,
+      "wrap_crossings": 4,
+      "max_abs": {
+        "length_m": 1.1102230246251565e-16,
+        "swing_rad": 8.881784197001252e-16,
+        "length_rate_m_s": 1.942890293094024e-16,
+        "swing_rate_rad_s": 1.3322676295501878e-15
+      },
+      "max_time_difference": {
+        "length_rate_m_s": 1.8215984276537256e-12,
+        "swing_rate_rad_s": 1.3254286557184969e-11
+      }
+    },
+    "rejected_feedback": 10,
+    "motor_output_authorized": false
+  },
+  "dm_host_debug": {
+    "synthetic_grid": 10000,
+    "grid_feedback_payloads": 20000,
+    "peak_input_error": {
+      "position_rad": 0.00019015765264418505,
+      "velocity_rad_s": 0.010880126953125124
+    },
+    "algorithm_max_abs": {
+      "length_m": 1.1102230246251565e-16,
+      "swing_rad": 1.3322676295501878e-15,
+      "length_rate_m_s": 1.887379141862766e-15,
+      "swing_rate_rad_s": 9.947598300641403e-14
+    },
+    "quantization_max_abs": {
+      "length_m": 7.851893266547227e-05,
+      "swing_rad": 0.0015811101527831717,
+      "length_rate_m_s": 0.004505430871437899,
+      "swing_rate_rad_s": 0.07352769009845161
+    },
+    "synthetic_velocity_examples": {
+      "L1": {
+        "assumed_zero_rates": {
+          "length_m": 0.40309200013235236,
+          "swing_rad": 0.12439961464698823,
+          "length_rate_m_s": 0.0,
+          "swing_rate_rad_s": 0.0
+        },
+        "adjacent_velocity_codes": [
+          {
+            "back_code": 2047,
+            "front_code": 2047,
+            "length_rate_m_s": -1.0842021724855044e-19,
+            "swing_rate_rad_s": 0.010990142822265623
+          },
+          {
+            "back_code": 2047,
+            "front_code": 2048,
+            "length_rate_m_s": 0.002423648449244625,
+            "swing_rate_rad_s": -0.0012445512379744997
+          },
+          {
+            "back_code": 2048,
+            "front_code": 2047,
+            "length_rate_m_s": -0.002423648449244625,
+            "swing_rate_rad_s": 0.0012445512379744997
+          },
+          {
+            "back_code": 2048,
+            "front_code": 2048,
+            "length_rate_m_s": 1.0842021724855044e-19,
+            "swing_rate_rad_s": -0.010990142822265623
+          }
+        ],
+        "measured_rates": null
+      },
+      "R1": {
+        "assumed_zero_rates": {
+          "length_m": 0.40505297301712717,
+          "swing_rad": 0.0015076020849690286,
+          "length_rate_m_s": 0.0,
+          "swing_rate_rad_s": 0.0
+        },
+        "adjacent_velocity_codes": [
+          {
+            "back_code": 2047,
+            "front_code": 2047,
+            "length_rate_m_s": -1.2959604092990795e-19,
+            "swing_rate_rad_s": -0.010990142822265627
+          },
+          {
+            "back_code": 2047,
+            "front_code": 2048,
+            "length_rate_m_s": -0.002384342726369335,
+            "swing_rate_rad_s": 0.0012325299022942272
+          },
+          {
+            "back_code": 2048,
+            "front_code": 2047,
+            "length_rate_m_s": 0.002384342726369335,
+            "swing_rate_rad_s": -0.0012325299022942272
+          },
+          {
+            "back_code": 2048,
+            "front_code": 2048,
+            "length_rate_m_s": 1.2959604092990795e-19,
+            "swing_rate_rad_s": 0.010990142822265627
+          }
+        ],
+        "measured_rates": null
+      }
+    },
+    "motor_output_authorized": false
+  },
+  "dm_host_release": {
+    "synthetic_grid": 10000,
+    "grid_feedback_payloads": 20000,
+    "peak_input_error": {
+      "position_rad": 0.00019015765264418505,
+      "velocity_rad_s": 0.010880126953125124
+    },
+    "algorithm_max_abs": {
+      "length_m": 1.1102230246251565e-16,
+      "swing_rad": 1.3322676295501878e-15,
+      "length_rate_m_s": 1.887379141862766e-15,
+      "swing_rate_rad_s": 9.947598300641403e-14
+    },
+    "quantization_max_abs": {
+      "length_m": 7.851893266547227e-05,
+      "swing_rad": 0.0015811101527831717,
+      "length_rate_m_s": 0.004505430871437899,
+      "swing_rate_rad_s": 0.07352769009845161
+    },
+    "synthetic_velocity_examples": {
+      "L1": {
+        "assumed_zero_rates": {
+          "length_m": 0.40309200013235236,
+          "swing_rad": 0.12439961464698823,
+          "length_rate_m_s": 0.0,
+          "swing_rate_rad_s": 0.0
+        },
+        "adjacent_velocity_codes": [
+          {
+            "back_code": 2047,
+            "front_code": 2047,
+            "length_rate_m_s": -1.0842021724855044e-19,
+            "swing_rate_rad_s": 0.010990142822265623
+          },
+          {
+            "back_code": 2047,
+            "front_code": 2048,
+            "length_rate_m_s": 0.002423648449244625,
+            "swing_rate_rad_s": -0.0012445512379744997
+          },
+          {
+            "back_code": 2048,
+            "front_code": 2047,
+            "length_rate_m_s": -0.002423648449244625,
+            "swing_rate_rad_s": 0.0012445512379744997
+          },
+          {
+            "back_code": 2048,
+            "front_code": 2048,
+            "length_rate_m_s": 1.0842021724855044e-19,
+            "swing_rate_rad_s": -0.010990142822265623
+          }
+        ],
+        "measured_rates": null
+      },
+      "R1": {
+        "assumed_zero_rates": {
+          "length_m": 0.40505297301712717,
+          "swing_rad": 0.0015076020849690286,
+          "length_rate_m_s": 0.0,
+          "swing_rate_rad_s": 0.0
+        },
+        "adjacent_velocity_codes": [
+          {
+            "back_code": 2047,
+            "front_code": 2047,
+            "length_rate_m_s": -1.2959604092990795e-19,
+            "swing_rate_rad_s": -0.010990142822265627
+          },
+          {
+            "back_code": 2047,
+            "front_code": 2048,
+            "length_rate_m_s": -0.002384342726369335,
+            "swing_rate_rad_s": 0.0012325299022942272
+          },
+          {
+            "back_code": 2048,
+            "front_code": 2047,
+            "length_rate_m_s": 0.002384342726369335,
+            "swing_rate_rad_s": -0.0012325299022942272
+          },
+          {
+            "back_code": 2048,
+            "front_code": 2048,
+            "length_rate_m_s": 1.2959604092990795e-19,
+            "swing_rate_rad_s": 0.010990142822265627
+          }
+        ],
+        "measured_rates": null
+      }
+    },
+    "motor_output_authorized": false
+  },
+  "rejected_mutations": [
+    "swap_rates",
+    "reverse_extension",
+    "reverse_swing",
+    "forget_length",
+    "front_as_relative",
+    "ignore_left_sign",
+    "old_sample_ignored",
+    "no_skew_check",
+    "reject_equal_limit",
+    "singular_as_success",
+    "stale_output"
+  ],
+  "host_debug_invariants": {
+    "poses": 20000,
+    "checks": 100000,
+    "maxima": {
+      "plus_full_turns": {
+        "length_m": 5.551115123125783e-16,
+        "swing_rad": 9.506284648352903e-15,
+        "length_rate_m_s": 1.4033219031261979e-13,
+        "swing_rate_rad_s": 3.694822225952521e-12
+      },
+      "body_rotation": {
+        "length_m": 1.6653345369377348e-16,
+        "swing_rad": 3.552713678800501e-15,
+        "length_rate_m_s": 3.108624468950438e-14,
+        "swing_rate_rad_s": 8.526512829121202e-13
+      },
+      "plus_common_rate": {
+        "length_m": 0,
+        "swing_rad": 0,
+        "length_rate_m_s": 5.329070518200751e-15,
+        "swing_rate_rad_s": 1.1368683772161603e-13
+      },
+      "reverse_time": {
+        "length_m": 0,
+        "swing_rad": 0,
+        "length_rate_m_s": 0,
+        "swing_rate_rad_s": 0
+      },
+      "reflect_fore_aft": {
+        "length_m": 0,
+        "swing_rad": 0,
+        "length_rate_m_s": 0,
+        "swing_rate_rad_s": 0
+      }
+    },
+    "limit": {
+      "length_m": 1e-12,
+      "swing_rad": 1e-12,
+      "length_rate_m_s": 1e-12,
+      "swing_rate_rad_s": 1e-10
+    }
+  },
+  "firmware_profiles_without_state": [
+    "bench-debug",
+    "bench-rel",
+    "rcdiag-debug",
+    "rcdiag-rel",
+    "identdiag-debug"
+  ]
+}

@@ -32,6 +32,7 @@ struct DMMotorInstance
 {
     DM_Motor_Measure_t measure;
     Motor_Control_Setting_s setting;
+    DMMotorProfile_t profile; // 登记时复制；收发换算只用本台量程，访问方式之后不可修改。
     float pid_ref;
     uint32_t tx_id;
     uint32_t rx_id;
@@ -52,6 +53,7 @@ struct DMMotorInstance
     uint8_t enable_transition_pending;
     uint8_t enable_failed;
     uint8_t enable_attempts;
+    uint8_t check_feedback_id; // DM8009 只读实例核对反馈编号；旧协议实例保持原有接收规则。
     uint32_t enable_last_tx_ms;
 };
 
@@ -159,9 +161,21 @@ static void DMMotorDecode(CANInstance *can_instance)
 
     DMMotorInstance *motor = (DMMotorInstance *)can_instance->id;
     const uint8_t *data = can_instance->rx_buff;
-    const uint8_t motor_state = data[0] >> 4u; // DM 反馈高四位为实际运行状态，1 为已使能。
+    DMProtocolFeedback_t feedback;
+    if (!DMProtocolDecodeFeedback(&motor->profile.range,data,can_instance->rx_len,&feedback)) return;
+    // CAN 分发只识别总线和 Master ID（rx_id）。数据首字节低四位对应电机 CAN ID（tx_id），
+    // 两者用途不同。串号时既不覆盖测量，也不向在线监测上报一次新的接收。
+    if (motor->check_feedback_id != 0u && feedback.motor_id != (motor->tx_id & 0x0fu)) return;
+    const uint8_t motor_state = feedback.state; // DM反馈高四位为实际状态，1为已使能。
     taskENTER_CRITICAL();
-    if (motor_state == 1u && motor->command_type == DMMOTOR_COMMAND_ENABLE &&
+    if (motor->profile.access == DMMOTOR_ACCESS_RX_ONLY)
+    {
+        motor->protocol_enabled = 0u; // 外部工具使能反馈也不能打开本地只读实例。
+        motor->running = 0u;
+        motor->reference_available = 0u;
+        motor->pid_ref = 0.0f;
+    }
+    else if (motor_state == 1u && motor->command_type == DMMOTOR_COMMAND_ENABLE &&
         motor->enable_transition_pending != 0u)
     {
         motor->protocol_enabled = 1u; // 只凭电调的使能状态开放力矩控制。
@@ -190,18 +204,14 @@ static void DMMotorDecode(CANInstance *can_instance)
             DMMotorModeTraceRecordLocked(motor, 5u); // 收到电调失能或故障反馈。
 #endif
     }
-    taskEXIT_CRITICAL();
-    const uint16_t position = (uint16_t)(((uint16_t)data[1] << 8u) | data[2]);
-    const uint16_t velocity = (uint16_t)(((uint16_t)data[3] << 4u) | (data[4] >> 4u));
-    const uint16_t torque = (uint16_t)(((uint16_t)(data[4] & 0x0fu) << 8u) | data[5]);
-
     motor->measure.last_position = motor->measure.position;
-    motor->measure.position = ((float)position * (DM_P_MAX - DM_P_MIN) / 65535.0f) + DM_P_MIN;
-    motor->measure.velocity = ((float)velocity * (DM_V_MAX - DM_V_MIN) / 4095.0f) + DM_V_MIN;
-    motor->measure.torque = ((float)torque * (DM_T_MAX - DM_T_MIN) / 4095.0f) + DM_T_MIN;
-    motor->measure.mos_temperature = (float)data[6];
-    motor->measure.rotor_temperature = (float)data[7];
+    motor->measure.position = feedback.position; // 该帧的所有字段在同一临界区发布。
+    motor->measure.velocity = feedback.velocity;
+    motor->measure.torque = feedback.torque;
+    motor->measure.mos_temperature = (float)feedback.mos_temperature;
+    motor->measure.rotor_temperature = (float)feedback.rotor_temperature;
     motor->measure.update_ms = can_instance->rx_timestamp_ms; // 记录反馈接收时刻，供上层判断新鲜度。
+    taskEXIT_CRITICAL();
     (void)DaemonReportAt(motor->daemon, can_instance->rx_timestamp_ms,
         DAEMON_REPORT_TRANSPORT_VALID | DAEMON_REPORT_DATA_PRESENT | DAEMON_REPORT_DATA_VALID);
 }
@@ -212,45 +222,20 @@ static void DMMotorLostCallback(const DaemonEvent_t *event, void *owner)
     (void)owner;
 }
 
-static uint16_t DMMotorFloatToUint(float value, float minimum, float maximum, uint8_t bits)
-{
-    const uint32_t maximum_integer = (1u << bits) - 1u;
-    if (value <= minimum)
-        return 0u;
-    if (value >= maximum)
-        return (uint16_t)maximum_integer;
-
-    const float mapped = (value - minimum) * (float)maximum_integer / (maximum - minimum);
-    if (!isfinite(mapped) || mapped < 0.0f || mapped > (float)maximum_integer)
-        return 0u;
-    return (uint16_t)mapped;
-}
-
 static void DMMotorWriteModeFrame(CANInstance *can_instance, DMMotor_Mode_e command)
 {
     memset(can_instance->tx_buff, 0xff, 7u);
     can_instance->tx_buff[7] = (uint8_t)command;
 }
 
-static void DMMotorWriteControlFrame(CANInstance *can_instance, float torque)
+static uint8_t DMMotorWriteControlFrame(DMMotorInstance *motor, float torque)
 {
-    const uint16_t position = DMMotorFloatToUint(0.0f, DM_P_MIN, DM_P_MAX, 16u);
-    const uint16_t velocity = DMMotorFloatToUint(0.0f, DM_V_MIN, DM_V_MAX, 12u);
-    // 力矩范围的中点量化为0x7FF；停止时仍需发送完整的合法控制帧。
-    const uint16_t torque_field = DMMotorFloatToUint(torque, DM_T_MIN, DM_T_MAX, 12u);
-
-    can_instance->tx_buff[0] = (uint8_t)(position >> 8u);
-    can_instance->tx_buff[1] = (uint8_t)position;
-    can_instance->tx_buff[2] = (uint8_t)(velocity >> 4u);
-    can_instance->tx_buff[3] = (uint8_t)(((velocity & 0x0fu) << 4u));
-    can_instance->tx_buff[4] = 0u;
-    can_instance->tx_buff[5] = 0u;
-    can_instance->tx_buff[6] = (uint8_t)(torque_field >> 8u);
-    can_instance->tx_buff[7] = (uint8_t)torque_field;
+    return DMProtocolEncodeTorque(&motor->profile.range, torque, motor->can_instance->tx_buff);
 }
 
 static uint8_t DMMotorProcessCommand(DMMotorInstance *motor)
 {
+    if (motor->profile.access != DMMOTOR_ACCESS_CONTROL) return 0u; // 只读实例不向发送队列交付命令。
     DMMotorCommandType_t type = DMMOTOR_COMMAND_NONE;
     uint32_t sequence = 0u;
     uint32_t tx_request_id = 0u;
@@ -415,8 +400,7 @@ static void DMMotorPrepareTorque(const void *source, uint32_t now_ms, uint8_t *p
     if (length != 8u || payload == NULL) return;
     if (!motor->running || !motor->protocol_enabled || !motor->reference_available)
     {
-        const uint8_t zero[8] = {0x7f, 0xff, 0x7f, 0xf0, 0, 0, 0x07, 0xff};
-        memcpy(payload, zero, sizeof(zero)); // 停止后的排队副本只能给零力矩。
+        (void)DMProtocolEncodeTorque(&motor->profile.range,0.0f,payload); // 停止后的副本按本台量程重编码零力矩。
     }
 }
 
@@ -426,6 +410,11 @@ static void DMMotorTask(void const *argument)
     // 每轮先处理显式命令；未被协议使能前不发送周期力矩帧。
     for (;;)
     {
+        if (motor->profile.access != DMMOTOR_ACCESS_CONTROL)
+        {
+            osDelay(2u); // 只读实例即使收到使能反馈，也不重试命令或生成周期帧。
+            continue;
+        }
         DMMotorProcessEnableRetry(motor, HAL_GetTick()); // 未收到使能状态时按固定间隔重发。
         if (DMMotorProcessCommand(motor) == 0u)
         {
@@ -461,17 +450,17 @@ static void DMMotorTask(void const *argument)
                     {
                         // 先按方向反转，再限幅，保证写入编码字段的数值在协议范围内。
                         torque = direction == MOTOR_DIRECTION_REVERSE ? -reference : reference;
-                        if (torque < DM_T_MIN)
-                            torque = DM_T_MIN;
-                        else if (torque > DM_T_MAX)
-                            torque = DM_T_MAX;
+                        if (torque < -motor->profile.range.torque_max)
+                            torque = -motor->profile.range.torque_max;
+                        else if (torque > motor->profile.range.torque_max)
+                            torque = motor->profile.range.torque_max;
                         result = isfinite(torque) ? DMMOTOR_CALCULATION_OK : DMMOTOR_CALCULATION_INVALID_INPUT;
                         if (result != DMMOTOR_CALCULATION_OK)
                             torque = 0.0f;
                     }
                 }
 
-                DMMotorWriteControlFrame(motor->can_instance, torque);
+                const uint8_t encoded = DMMotorWriteControlFrame(motor, torque);
                 const CAN_TxFrame_t frame = {
                     .identifier = motor->tx_id,
                     .identifier_type = CAN_TX_ID_STANDARD,
@@ -479,9 +468,12 @@ static void DMMotorTask(void const *argument)
                     .length = 8u,
                 };
                 uint32_t request_id = 0u;
-                (void)CANSubmitPeriodicPrepared(motor->can_handle, motor->can_instance, 0u,
+                if (encoded != 0u)
+                    (void)CANSubmitPeriodicPrepared(motor->can_handle, motor->can_instance, 0u,
                                         &frame, CAN_TX_PRIORITY_CONTROL, 10u, 2000u,
                                         DMMotorPrepareTorque, &request_id);
+                else
+                    result = DMMOTOR_CALCULATION_INVALID_INPUT; // 编码失败不能把上次缓冲重新排队。
                 taskENTER_CRITICAL();
                 motor->periodic_tx_request_id = request_id;
                 motor->calculation_status = result;
@@ -500,6 +492,19 @@ static void DMMotorTask(void const *argument)
 
 DMMotorInstance *DMMotorInit(const Motor_Init_Config_s *config)
 {
+    if (config != NULL && config->motor_type == DM8009) return NULL; // 已知新型号必须显式指定量程，不能误用旧兼容入口。
+    const DMMotorProfile_t legacy = {
+        .range = {DM_P_MAX,DM_V_MAX,DM_T_MAX},
+        .access = DMMOTOR_ACCESS_CONTROL
+    };
+    return DMMotorInitWithProfile(config,&legacy); // 保留旧调用的量程，不因新增车型改变字节映射。
+}
+
+DMMotorInstance *DMMotorInitWithProfile(const Motor_Init_Config_s *config, const DMMotorProfile_t *profile)
+{
+    if (profile == NULL || !DMProtocolRangeIsValid(&profile->range) ||
+        (profile->access != DMMOTOR_ACCESS_RX_ONLY && profile->access != DMMOTOR_ACCESS_CONTROL))
+        return NULL; // 显式配置错误不回退默认值，也不申请任何资源。
     if (config == NULL || config->can_init_config.identifier_type != CAN_TX_ID_STANDARD ||
         dm_control_started != 0u || dm_registry_quarantined != 0u ||
         dm_instance_count >= DM_MOTOR_CNT)
@@ -530,9 +535,11 @@ DMMotorInstance *DMMotorInit(const Motor_Init_Config_s *config)
         return NULL;
     memset(motor, 0, sizeof(*motor));
     motor->setting = *setting;
+    motor->profile = *profile; // 不保留外部指针，后续修改调用者变量不会改变收发量程或只读限制。
     motor->can_handle = can_config.can_handle;
     motor->tx_id = config->can_init_config.tx_id;
     motor->rx_id = config->can_init_config.rx_id;
+    motor->check_feedback_id = (uint8_t)(config->motor_type == DM8009 && profile->access == DMMOTOR_ACCESS_RX_ONLY);
     motor->calculation_status = DMMOTOR_CALCULATION_NO_REFERENCE;
 
     Daemon_Init_Config_s daemon_config = {
@@ -581,6 +588,8 @@ DMMotorStatus_t DMMotorSetRef(DMMotorInstance *motor, float ref)
     if (!DMMotorIsRegistered(motor))
         return DMMOTOR_STATUS_NOT_REGISTERED;
 
+    if (motor->profile.access != DMMOTOR_ACCESS_CONTROL) return DMMOTOR_STATUS_OUTPUT_INHIBITED;
+
     taskENTER_CRITICAL();
     if (!isfinite(ref))
     {
@@ -618,6 +627,8 @@ DMMotorStatus_t DMMotorEnable(DMMotorInstance *motor)
         return DMMOTOR_STATUS_INVALID_PARAMETER;
     if (!DMMotorIsRegistered(motor))
         return DMMOTOR_STATUS_NOT_REGISTERED;
+
+    if (motor->profile.access != DMMOTOR_ACCESS_CONTROL) return DMMOTOR_STATUS_OUTPUT_INHIBITED;
 
     taskENTER_CRITICAL();
     if (motor->task_ready == 0u || dm_registry_quarantined != 0u)
@@ -717,6 +728,7 @@ DMMotorStatus_t DMMotorStop(DMMotorInstance *motor)
 DMMotorStatus_t DMMotorDisable(DMMotorInstance *motor)
 {
     if (!DMMotorIsRegistered(motor)) return DMMOTOR_STATUS_NOT_REGISTERED;
+    if (motor->profile.access != DMMOTOR_ACCESS_CONTROL) return DMMOTOR_STATUS_OUTPUT_INHIBITED;
     taskENTER_CRITICAL();
     const uint8_t disabling = motor->command_type == DMMOTOR_COMMAND_DISABLE &&
         (motor->command_result == DMMOTOR_COMMAND_PENDING || motor->command_result == DMMOTOR_COMMAND_ACCEPTED);
@@ -749,6 +761,8 @@ DMMotorStatus_t DMMotorCaliEncoder(DMMotorInstance *motor)
         return DMMOTOR_STATUS_INVALID_PARAMETER;
     if (!DMMotorIsRegistered(motor))
         return DMMOTOR_STATUS_NOT_REGISTERED;
+
+    if (motor->profile.access != DMMOTOR_ACCESS_CONTROL) return DMMOTOR_STATUS_OUTPUT_INHIBITED;
 
     taskENTER_CRITICAL();
     if (motor->task_ready == 0u || dm_registry_quarantined != 0u)
@@ -817,6 +831,14 @@ DMMotorStatus_t DMMotorControlInit(void)
     for (uint8_t i = 0u; i < dm_instance_count; ++i)
         dm_instances[i]->task_ready = 1u;
     dm_control_started = 1u;
+    return DMMOTOR_STATUS_OK;
+}
+
+DMMotorStatus_t DMMotorGetProfile(const DMMotorInstance *motor, DMMotorProfile_t *profile)
+{
+    if (motor == NULL || profile == NULL) return DMMOTOR_STATUS_INVALID_PARAMETER;
+    if (!DMMotorIsRegistered(motor)) return DMMOTOR_STATUS_NOT_REGISTERED;
+    *profile = motor->profile; // 登记后不再修改，可以复制，不能经查询改写内部配置。
     return DMMOTOR_STATUS_OK;
 }
 

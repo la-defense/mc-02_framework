@@ -1,0 +1,124 @@
+{
+  "ticket": "MC02-0178",
+  "record_kind": "offline_visual_observations_only",
+  "date": "2026-12-24",
+  "confirmed_by_owner": {
+    "same_assembly": true,
+    "photo_1_near_leg": "left",
+    "photo_1_pose": "natural_hang",
+    "photo_2_vehicle_front": "image_right",
+    "video_near_leg": "right",
+    "video_chassis": "upright",
+    "video_input": "moved_by_hand",
+    "video_motor_control": false,
+    "all_four_external_chains": {"driver_teeth": 19, "driven_teeth": 19},
+    "usable_hip_zero_records": false,
+    "both_sides": {
+      "front": "shank",
+      "rear": "thigh"
+    }
+  },
+  "hips_source": "application/config/wheel_leg_robot/motor_readback.json",
+  "hips": [
+    {
+      "label": "LB",
+      "configured_id": 4,
+      "side": "left",
+      "position": "rear",
+      "segment": "thigh",
+      "feedback_sign": null,
+      "zero_rad": null
+    },
+    {
+      "label": "LF",
+      "configured_id": 1,
+      "side": "left",
+      "position": "front",
+      "segment": "shank",
+      "feedback_sign": null,
+      "zero_rad": null
+    },
+    {
+      "label": "RB",
+      "configured_id": 3,
+      "side": "right",
+      "position": "rear",
+      "segment": "thigh",
+      "feedback_sign": null,
+      "zero_rad": null
+    },
+    {
+      "label": "RF",
+      "configured_id": 2,
+      "side": "right",
+      "position": "front",
+      "segment": "shank",
+      "feedback_sign": null,
+      "zero_rad": null
+    }
+  ],
+  "pixel_basis": "[u,v], 原图左上角为原点，右为 +u，下为 +v。点取可见轴端或轮盖的投影中心，null 表示不可见，不外推。",
+  "point_names": {
+    "H": "髋部同轴输出",
+    "K": "膝轴",
+    "W": "轮轴（轮盖中心）",
+    "U": "附腿 A/B 接点",
+    "V": "附腿 B/C 接点",
+    "M": "附腿 C 在大腿上的支点",
+    "S": "附腿 C/D 接点",
+    "T": "附腿 D 与小腿短臂的接点"
+  },
+  "photo_1": {
+    "source_name": "ef3c08bd9bbf8a079432132b313764a1.jpg",
+    "local_copy": "left.jpg",
+    "bytes": 213306,
+    "sha256": "ef8d10d5fa0ef3ee0f55085b4d5134b1d00b4d8a11b9f34550bd7b9902378559",
+    "size_px": [1280, 1706],
+    "landmarks_px": {
+      "H": [745, 399],
+      "K": [851, 912],
+      "W": [485, 1359],
+      "U": [546, 618],
+      "V": [625, 845],
+      "M": [789, 660],
+      "S": null,
+      "T": [925, 742]
+    }
+  },
+  "photo_2": {
+    "source_name": "27849f2bfec05e58efed016ce19cc706.jpg",
+    "local_copy": "top.jpg",
+    "bytes": 261444,
+    "sha256": "19fe5e626fde621bc3b5ecf14360e408b28aff0fb0b40f7c1613e805f5558f8f",
+    "size_px": [1280, 1706],
+    "label_centres_px": {
+      "LB": [426, 627],
+      "LF": [857, 620],
+      "RB": [427, 1241],
+      "RF": [850, 1248]
+    }
+  },
+  "video": {
+    "source_name": "ff0803294ec01531f9d03ca31324c3dc.mp4",
+    "local_copy": "leg.mp4",
+    "bytes": 2655262,
+    "sha256": "8841d0cea7d7bfbdc68be68f68e2fba1161ae45963c70d92bfd7f0a6779ece89",
+    "size_px": [1280, 720],
+    "frames": 356,
+    "fps": 30,
+    "index_origin": 0,
+    "hand_landmarks_px": [
+      {"frame": 0, "H": [484, 429], "K": [734, 469], "W": [754, 137], "U": [480, 301], "V": [606, 320], "M": [609, 431], "S": [581, 492], "T": [696, 530]},
+      {"frame": 60, "H": [488, 433], "K": [739, 454], "W": [529, 195], "U": [422, 322], "V": [542, 330], "M": [611, 426], "S": [630, 497], "T": [753, 526]},
+      {"frame": 84, "H": [483, 438], "K": [733, 472], "W": [809, 152], "U": [491, 311], "V": [618, 330], "M": [608, 438], "S": [571, 490], "T": [685, 526]},
+      {"frame": 105, "H": [488, 438], "K": [739, 455], "W": [529, 198], "U": [422, 326], "V": [542, 335], "M": [611, 429], "S": [631, 500], "T": [754, 527]},
+      {"frame": 128, "H": [486, 438], "K": [736, 471], "W": [784, 152], "U": [487, 315], "V": [613, 332], "M": [609, 438], "S": [576, 494], "T": [691, 527]},
+      {"frame": 168, "H": [497, 441], "K": [686, 278], "W": null, "U": [472, 315], "V": [559, 238], "M": [585, 357], "S": [574, 429], "T": [660, 369]},
+      {"frame": 192, "H": [504, 437], "K": [751, 420], "W": [684, 76], "U": [477, 314], "V": [594, 305], "M": [624, 409], "S": [607, 476], "T": [728, 490]},
+      {"frame": 240, "H": [519, 430], "K": [680, 230], "W": null, "U": [445, 326], "V": [508, 237], "M": [593, 331], "S": [626, 411], "T": [705, 332]},
+      {"frame": 300, "H": [522, 432], "K": [765, 405], "W": [661, 78], "U": [485, 312], "V": [601, 299], "M": [636, 403], "S": [633, 471], "T": [750, 478]},
+      {"frame": 330, "H": [528, 428], "K": [726, 277], "W": null, "U": [466, 317], "V": [550, 247], "M": [620, 352], "S": [635, 427], "T": [737, 375]},
+      {"frame": 352, "H": [525, 428], "K": [768, 448], "W": [755, 128], "U": [510, 306], "V": [630, 315], "M": [644, 420], "S": [622, 482], "T": [736, 510]}
+    ]
+  }
+}

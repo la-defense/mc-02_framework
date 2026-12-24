@@ -1,6 +1,12 @@
 # MC-02 步兵底盘板开发入口
 
-本仓库面向 STM32H723／达妙 MC-02。当前 `infantry-chassis` 从无配置框架建立，板卡角色为 `chassis`。**尚无步兵实机配置或可烧录固件**；本次没有复制哨兵参数冒充步兵实现。需要补齐真实电机型号/ID/方向、接线、几何/限位及双板协议后再开发。
+本仓库面向 STM32H723／达妙 MC-02。`infantry-chassis` 是步兵底盘分支，板卡角色为 `chassis`。已接入轮腿离线算法、四髋只读参数和主机测试。**尚无完整步兵实机配置或可烧录固件**，不使用哨兵参数代替步兵实测值。
+
+## Infantry 轮腿开发
+
+[开发顺序](docs/workflow/specs/infantry.md) · [四髋配置](application/config/wheel_leg_robot/README.md) · [从杆角到轮心](docs/学习笔记/39-轮腿实拍与双平行四边形.md) · [C 状态接口](application/chassis/wheel_leg_state.h) · [分支合入验证](docs/workflow/tickets/MC02-0178-chassis-evidence/README.md)
+
+在仓库根目录运行 `python3 -B tools/wheel_leg/leg_state.py --demo`，可用合成数据查看车体系腿长、摆角及两项变化速度。四髋正下参考仅供离线复核，未写入驱动。同步反馈、方向、上电基准和机械限位仍需实车确认。公开分支只包含读值、计算结果和[来源摘要](application/config/wheel_leg_robot/source_images.sha256)，不含本次实车照片或调试截图。
 
 | 长期分支 | 用途 | 固件入口 |
 |---|---|---|

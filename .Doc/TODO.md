@@ -14,6 +14,10 @@
 
 LCD 专项保持未完成，原验收条件和历史记录保留。混合任务可推进与 LCD 无关且能独立交付的部分；若某项验收需要 LCD，等待恢复后再验收该部分。
 
+## Infantry 轮腿底盘
+
+- [ ] **MC02-0178** [enhancement] [needs-info] [Infantry 固定腿长平衡](../docs/workflow/specs/infantry.md)：[四髋只读配置及单腿状态已通过离线对照](../docs/workflow/tickets/MC02-0178-chassis-evidence/README.md)，尚缺同步实车反馈、质量属性、安装方向和限值。验收：核实四髋及两轮的模式、编号、量程、方向、零位、时序和运行限制；验证机构与 IMU 状态估计，完成离散 LQR 的 Python/MuJoCo 对照，再经现场确认分阶段验证起身、固定腿长平衡和支撑后卸力。未通过前不开放运动。
+
 ## 哨兵近期软件交付
 
 - [x] **MC02-0177** [enhancement] 收敛本地和 GitHub 为 main、sentry、infantry-gimbal、infantry-chassis 四条长期分支。已将旧版本保存为32个远程归档标签；3个脏工作树28文件完成本机备份和额外副本恢复校验。main无活动车型，两步兵分支明确未配置并拒绝固件；sentry保留最新源码与带清单候选ELF/BIN。四分支fast通过，框架Debug/Release各944项通过，哨兵ARM和profile检查通过；未烧录或验收带弹。规则见[规格](../docs/workflow/specs/four-branch-layout.md)，记录见[证据](../docs/workflow/tickets/MC02-0177-evidence/README.md)与[迁移记录](../docs/workflow/tickets/MC02-0177-evidence/repository-migration.md)。

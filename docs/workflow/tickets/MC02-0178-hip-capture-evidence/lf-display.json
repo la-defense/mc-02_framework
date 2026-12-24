@@ -1,0 +1,76 @@
+{
+  "source": "user_dmtool_display_not_can_capture",
+  "observed_date": "2026-12-24",
+  "hip": "LF",
+  "segment": "左小腿 K→W",
+  "axis_definition": "车体正下为 0°，朝车头为正",
+  "tool": "DM调试工具 v2.1.9.4",
+  "user_confirmations": {
+    "body_level": true,
+    "knee_to_wheel_centers": true,
+    "same_power_session": true,
+    "restarted": false,
+    "zero_or_calibration_changed": false,
+    "front_to_back_via_down": true
+  },
+  "readings": [
+    {
+      "pose": "前平",
+      "nominal_q_deg": 90,
+      "measured_inclination_deg": null,
+      "can_id": 1,
+      "mst_id": 1,
+      "display_position_rad": -2.757114,
+      "display_velocity_rad_s": -0.01099,
+      "display_torque_Nm": -0.013187,
+      "display_enabled": false,
+      "display_status_text": "电机未使能",
+      "display_periodic_send_checked": true,
+      "display_send_period_ms": 1,
+      "file": ".assets/wheel_leg_dm8009/poses/LF_forward_20261224.png",
+      "sha256": "95cf6fdec809c35d8ecde25311785a8a113e099b5f75f6197674e536e20aa1f9"
+    },
+    {
+      "pose": "后平",
+      "nominal_q_deg": -90,
+      "measured_inclination_deg": null,
+      "can_id": 1,
+      "mst_id": 1,
+      "display_position_rad": 0.373655,
+      "display_velocity_rad_s": -0.01099,
+      "display_torque_Nm": -0.039562,
+      "display_enabled": false,
+      "display_status_text": "电机未使能",
+      "display_periodic_send_checked": true,
+      "display_send_period_ms": 1,
+      "file": ".assets/wheel_leg_dm8009/poses/LF_backward_20261224.png",
+      "sha256": "7f2f6a361112ba706a58458ebd96de440d95a6592b79a868663e02d1e4d3d970"
+    }
+  ],
+  "offline_comparison": {
+    "assumptions": [
+      "19:19",
+      "same_unwrapped_position_branch",
+      "front_to_back_via_down"
+    ],
+    "tentative_sign_forward": -1,
+    "delta_position_rad": 3.130769,
+    "delta_position_deg": 179.37985033,
+    "nominal_q_change_deg": -180,
+    "difference_from_half_turn_magnitude_deg": -0.62014967,
+    "measured_down_rad": null,
+    "unit_gain_zero_implied_by_forward_rad": -1.186317673,
+    "unit_gain_zero_implied_by_backward_rad": -1.197141327,
+    "equal_weight_unit_gain_zero_estimate_rad": -1.1917295,
+    "endpoint_abs_difference_with_estimate_deg": 0.310074835,
+    "automatic_pair_rejection": "opposite_or_reset"
+  },
+  "raw_feedback_available": false,
+  "continuous_position_trace_available": false,
+  "output_axis_verified": false,
+  "independent_third_pose": null,
+  "post_restart_reference_checked": false,
+  "qualified_for_calibration": false,
+  "approved_offset_rad": null,
+  "motor_output_authorized": false
+}

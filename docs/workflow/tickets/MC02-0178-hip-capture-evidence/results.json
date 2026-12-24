@@ -1,0 +1,101 @@
+{
+  "offline_only": true,
+  "physical_motor_samples": 0,
+  "existing_pose_table": {
+    "entered_pq": 0,
+    "expected_pq": 12,
+    "origin": null,
+    "issues": [
+      "missing_pairs",
+      "no_capture_recordings"
+    ],
+    "candidates": null,
+    "motor_output_authorized": false
+  },
+  "image_projections_not_body_angles": {
+    "keyframes": 11,
+    "visible_w": 8,
+    "hidden_w": [
+      168,
+      240,
+      330
+    ],
+    "max_hu_kw_gap_deg": 9.7558,
+    "left_hu_kw_gap_deg": 2.9503,
+    "HK_60_to_84_abs_deg": 2.9622,
+    "HK_synthetic_p_screen": "insufficient_travel",
+    "KW_60_to_84_abs_deg": 52.3957,
+    "KW_synthetic_p_screen": "passed_screen_only"
+  },
+  "video_driven_virtual_RF": {
+    "virtual_samples": 69,
+    "crossing_frames_raw_and_short_deg": [
+      [
+        76,
+        77,
+        356.2415,
+        -3.7585
+      ],
+      [
+        90,
+        91,
+        -356.1369,
+        3.8631
+      ],
+      [
+        119,
+        120,
+        356.058,
+        -3.942
+      ]
+    ],
+    "max_quantization_deg": 0.0107,
+    "max_step_error_deg": 0.020574
+  },
+  "four_simulated_channels": {
+    "kind": "synthetic_replay",
+    "poses": 3,
+    "rx_frames": 300,
+    "planted_signs_recovered": 4,
+    "max_intercept_error_deg": 0.00438,
+    "max_holdout_error_deg": 0.008219,
+    "max_ideal_wheel_error_mm": 0.042979,
+    "wrong_reference_C_gap_deg": 8.7427,
+    "wrong_reference_result": "holdout_error",
+    "rounded_mm_holdout_max_deg": 0.140025,
+    "ruler_corner_cases": [
+      {
+        "component_error_mm": 1,
+        "accepted": 256,
+        "rejected": {},
+        "max_accepted_holdout_error_deg": 0.66861
+      },
+      {
+        "component_error_mm": 2,
+        "accepted": 256,
+        "rejected": {},
+        "max_accepted_holdout_error_deg": 1.32705
+      },
+      {
+        "component_error_mm": 3,
+        "accepted": 222,
+        "rejected": {
+          "holdout_not_independent": 10,
+          "unexpected_gain": 24
+        },
+        "max_accepted_holdout_error_deg": 1.99082
+      }
+    ]
+  },
+  "crosscheck": {
+    "kind": "synthetic_decoder_crosscheck",
+    "p_codes": 65536,
+    "v_codes": 4096,
+    "t_codes": 4096,
+    "max_abs_difference": {
+      "rad": 9.536015568301082e-7,
+      "rad_s": 0.0000037727775179519085,
+      "N_m": 0.0000038063133160903817
+    }
+  }
+}

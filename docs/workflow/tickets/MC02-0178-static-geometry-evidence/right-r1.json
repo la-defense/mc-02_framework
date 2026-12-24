@@ -1,0 +1,125 @@
+{
+  "project": "Infantry",
+  "id": "R1",
+  "record_date": "2026-12-24",
+  "source": "user_dmtool_display_not_can_capture",
+  "tool": "DM调试工具 v2.1.9.4",
+  "side": "R",
+  "user_confirmations": {
+    "same_pose": true,
+    "no_power_reset_or_zero_change_between_images": true,
+    "previous_power_cycle_or_restart_since_reference": true,
+    "zero_changed_since_reference": false,
+    "qualitative_observation": "膝在后，轮基本在髋正下方",
+    "observation_type": "现场回忆，无尺寸，不作为独立定量测量"
+  },
+  "readings": [
+    {
+      "image": 1,
+      "hip": "RB",
+      "can_id": 3,
+      "mst_id": 3,
+      "display_position_rad": 1.351377,
+      "display_velocity_rad_s": -0.032967,
+      "display_torque_Nm": -0.013187,
+      "display_enabled": false,
+      "display_status_text": "电机未使能",
+      "display_periodic_send_checked": true,
+      "display_send_period_ms": 1,
+      "file": ".assets/wheel_leg_dm8009/static/R1_RB_20261224.png",
+      "sha256": "702abc5029f3cf0ab282d0575e0c858ad71c5be02ebf9b8cc53cf773e5ee0ca6"
+    },
+    {
+      "image": 2,
+      "hip": "RF",
+      "can_id": 2,
+      "mst_id": 2,
+      "display_position_rad": 2.958533,
+      "display_velocity_rad_s": -0.01099,
+      "display_torque_Nm": -0.013187,
+      "display_enabled": false,
+      "display_status_text": "电机未使能",
+      "display_periodic_send_checked": true,
+      "display_send_period_ms": 1,
+      "file": ".assets/wheel_leg_dm8009/static/R1_RF_20261224.png",
+      "sha256": "42b4512a2d9c40ff30fafbaa9d90d2396dc00221bcecbcf9f5419d058f340a90"
+    }
+  ],
+  "repeat_position_rad": null,
+  "raw_can_capture": null,
+  "synchronized_feedback_proven": false,
+  "position_reference_reverified_after_restart": false,
+  "measured_wheel_position_mm": null,
+  "actual_error_mm": null,
+  "calculation": {
+    "status": "hypothesis_using_pre_restart_estimates",
+    "reference_file": "docs/workflow/tickets/MC02-0178-hip-capture-evidence/four-hip-zero-estimates.json",
+    "reference_sha256": "28f0a6fb093c11593636ba1e6dcf88fa66f8d70522be878cfd7c09ab3ac19d3d",
+    "signs": {
+      "RB": 1,
+      "RF": 1
+    },
+    "p0_rad": {
+      "RB": 1.8926915,
+      "RF": 2.508202
+    },
+    "link_lengths_mm": [
+      210,
+      250
+    ],
+    "basis": "车体坐标；正下为零，朝车头为正。轮心与膝轴坐标均相对髋轴，单位 mm，向下为正。",
+    "prediction": {
+      "alpha_deg": -31.015036239234398,
+      "beta_deg": 25.80206568390589,
+      "knee_forward_mm": -108.2052310919399,
+      "knee_down_mm": 179.97674284290144,
+      "wheel_forward_mm": 0.6106584753194921,
+      "wheel_down_mm": 405.0525127020447,
+      "length_mm": 405.05297301712716,
+      "swing_deg": 0.08637923665384552
+    },
+    "branch_sign_sin_beta_minus_alpha": 1,
+    "other_branch_knee_forward_mm": 108.74740502399426,
+    "host_c_library_sha256": "ba79a513ee7f3fa3c5acb0d98d69b554132aded430be3d510a8c3c8617cea259",
+    "m7_instruction_emulation": {
+      "target": "Cortex-M7 instruction emulation; not hardware",
+      "elf_sha256": "cd49b91f5ce6023d9115f35d9edb72c50a6f070f03f45aa339db53ec3590c847",
+      "calls": 6,
+      "absolute_difference_to_python": {
+        "alpha_rad": 0,
+        "beta_rad": 0,
+        "x_m": 0,
+        "z_m": 0,
+        "length_m": 0,
+        "swing_rad": 0
+      },
+      "inverse_roundtrip_mm": {
+        "1": 6.938893903907228e-14,
+        "-1": 4.163336342344337e-14
+      }
+    },
+    "absolute_c_python_difference": {
+      "alpha_rad": 0,
+      "beta_rad": 0,
+      "x_m": 0,
+      "z_m": 0,
+      "length_m": 0,
+      "swing_rad": 0
+    },
+    "comparison": "膝在髋后、轮心近似在髋正下的方向相符。另一逆解使膝在前，不符合这次回忆。",
+    "sensitivity_only": {
+      "basis": "仅对比旧首测的正下读数，不混合、不修改零位；两次首测正下截图均显示已使能。",
+      "p0_rad": {
+        "RB": 1.919013,
+        "RF": 2.456893
+      },
+      "forward_mm": 7.311571505658129,
+      "down_mm": 396.2653864949216,
+      "length_mm": 396.3328343852575,
+      "swing_deg": 1.0570558838462678
+    }
+  },
+  "qualified_for_calibration": false,
+  "approved_offset_rad": null,
+  "motor_output_authorized": false
+}

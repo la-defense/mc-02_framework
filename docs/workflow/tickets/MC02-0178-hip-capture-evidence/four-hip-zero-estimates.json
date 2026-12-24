@@ -1,0 +1,67 @@
+{
+  "project": "Infantry",
+  "date": "2026-12-24",
+  "status": "offline_estimates_only",
+  "basis": "显示位置 p；每路取未使能、经正下的正前与正后两端，按 19:19 等权估计。右侧首测仅作对照。",
+  "assumptions": [
+    "车架水平，两端基准不变",
+    "每组 Position 处于同一连续分支，角位移幅值比按 1:1 假设",
+    "大腿 H→K、小腿 K→W 分别以车体正下为零、向前为正"
+  ],
+  "formula": "q_rad = sign * (p_rad - p0_rad) = sign * p_rad + intercept_rad",
+  "channels": {
+    "LF": {
+      "id": 1,
+      "segment": "左小腿 K→W",
+      "source_file": "lf-display.json",
+      "p0_rad": -1.1917295,
+      "sign": -1,
+      "intercept_rad": -1.1917295,
+      "observed_span_deg": 179.3798503,
+      "span_minus_180_deg": -0.6201497,
+      "prior_down_reading_rad": null,
+      "p0_minus_prior_down_deg": null
+    },
+    "RF": {
+      "id": 2,
+      "segment": "右小腿 K→W",
+      "source_file": "rf-repeat-display.json",
+      "p0_rad": 2.508202,
+      "sign": 1,
+      "intercept_rad": -2.508202,
+      "observed_span_deg": 181.0848008,
+      "span_minus_180_deg": 1.0848008,
+      "prior_down_reading_rad": 2.456893,
+      "p0_minus_prior_down_deg": 2.9397892
+    },
+    "RB": {
+      "id": 3,
+      "segment": "右大腿 H→K",
+      "source_file": "rb-repeat-display.json",
+      "p0_rad": 1.8926915,
+      "sign": 1,
+      "intercept_rad": -1.8926915,
+      "observed_span_deg": 181.1066305,
+      "span_minus_180_deg": 1.1066305,
+      "prior_down_reading_rad": 1.919013,
+      "p0_minus_prior_down_deg": -1.5081109
+    },
+    "LB": {
+      "id": 4,
+      "segment": "左大腿 H→K",
+      "source_file": "lb-display.json",
+      "p0_rad": -0.1901655,
+      "sign": -1,
+      "intercept_rad": -0.1901655,
+      "observed_span_deg": 181.1502899,
+      "span_minus_180_deg": 1.1502899,
+      "prior_down_reading_rad": null,
+      "p0_minus_prior_down_deg": null
+    }
+  },
+  "synchronized_pose_available": false,
+  "validated_after_restart": false,
+  "qualified_for_calibration": false,
+  "motor_output_authorized": false,
+  "approved_offset_rad": null
+}
