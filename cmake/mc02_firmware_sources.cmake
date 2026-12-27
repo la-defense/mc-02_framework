@@ -5,22 +5,23 @@ if(NOT DEFINED MC02_VEHICLE_CONFIG_SOURCE_DIR)
     set(MC02_VEHICLE_CONFIG_SOURCE_DIR application/config/sentinel_robot)
 endif()
 set(MC02_PLATFORM_C_SOURCES
+    bsp/startup/board_entry.c
     Core/Src/main.c
     Core/Src/gpio.c
-    Core/Src/freertos.c
+    bsp/startup/scheduler.c
     Core/Src/adc.c
     Core/Src/dma.c
     Core/Src/fdcan.c
-    Core/Src/i2c.c
+    bsp/iic/i2c2_stm32.c
     Core/Src/spi.c
     Core/Src/tim.c
     Core/Src/usart.c
     Core/Src/stm32h7xx_it.c
     Core/Src/stm32h7xx_hal_msp.c
     Core/Src/stm32h7xx_hal_timebase_tim.c
-    Core/Src/system_stm32h7xx.c
-    Core/Src/sysmem.c
-    Core/Src/syscalls.c
+    bsp/startup/system_stm32h7xx.c
+    bsp/startup/sysmem.c
+    bsp/startup/syscalls.c
     USB_DEVICE/App/usb_device.c
     USB_DEVICE/App/usbd_desc.c
     USB_DEVICE/App/usbd_cdc_if.c

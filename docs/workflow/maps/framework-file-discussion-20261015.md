@@ -449,8 +449,8 @@ modules/        安全管理、任务监控、消息、来源监控、电机、�
 | [Core/Inc/fdcan.h](../../../Core/Inc/fdcan.h) | 三路CAN平台句柄与初始化声明 |
 | [Core/Src/gpio.c](../../../Core/Src/gpio.c) | 板级输入输出、初始电平和EXTI配置 |
 | [Core/Inc/gpio.h](../../../Core/Inc/gpio.h) | GPIO初始化声明 |
-| [Core/Src/i2c.c](../../../Core/Src/i2c.c) | I2C2时序、引脚、DMA与中断配置 |
-| [Core/Inc/i2c.h](../../../Core/Inc/i2c.h) | I2C2平台句柄与初始化声明 |
+| [Core/Src/i2c.c](../../../bsp/iic/i2c2_stm32.c) | I2C2时序、引脚、DMA与中断配置 |
+| [Core/Inc/i2c.h](../../../bsp/iic/include/i2c.h) | I2C2平台句柄与初始化声明 |
 | [Core/Src/octospi.c](../../../Core/Src/octospi.c) | OSPI2控制器与引脚初始化，尚无外部Flash器件读写协议 |
 | [Core/Inc/octospi.h](../../../Core/Inc/octospi.h) | OSPI2平台句柄与初始化声明 |
 | [Core/Src/spi.c](../../../Core/Src/spi.c) | SPI1显示通信和SPI2传感器通信的初始化 |
@@ -461,14 +461,14 @@ modules/        安全管理、任务监控、消息、来源监控、电机、�
 | [Core/Inc/usart.h](../../../Core/Inc/usart.h) | 串口平台句柄与初始化声明 |
 | [Core/Src/stm32h7xx_it.c](../../../Core/Src/stm32h7xx_it.c) | 主要CPU异常处理及外设IRQ派发 |
 | [Core/Inc/stm32h7xx_it.h](../../../Core/Inc/stm32h7xx_it.h) | IRQ处理函数声明 |
-| [Core/Src/freertos.c](../../../Core/Src/freertos.c) | FreeRTOS默认任务、USB启动、静态内核任务存储及运行时间统计钩子 |
-| [Core/Inc/FreeRTOSConfig.h](../../../Core/Inc/FreeRTOSConfig.h) | RTOS tick、优先级、堆、栈检测、内核选项及异常钩子配置 |
+| [Core/Src/freertos.c](../../../bsp/startup/scheduler.c) | FreeRTOS默认任务、USB启动、静态内核任务存储及运行时间统计钩子 |
+| [Core/Inc/FreeRTOSConfig.h](../../../bsp/startup/include/FreeRTOSConfig.h) | RTOS tick、优先级、堆、栈检测、内核选项及异常钩子配置 |
 | [Core/Src/stm32h7xx_hal_msp.c](../../../Core/Src/stm32h7xx_hal_msp.c) | 基础HAL MSP时钟与PendSV优先级设置 |
 | [Core/Src/stm32h7xx_hal_timebase_tim.c](../../../Core/Src/stm32h7xx_hal_timebase_tim.c) | TIM23 HAL计时、暂停/恢复及阻塞等待租约 |
-| [Core/Inc/bsp_hal_tick.h](../../../Core/Inc/bsp_hal_tick.h) | HAL阻塞等待租约入口声明，属于平台适配内部 |
-| [Core/Src/system_stm32h7xx.c](../../../Core/Src/system_stm32h7xx.c) | CMSIS启动阶段时钟/FPU设置及系统时钟变量计算 |
-| [Core/Src/syscalls.c](../../../Core/Src/syscalls.c) | C标准库输入输出、进程/文件占位调用与退出的嵌入式适配 |
-| [Core/Src/sysmem.c](../../../Core/Src/sysmem.c) | 通过链接边界实现newlib堆扩展_sbrk |
+| [Core/Inc/bsp_hal_tick.h](../../../bsp/startup/include/bsp_hal_tick.h) | HAL阻塞等待租约入口声明，属于平台适配内部 |
+| [Core/Src/system_stm32h7xx.c](../../../bsp/startup/system_stm32h7xx.c) | CMSIS启动阶段时钟/FPU设置及系统时钟变量计算 |
+| [Core/Src/syscalls.c](../../../bsp/startup/syscalls.c) | C标准库输入输出、进程/文件占位调用与退出的嵌入式适配 |
+| [Core/Src/sysmem.c](../../../bsp/startup/sysmem.c) | 通过链接边界实现newlib堆扩展_sbrk |
 | [Core/Inc/stm32h7xx_hal_conf.h](../../../Core/Inc/stm32h7xx_hal_conf.h) | HAL模块、晶振、tick优先级、回调及断言编译配置 |
 | [USB_DEVICE/App/usb_device.c](../../../USB_DEVICE/App/usb_device.c) | 初始化USB设备、注册CDC类和接口并启动设备。 |
 | [USB_DEVICE/App/usb_device.h](../../../USB_DEVICE/App/usb_device.h) | 声明USB设备初始化，当前暴露芯片与USB栈依赖。 |

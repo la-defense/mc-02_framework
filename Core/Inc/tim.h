@@ -64,4 +64,3 @@ uint8_t MX_TIM12_InitChecked(void);
 #endif
 
 #endif /* __TIM_H__ */
-

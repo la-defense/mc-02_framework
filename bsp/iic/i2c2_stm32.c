@@ -1,7 +1,8 @@
+// 仅保留可选驱动及其失败清理测试。本板 PB10/PB11 保持低电平，启动入口不启用 I2C2。
 /* USER CODE BEGIN Header */
 /**
   ******************************************************************************
-  * @file    i2c.c
+  * @file    i2c2_stm32.c
   * @brief   This file provides code for the configuration
   *          of the I2C instances.
   ******************************************************************************

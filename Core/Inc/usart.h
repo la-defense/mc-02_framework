@@ -82,4 +82,3 @@ uint8_t MX_USART10_UART_InitChecked(void); // USART10 初始化失败时返回 0
 #endif
 
 #endif /* __USART_H__ */
-

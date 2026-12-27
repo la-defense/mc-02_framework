@@ -129,4 +129,3 @@ extern USBD_CDC_ItfTypeDef USBD_Interface_fops_HS;
 #endif
 
 #endif /* __USBD_CDC_IF_H__ */
-

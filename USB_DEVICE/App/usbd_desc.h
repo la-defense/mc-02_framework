@@ -140,4 +140,3 @@ extern USBD_DescriptorsTypeDef HS_Desc;
 #endif
 
 #endif /* __USBD_DESC__C__ */
-

@@ -37,18 +37,18 @@ void MX_OCTOSPI2_Init(void)
   OSPIM_CfgTypeDef sOspiManagerCfg = {0};
 
   /* USER CODE BEGIN OCTOSPI2_Init 1 */
-    /*��ĳЩ���ϣ��������������㷨ʱ����Ҫ�ֶ��������Ȳ���������Ṥ��������*/	
+    /*在某些场合，例如用作下载算法时，需要手动清零句柄等参数，否则会工作不正常*/
     uint32_t i;
     char *p;
-    
-    /* �˴��ο��˰������Ĵ��룬��ҿ���ȥѧϰ�������Ľ̳̣��ǳ�רҵ */
+
+    /* 此处参考了安富莱的代码，大家可以去学习安富莱的教程，非常专业 */
     p = (char *)&hospi2;
     for (i = 0; i < sizeof(hospi2); i++)
     {
         *p++ = 0;
-    }   
-    hospi2.Instance  = OCTOSPI1;  
-   HAL_OSPI_DeInit(&hospi2);           // ��λOSPI	
+    }
+    hospi2.Instance  = OCTOSPI1;
+   HAL_OSPI_DeInit(&hospi2);           // 复位OSPI
   /* USER CODE END OCTOSPI2_Init 1 */
   hospi2.Instance = OCTOSPI2;
   hospi2.Init.FifoThreshold = 8;

@@ -17,6 +17,9 @@ import time
 
 ROOT_FILES = {
     "CMakeLists.txt",
+    "repository/product.json",
+    "Basic_Framework_MC02.ioc",
+    "tools/workflow/regenerate_mc02.py",
     "cmake/arm-none-eabi-toolchain.cmake",
     "cmake/mc02_firmware_sources.cmake",
     "CMakePresets.json",
@@ -26,6 +29,7 @@ ROOT_FILES = {
 }
 SOURCE_PREFIXES = (
     "tests/host/log_fakes/",
+    "framework/",
     "Core/",
     "USB_DEVICE/",
     "Drivers/STM32H7xx_HAL_Driver/",
@@ -154,29 +158,45 @@ class Checker:
         self.run(label, command)
 
     @staticmethod
-    def compile_metadata(build_dir: Path, source_dir: Path) -> dict[str, set[str]]:
+    def compile_metadata(build_dir: Path, source_dir: Path) -> dict[str, tuple[str, ...]]:
         database = build_dir / "compile_commands.json"
         if not database.is_file():
             raise CheckFailure(f"compile database is missing: {database}")
         root = source_dir.resolve()
-        result: dict[str, set[str]] = {}
+        result: dict[str, tuple[str, ...]] = {}
         for entry in json.loads(database.read_text(encoding="utf-8")):
-            source_path = Path(entry["file"]).resolve()
+            source_path = (Path(entry.get("directory", build_dir)) / entry["file"]).resolve()
             try:
                 relative = source_path.relative_to(root).as_posix()
             except ValueError:
                 continue
             key = relative.casefold() if os.name == "nt" else relative
             command = entry.get("command", "")
-            include_dirs = set()
+            include_dirs = []
             for match in re.finditer(r'(?:^|\s)-I(?:\s+)?(?:"([^"]+)"|([^\s]+))', command):
                 include_dir = Path(match.group(1) or match.group(2))
                 if not include_dir.is_absolute():
                     include_dir = Path(entry.get("directory", build_dir)) / include_dir
-                normalized = include_dir.resolve().as_posix()
-                include_dirs.add(normalized.casefold() if os.name == "nt" else normalized)
-            result[key] = include_dirs
+                # 只有各自的构建目录可以折叠，指向另一个构建或夹具的路径必须保留。
+                absolute = include_dir.resolve()
+                if absolute == (build_dir / "generated").resolve():
+                    normalized = "<build>/generated"
+                else:
+                    normalized = absolute.as_posix()
+                include_dirs.append(normalized.casefold() if os.name == "nt" else normalized)
+            result[key] = tuple(include_dirs)  # 头文件搜索次序也影响实际选中的配置。
         return result
+
+    @staticmethod
+    def same_generated_headers(left: Path, right: Path) -> None:
+        """在比较相对路径以外，逐字节核对两个构建各自生成的配置。"""
+        def headers(folder: Path) -> dict[str, bytes]:
+            base = folder / "generated"
+            return {item.relative_to(base).as_posix(): item.read_bytes() for item in base.rglob("*.h")}
+
+        previous = headers(left)
+        if not previous or previous != headers(right):
+            raise CheckFailure("generated headers missing or different between incremental and clean builds")
 
     def assert_link_excludes(self, removed_sources: list[str], label: str) -> None:
         if not removed_sources:
@@ -220,6 +240,7 @@ class Checker:
         clean_dir = self.work_dir / f"clean-{self.step + 1:02d}-{label}"
         self.configure(clean_dir, f"{label}-clean-configure")
         clean = self.compile_metadata(clean_dir, self.source)
+        self.same_generated_headers(self.incremental, clean_dir)
 
         added_keys = {path.casefold() if os.name == "nt" else path for path in added}
         removed_keys = {path.casefold() if os.name == "nt" else path for path in removed}
@@ -230,8 +251,8 @@ class Checker:
         unexpected = (current_sources - clean_sources) | (removed_keys & current_sources) | (excluded_keys & current_sources)
         include_mismatches = {
             source: {
-                "missing": sorted(clean[source] - current[source]),
-                "unexpected": sorted(current[source] - clean[source]),
+                "clean": clean[source],
+                "incremental": current[source],
             }
             for source in current_sources & clean_sources
             if current[source] != clean[source]
@@ -240,7 +261,7 @@ class Checker:
             raise CheckFailure(
                 f"{label}: incremental source set differs from a clean configure; "
                 f"missing={sorted(missing)}, unexpected={sorted(unexpected)}, "
-                f"include_directories={include_mismatches}"
+                f"include_directories={dict(list(include_mismatches.items())[:2])}"
             )
         self.assert_link_excludes(list(removed + excluded), label)
         print(f"[{label}] PASS: {len(current_sources)} source paths and include directories match a clean configure", flush=True)
@@ -258,6 +279,17 @@ class Checker:
         if old not in contents:
             raise CheckFailure(f"manifest entry was not found: {old}")
         manifest.write_text(contents.replace(old, new, 1), encoding="utf-8")
+
+    def classify_portable(self, old: str, new: str) -> None:
+        """模拟真实开发：可移植源码也要登记到独立编译目标，不能放宽固件的拒绝规则。"""
+        cmake = self.source / "CMakeLists.txt"
+        data = cmake.read_text(encoding="utf-8")
+        marker = "set(MC02_OPTIONAL_PORTABLE_SOURCES\n"
+        previous = f"    {old}\n" if old else ""
+        updated = f"    {new}\n" if new else ""
+        if data.count(marker + previous) != 1:
+            raise CheckFailure("expected a single isolated portable source list")
+        cmake.write_text(data.replace(marker + previous, marker + updated, 1), encoding="utf-8")
 
     @staticmethod
     def unique_source(relative: str) -> str:
@@ -301,34 +333,41 @@ class Checker:
 
         common_marker = "set(MC02_APPLICATION_COMMON_C_SOURCES\n"
         self.edit_manifest(common_marker, common_marker + f"    {unlisted}\n")
+        self.classify_portable("", unlisted)
         self.stage("register-source", added=(unlisted,))
         self.edit_manifest(f"    {unlisted}\n", "")
         self.remove_file(unlisted)
+        self.classify_portable(unlisted, "")
         self.stage("unregister-source", removed=(unlisted,))
 
         old_source = "application/mc02_cmake_regen/nested/probe.c"
         new_source = "modules/mc02_cmake_regen/moved_probe.c"
         self.write_source(old_source, self.unique_source(old_source))
         self.edit_manifest(common_marker, common_marker + f"    {old_source}\n")
+        self.classify_portable("", old_source)
         self.stage("register-nested-source", added=(old_source,))
         self.move_file(old_source, new_source)
         self.edit_manifest(f"    {old_source}\n", f"    {new_source}\n")
+        self.classify_portable(old_source, new_source)
         self.stage("move-registered-source", added=(new_source,), removed=(old_source,))
         self.edit_manifest(f"    {new_source}\n", "")
         self.remove_file(new_source)
+        self.classify_portable(new_source, "")
         self.stage("remove-registered-source", removed=(new_source,))
 
         header_a = "modules/mc02_cmake_header_a"
         header_b = "modules/mc02_cmake_header_b"
         header_name = "mc02_cmake_regen_header.h"
-        header_source = "application/mc02_cmake_header_user/probe.c"
+        # 扩展 include 目录只对板级实现开放；不能让通用目标继承板级头文件。
+        board_marker = "set(MC02_BSP_C_SOURCES\n"
+        header_source = "bsp/mc02_cmake_header_user/probe.c"
         self.write_source(f"{header_a}/{header_name}", "#define MC02_CMAKE_REGEN_VALUE 7\n")
         self.write_source(
             header_source,
             f'#include "{header_name}"\nint mc02_cmake_regen_header_user(void) '
             "{ return MC02_CMAKE_REGEN_VALUE; }\n",
         )
-        self.edit_manifest(common_marker, common_marker + f"    {header_source}\n")
+        self.edit_manifest(board_marker, board_marker + f"    {header_source}\n")
         include_marker = "set(MC02_EXTRA_INCLUDE_DIRS\n"
         self.edit_manifest(include_marker, include_marker + f"    {header_a}\n")
         self.stage("register-header-source-and-directory", added=(header_source,))
@@ -341,10 +380,25 @@ class Checker:
         self.remove_file(f"{header_b}/{header_name}")
         self.stage("remove-header-source-and-directory", removed=(header_source,))
 
-        template = "Core/Src/mc02_cmake_regen_probe_template.c"
+        # 模板不属于生成区。生成区出现意外文件必须在重构建时拒绝，而非静默忽略。
+        template = "bsp/mc02_cmake_regen_probe_template.c"
         self.write_source(template, self.unique_source(template))
         self.stage("ignore-unlisted-template", excluded=(template,))
         self.remove_file(template)
+
+        extra = "Core/Src/unreviewed_probe.c"
+        self.write_source(extra, self.unique_source(extra))
+        try:
+            self.run("reject-unknown-generated-source", [self.args.cmake, "--build", str(self.incremental)])
+        except CheckFailure as error:
+            if "拒绝 MC-02 生成结果" not in str(error):
+                raise
+            print("[reject-unknown-generated-source] PASS: protected tree rejected the extra file")
+        else:
+            raise CheckFailure("an unknown generated source was silently accepted")
+        finally:
+            self.remove_file(extra)
+        self.stage("recover-rejected-build", excluded=(extra,))
 
 
 def main() -> int:

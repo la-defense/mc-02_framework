@@ -59,4 +59,3 @@ uint8_t MX_FDCAN3_InitChecked(void);
 #endif
 
 #endif /* __FDCAN_H__ */
-

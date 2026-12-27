@@ -1,3 +1,6 @@
 # 交付固件按二进制保存，禁止换行转换和文本合并。
 firmware/latest/*.elf binary
 firmware/latest/*.bin binary
+# 生成器及补丁按 LF 解析；不让 Windows 检出改变它们的内容。
+*.ioc text eol=lf
+*.patch text eol=lf

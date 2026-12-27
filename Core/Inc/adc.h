@@ -54,4 +54,3 @@ uint8_t MX_ADC1_InitChecked(void);
 #endif
 
 #endif /* __ADC_H__ */
-

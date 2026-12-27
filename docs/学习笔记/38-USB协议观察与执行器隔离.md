@@ -56,7 +56,7 @@ MC02-0174 需要把上位机目标与实际云台角度放在同一次记录里�
 
 ## 整车版接入视觉时，为什么不能只打开虚拟串口（MC02-0176）
 
-原人工整车版有底盘、三轴滑模云台和空仓发射，但没有 `VISION`。仅云台视觉版有 USB/SP 和云台，却没有底盘、发射。新的 [`commission-integrated-vision-rel`](../../CMakePresets.json) 从人工整车版另建 `integrated_vision` 目标，加入 `VISION`，并保留已测的三轴滑模和 pitch 0.2 保守参数。源码在 [`mc02_configure_vehicle.cmake`](../../cmake/mc02_configure_vehicle.cmake) 选模块；[`freertos.c`](../../Core/Src/freertos.c) 初始化和推进 CDC；[`motor_task.c`](../../modules/motor/motor_task.c) 从 USB 队列派发接收块。初次 ARM 构建虽然成功，ELF 检查却发现缺少 `USBTransportProcessRx`，说明“VCP 可枚举”与“SP 帧进入控制任务”之间还差一段任务路径；补上派发后才通过检查。
+原人工整车版有底盘、三轴滑模云台和空仓发射，但没有 `VISION`。仅云台视觉版有 USB/SP 和云台，却没有底盘、发射。新的 [`commission-integrated-vision-rel`](../../CMakePresets.json) 从人工整车版另建 `integrated_vision` 目标，加入 `VISION`，并保留已测的三轴滑模和 pitch 0.2 保守参数。源码在 [`mc02_configure_vehicle.cmake`](../../cmake/mc02_configure_vehicle.cmake) 选模块；[`freertos.c`](../../bsp/startup/scheduler.c) 初始化和推进 CDC；[`motor_task.c`](../../modules/motor/motor_task.c) 从 USB 队列派发接收块。初次 ARM 构建虽然成功，ELF 检查却发现缺少 `USBTransportProcessRx`，说明“VCP 可枚举”与“SP 帧进入控制任务”之间还差一段任务路径；补上派发后才通过检查。
 
 九档遥控仍是机构能否动作的第一层选择。双下 1 秒只准备，左下／右中失能；左中或左上原本允许云台的档位，才允许新鲜合法的 `mode=1/2` 接管云台。切档后必须收到新帧，模式 0、断链、50 ms 超时和越界目标都回到当前遥控档位。切源先清旧的云台积分目标和发射参考，再从 IMU 实测角度按每拍最大速度靠近视觉目标。底盘运动档仍由遥控选择，视觉帧不替代底盘摇杆。规则写在 [`commissioning_integrated_cmd.c`](../../application/cmd/commissioning_integrated_cmd.c)，控制许可由 [`robot_control_policy.c`](../../modules/safety/robot_control_policy.c) 的调试模式 7 复核。
 

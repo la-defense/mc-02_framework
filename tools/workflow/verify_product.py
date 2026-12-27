@@ -48,6 +48,10 @@ def main() -> int:
                     str(elf), "--build-dir", str(folder), "--profile", "commissioning",
                     "--commissioning-target", target.target, "--role", "single",
                     "--vision-transport", "usb", "--ui-disabled"], cwd=ROOT, check=True)
+    # 仅比较同一产品的上电路径，不让整份新 ELF 与旧归档互相替代。
+    reference = ROOT / "firmware/latest" / elf.name
+    subprocess.run([sys.executable, str(Path(__file__).with_name("check_startup_elf.py")),
+                    str(elf), "--reference", str(reference)], cwd=ROOT, check=True)
     print(f"PASS: {target.preset} -> {target.command} -> {elf.name}")
     return 0
 

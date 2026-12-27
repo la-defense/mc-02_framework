@@ -49,4 +49,3 @@ void MX_OCTOSPI2_Init(void);
 #endif
 
 #endif /* __OCTOSPI_H__ */
-

@@ -123,7 +123,7 @@ target_include_directories(adc_calibration_test BEFORE PRIVATE adc_calibration_f
 target_compile_options(adc_calibration_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_adc_calibration_deadline COMMAND adc_calibration_test)
 set_tests_properties(production_adc_calibration_deadline PROPERTIES TIMEOUT 10)
-add_executable(i2c_msp_test i2c_msp_test.c ../../Core/Src/i2c.c)
+add_executable(i2c_msp_test i2c_msp_test.c ../../bsp/iic/i2c2_stm32.c)
 target_include_directories(i2c_msp_test BEFORE PRIVATE i2c_msp_fakes .)
 target_compile_options(i2c_msp_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_i2c_msp_interrupt_lifecycle COMMAND i2c_msp_test)
@@ -835,7 +835,7 @@ add_executable(ws2812_pin_ownership_test ws2812_pin_ownership_test.c
   ../../bsp/ws2812/ws2812.c ../../bsp/board/platform_rgb_mc02.c
   ../../modules/alarm/led.c ../../modules/alarm/robot_alarm_policy.c)
 target_include_directories(ws2812_pin_ownership_test BEFORE PRIVATE ws2812_pin_fakes)
-target_include_directories(ws2812_pin_ownership_test PRIVATE . ../../bsp/ws2812 ../../bsp/board ../../Core/Inc ../../modules/alarm)
+target_include_directories(ws2812_pin_ownership_test PRIVATE . ../../bsp/ws2812 ../../bsp/board ../../Core/Inc ../../bsp/startup/include ../../bsp/iic/include ../../modules/alarm)
 target_compile_options(ws2812_pin_ownership_test PRIVATE -Wall -Wextra -Werror)
 foreach(scenario success timeout isolation error cache dirty cache-active early early-error late false-ready start-error complete-error policy resource-busy dma-stop-error spi-stop-error)
   add_test(NAME production_ws2812_${scenario} COMMAND ws2812_pin_ownership_test ${scenario})
@@ -2512,7 +2512,7 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND UNIX AND NOT APPLE)
     hal_tick_suspend_test.c
     ../../Core/Src/stm32h7xx_hal_timebase_tim.c)
   target_include_directories(hal_tick_suspend_test BEFORE PRIVATE hal_timebase_fakes)
-  target_include_directories(hal_tick_suspend_test PRIVATE ../../Core/Inc)
+  target_include_directories(hal_tick_suspend_test PRIVATE ../../Core/Inc ../../bsp/startup/include ../../bsp/iic/include)
   target_compile_options(hal_tick_suspend_test PRIVATE -ffunction-sections -fdata-sections)
   target_link_options(hal_tick_suspend_test PRIVATE -Wl,--gc-sections)
   add_test(NAME production_hal_tick_suspend_and_spi_wait_lease COMMAND hal_tick_suspend_test)
@@ -3020,13 +3020,13 @@ foreach(rx_target remote_control_test remote_control_thread_test usart_snapshot_
     pc_vision_integration_test uart_stream_test referee_snapshot_test)
   if(TARGET ${rx_target})
     target_sources(${rx_target} PRIVATE ../../bsp/usart/bsp_usart_tx.c usart_tx_host_port.c)
-    target_include_directories(${rx_target} PRIVATE ../../Core/Inc)
+    target_include_directories(${rx_target} PRIVATE ../../Core/Inc ../../bsp/startup/include ../../bsp/iic/include)
   endif()
 endforeach()
 add_executable(uart_tx_test uart_tx_test.c usart_tx_host_port.c
   ../../bsp/usart/bsp_usart.c ../../bsp/usart/bsp_usart_tx.c)
 target_include_directories(uart_tx_test BEFORE PRIVATE remote_fakes)
-target_include_directories(uart_tx_test PRIVATE . ../../bsp/usart ../../modules/message_center ../../Core/Inc)
+target_include_directories(uart_tx_test PRIVATE . ../../bsp/usart ../../modules/message_center ../../Core/Inc ../../bsp/startup/include ../../bsp/iic/include)
 target_compile_definitions(uart_tx_test PRIVATE USART_TX_THREADS=1 USART_TX_ABORT_MODEL=1 USART_TX_LEASE_MODEL=1)
 find_package(Threads REQUIRED)
 target_link_libraries(uart_tx_test PRIVATE Threads::Threads)
@@ -3046,7 +3046,7 @@ endforeach()
 add_executable(uart_tx_backend_test uart_tx_backend_test.c uart_tx_hal_model.c
   ../../bsp/usart/bsp_usart.c ../../bsp/usart/bsp_usart_tx.c ../../bsp/usart/usart_tx_port.c)
 target_include_directories(uart_tx_backend_test BEFORE PRIVATE usart_tx_fakes remote_fakes)
-target_include_directories(uart_tx_backend_test PRIVATE . ../../bsp/usart ../../modules/message_center ../../Core/Inc)
+target_include_directories(uart_tx_backend_test PRIVATE . ../../bsp/usart ../../modules/message_center ../../Core/Inc ../../bsp/startup/include ../../bsp/iic/include)
 target_link_libraries(uart_tx_backend_test PRIVATE Threads::Threads)
 target_compile_options(uart_tx_backend_test PRIVATE -Wall -Wextra -Werror)
 foreach(scenario arguments guard completion race deadline-race error timeout isolate lost-dmat bounded)
@@ -3061,7 +3061,7 @@ add_executable(uart_ui_integration_test uart_ui_integration_test.c uart_tx_hal_m
 target_include_directories(uart_ui_integration_test BEFORE PRIVATE usart_tx_fakes ../../bsp/usart
   remote_fakes crc_protocol_fakes can_comm_fakes)
 target_include_directories(uart_ui_integration_test PRIVATE . ../../modules/referee ../../modules/message_center
-  ../../modules/master_machine ../../Core/Inc)
+  ../../modules/master_machine ../../Core/Inc ../../bsp/startup/include ../../bsp/iic/include)
 target_link_libraries(uart_ui_integration_test PRIVATE mc02_software_crc Threads::Threads m)
 target_compile_options(uart_ui_integration_test PRIVATE -Wall -Wextra -Werror)
 foreach(scenario identity-before-start old-generation cadence failure latest queue-full partial-init reinit-inflight readonly link-recovery irq-restore)
@@ -3074,7 +3074,7 @@ add_executable(uart_tx_worker_test uart_tx_worker_test.c uart_tx_hal_model.c
   ../../bsp/usart/bsp_usart.c ../../bsp/usart/bsp_usart_tx.c ../../bsp/usart/usart_tx_port.c
   ../../bsp/usart/usart_tx_task.c)
 target_include_directories(uart_tx_worker_test BEFORE PRIVATE usart_tx_fakes remote_fakes)
-target_include_directories(uart_tx_worker_test PRIVATE . ../../bsp/usart ../../Core/Inc ../../modules/message_center ../../modules/task_monitor)
+target_include_directories(uart_tx_worker_test PRIVATE . ../../bsp/usart ../../Core/Inc ../../bsp/startup/include ../../bsp/iic/include ../../modules/message_center ../../modules/task_monitor)
 target_link_libraries(uart_tx_worker_test PRIVATE Threads::Threads)
 target_compile_options(uart_tx_worker_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_uart_tx_worker_creation_and_loop COMMAND uart_tx_worker_test)
@@ -3087,7 +3087,7 @@ add_executable(uart_tx_callers_test uart_tx_callers_test.c uart_tx_hal_model.c
   ../../modules/master_machine/vision_control.c)
 target_include_directories(uart_tx_callers_test BEFORE PRIVATE usart_tx_fakes ../../bsp/usart
   remote_fakes crc_protocol_fakes can_comm_fakes)
-target_include_directories(uart_tx_callers_test PRIVATE . ../../Core/Inc ../../modules/motor/servo_motor
+target_include_directories(uart_tx_callers_test PRIVATE . ../../Core/Inc ../../bsp/startup/include ../../bsp/iic/include ../../modules/motor/servo_motor
   ../../modules/bluetooth ../../modules/master_machine ../../modules/message_center)
 target_compile_definitions(uart_tx_callers_test PRIVATE VISION_USE_UART=1)
 target_link_libraries(uart_tx_callers_test PRIVATE Threads::Threads mc02_software_crc m)
@@ -3131,7 +3131,7 @@ add_executable(referee_budget_test referee_budget_test.c uart_tx_hal_model.c
   ../../bsp/usart/bsp_usart.c ../../bsp/usart/bsp_usart_tx.c ../../bsp/usart/usart_tx_port.c
   ../../modules/referee/rm_referee.c ../../modules/referee/referee_UI.c ../../modules/referee/referee_task.c referee_ui_platform_port.c)
 target_include_directories(referee_budget_test BEFORE PRIVATE usart_tx_fakes ../../bsp/usart remote_fakes crc_protocol_fakes can_comm_fakes)
-target_include_directories(referee_budget_test PRIVATE . ../../modules/referee ../../modules/message_center ../../modules/master_machine ../../Core/Inc)
+target_include_directories(referee_budget_test PRIVATE . ../../modules/referee ../../modules/message_center ../../modules/master_machine ../../Core/Inc ../../bsp/startup/include ../../bsp/iic/include)
 target_link_libraries(referee_budget_test PRIVATE mc02_software_crc Threads::Threads m)
 target_compile_options(referee_budget_test PRIVATE -Wall -Wextra -Werror)
 target_link_options(referee_budget_test PRIVATE -Wl,--wrap=malloc -Wl,--wrap=calloc -Wl,--wrap=free)

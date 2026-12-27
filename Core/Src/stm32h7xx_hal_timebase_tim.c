@@ -185,4 +185,3 @@ void BSP_HALTickReleaseBlockingWait(void)
   }
   HAL_TickExitCritical(previous_primask);
 }
-

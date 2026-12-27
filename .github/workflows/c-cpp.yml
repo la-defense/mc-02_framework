@@ -64,6 +64,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build ccache gcc-arm-none-eabi libnewlib-arm-none-eabi
 
+      - name: Check generated peripherals, startup and pinned SDK
+        run: python3 tools/workflow/regenerate_mc02.py --check-sdk
+
       - name: Check firmware TODO contract
         run: python3 tools/workflow/check_todo.py .Doc/TODO.md --summary
 

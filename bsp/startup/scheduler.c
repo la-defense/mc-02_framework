@@ -1,7 +1,7 @@
-/* USER CODE BEGIN Header */
+// MC-02 的 FreeRTOS 接线由本文件维护。生成器只提供外设代码，不能接管默认任务。
 /**
   ******************************************************************************
-  * File Name          : freertos.c
+  * File Name          : scheduler.c
   * Description        : Code for freertos applications
   ******************************************************************************
   * @attention
@@ -15,7 +15,6 @@
   *
   ******************************************************************************
   */
-/* USER CODE END Header */
 
 /* Includes ------------------------------------------------------------------*/
 #include "FreeRTOS.h"
@@ -24,45 +23,36 @@
 #include "cmsis_os.h"
 
 /* Private includes ----------------------------------------------------------*/
-/* USER CODE BEGIN Includes */
 #include "usb_transport.h"
 #include "usb_diagnostic.h"
 #include "robot_startup.h"
 #include "init_diagnostic.h"
 #include "robot_safety.h"
 #include "bsp_watchdog.h"
-/* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
-/* USER CODE BEGIN PTD */
-
-/* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
-/* USER CODE BEGIN PD */
-
-/* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
-/* USER CODE BEGIN PM */
-
-/* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
-/* USER CODE BEGIN Variables */
 // 观测工具从匹配ELF读取总深度，避免将新版任务的余量按旧128word换算。
 const uint32_t mc02_usb_task_stack_words
   __attribute__((used, section(".rodata.mc02_observation_identity"))) = USB_TRANSPORT_TASK_STACK_WORDS;
 /* 协调期间使用较深调用栈；固定存储不占用创建其他任务的 FreeRTOS 堆。 */
+// 底盘单项调试不拉起 USB；整车视觉和导航由同一个默认任务推进传输。
+#if !defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION) || defined(MC02_PROFILE_COMMISSIONING_NAVIGATION)
+#define MC02_SCHEDULER_USES_USB 1
+#else
+#define MC02_SCHEDULER_USES_USB 0
+#endif
+
 static StackType_t default_task_stack[USB_TRANSPORT_TASK_STACK_WORDS];
 static StaticTask_t default_task_control;
-/* USER CODE END Variables */
 osThreadId defaultTaskHandle;
 
 /* Private function prototypes -----------------------------------------------*/
-/* USER CODE BEGIN FunctionPrototypes */
-
-/* USER CODE END FunctionPrototypes */
 
 void StartDefaultTask(void const * argument);
 
@@ -79,7 +69,6 @@ void vApplicationGetTimerTaskMemory( StaticTask_t **ppxTimerTaskTCBBuffer, Stack
 void configureTimerForRunTimeStats(void);
 unsigned long getRunTimeCounterValue(void);
 
-/* USER CODE BEGIN 1 */
 /* configGENERATE_RUN_TIME_STATS=1 时需要提供计时源与初始化。
    之前这两个函数是空实现(getRunTimeCounterValue 恒返回 0)，导致
    ulRunTimeCounter 一直是 0、vTaskGetRunTimeStats() 数据无意义。
@@ -97,9 +86,7 @@ __weak unsigned long getRunTimeCounterValue(void)
 {
     return (unsigned long)(DWT->CYCCNT / 1000u);
 }
-/* USER CODE END 1 */
 
-/* USER CODE BEGIN GET_IDLE_TASK_MEMORY */
 static StaticTask_t xIdleTaskTCBBuffer;
 static StackType_t xIdleStack[configMINIMAL_STACK_SIZE];
 
@@ -110,9 +97,7 @@ void vApplicationGetIdleTaskMemory( StaticTask_t **ppxIdleTaskTCBBuffer, StackTy
   *pulIdleTaskStackSize = configMINIMAL_STACK_SIZE;
   /* place for user code */
 }
-/* USER CODE END GET_IDLE_TASK_MEMORY */
 
-/* USER CODE BEGIN GET_TIMER_TASK_MEMORY */
 static StaticTask_t xTimerTaskTCBBuffer;
 static StackType_t xTimerStack[configTIMER_TASK_STACK_DEPTH];
 
@@ -123,7 +108,6 @@ void vApplicationGetTimerTaskMemory( StaticTask_t **ppxTimerTaskTCBBuffer, Stack
   *pulTimerTaskStackSize = configTIMER_TASK_STACK_DEPTH;
   /* place for user code */
 }
-/* USER CODE END GET_TIMER_TASK_MEMORY */
 
 /**
   * @brief  FreeRTOS initialization
@@ -131,25 +115,14 @@ void vApplicationGetTimerTaskMemory( StaticTask_t **ppxTimerTaskTCBBuffer, Stack
   * @retval None
   */
 uint8_t MX_FREERTOS_Init(void) {
-  /* USER CODE BEGIN Init */
 
-  /* USER CODE END Init */
-
-  /* USER CODE BEGIN RTOS_MUTEX */
   /* add mutexes, ... */
-  /* USER CODE END RTOS_MUTEX */
 
-  /* USER CODE BEGIN RTOS_SEMAPHORES */
   /* add semaphores, ... */
-  /* USER CODE END RTOS_SEMAPHORES */
 
-  /* USER CODE BEGIN RTOS_TIMERS */
   /* start timers, add new ones, ... */
-  /* USER CODE END RTOS_TIMERS */
 
-  /* USER CODE BEGIN RTOS_QUEUES */
   /* add queues, ... */
-  /* USER CODE END RTOS_QUEUES */
 
   /* Create the thread(s) */
   /* definition and creation of defaultTask */
@@ -160,24 +133,19 @@ uint8_t MX_FREERTOS_Init(void) {
   if (defaultTaskHandle == NULL)
     return 0u;
 
-  /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */
-  /* USER CODE END RTOS_THREADS */
   return 1u;
 }
 
-/* USER CODE BEGIN Header_StartDefaultTask */
 /**
   * @brief  Function implementing the defaultTask thread.
   * @param  argument: Not used
   * @retval None
   */
-/* USER CODE END Header_StartDefaultTask */
 void StartDefaultTask(void const * argument)
 {
-  /* USER CODE BEGIN StartDefaultTask */
   const uint8_t startup_ok = RobotStartupRun(); // 初始化设备、创建任务并检查放行结果。
-#if !defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+#if MC02_SCHEDULER_USES_USB
   MX_USB_DEVICE_Init(); // 业务先登记回调；没有业务时创建空回调传输用于诊断。
 #endif
   /* Infinite loop */
@@ -189,7 +157,7 @@ void StartDefaultTask(void const * argument)
       RobotSafetyRequestDisable(); // 整车保持失能，等待修正后重启。
       BSP_WatchdogFeed(); // 沿用已有的初始化失败锁存诊断行为。
     }
-#if !defined(MC02_PROFILE_COMMISSIONING_CHASSIS) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+#if MC02_SCHEDULER_USES_USB
     // 唯一USB生命周期推进者；断开／等待主机配置跨多轮处理，不在控制任务内等待。
     (void)USBTransportProcess();
 #endif
@@ -198,10 +166,6 @@ void StartDefaultTask(void const * argument)
 #endif
     osDelay(1);
   }
-  /* USER CODE END StartDefaultTask */
 }
 
 /* Private application code --------------------------------------------------*/
-/* USER CODE BEGIN Application */
-
-/* USER CODE END Application */

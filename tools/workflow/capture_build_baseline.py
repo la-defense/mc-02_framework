@@ -85,7 +85,7 @@ PACKAGE_SPECS = (
 )
 
 INTEGRATION_FILES = (
-    "Core/Inc/FreeRTOSConfig.h",
+    "bsp/startup/include/FreeRTOSConfig.h",
     "Core/Inc/stm32h7xx_hal_conf.h",
     "USB_DEVICE/Target/usbd_conf.h",
     "Middlewares/Third_Party/SEGGER/Config/SEGGER_RTT_Conf.h",

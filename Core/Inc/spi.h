@@ -60,4 +60,3 @@ uint8_t MX_SPI2_InitChecked(void);
 #endif
 
 #endif /* __SPI_H__ */
-

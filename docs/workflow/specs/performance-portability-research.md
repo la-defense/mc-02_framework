@@ -96,8 +96,8 @@
 ### 2.5 Cache、MPU、堆、任务创建
 
 - 仓库中没有 `SCB_EnableICache()` / `SCB_EnableDCache()`；只在 [bsp_adc.c](../../../bsp/adc/bsp_adc.c#L148)、[bsp_flash.c](../../../bsp/flash/bsp_flash.c#L123) 等少数路径做 defensive（防御性）Cache 维护。
-- `configENABLE_MPU` 为 0（[FreeRTOSConfig.h](../../../Core/Inc/FreeRTOSConfig.h#L60)）。
-- FreeRTOS 堆 25,600 B（[FreeRTOSConfig.h](../../../Core/Inc/FreeRTOSConfig.h#L71)）；链接脚本另预留 20 KB 主堆。
+- `configENABLE_MPU` 为 0（[FreeRTOSConfig.h](../../../bsp/startup/include/FreeRTOSConfig.h#L60)）。
+- FreeRTOS 堆 25,600 B（[FreeRTOSConfig.h](../../../bsp/startup/include/FreeRTOSConfig.h#L71)）；链接脚本另预留 20 KB 主堆。
 - `configSUPPORT_STATIC_ALLOCATION` 为 1，但平台层的 `osThreadDef_t` 没有填 `buffer/controlblock`，所以任务仍走动态 `xTaskCreate()`；[bsp_tools.c](../../../bsp/bsp_tools.c#L58)、[usart_tx_task.c](../../../bsp/usart/usart_tx_task.c#L43)、XM/DM 电机任务也直接调用动态创建。
 
 ### 2.6 平台与构建
@@ -468,7 +468,7 @@ Cortex-M7 一般有 16 个 MPU region；驱动只声明属性需求，不直接�
 
 - [链接脚本](../../../STM32H723VGTx_FLASH.ld#L64)、[H723 内存映射头](../../../Drivers/CMSIS/Device/ST/STM32H7xx/Include/stm32h723xx.h#L2059)
 - [任务延时实现](../../../bsp/os/platform_os_freertos.c#L41)、[任务循环](../../../application/robot_task.c#L127)、[任务创建](../../../application/robot_task_create.c#L64)
-- [FreeRTOS 配置](../../../Core/Inc/FreeRTOSConfig.h#L60)、[构建配置](../../../CMakeLists.txt#L193)
+- [FreeRTOS 配置](../../../bsp/startup/include/FreeRTOSConfig.h#L60)、[构建配置](../../../CMakeLists.txt#L193)
 - [CPU 占用笔记](../../学习笔记/02-CPU占用与实时性入门.md)、[MC02-0095](../../../.Doc/TODO.md)、[MC02-0086](../../../.Doc/TODO.md)
 
 ### 外部

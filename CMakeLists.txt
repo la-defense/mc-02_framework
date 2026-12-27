@@ -17,6 +17,7 @@ endif()
 # 固件只通过本目录的 ARM 工具链和显式源码清单构建；主机测试使用 tests/host 工程。
 project(Basic_Framework_MC02 C ASM)
 
+include(cmake/mc02_generated_guard.cmake)
 include(cmake/mc02_ccache.cmake)
 mc02_enable_ccache()
 
@@ -378,6 +379,8 @@ add_compile_definitions(USE_HAL_DRIVER STM32H723xx)
 
 set(MC02_PLATFORM_INCLUDE_DIRS
     Core/Inc
+    bsp/startup/include
+    bsp/iic/include
     USB_DEVICE/App
     USB_DEVICE/Target
     Drivers/STM32H7xx_HAL_Driver/Inc
@@ -644,7 +647,7 @@ if(TARGET mc02_fusion_backend)
     target_sources(${MC02_OUTPUT_BASENAME}.elf PRIVATE $<TARGET_OBJECTS:mc02_fusion_backend>) # 仅选择 Fusion 时链接上游实现。
 endif()
 # 保留USB任务和恢复后端的静态栈使用报告，配合裸板历史最小余量核对。
-set_source_files_properties(Core/Src/freertos.c bsp/usb/usb_transport.c
+set_source_files_properties(bsp/startup/scheduler.c bsp/usb/usb_transport.c
     bsp/usb/usb_transport_port_stm32.c USB_DEVICE/Target/usbd_conf.c
     PROPERTIES COMPILE_OPTIONS "-fstack-usage")
 target_include_directories(${MC02_OUTPUT_BASENAME}.elf PRIVATE ${MC02_INCLUDE_DIRS})
