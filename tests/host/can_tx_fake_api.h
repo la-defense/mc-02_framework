@@ -6,7 +6,7 @@
 #ifndef MC02_TEST_CAN_TX_FAKE_API_H
 #define MC02_TEST_CAN_TX_FAKE_API_H
 
-#include "../../bsp/can/can_tx.h"
+#include "../../framework/platform/api/can_tx.h"
 
 typedef enum
 {

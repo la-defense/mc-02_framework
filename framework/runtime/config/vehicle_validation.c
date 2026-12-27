@@ -3,11 +3,11 @@
  * @brief 验证已链接的车型提供方，检查机构参数后再公布只读配置。
  */
 #include "config.h"
-#include "../../../modules/general_def.h"
+#include "../../contracts/general_def.h"
 
 #if MC02_FEATURE_CHASSIS
 #if defined(MC02_PROFILE_ROBOT) || defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
-#include "../../../modules/motor/DJImotor/dji_motor_control_config.h"
+#include "../../modules/motor/dji/dji_motor_control_config.h"
 #endif
 #if MC02_CHASSIS_IS_OMNI
 #include "omni.h"

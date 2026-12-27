@@ -65,6 +65,6 @@ A5 15 00 00 BC 01 03 01 01 01 00 01 01
 
 原始本机证据位于忽略目录`build/ref-04/`：`validation.json`记录命令和返回码，`*-host-test-*.log`为测试输出，`build-*.log`为固件占用，`elf-*.log`为隔离检查，`static-checks.json`包含ELF指纹和编译核对。增量检查命令为`python tools/workflow/check_cmake_regeneration.py --work-dir build/ref-04/incremental --generator Ninja --build-type Debug --jobs 4 --command-timeout 240`，分步证据位于`incremental/run-20261019-173745-a6l3drgn/`。
 
-增量检查的源码增删／移动、多层目录、头目录变化和排除模板均通过，增量选择与干净配置一致。教学入口：[学习笔记20](../../学习笔记/20-SP固定帧与CRC校验.md#12-ui的30字节容量与本机接受ref-04)、[索引](../../学习笔记/README.md)、[裁判模块说明](../../../modules/referee/referee.md)。54个本地文件／标题链接、TODO格式及差异空白检查通过，修改文件的说明已与实现逐项核对，仅修改REF-04的任务状态。
+增量检查的源码增删／移动、多层目录、头目录变化和排除模板均通过，增量选择与干净配置一致。教学入口：[学习笔记20](../../学习笔记/20-SP固定帧与CRC校验.md#12-ui的30字节容量与本机接受ref-04)、[索引](../../学习笔记/README.md)、[裁判模块说明](../../../framework/modules/communication/referee/referee.md)。54个本地文件／标题链接、TODO格式及差异空白检查通过，修改文件的说明已与实现逐项核对，仅修改REF-04的任务状态。
 
 本轮没有连接开发板或发送真实串口数据，不验收实际显示、波形或吞吐。共享发送预算、异步完成／错误管理、通用发送队列、配置化重绘继续由REF-03、MC02-0061、MC02-0095等原TODO跟踪；其他任务不随本项关闭。

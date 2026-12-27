@@ -9,7 +9,7 @@
 #include "cmsis_os.h"
 #include "test_check.h"
 #if defined(DM_TEST_GIMBAL_DISPATCH)
-#include "../../bsp/os/platform_dispatch.h"
+#include "../../framework/platform/api/platform_dispatch.h"
 #endif
 #include <float.h>
 #include <math.h>

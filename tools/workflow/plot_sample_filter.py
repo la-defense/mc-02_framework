@@ -86,7 +86,7 @@ def generate(program: Path, output: Path) -> None:
     lines += ["", "相位延迟按相位主值计算；陷波零点的相位不定义。它不等于多频群延迟或目标芯片调度耗时。",
               "原始数据见[频率CSV](responses_frequency.csv)和[阶跃CSV](responses_step.csv)，图见[SVG](responses.svg)及[PNG](responses.png)。", ""]
     (output / "summary.md").write_text("\n".join(lines), encoding="utf-8")
-    sources = ["modules/algorithm/sample_filter.h", "modules/algorithm/sample_filter.c",
+    sources = ["framework/modules/algorithm/sample_filter.h", "framework/modules/algorithm/sample_filter.c",
                "tests/host/sample_filter_test.c", "tools/workflow/plot_sample_filter.py",
                "tools/workflow/requirements-filter-plots.txt"]
     files = [step_path, frequency_path, output / "responses.svg", output / "responses.png", output / "summary.md"]

@@ -7,7 +7,7 @@
 #include "mecanum.h"
 #include "omni.h"
 #include "../../../framework/contracts/shoot_config_types.h"
-#include "../../../modules/motor/motor_def.h" // 使用与生产相同的电机、控制环和 PID 配置。
+#include "../../../framework/modules/motor/motor_def.h" // 使用与生产相同的电机、控制环和 PID 配置。
 
 typedef enum { MECANUM_WHEEL = 0, OMNI_WHEEL = 1 } Wheel_Type_e;
 typedef struct {

@@ -7,7 +7,7 @@
  */
 #include "chassis_motion.h"
 #include "../../framework/build/build_selection.h"
-#include "../../modules/general_def.h"
+#include "../../framework/contracts/general_def.h"
 
 #include "fast_trig.h"
 

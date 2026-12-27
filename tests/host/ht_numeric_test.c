@@ -9,8 +9,8 @@
 uint8_t TaskMonitorRuntimeReleased(void) { return 1u; } // 反馈测试不运行启动协调过程。
 #include "bsp_dwt.h"
 #include "cmsis_os.h"
-#include "../../bsp/os/platform_sync.h"
-#include "../../bsp/dwt/platform_probe.h"
+#include "../../framework/platform/api/platform_sync.h"
+#include "../../framework/platform/api/platform_probe.h"
 #include <math.h>
 #include <string.h>
 

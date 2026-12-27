@@ -17,8 +17,8 @@
 
 #include "ins_task.h"
 #include "master_process.h"
-#include "../../modules/master_machine/vision_transport_select.h"
-#include "../../modules/safety/robot_state.h"
+#include "../../framework/modules/communication/vision/vision_transport_select.h"
+#include "../../framework/runtime/safety/robot_state.h"
 #include "stdint.h"
 
 #include "board_role.h"

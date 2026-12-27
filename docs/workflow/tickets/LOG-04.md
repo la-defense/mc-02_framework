@@ -5,9 +5,9 @@
 ## 基线与实现
 
 - 基线：`1c9032c18c660dd5e281fede7994b27627161b20`；分支：`chore/log-format-diagnostics`。
-- [共用CMake配置](../../../cmake/mc02_format_diagnostics.cmake)对自有目录的C源文件启用 `-Wformat=2`、`-Wformat-overflow=2`、`-Wformat-truncation=2`，并将 format、format-security、format-nonliteral、format-overflow、format-truncation 五类选定告警作为错误。没有新增工程全局 `-Werror`，已有测试自己的策略保留。
+- [共用CMake配置](../../../framework/build/mc02_format_diagnostics.cmake)对自有目录的C源文件启用 `-Wformat=2`、`-Wformat-overflow=2`、`-Wformat-truncation=2`，并将 format、format-security、format-nonliteral、format-overflow、format-truncation 五类选定告警作为错误。没有新增工程全局 `-Werror`，已有测试自己的策略保留。
 - 目录范围为 `bsp`、`modules`、`application`、`Core/Src`、`USB_DEVICE` 和 `tests`；DSP、HAL、RTOS等厂商C源不附加该组策略。旧Makefile仅对自有C对象增加相同八个选项，检查脚本核对两处声明一致。
-- [格式属性头](../../../bsp/log/format_check.h)不引入HAL、RTT或RTOS，也不生成运行时代码。`PrintLog()`、`UICharDraw()`、`OLED_printf()` 的格式位置分别为 `(1,2)`、`(10,11)`、`(3,4)`；MinGW沿用标准库声明的printf方言，其他已支持GCC使用printf属性。三个接口的签名和运行职责不变。
+- [格式属性头](../../../framework/runtime/log/format_check.h)不引入HAL、RTT或RTOS，也不生成运行时代码。`PrintLog()`、`UICharDraw()`、`OLED_printf()` 的格式位置分别为 `(1,2)`、`(10,11)`、`(3,4)`；MinGW沿用标准库声明的printf方言，其他已支持GCC使用printf属性。三个接口的签名和运行职责不变。
 - 关闭的 `LOGINFO`、`LOGWARNING`、`LOGERROR` 使用常假分支保留类型检查，执行时不求值参数、不保留发送调用；`LOG()`、`PrintLog()` 仍可直接输出。等级与异步队列没有扩展。
 - `LOG_TEST=1`保留五条合法样例和结束说明；原超长数字常量改为编译负例，运行时长文字单独测试。补齐 `bsp_log.c` 对 `stdarg.h` 的显式包含。
 
@@ -87,4 +87,4 @@ TODO格式、差异空白及本轮新增／修改的本地文件和标题链接�
 
 告警名称存在不代表它能拒绝目标错误，检查必须覆盖合法控制、具体诊断原因和实际目标命令。MinGW长度推断不足应直接记录，由必要的ARM／WSL检查补充；运行时长度处理和内存检查继续保留。
 
-教学入口：[学习笔记10第11节（LOG-04历史）](../../学习笔记/10-可变参数与格式串安全.md#11-让编译器检查可变参数log-04)、[学习笔记18第11节（LOG-04历史）](../../学习笔记/18-一条日志的旅程.md#11-编译通过与文字完整是两件事log-04)、[日志模块说明](../../../bsp/log/bsp_log.md)。
+教学入口：[学习笔记10第11节（LOG-04历史）](../../学习笔记/10-可变参数与格式串安全.md#11-让编译器检查可变参数log-04)、[学习笔记18第11节（LOG-04历史）](../../学习笔记/18-一条日志的旅程.md#11-编译通过与文字完整是两件事log-04)、[日志模块说明](../../../framework/runtime/log/bsp_log.md)。

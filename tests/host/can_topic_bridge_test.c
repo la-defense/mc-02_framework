@@ -5,7 +5,7 @@
 #include "can_time_sync.h"
 #include "chassis_topic_codec.h"
 #include "test_check.h"
-#include "../../bsp/board/board_can_stm32.h"
+#include "../../framework/platform/mc02/bsp/bindings/board_can_stm32.h"
 #include <string.h>
 
 static uint32_t fake_now_ms;

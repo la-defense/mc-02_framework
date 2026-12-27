@@ -6,7 +6,7 @@
 #include <stdint.h>
 #include "bmi088_data.h"
 #include "platform_probe.h"
-#include "../../../bsp/spi/platform_spi_blocking.h"
+#include "../../../framework/platform/api/platform_spi_blocking.h"
 typedef PlatformProbe_t DWT_Probe_t;
 extern volatile uint32_t dwt_cpu_freq_mhz;
 float DWT_GetDeltaT(uint32_t *counter);

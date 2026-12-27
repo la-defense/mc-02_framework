@@ -1,7 +1,7 @@
 /** @file platform_can_rx_fake.c
  * @brief 为链路主机测试绑定测试控制器，注册和接收由各测试模型提供。
  */
-#include "../../bsp/board/board_can_stm32.h"
+#include "../../framework/platform/mc02/bsp/bindings/board_can_stm32.h"
 #include <stddef.h>
 
 uint8_t BoardCanPrepareEndpoint(const PlatformCanEndpoint_t *endpoint, CAN_Init_Config_s *output)

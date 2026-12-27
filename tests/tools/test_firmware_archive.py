@@ -25,8 +25,8 @@ class FirmwareArchiveTests(unittest.TestCase):
         self.root = Path(self.temporary.name)
         self.build_dir = self.root / "build" / "wsl" / "bench-debug"
         self.build_dir.mkdir(parents=True)
-        (self.root / "cmake").mkdir()
-        (self.root / "cmake" / "arm-none-eabi-toolchain.cmake").write_text("toolchain fixture\n")
+        (self.root / "framework/build").mkdir(parents=True)
+        (self.root / "framework/build" / "arm-none-eabi-toolchain.cmake").write_text("toolchain fixture\n")
         (self.root / "CMakePresets.json").write_text(json.dumps({
             "version": 3,
             "configurePresets": [
@@ -43,7 +43,7 @@ class FirmwareArchiveTests(unittest.TestCase):
             f"CMAKE_HOME_DIRECTORY:INTERNAL={self.root}",
             "CMAKE_GENERATOR:INTERNAL=Ninja",
             "CMAKE_BUILD_TYPE:STRING=Debug",
-            f"CMAKE_TOOLCHAIN_FILE:FILEPATH={self.root / 'cmake' / 'arm-none-eabi-toolchain.cmake'}",
+            f"CMAKE_TOOLCHAIN_FILE:FILEPATH={self.root / 'framework/build' / 'arm-none-eabi-toolchain.cmake'}",
             "CMAKE_C_COMPILER:FILEPATH=arm-none-eabi-gcc",
             "CMAKE_C_COMPILER_ID:STRING=GNU",
             "CMAKE_C_COMPILER_VERSION:STRING=10.3.1",

@@ -3,7 +3,7 @@
  */
 #include "test_check.h"
 #include "bsp_spi.h"
-#include "../../bsp/spi/platform_spi_blocking.h"
+#include "../../framework/platform/api/platform_spi_blocking.h"
 #include <stddef.h>
 
 SPI_HandleTypeDef hspi1, hspi2;

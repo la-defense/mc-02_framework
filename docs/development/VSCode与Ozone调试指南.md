@@ -16,7 +16,7 @@ python3 tools/workflow/archive_firmware.py --preset bench-debug
 
 归档工具读取已完成的预设构建，在 `build/firmware-archives/` 输出包含 ELF、HEX、BIN、map、构建身份和 SHA-256 校验表的 ZIP。Windows VSCode 通过任务 `archive bench-debug firmware (WSL)` 调用同一工具；CI 也执行该脚本，再上传相同目录结构的归档。Ozone 公共入口当前打开 `bench-debug` ELF；若调试其他预设，应从对应归档中取出 ELF，并同时加载同包的 map，不能沿用 bench 符号文件。打包只整理本机产物，不会烧录或复位开发板。
 
-源码由 `cmake/mc02_firmware_sources.cmake` 显式登记。新增固件 `.c` 文件必须加入对应清单；未登记文件不会自动编入。`MC02_BOARD_ROLE` 选择唯一板角色，`MC02_VISION_TRANSPORT` 选择 USB VCP 或备用 UART，不能通过额外编译宏覆盖预设。
+源码由 `framework/build/mc02_firmware_sources.cmake` 显式登记。新增固件 `.c` 文件必须加入对应清单；未登记文件不会自动编入。`MC02_BOARD_ROLE` 选择唯一板角色，`MC02_VISION_TRANSPORT` 选择 USB VCP 或备用 UART，不能通过额外编译宏覆盖预设。
 
 旧版 Makefile 章节从下一节开始保留作历史阅读，不能用于当前 H723 工程。
 
@@ -433,7 +433,7 @@ VSCode `ctrl+,`进入设置，通过`搜索`找到cortex-debug插件的设置。
 
 > 如果你使用附录5中的方法安装，前两个的路径都在Msys2/mingw64/bin下。
 
-***其他配置需要的文件已经全部在basic_framework中提供***，包括`openocd.cfg  STM32F407.svd  .vscode/launch.json`。
+***其他配置需要的文件已经全部在basic_framework中提供***，包括`framework/platform/mc02/debug/openocd/openocd.cfg  STM32F407.svd  .vscode/launch.json`。
 
 ![image-20221115215531879](../../.assets/image-20221115215531879.png)
 

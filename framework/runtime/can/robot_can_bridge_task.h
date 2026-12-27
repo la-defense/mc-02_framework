@@ -3,7 +3,7 @@
  */
 #ifndef MC02_ROBOT_CAN_BRIDGE_TASK_H
 #define MC02_ROBOT_CAN_BRIDGE_TASK_H
-#include "../../../bsp/can/can_tx.h"
+#include "../../platform/api/can_tx.h"
 /** @brief 串行推进话题收发及对时检查。
  * @note 每次最多提交一个当前话题；对时无效时接收侧保持失效。
  */

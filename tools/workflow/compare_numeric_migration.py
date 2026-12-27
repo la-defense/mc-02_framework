@@ -25,9 +25,11 @@ def build_trace(root: Path, build: Path, trace: Path, compiler: str, old: bool) 
          "-DCMAKE_BUILD_TYPE=Debug", f"-DCMAKE_C_COMPILER={compiler}"])
     run(["cmake", "--build", str(build), "--target", "mc02_kf", "-j2"])
     executable = build / ("trace.exe" if sys.platform == "win32" else "trace")
-    algorithm = root / "modules/algorithm"
-    dsp = root / "Middlewares/Third_Party/CMSIS-DSP-1.7.0/Include"
-    fusion = root / "Middlewares/Third_Party/Fusion"
+    algorithm = root / "framework/modules/algorithm"
+    if not algorithm.exists() and (root / "modules/algorithm").is_dir():
+        algorithm = root / "modules/algorithm"  # 只读对照旧提交；不参与生产配置。
+    dsp = root / "framework/platform/mc02/cubemx/Middlewares/Third_Party/CMSIS-DSP-1.7.0/Include"
+    fusion = root / "framework/platform/mc02/cubemx/Middlewares/Third_Party/Fusion"
     command = [compiler, "-std=c11", "-O0", "-Wall", "-Wextra", "-Werror", "-fno-fast-math",
                "-D__GNUC_PYTHON__", "-DMC02_ATTITUDE_FILTER_ENABLE_BOTH_BACKENDS=1"]
     if old:

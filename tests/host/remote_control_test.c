@@ -19,7 +19,7 @@
 #if defined(MC02_STD_CMD_ADAPTER_TEST)
 #include "std_cmd_remote.h"
 #endif
-#include "../../bsp/board/board_uart_stm32.h"
+#include "../../framework/platform/mc02/bsp/bindings/board_uart_stm32.h"
 #if MC02_BENCH_RC_DIAGNOSTICS
 #include "remote_bench.h"
 #endif

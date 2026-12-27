@@ -2,6 +2,6 @@
 #define MC02_PARAM_OPERATION_FAKE_TASK_MONITOR_H
 
 #include <stdint.h>
-#include "../../../modules/task_monitor/task_monitor.h"
+#include "../../../framework/runtime/monitoring/task_monitor.h"
 
 #endif

@@ -9,7 +9,7 @@
 #include "chassis_motion.h"
 #include "controller.h"
 #include "motor_def.h"
-#include "../../modules/motor/motor_task.h"
+#include "../runtime/tasks/motor_task.h"
 #include "robot_alarm.h"
 #include "robot_can_bridge_config.h"
 #include "referee_ui_config.h"

@@ -32,7 +32,7 @@ def origins(root: Path, objects: dict[str, Path], deps: str, *, configured: bool
     if not host and not configured:
         raise ValueError("未配置产品不能使用主机夹具生成固件")
     expected, forbidden = (ACTIVE, FIXTURE) if configured else (FIXTURE, ACTIVE)
-    required = {"gimbal_input.c", "sentinel_chassis_config.c", "sentinel_chassis_config.h"}
+    required = {"imu_mount.c", "gimbal_input.c", "sentinel_chassis_config.c", "sentinel_chassis_config.h"}
     if configured:
         required.update({"sentinel_config.c", "sentinel_config.h"})
     if host:

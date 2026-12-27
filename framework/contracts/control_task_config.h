@@ -3,7 +3,7 @@
  */
 #ifndef MC02_CONTROL_TASK_CONFIG_H
 #define MC02_CONTROL_TASK_CONFIG_H
-#include "../../bsp/os/platform_periodic.h"
+#include "../platform/api/platform_periodic.h"
 
 typedef enum {
     ROBOT_CONTROL_TASK_CHASSIS = 0, /**< 底盘轮速计算。 */

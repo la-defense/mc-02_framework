@@ -18,7 +18,7 @@
 #include "ins_task.h"
 #include "motor_task.h"
 #if MC02_SELECTED_DRIVER_DJI
-#include "DJImotor/dji_motor.h"
+#include "dji/dji_motor.h"
 #endif
 #if MC02_FEATURE_REFEREE || MC02_FEATURE_UI
 #include "referee_task.h"

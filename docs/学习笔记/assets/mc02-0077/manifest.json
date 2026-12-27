@@ -2,8 +2,8 @@
   "matplotlib": "3.10.0",
   "numpy": "2.2.6",
   "source_sha256": {
-    "modules/algorithm/sample_filter.h": "11c486d78232bedbc9ae2b9da343dd9acaa35814f9eb205c539356ea69615c9c",
-    "modules/algorithm/sample_filter.c": "8e540982720435197921fad9650198cb5768d70387aacff9ce552e46ab345f35",
+    "framework/modules/algorithm/sample_filter.h": "11c486d78232bedbc9ae2b9da343dd9acaa35814f9eb205c539356ea69615c9c",
+    "framework/modules/algorithm/sample_filter.c": "8e540982720435197921fad9650198cb5768d70387aacff9ce552e46ab345f35",
     "tests/host/sample_filter_test.c": "7722bf9af85f3d4e6caced8c5e466ec1ee503aebe945cb0a256fd0da179ce435",
     "tools/workflow/plot_sample_filter.py": "6fbe276bac882fedc3572230dc941c6259340664bf917d6c1dc926c7b0b504bd",
     "tools/workflow/requirements-filter-plots.txt": "3dafbbc224efe3827936eac88c1dd70c2a4380e22374491c1712b62e512fa875"

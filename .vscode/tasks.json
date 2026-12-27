@@ -79,7 +79,7 @@
             "label": "download dap",
             "type": "shell",
             "command": "${config:cortex-debug.openocdPath}",
-            "args": ["-f", "openocd_dap.cfg", "-c", "program build/wsl/bench-debug/Basic_Framework_MC02_bench_safe.elf verify reset exit"],
+            "args": ["-f", "framework/platform/mc02/debug/openocd/openocd_dap.cfg", "-c", "program build/wsl/bench-debug/Basic_Framework_MC02_bench_safe.elf verify reset exit"],
             "options": {"cwd": "${workspaceFolder}"},
             "dependsOn": "build task",
             "problemMatcher": []
@@ -88,7 +88,7 @@
             "label": "download jlink",
             "type": "shell",
             "command": "${config:cortex-debug.openocdPath}",
-            "args": ["-f", "openocd_jlink.cfg", "-c", "program build/wsl/bench-debug/Basic_Framework_MC02_bench_safe.elf verify reset exit"],
+            "args": ["-f", "framework/platform/mc02/debug/openocd/openocd_jlink.cfg", "-c", "program build/wsl/bench-debug/Basic_Framework_MC02_bench_safe.elf verify reset exit"],
             "options": {"cwd": "${workspaceFolder}"},
             "dependsOn": "build task",
             "problemMatcher": []

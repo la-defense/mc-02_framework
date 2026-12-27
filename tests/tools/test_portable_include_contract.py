@@ -36,48 +36,48 @@ class PortableIncludeContractTest(unittest.TestCase):
 
     def test_framework_paths_are_accepted(self):
         # 分离和拼接两种写法都应识别为已允许的框架目录。
-        entry = self.entry("-Imodules/daemon", "-I", "bsp/os", "-isystem", "bsp/log")
-        check_portable_includes(entry, ROOT, "modules/daemon/daemon.c")
+        entry = self.entry("-Iframework/runtime/monitoring", "-I", "framework/platform/api", "-isystem", "framework/runtime/log")
+        check_portable_includes(entry, ROOT, "framework/runtime/monitoring/daemon.c")
         # 安全模块的公开状态定义也可进入框架目标。
-        check_portable_includes(self.entry("-Imodules/safety", "-Ibsp/os", "-Ibsp/log"),
-                                ROOT, "modules/safety/robot_safety.c")
+        check_portable_includes(self.entry("-Iframework/runtime/safety", "-Iframework/platform/api", "-Iframework/runtime/log"),
+                                ROOT, "framework/runtime/safety/robot_safety.c")
         # 板间链路可访问逻辑 CAN、时间映射和 CRC 的接口目录。
-        check_portable_includes(self.entry("-Ibsp/can", "-Imodules/can_comm",
-                                           "-Imodules/time_sync", "-Imodules/algorithm"),
-                                ROOT, "modules/can_comm/can_topic_link.c")
+        check_portable_includes(self.entry("-Iframework/platform/api", "-Iframework/modules/communication/can",
+                                           "-Iframework/modules/communication/time_sync", "-Iframework/modules/algorithm"),
+                                ROOT, "framework/modules/communication/can/can_topic_link.c")
         # DJI 控制只能访问自有电机接口与公共单位定义。
-        check_portable_includes(self.entry("-Imodules", "-Imodules/motor", "-Ibsp/can"),
-                                ROOT, "modules/motor/DJImotor/dji_motor.c")
-        check_portable_includes(self.entry("-Iframework/runtime/monitoring", "-Ibsp/os"),
+        check_portable_includes(self.entry("-Iframework/contracts", "-Iframework/modules/motor", "-Iframework/platform/api"),
+                                ROOT, "framework/modules/motor/dji/dji_motor.c")
+        check_portable_includes(self.entry("-Iframework/runtime/monitoring", "-Iframework/platform/api"),
                                 ROOT, "framework/runtime/monitoring/runtime_stats.c")  # 统计使用可移植接口。
 
     def test_vendor_and_rtos_paths_are_rejected(self):
         # 同时覆盖拼接、分离和系统头参数，防止替换选项形式后漏检。
-        for flags in (("-IDrivers/CMSIS/Include",),
-                      ("-I", "Middlewares/Third_Party/FreeRTOS/Source/include"),
-                      ("-isystem", "Core/Inc"),
+        for flags in (("-Iframework/platform/mc02/cubemx/Drivers/CMSIS/Include",),
+                      ("-I", "framework/platform/mc02/cubemx/Middlewares/Third_Party/FreeRTOS/Source/include"),
+                      ("-isystem", "framework/platform/mc02/cubemx/Core/Inc"),
                       ("-isystemCore/Inc",), ("-I",)):
             with self.subTest(flags=flags), self.assertRaises(SystemExit):
-                check_portable_includes(self.entry(*flags), ROOT, "modules/daemon/daemon.c")
+                check_portable_includes(self.entry(*flags), ROOT, "framework/runtime/monitoring/daemon.c")
 
     def test_forced_include_is_rejected(self):
         # 隐式强制包含也可能把厂商定义带入，应明确拒绝。
         with self.assertRaises(SystemExit):
-            check_portable_includes(self.entry("-include", "Core/Inc/main.h"), ROOT,
-                                    "modules/daemon/daemon.c")
+            check_portable_includes(self.entry("-include", "framework/platform/mc02/cubemx/Core/Inc/main.h"), ROOT,
+                                    "framework/runtime/monitoring/daemon.c")
 
     def test_actual_project_dependencies_are_checked(self):
         # 编译选项合规时仍须检查实际头文件，阻止相对路径绕过允许列表。
-        source = "modules/daemon/daemon.c"
+        source = "framework/runtime/monitoring/daemon.c"
         valid = f"object: #deps 2, deps mtime 1 (VALID)\n    {ROOT / source}\n    /usr/include/stdint.h\n"
         check_portable_dependencies(valid, ROOT, ROOT / "build", source)
         # 框架的逻辑资源编号可从板级目录单独引用，不能因此放行板级适配头。
-        check_portable_dependencies(valid + f"    {ROOT / 'bsp/board/platform_resources.h'}\n",
+        check_portable_dependencies(valid + f"    {ROOT / 'framework/platform/api/platform_resources.h'}\n",
                                     ROOT, ROOT / "build", source)
-        check_portable_dependencies(valid + f"    {ROOT / 'bsp/board/platform_analog.h'}\n",
+        check_portable_dependencies(valid + f"    {ROOT / 'framework/platform/api/platform_analog.h'}\n",
                                     ROOT, ROOT / "build", source)
         # 电机公开类型可以使用，但依赖链仍不放行外设实现头。
-        check_portable_dependencies(valid + f"    {ROOT / 'modules/motor/motor_def.h'}\n",
+        check_portable_dependencies(valid + f"    {ROOT / 'framework/modules/motor/motor_def.h'}\n",
                                     ROOT, ROOT / "build", source)
         # 上位机 V2 只引用整车话题编号声明，不放行整个 application 目录。
         check_portable_dependencies(valid + f"    {ROOT / 'application/topics/robot_topics.h'}\n",
@@ -93,27 +93,27 @@ class PortableIncludeContractTest(unittest.TestCase):
                                     f"    {ROOT / 'framework/runtime/startup/init_diagnostic.h'}\n",
                                     ROOT, ROOT / "build", source)
         # 姿态任务可使用样本类型及短时探针声明，寄存器头仍不可带入。
-        check_portable_dependencies(valid + f"    {ROOT / 'modules/BMI088/bmi088_data.h'}\n"
-                                    f"    {ROOT / 'bsp/dwt/platform_probe.h'}\n"
+        check_portable_dependencies(valid + f"    {ROOT / 'framework/modules/sensors/bmi088/bmi088_data.h'}\n"
+                                    f"    {ROOT / 'framework/platform/api/platform_probe.h'}\n"
                                     f"    {ROOT / 'build/generated/mc02_build_config.h'}\n",
                                     ROOT, ROOT / "build", source)
         with self.assertRaises(SystemExit):
-            check_portable_dependencies(valid + f"    {ROOT / 'bsp/dwt/bsp_dwt.h'}\n",
+            check_portable_dependencies(valid + f"    {ROOT / 'framework/platform/mc02/bsp/dwt/bsp_dwt.h'}\n",
                                         ROOT, ROOT / "build", source)
         with self.assertRaises(SystemExit):
-            check_portable_dependencies(valid + f"    {ROOT / 'bsp/board/board_uart_stm32.h'}\n",
+            check_portable_dependencies(valid + f"    {ROOT / 'framework/platform/mc02/bsp/bindings/board_uart_stm32.h'}\n",
                                         ROOT, ROOT / "build", source)
         with self.assertRaises(SystemExit):
-            check_portable_dependencies(valid + f"    {ROOT / 'Core/Inc/main.h'}\n",
+            check_portable_dependencies(valid + f"    {ROOT / 'framework/platform/mc02/cubemx/Core/Inc/main.h'}\n",
                                         ROOT, ROOT / "build", source)
         # BMI088 私有寄存器头仅允许该驱动使用，不允许其他业务越过采样接口。
-        sensor_private = f"    {ROOT / 'modules/BMI088/bmi088_regNdef.h'}\n"
+        sensor_private = f"    {ROOT / 'framework/modules/sensors/bmi088/bmi088_regNdef.h'}\n"
         with self.assertRaises(SystemExit):
             check_portable_dependencies(valid + sensor_private, ROOT, ROOT / "build", source)
-        check_portable_dependencies(valid + sensor_private, ROOT, ROOT / "build", "modules/BMI088/bmi088.c")
+        check_portable_dependencies(valid + sensor_private, ROOT, ROOT / "build", "framework/modules/sensors/bmi088/bmi088.c")
         # 可访问 CAN 框架目录也不允许间接引用芯片头。
         with self.assertRaises(SystemExit):
-            check_portable_dependencies(valid + f"    {ROOT / 'Drivers/CMSIS/Include/core_cm7.h'}\n",
+            check_portable_dependencies(valid + f"    {ROOT / 'framework/platform/mc02/cubemx/Drivers/CMSIS/Include/core_cm7.h'}\n",
                                         ROOT, ROOT / "build", source)
         with self.assertRaises(SystemExit):
             check_portable_dependencies("object: deps not found\n", ROOT, ROOT / "build", source)
@@ -146,16 +146,16 @@ class PortableIncludeContractTest(unittest.TestCase):
 
     def test_attitude_adapter_isolated_from_chip_headers(self):
         # 姿态适配器可使用框架算法和 Fusion，不可继承芯片目录或强制包含芯片头。
-        source = "modules/algorithm/attitude_filter.c"
-        check_attitude_includes(self.entry("-Imodules/algorithm", "-IMiddlewares/Third_Party/Fusion"),
+        source = "framework/modules/algorithm/attitude_filter.c"
+        check_attitude_includes(self.entry("-Iframework/modules/algorithm", "-Iframework/platform/mc02/cubemx/Middlewares/Third_Party/Fusion"),
                                 ROOT, source)
-        for flags in (("-ICore/Inc",), ("-include", "Core/Inc/main.h")):
+        for flags in (("-Iframework/platform/mc02/cubemx/Core/Inc",), ("-include", "framework/platform/mc02/cubemx/Core/Inc/main.h")):
             with self.subTest(flags=flags), self.assertRaises(SystemExit):
                 check_attitude_includes(self.entry(*flags), ROOT, source)
-        valid = f"object: #deps 2, deps mtime 1 (VALID)\n    {ROOT / source}\n    {ROOT / 'Middlewares/Third_Party/Fusion/FusionAhrs.h'}\n"
+        valid = f"object: #deps 2, deps mtime 1 (VALID)\n    {ROOT / source}\n    {ROOT / 'framework/platform/mc02/cubemx/Middlewares/Third_Party/Fusion/FusionAhrs.h'}\n"
         check_attitude_dependencies(valid, ROOT, ROOT / "build", source)
         with self.assertRaises(SystemExit):
-            check_attitude_dependencies(valid + f"    {ROOT / 'Core/Inc/main.h'}\n",
+            check_attitude_dependencies(valid + f"    {ROOT / 'framework/platform/mc02/cubemx/Core/Inc/main.h'}\n",
                                         ROOT, ROOT / "build", source)
 
     def test_source_target_follows_build_layers(self):
@@ -163,21 +163,21 @@ class PortableIncludeContractTest(unittest.TestCase):
         portable = {"framework/runtime/monitoring/runtime_stats.c"}
         cases = {
             "framework/runtime/monitoring/runtime_stats.c": "mc02_portable_framework",
-            "modules/algorithm/attitude_filter.c": "mc02_attitude_adapter",
-            "Middlewares/Third_Party/Fusion/FusionAhrs.c": "mc02_fusion_backend",
-            "Core/Src/main.c": "mc02_board_backend",
-            "bsp/board/platform_can_stm32.c": "mc02_board_backend",
+            "framework/modules/algorithm/attitude_filter.c": "mc02_attitude_adapter",
+            "framework/platform/mc02/cubemx/Middlewares/Third_Party/Fusion/FusionAhrs.c": "mc02_fusion_backend",
+            "framework/platform/mc02/cubemx/Core/Src/main.c": "mc02_board_backend",
+            "framework/platform/mc02/bsp/can/platform_can_stm32.c": "mc02_board_backend",
             "framework/platform/mc02/bsp/adapters/vehicle_health_port_stm32.c": "mc02_board_backend",
             "framework/platform/mc02/bsp/adapters/chassis_supercap_legacy.c": "mc02_board_backend",
-            "modules/super_cap/super_cap.c": "mc02_board_backend",
-            "Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal.c": "mc02_vendor_system",
+            "framework/platform/mc02/bsp/super_cap/super_cap.c": "mc02_board_backend",
+            "framework/platform/mc02/cubemx/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal.c": "mc02_vendor_system",
         }
         for source, expected in cases.items():
             with self.subTest(source=source):
                 self.assertEqual(source_target(source, portable, "firmware.elf"), expected)
         # 新业务若漏登记到框架目标，检查器不能允许它继承固件入口的厂商头路径。
         with self.assertRaises(SystemExit):
-            source_target("modules/example/unclassified.c", portable, "firmware.elf")
+            source_target("framework/modules/example/unclassified.c", portable, "firmware.elf")
 
 
 if __name__ == "__main__":

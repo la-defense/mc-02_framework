@@ -53,7 +53,7 @@ HT04 测试通过任务创建替身捕获生产任务入口，再用有限轮次
 ## 教学入口
 
 - [学习笔记23：Ozone 辅助 PID 调参](../../学习笔记/23-Ozone辅助PID调参.md)
-- [LK9025 驱动说明](../../../modules/motor/LKmotor/LK_motor.md)
-- [HT04 驱动说明](../../../modules/motor/HTmotor/HT04.md)
+- [LK9025 驱动说明](../../../framework/modules/motor/lk/LK_motor.md)
+- [HT04 驱动说明](../../../framework/modules/motor/ht/HT04.md)
 - [LK 生产闭环测试](../../../tests/host/lk_motor_bsp_can_test.c)
 - [HT04 生产任务测试](../../../tests/host/ht_control_test.c)

@@ -32,7 +32,7 @@ DEFAULT_ELF = ROOT / "build" / "wsl" / "bench-debug" / "Basic_Framework_MC02_ben
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_TELNET_PORT = 4444
 COUNTERS = ("vision_rx_count", "vision_tx_count", "vision_crc_error_count")
-# STM32H723VGTx_FLASH.ld defines RAM at 0x24000000 with length 128 KiB.
+# framework/platform/mc02/linker/STM32H723VGTx_FLASH.ld defines RAM at 0x24000000 with length 128 KiB.
 # Live inspection is intentionally limited to this linker RAM region.
 SNAPSHOT_RAM_START = 0x24000000
 SNAPSHOT_RAM_END = 0x24020000  # exclusive

@@ -9,7 +9,7 @@
 #include "bsp_can.h"
 #include "daemon.h"
 #include "usb_transport.h"
-#include "../../bsp/dwt/platform_probe.h"
+#include "../../framework/platform/api/platform_probe.h"
 #if defined(MC02_CONFIG_GENERATED)
 #include "../../framework/runtime/composition/vehicle_selection.h"
 static uint8_t communication_started = 1u; // 模拟启动协调器发布的模块状态。

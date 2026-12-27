@@ -66,11 +66,11 @@ def main() -> None:
         index += 1
 
     # 从框架清单找与源码同名的公开头；无同名源码的头不属于本工具的覆盖范围。
-    cmake = (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    cmake = (root / "framework/build/mc02_targets.cmake").read_text(encoding="utf-8")
     match = re.search(r"set\(MC02_PORTABLE_FRAMEWORK_SOURCES(.*?)foreach\(source IN LISTS MC02_OPTIONAL_PORTABLE_SOURCES\)", cmake, re.S)
     if not match:
         raise SystemExit("未找到框架源码清单")
-    sources = re.findall(r"(?m)^\s*((?:application|modules|framework)/[A-Za-z0-9_/]+\.c)", match.group(1))
+    sources = re.findall(r"(?m)^\s*((?:application|framework)/[A-Za-z0-9_/]+\.c)", match.group(1))
     if args.sources:
         files = sorted({root / source for source in sources if (root / source).is_file()})
     else:
@@ -140,7 +140,7 @@ def main() -> None:
                             if candidate.is_relative_to(build):
                                 continue  # 实际构建的生成头不属于此测试副本。
                             relative = candidate.relative_to(root)  # 使用仓库相对路径判断所属目录。
-                            if relative.parts[0] in ("Core", "Drivers", "Middlewares", "USB_DEVICE"):
+                            if relative.is_relative_to("framework/platform/mc02/cubemx"):
                                 # 业务实际包含了厂商或系统层头时立即报告。
                                 raise SystemExit(f"框架源码包含厂商头：{relative}")
                             dependencies.add(candidate)  # 后面为每份头生成独立翻译单元。

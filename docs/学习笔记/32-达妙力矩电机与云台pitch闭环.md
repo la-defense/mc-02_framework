@@ -68,7 +68,7 @@
 
 - [云台应用](../../application/gimbal/gimbal.c)
 - [pitch 闭环模块](../../application/gimbal/gimbal_pitch.c)
-- [DM 驱动](../../modules/motor/DMmotor/dmmotor.c)
+- [DM 驱动](../../framework/platform/mc02/bsp/motor/dm/dmmotor.c)
 - [MC02-0058 记录](../workflow/tickets/MC02-0058.md)
 - [MC02-0154 定位与验证](../workflow/tickets/MC02-0154-evidence/README.md)
 

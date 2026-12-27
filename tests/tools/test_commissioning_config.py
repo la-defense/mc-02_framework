@@ -58,11 +58,11 @@ class CommissioningConfigTest(unittest.TestCase):
                 self.assertIn(f"#define MC02_POWER_{rail}_STAGE 0u", header)
             sources = (build / "mc02-selected-sources.txt").read_text(encoding="utf-8")
             self.assertIn("target=Basic_Framework_MC02_commissioning_observe_rcdiag.elf", sources)
-            self.assertIn("modules/remote/remote_bench.c", sources)  # 观察任务应实际进入构建清单。
+            self.assertIn("application/diagnostics/bench/remote_bench.c", sources)  # 观察任务应实际进入构建清单。
             self.assertNotIn("application/chassis/chassis.c", sources)
             self.assertNotIn("application/gimbal/gimbal.c", sources)
             self.assertNotIn("application/shoot/shoot.c", sources)
-            self.assertNotIn("modules/motor/DJImotor/dji_motor.c", sources)
+            self.assertNotIn("framework/modules/motor/dji/dji_motor.c", sources)
             # 逐个检查运动请求和无效参数，不能沿用上一次成功的配置绕过拒绝。
             # 当前实车底盘已确认；负向确认检查在独立CMake规则中注入FALSE。
             chassis = subprocess.run(base + ["-DMC02_COMMISSIONING_TARGET=chassis", "-DMC02_BENCH_RC_DIAGNOSTICS=OFF"],
@@ -92,7 +92,7 @@ class CommissioningConfigTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="mc02-confirmation-rule-") as temp:
             script = Path(temp) / "check.cmake"
             script.write_text(f'''cmake_minimum_required(VERSION 3.22)
-include("{(ROOT / "cmake/mc02_vehicle_selection.cmake").as_posix()}")
+include("{(ROOT / "framework/build/mc02_vehicle_selection.cmake").as_posix()}")
 set(MC02_VEHICLE_COMMISSIONING_CHASSIS_CONFIRMED FALSE)
 set(MC02_VEHICLE_MANUAL_INPUT_CONFIRMED FALSE)
 mc02_require_commissioning_motion("${{MC02_VEHICLE_COMMISSIONING_CHASSIS_CONFIRMED}}"

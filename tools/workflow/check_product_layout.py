@@ -30,7 +30,7 @@ PRODUCTS = {
 SENTINEL_FILES = (
     "sentinel_config.c", "sentinel_config.h", "sentinel_build.cmake", "vehicle_motor_map.h",
     "sentinel_chassis_config.c", "sentinel_chassis_config.h", "sentinel_motor_ids.h",
-    "gimbal_input.c", "vehicle_input_limits.h",
+    "gimbal_input.c", "vehicle_input_limits.h", "imu_mount.c",
 )
 
 

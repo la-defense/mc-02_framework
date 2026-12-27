@@ -44,8 +44,8 @@ CRC16 数值在协议帧尾按低字节、再高字节排列。读回时也按�
 
 ## 4. 代码与验证入口
 
-- 固件结构和扫描器：`modules/master_machine/vision_protocol.h/.c`；统一计算：`modules/algorithm/crc.h/.c`
-- 固件状态、计数与原子快照：`modules/master_machine/master_process.c`
+- 固件结构和扫描器：`framework/modules/communication/vision/vision_protocol.h/.c`；统一计算：`framework/common/checksum/crc.h/.c`
+- 固件状态、计数与原子快照：`application/vision/master_process.c`
 - 主机用例：`tests/host/vision_protocol_test.c`
 - 主机命令：`cmake -S tests/host -B build/host-tests -G Ninja`，之后构建并运行 `ctest --test-dir build/host-tests --output-on-failure`
 - 对应离线课程：[SP 帧与 CRC](../课程/自瞄链路/lessons/0001-sp-frame-crc.html)、[SP 练习](../课程/自瞄链路/exercises/01-sp-frame-crc/problem/readme.md)
@@ -54,12 +54,12 @@ CRC16 数值在协议帧尾按低字节、再高字节排列。读回时也按�
 
 ## 5. 找到帧以后怎样使用（MC02-0123）
 
-[crc.h](../../modules/algorithm/crc.h) 提供计算入口，[vision_protocol.h](../../modules/master_machine/vision_protocol.h) 提供检查帧和找帧入口：
+[crc.h](../../framework/common/checksum/crc.h) 提供计算入口，[vision_protocol.h](../../framework/modules/communication/vision/vision_protocol.h) 提供检查帧和找帧入口：
 计算入口的长度不含待追加的 CRC，检查入口的长度包含末尾两字节。
 找帧入口逐字节前移，头或 CRC 不对就继续，找到第一份完整正确帧立即返回。
 失败时命令输出不改写，错误计数则先清零；调用方不能把上一份输出当成本次找到的帧。
 
-[master_process.h](../../modules/master_machine/master_process.h)在采用数据前按原接收通知时刻检查50ms时限，
+[master_process.h](../../application/vision/master_process.h)在采用数据前按原接收通知时刻检查50ms时限，
 读取和发送时也会检查旧命令是否到时。角度使用 rad，角速度使用 rad/s，进入电机控制前另做换算。
 CRC 正确只说明字节检查通过，模式、数字、机械角度和当前是否允许控制仍由后续代码检查。
 
@@ -69,9 +69,9 @@ CRC 正确只说明字节检查通过，模式、数字、机械角度和当前�
 
 ## 6. 裁判系统 CRC 和图形发送（MC02-0123）
 
-[crc.h](../../modules/algorithm/crc.h) 提供统一的计算接口，裁判接收和 UI 组包直接检查返回状态。计算长度不含预留的校验字段：CRC-8 写末尾1字节，CRC-16 按低字节、高字节写末尾2字节。计算函数只交付数值，写帧和比较字段由调用方完成；裁判 CRC-8 必须选择 `CRC8_REFEREE`，不能换成同为8位的 CAN／A5 算法。
+[crc.h](../../framework/common/checksum/crc.h) 提供统一的计算接口，裁判接收和 UI 组包直接检查返回状态。计算长度不含预留的校验字段：CRC-8 写末尾1字节，CRC-16 按低字节、高字节写末尾2字节。计算函数只交付数值，写帧和比较字段由调用方完成；裁判 CRC-8 必须选择 `CRC8_REFEREE`，不能换成同为8位的 CAN／A5 算法。
 
-[referee_UI.h](../../modules/referee/referee_UI.h) 的 `UIGraphRefresh()` 只支持1、2、5或7个图形；REF-04已改成数组、实际容量和发送数量，删除旧可变参数入口。函数整批检查后，根据数量选择命令并显式编码字节、追加CRC。[RefereeSend()](../../modules/referee/rm_referee.h)经MC02-0061改为复制入UART队列；返回接受只表示已入队，发送任务另外通知本机完成或失败。115ms节奏由UI状态机检查，不再在发送入口等待。具体边界见[本篇REF-04说明](#12-ui的30字节容量与本机接受ref-04)。
+[referee_UI.h](../../framework/modules/communication/referee/referee_UI.h) 的 `UIGraphRefresh()` 只支持1、2、5或7个图形；REF-04已改成数组、实际容量和发送数量，删除旧可变参数入口。函数整批检查后，根据数量选择命令并显式编码字节、追加CRC。[RefereeSend()](../../framework/modules/communication/referee/rm_referee.h)经MC02-0061改为复制入UART队列；返回接受只表示已入队，发送任务另外通知本机完成或失败。115ms节奏由UI状态机检查，不再在发送入口等待。具体边界见[本篇REF-04说明](#12-ui的30字节容量与本机接受ref-04)。
 
 ## 7. 同样的位数，五套参数（MC02-0079）
 
@@ -110,7 +110,7 @@ CAN、SP 和裁判接收计算失败时不发布字段、不刷新有效时间�
 
 每个上下文单独保存算法和余数，不同对象可交错或并发计算；同一对象仍须串行访问。失败不会改上下文或输出。普通模块不需要 HAL、RTOS、动态分配或硬件 CRC 外设。
 
-[异常 CRC 入口](../../bsp/crash/bsp_crash_crc.h) 独立逐位处理固定记录中的32位字，每字先处理低字节。它不调用普通查表模块，不打印日志、不等待、不分配内存。读取长度来自当前固定结构，不能使用损坏记录声称的长度；未算出 CRC 时不写完成标记，继续原有复位路径。
+[异常 CRC 入口](../../framework/runtime/diagnostics/bsp_crash_crc.h) 独立逐位处理固定记录中的32位字，每字先处理低字节。它不调用普通查表模块，不打印日志、不等待、不分配内存。读取长度来自当前固定结构，不能使用损坏记录声称的长度；未算出 CRC 时不写完成标记，继续原有复位路径。
 
 CRC 算法兼容不代表任意旧固件的崩溃记录都会被当前固件接受：原有版本、长度和构建编号检查仍然保留。
 
@@ -222,7 +222,7 @@ if (result == UI_OK)
 
 官方2026 V2.0.0 PDF第24～25页规定：`0x0301`所有子命令合计上限30Hz，完整帧最多127字节，交互内容最多112字节。旧代码的10Hz和113字节注释已修正。机器人目标的滚动1000ms完整帧字节额度为普通机器人3720、哨兵／雷达5120；身份表见PDF第80～81页。PDF指纹及页码口径见[任务记录](../workflow/tickets/REF-03.md)。
 
-完整帧长度为`5字节头 + 2字节命令 + 6字节交互头 + 内容 + 2字节CRC`。新的[`RefereeTxRequest_t`](../../modules/referee/referee_tx.h)只收接收者、子内容ID、内容、总期限和长期回调上下文；发送者取新鲜`0x0201`。机器人交互只允许同队合法机器人与`0x0200～0x02FF`；UI仍只有六类既有子命令及准确长度。服务器自主决策等入口没有接入；机器人交互接收已由MC02-0022扩展为0～112字节。
+完整帧长度为`5字节头 + 2字节命令 + 6字节交互头 + 内容 + 2字节CRC`。新的[`RefereeTxRequest_t`](../../framework/modules/communication/referee/referee_tx.h)只收接收者、子内容ID、内容、总期限和长期回调上下文；发送者取新鲜`0x0201`。机器人交互只允许同队合法机器人与`0x0200～0x02FF`；UI仍只有六类既有子命令及准确长度。服务器自主决策等入口没有接入；机器人交互接收已由MC02-0022扩展为0～112字节。
 
 UI不再自己生成头CRC、整帧CRC和序号，所有发送者都由共享入口完成。成功入队后序号递增，255之后回0；后来失败或取消不会回退。拒绝提交保持编号输出，不产生完成通知；入队成功后调用者可以复用源内容，但回调上下文要一直保存至最终通知结束。
 

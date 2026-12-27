@@ -6,7 +6,7 @@
 #ifndef MC02_REMOTE_FAKE_BSP_RESET_RECOVERY_H
 #define MC02_REMOTE_FAKE_BSP_RESET_RECOVERY_H
 
-#include "../../../bsp/reset_recovery/reset_recovery_policy.h"
+#include "../../../framework/runtime/recovery/reset_recovery_policy.h"
 
 #if defined(MC02_REMOTE_CAPTURE_RESET_ESTOP)
 extern uint8_t remote_test_reset_estop_latched; // 由遥控联测读取安全模块最后一次提交的标志。

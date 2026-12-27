@@ -7,7 +7,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include "../../../bsp/dwt/platform_probe.h"
+#include "../../../framework/platform/api/platform_probe.h"
 
 typedef PlatformProbe_t DWT_Probe_t;
 

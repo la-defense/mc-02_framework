@@ -7,7 +7,7 @@
 #include "message_center.h"
 #include "platform_irq.h"
 #include "topics/robot_topics.h"
-#include "../../modules/standard_cmd/std_cmd_remote.h" // 使用车型实际的人工输入期限类型。
+#include "../../framework/modules/input/std_cmd_remote.h" // 使用车型实际的人工输入期限类型。
 #include "test_check.h"
 #include <string.h>
 

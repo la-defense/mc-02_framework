@@ -1,7 +1,7 @@
 /* 测试桩沿用生产事件目录；此类调用方测试关闭日志副作用。 */
 #undef DISABLE_LOG_SYSTEM
 #define DISABLE_LOG_SYSTEM 1
-#include "../../../bsp/log/bsp_log.h"
+#include "../../../framework/runtime/log/bsp_log.h"
 /* 这些模块测试只验证业务结果；logger 核心在独立生产接口测试中验证。 */
 #undef BSP_LOG_EVENT_0
 #undef BSP_LOG_EVENT_1

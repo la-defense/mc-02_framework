@@ -4,7 +4,7 @@
 #ifndef MC02_PID_TEST_DWT_H
 #define MC02_PID_TEST_DWT_H
 #include <stdint.h>
-#include "../../../bsp/dwt/platform_probe.h"
+#include "../../../framework/platform/api/platform_probe.h"
 typedef PlatformProbe_t DWT_Probe_t;
 extern volatile uint32_t dwt_cpu_freq_mhz;
 /** @brief 读取并统计测试时钟调用。

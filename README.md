@@ -6,6 +6,8 @@
 
 通用行为从 [应用导航](application/README.md) 阅读。主线不生成固件，也不提供默认车型。
 
+[双板通用对象验证](tests/portable/README.md) · [MC-02 生成与恢复](framework/platform/mc02/regeneration/README.md) · [C 板边界](framework/platform/rm-c/README.md)
+
 ## 本地检查
 
 在 WSL 仓库根目录执行。以下命令只做软件验证，不连接车辆。

@@ -2,13 +2,13 @@
 #define MC02_SHOOT_FAKE_ROBOT_DEF_H
 #include <stdint.h>
 #include "main.h"
-#include "../../../modules/motor/motor_feedback.h"
-#include "../../../modules/motor/motor_output_role.h"
-#include "../../../bsp/board/platform_resources.h"
+#include "../../../framework/modules/motor/motor_feedback.h"
+#include "../../../framework/modules/motor/motor_output_role.h"
+#include "../../../framework/platform/api/platform_resources.h"
 #include "../../../framework/contracts/shoot_config_types.h"
 
 // 复用生产 PID 参数，避免新增字段时替身仍接受旧接口。
-#include "../../../modules/motor/motor_pid.h"
+#include "../../../framework/modules/motor/motor_pid.h"
 
 typedef enum { MOTOR_FEED = 0 } Feedback_Source_e;
 typedef enum { SPEED_LOOP = 2, CURRENT_LOOP = 1, ANGLE_LOOP = 4 } Closeloop_Type_e;

@@ -3,7 +3,7 @@
  */
 #ifndef MC02_TASK_MONITOR_FAKE_RESET_RECOVERY_H
 #define MC02_TASK_MONITOR_FAKE_RESET_RECOVERY_H
-#include "../../../bsp/reset_recovery/reset_recovery_policy.h"
+#include "../../../framework/runtime/recovery/reset_recovery_policy.h"
 void MC02TestRecordFault(ResetRecoveryCause_e cause);
 static inline void BSP_ResetRecoveryMarkFault(ResetRecoveryCause_e cause)
 {

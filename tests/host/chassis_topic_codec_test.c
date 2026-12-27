@@ -45,6 +45,18 @@ int main(void)
     uint8_t feedback_bytes[3];
     TEST_CHECK(ChassisFeedbackEncode(&feedback,feedback_bytes,sizeof(feedback_bytes))==CHASSIS_CODEC_OK);
     TEST_CHECK(memcmp(feedback_bytes,(uint8_t[]){42u,15u,1u},3u)==0);
+    // 主机与 ARM 的枚举宽度不同；负值和超过最大值都不能写坏上次结果。
+    command.vx=0.0f;
+    for (int invalid=-1;invalid<=4;invalid+=5)
+    {
+        command.chassis_mode=(chassis_mode_e)invalid;
+        TEST_CHECK(ChassisCommandEncode(&command,wire,sizeof(wire))==CHASSIS_CODEC_VALUE);
+        TEST_CHECK(wire[0]==0xa5u && wire[20]==0xa5u);
+        Chassis_Upload_Data_s rejected=feedback;
+        rejected.enemy_color=(Enemy_Color_e)invalid;
+        TEST_CHECK(ChassisFeedbackEncode(&rejected,feedback_bytes,sizeof(feedback_bytes))==CHASSIS_CODEC_VALUE);
+        TEST_CHECK(memcmp(feedback_bytes,(uint8_t[]){42u,15u,1u},3u)==0);
+    }
     feedback_bytes[1]=17u;
     Chassis_Upload_Data_s old=feedback;
     TEST_CHECK(ChassisFeedbackDecode(feedback_bytes,sizeof(feedback_bytes),&feedback)==CHASSIS_CODEC_VALUE);

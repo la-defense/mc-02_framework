@@ -1,7 +1,7 @@
 #include "bmi088_host_fixture.h"
 #include "bmi088_regNdef.h"
 #include "main.h" // 测试替身声明用于比较的毫秒时钟。
-#include "../../bsp/spi/platform_spi_blocking.h"
+#include "../../framework/platform/api/platform_spi_blocking.h"
 
 #include <math.h>
 #include <stdio.h>

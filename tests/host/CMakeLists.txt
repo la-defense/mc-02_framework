@@ -2,6 +2,71 @@
 cmake_minimum_required(VERSION 3.21)
 project(mc02_host_tests C)
 # 旧头文件按责任拆开后，每组只授予原来需要它的测试；替身仍使用 BEFORE。
+set(MC02_TEST_BSP_BOARD_INCLUDES
+    ../../framework/platform/api
+    ../../framework/platform/mc02/bsp/bindings
+    ../../framework/platform/mc02/bsp/startup)
+set(MC02_TEST_BSP_OS_INCLUDES
+    ../../framework/platform/api
+    ../../framework/runtime/startup)
+set(MC02_TEST_BSP_LOG_INCLUDES
+    ../../framework/platform/mc02/bsp/diagnostics
+    ../../framework/runtime/log)
+set(MC02_TEST_BSP_USART_INCLUDES
+    ../../framework/platform/api
+    ../../framework/platform/mc02/bsp/usart)
+set(MC02_TEST_BSP_DWT_INCLUDES
+    ../../framework/platform/api
+    ../../framework/platform/mc02/bsp/dwt)
+set(MC02_TEST_BSP_CRASH_INCLUDES
+    ../../framework/platform/mc02/bsp/crash
+    ../../framework/runtime/diagnostics)
+set(MC02_TEST_BSP_RESET_RECOVERY_INCLUDES
+    ../../framework/platform/mc02/bsp/reset_recovery
+    ../../framework/runtime/recovery)
+set(MC02_TEST_BSP_USB_INCLUDES
+    ../../framework/platform/api/usb
+    ../../framework/platform/mc02/bsp/diagnostics
+    ../../framework/platform/mc02/bsp/usb
+    ../../framework/runtime/usb)
+set(MC02_TEST_BSP_CAN_INCLUDES
+    ../../framework/platform/api
+    ../../framework/platform/mc02/bsp/can)
+set(MC02_TEST_BSP_INCLUDES
+    ../../framework/platform/mc02/bsp/os
+    ../../framework/platform/mc02/bsp/startup)
+set(MC02_TEST_BSP_SPI_INCLUDES
+    ../../framework/platform/api
+    ../../framework/platform/mc02/bsp/spi)
+
+# 旧头文件按责任拆开后，每组只授予原来需要它的测试；替身仍使用 BEFORE。
+set(MC02_TEST_MODULES_ALGORITHM_INCLUDES
+    ../../framework/modules/algorithm
+    ../../framework/common/checksum)
+set(MC02_TEST_MODULES_REMOTE_INCLUDES
+    ../../application/diagnostics/bench
+    ../../framework/modules/remote)
+set(MC02_TEST_MODULES_IMU_INCLUDES
+    ../../framework/modules/imu
+    ../../framework/modules/imu/ports)
+set(MC02_TEST_MODULES_MOTOR_INCLUDES
+    ../../framework/modules/motor
+    ../../framework/runtime/tasks)
+set(MC02_TEST_MODULES_REFEREE_INCLUDES
+    ../../application/diagnostics/bench
+    ../../framework/modules/communication/referee)
+set(MC02_TEST_MODULES_CAN_COMM_INCLUDES
+    ../../framework/modules/communication/can
+    ../../framework/modules/communication/legacy)
+set(MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES
+    ../../framework/common/time
+    ../../framework/runtime/messaging)
+set(MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES
+    ../../application/diagnostics/vision
+    ../../application/vision
+    ../../framework/modules/communication/vision)
+
+# 旧头文件按责任拆开后，每组只授予原来需要它的测试；替身仍使用 BEFORE。
 set(MC02_TEST_APPLICATION_CMD_INCLUDES
     ../../application/cmd
     ../../application/cmd/commissioning
@@ -38,7 +103,7 @@ set(MC02_TEST_APPLICATION_GIMBAL_INCLUDES
     ../../framework/modules/control)
 
 # 已配置分支必须使用活动源码，不能因移动目录丢失数据而误用旧夹具。
-include(../../cmake/mc02_product.cmake)
+include(../../framework/build/mc02_product.cmake)
 if(MC02_PRODUCT_CONFIGURED)
     set(MC02_HOST_SENTINEL_CONFIG_DIR "${MC02_REPO_ROOT}/${MC02_VEHICLE_CONFIG_SOURCE_DIR}")
 else()
@@ -51,82 +116,82 @@ message(STATUS "Host configuration: ${MC02_HOST_SENTINEL_CONFIG_DIR}")
 # 只有通用遥控输入模块读取这些标定量，不把车型目录撒到所有测试的搜索路径中。
 set_source_files_properties(../../application/cmd/robot_cmd.c PROPERTIES
     INCLUDE_DIRECTORIES "${MC02_HOST_SENTINEL_CONFIG_DIR}")
-include(../../cmake/mc02_ccache.cmake)
+include(../../framework/build/mc02_ccache.cmake)
 mc02_enable_ccache()
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-include(../../cmake/mc02_format_diagnostics.cmake)
+include(../../framework/build/mc02_format_diagnostics.cmake)
 mc02_check_format_diagnostics()
 # 生产纯数值模块供独立测试和INS／BMI088／HT04调用方共同链接。
-add_library(mc02_numeric STATIC ../../modules/algorithm/math_utils.c
-  ../../modules/algorithm/vector3.c ../../modules/algorithm/sample_filter.c)
-target_include_directories(mc02_numeric PUBLIC ../../modules/algorithm)
+add_library(mc02_numeric STATIC ../../framework/modules/algorithm/math_utils.c
+  ../../framework/modules/algorithm/vector3.c ../../framework/modules/algorithm/sample_filter.c)
+target_include_directories(mc02_numeric PUBLIC ${MC02_TEST_MODULES_ALGORITHM_INCLUDES})
 target_compile_features(mc02_numeric PUBLIC c_std_11)
 target_compile_options(mc02_numeric PRIVATE -fno-fast-math)
 if(UNIX)
   target_link_libraries(mc02_numeric PUBLIC m)
 endif()
-include(../../cmake/mc02_dsp.cmake)
+include(../../framework/build/mc02_dsp.cmake)
 mc02_add_dsp(mc02_dsp_host TRUE)
 # 人工输入适配直接编译生产纯C实现，Release也用显式检查验证失败输出和期限。
-add_executable(std_cmd_test std_cmd_test.c ../../modules/standard_cmd/std_cmd.c)
-add_executable(std_cmd_remote_test std_cmd_remote_test.c ../../modules/standard_cmd/std_cmd.c
-  ../../modules/standard_cmd/std_cmd_remote.c) # 使用人工测试配置验证遥控来源转换。
-target_include_directories(std_cmd_remote_test PRIVATE . ../../modules/standard_cmd ../../modules/remote ../../bsp/board)
+add_executable(std_cmd_test std_cmd_test.c ../../framework/modules/input/std_cmd.c)
+add_executable(std_cmd_remote_test std_cmd_remote_test.c ../../framework/modules/input/std_cmd.c
+  ../../framework/modules/input/std_cmd_remote.c) # 使用人工测试配置验证遥控来源转换。
+target_include_directories(std_cmd_remote_test PRIVATE . ../../framework/modules/input ${MC02_TEST_MODULES_REMOTE_INCLUDES} ${MC02_TEST_BSP_BOARD_INCLUDES})
 target_compile_options(std_cmd_remote_test PRIVATE -Wall -Wextra -Werror)
 if(UNIX)
   target_link_libraries(std_cmd_remote_test PRIVATE m)
 endif()
 add_test(NAME production_std_cmd_remote_adapter COMMAND std_cmd_remote_test)
 add_executable(robot_manual_motion_test robot_manual_motion_test.c ../../application/cmd/robot_manual_motion.c) # 使用生产单位转换。
-target_include_directories(robot_manual_motion_test PRIVATE . ${MC02_TEST_APPLICATION_CMD_INCLUDES} ../../modules/standard_cmd)
+target_include_directories(robot_manual_motion_test PRIVATE . ${MC02_TEST_APPLICATION_CMD_INCLUDES} ../../framework/modules/input)
 target_compile_options(robot_manual_motion_test PRIVATE -Wall -Wextra -Werror)
 if(UNIX)
   target_link_libraries(robot_manual_motion_test PRIVATE m)
 endif()
 add_test(NAME production_robot_manual_motion_units COMMAND robot_manual_motion_test)
-target_include_directories(std_cmd_test PRIVATE ../../modules/standard_cmd)
+target_include_directories(std_cmd_test PRIVATE ../../framework/modules/input)
 target_compile_features(std_cmd_test PRIVATE c_std_11)
 target_compile_options(std_cmd_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(std_cmd_test PRIVATE m)
 add_test(NAME production_standard_cmd_manual_and_events COMMAND std_cmd_test)
 set_tests_properties(production_standard_cmd_manual_and_events PROPERTIES TIMEOUT 10)
 # 三模式许可直接使用生产策略函数，测试不接入任务、总线或执行器。
-add_executable(robot_control_policy_test robot_control_policy_test.c ../../modules/safety/robot_control_policy.c)
-target_include_directories(robot_control_policy_test PRIVATE ../../modules/safety)
+add_executable(robot_control_policy_test robot_control_policy_test.c ../../framework/runtime/safety/robot_control_policy.c)
+target_include_directories(robot_control_policy_test PRIVATE ../../framework/runtime/safety)
 target_compile_features(robot_control_policy_test PRIVATE c_std_11)
 target_compile_options(robot_control_policy_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_robot_control_policy COMMAND robot_control_policy_test)
-add_executable(can_recovery_test can_recovery_test.c ../../modules/safety/can_recovery.c) # 使用生产恢复计算。
-target_include_directories(can_recovery_test PRIVATE ../../modules/safety) # 只依赖框架公开头。
+add_executable(can_recovery_test can_recovery_test.c ../../framework/runtime/safety/can_recovery.c) # 使用生产恢复计算。
+target_include_directories(can_recovery_test PRIVATE ../../framework/runtime/safety) # 只依赖框架公开头。
 target_compile_features(can_recovery_test PRIVATE c_std_11) # 按项目 C 接口编译。
 target_compile_options(can_recovery_test PRIVATE -Wall -Wextra -Werror) # 测试也拒绝编译警告。
 add_test(NAME production_can_recovery_policy COMMAND can_recovery_test) # 覆盖反馈、故障及序号回绕。
 set_tests_properties(production_robot_control_policy PROPERTIES TIMEOUT 10)
 # 使用 FreeRTOS 状态替身运行生产调度批次，检查重复开始和退出。
-add_executable(platform_task_batch_test platform_task_batch_test.c ../../bsp/os/platform_task_batch_freertos.c)
-target_include_directories(platform_task_batch_test BEFORE PRIVATE task_batch_fakes . ../../bsp/os)
+add_executable(platform_task_batch_test platform_task_batch_test.c ../../framework/platform/rtos/freertos/platform_task_batch_freertos.c)
+target_include_directories(platform_task_batch_test BEFORE PRIVATE task_batch_fakes . ${MC02_TEST_BSP_OS_INCLUDES})
 target_compile_options(platform_task_batch_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_platform_task_batch COMMAND platform_task_batch_test)
 add_executable(platform_periodic_test platform_periodic_test.c
-  ../../bsp/os/platform_periodic.c # 生产固定周期算法。
-  ../../bsp/os/platform_periodic_freertos.c) # 生产等待适配，测试替换底层 RTOS 调用。
-target_include_directories(platform_periodic_test BEFORE PRIVATE task_batch_fakes . ../../bsp/os)
+  ../../framework/runtime/tasks/platform_periodic.c # 生产固定周期算法。
+  ../../framework/platform/rtos/freertos/platform_periodic_freertos.c) # 生产等待适配，测试替换底层 RTOS 调用。
+target_include_directories(platform_periodic_test BEFORE PRIVATE task_batch_fakes . ${MC02_TEST_BSP_OS_INCLUDES})
 target_compile_options(platform_periodic_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_platform_periodic_wait COMMAND platform_periodic_test)
 set_tests_properties(production_platform_periodic_wait PROPERTIES TIMEOUT 10)
 add_executable(platform_periodic_tim5_test platform_periodic_tim5_test.c
-  ../../bsp/os/platform_periodic.c # 使用生产拍点计算。
-  ../../bsp/board/platform_periodic_tim5_stm32.c) # 使用生产硬件唤醒逻辑，替换寄存器与 RTOS。
-target_include_directories(platform_periodic_tim5_test BEFORE PRIVATE periodic_tim5_fakes . ../../bsp/os)
+  ../../framework/runtime/tasks/platform_periodic.c # 使用生产拍点计算。
+  ../../framework/platform/mc02/bsp/adapters/platform_periodic_tim5_stm32.c) # 使用生产硬件唤醒逻辑，替换寄存器与 RTOS。
+target_include_directories(platform_periodic_tim5_test BEFORE PRIVATE periodic_tim5_fakes . ${MC02_TEST_BSP_OS_INCLUDES})
 target_compile_options(platform_periodic_tim5_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_platform_periodic_tim5 COMMAND platform_periodic_tim5_test)
 set_tests_properties(production_platform_periodic_tim5 PROPERTIES TIMEOUT 10)
 set_tests_properties(production_platform_task_batch PROPERTIES TIMEOUT 10)
 
 # 直接编译日志 STM32 端口，用替身核对启动批次中的静态任务创建。
-add_executable(log_port_startup_test log_port_startup_test.c ../../bsp/log/bsp_log_port_stm32.c)
+add_executable(log_port_startup_test log_port_startup_test.c ../../framework/platform/mc02/bsp/log/bsp_log_port_stm32.c)
 target_include_directories(log_port_startup_test BEFORE PRIVATE log_port_fakes)
-target_include_directories(log_port_startup_test PRIVATE . ../../bsp/log ../../bsp/usart)
+target_include_directories(log_port_startup_test PRIVATE . ${MC02_TEST_BSP_LOG_INCLUDES} ${MC02_TEST_BSP_USART_INCLUDES})
 target_compile_options(log_port_startup_test PRIVATE -Wall -Wextra -Werror -ffunction-sections -fdata-sections)
 target_link_options(log_port_startup_test PRIVATE -Wl,--gc-sections)
 foreach(context before batch critical-open critical-masked critical-runtime)
@@ -135,48 +200,48 @@ foreach(context before batch critical-open critical-masked critical-runtime)
 endforeach()
 # 直接执行生产启动协调器，通过独立进程注入设备、任务和放行失败。
 add_executable(robot_power_test robot_power_test.c ../../framework/runtime/supervision/robot_power.c ../../framework/runtime/can/robot_can_capacity.c
-  ../../framework/runtime/composition/module_plan.c ../../bsp/board/platform_power_stm32.c)
+  ../../framework/runtime/composition/module_plan.c ../../framework/platform/mc02/bsp/adapters/platform_power_stm32.c)
 target_include_directories(robot_power_test BEFORE PRIVATE power_stage_fakes .)
-target_include_directories(robot_power_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ../../bsp/board ../../bsp/os ../../bsp/safety ../../modules/safety)
+target_include_directories(robot_power_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ${MC02_TEST_BSP_BOARD_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES} ../../framework/platform/mc02/bsp/safety ../../framework/runtime/safety)
 target_compile_definitions(robot_power_test PRIVATE MC02_PROFILE_ROBOT=1)
 target_compile_options(robot_power_test PRIVATE -Wall -Wextra -Werror)
 foreach(scenario IN ITEMS all-off success before-aux-failure before-core-failure readback-failure after-aux-failure after-core-failure prior-aux-failure shutdown-before-module estop fault invalid-plan preflight-rejected preflight-shared preflight-invalid before-dependent-failure)
   add_test(NAME production_robot_power_${scenario} COMMAND robot_power_test ${scenario})
 endforeach()
-add_executable(platform_power_bench_test platform_power_bench_test.c ../../bsp/board/platform_power_stm32.c)
-add_executable(uart_irq_test uart_irq_test.c ../../bsp/board/platform_uart_irq_stm32.c)
-target_include_directories(uart_irq_test BEFORE PRIVATE uart_irq_fakes . ../../bsp/board)
+add_executable(platform_power_bench_test platform_power_bench_test.c ../../framework/platform/mc02/bsp/adapters/platform_power_stm32.c)
+add_executable(uart_irq_test uart_irq_test.c ../../framework/platform/mc02/bsp/bindings/platform_uart_irq_stm32.c)
+target_include_directories(uart_irq_test BEFORE PRIVATE uart_irq_fakes . ${MC02_TEST_BSP_BOARD_INCLUDES})
 target_compile_options(uart_irq_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_uart_irq_lifecycle COMMAND uart_irq_test)
-add_executable(uart_msp_test uart_msp_test.c ../../Core/Src/usart.c)
-target_include_directories(uart_msp_test BEFORE PRIVATE uart_msp_fakes . ../../bsp/board)
+add_executable(uart_msp_test uart_msp_test.c ../../framework/platform/mc02/cubemx/Core/Src/usart.c)
+target_include_directories(uart_msp_test BEFORE PRIVATE uart_msp_fakes . ${MC02_TEST_BSP_BOARD_INCLUDES})
 target_compile_options(uart_msp_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_uart_msp_failure_cleanup COMMAND uart_msp_test)
-add_executable(adc_msp_test adc_msp_test.c ../../Core/Src/adc.c)
+add_executable(adc_msp_test adc_msp_test.c ../../framework/platform/mc02/cubemx/Core/Src/adc.c)
 target_include_directories(adc_msp_test BEFORE PRIVATE adc_msp_fakes .)
 target_compile_options(adc_msp_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_adc_msp_failure_cleanup COMMAND adc_msp_test)
-add_executable(adc_calibration_test adc_calibration_test.c ../../bsp/adc/bsp_adc_calibration.c)
-target_include_directories(adc_calibration_test BEFORE PRIVATE adc_calibration_fakes . ../../bsp/adc)
+add_executable(adc_calibration_test adc_calibration_test.c ../../framework/platform/mc02/bsp/adc/bsp_adc_calibration.c)
+target_include_directories(adc_calibration_test BEFORE PRIVATE adc_calibration_fakes . ../../framework/platform/mc02/bsp/adc)
 target_compile_options(adc_calibration_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_adc_calibration_deadline COMMAND adc_calibration_test)
 set_tests_properties(production_adc_calibration_deadline PROPERTIES TIMEOUT 10)
-add_executable(i2c_msp_test i2c_msp_test.c ../../bsp/iic/i2c2_stm32.c)
+add_executable(i2c_msp_test i2c_msp_test.c ../../framework/platform/mc02/bsp/i2c/i2c2_stm32.c)
 target_include_directories(i2c_msp_test BEFORE PRIVATE i2c_msp_fakes .)
 target_compile_options(i2c_msp_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_i2c_msp_interrupt_lifecycle COMMAND i2c_msp_test)
 set_tests_properties(production_i2c_msp_interrupt_lifecycle PROPERTIES TIMEOUT 10)
-add_executable(dma_init_test dma_init_test.c ../../Core/Src/dma.c)
+add_executable(dma_init_test dma_init_test.c ../../framework/platform/mc02/cubemx/Core/Src/dma.c)
 target_include_directories(dma_init_test BEFORE PRIVATE dma_init_fakes .)
 target_compile_options(dma_init_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_dma_init_without_unregistered_irqs COMMAND dma_init_test)
-target_include_directories(platform_power_bench_test BEFORE PRIVATE power_stage_fakes . ../../bsp/board)
+target_include_directories(platform_power_bench_test BEFORE PRIVATE power_stage_fakes . ${MC02_TEST_BSP_BOARD_INCLUDES})
 target_compile_definitions(platform_power_bench_test PRIVATE MC02_PROFILE_BENCH_SAFE=1)
 target_compile_options(platform_power_bench_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_platform_power_bench_disabled COMMAND platform_power_bench_test)
 add_executable(robot_param_guard_test robot_param_guard_test.c ../../framework/runtime/supervision/robot_param_guard.c)
 target_include_directories(robot_param_guard_test BEFORE PRIVATE param_guard_fakes ins_heater_degraded_fakes .)
-target_include_directories(robot_param_guard_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ../../bsp/os)
+target_include_directories(robot_param_guard_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES})
 target_compile_definitions(robot_param_guard_test PRIVATE MC02_CONFIG_GENERATED=1)
 target_compile_options(robot_param_guard_test PRIVATE -Wall -Wextra -Werror)
 foreach(scenario IN ITEMS success degraded heater-refused monitor-refused deadline write-failed reentrant)
@@ -186,8 +251,8 @@ add_executable(robot_startup_test robot_startup_test.c ../../framework/runtime/s
 add_test(NAME production_robot_startup_rollback_failure COMMAND robot_startup_test rollback-failure) # 验证资源回退失败时立即关断。
 add_test(NAME production_robot_startup_can_diagnostic COMMAND robot_startup_test can-diagnostic) # 诊断失败产生辅助事件。
 target_include_directories(robot_startup_test BEFORE PRIVATE ins_startup_fakes task_creation_fakes)
-target_include_directories(robot_startup_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ../../modules/task_monitor
-  ../../bsp/os ../../bsp/watchdog)
+target_include_directories(robot_startup_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ../../framework/runtime/monitoring
+  ${MC02_TEST_BSP_OS_INCLUDES} ../../framework/platform/mc02/bsp/watchdog)
 target_compile_definitions(robot_startup_test PRIVATE MC02_CONFIG_GENERATED=1 MC02_FEATURE_IMU=1)
 target_compile_options(robot_startup_test PRIVATE -Wall -Wextra -Werror)
 foreach(scenario IN ITEMS success disabled aux core application no-scheduler can-core batch-begin tasks batch-end watchdog release)
@@ -198,8 +263,8 @@ endforeach()
 add_executable(ins_startup_test ins_startup_test.c ../../framework/runtime/startup/ins_startup.c
   ../../framework/runtime/tasks/robot_task_create.c)
 target_include_directories(ins_startup_test BEFORE PRIVATE ins_startup_fakes task_creation_fakes)
-target_include_directories(ins_startup_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ../../modules/daemon
-  ../../modules/task_monitor ../../bsp/os ../../bsp/usart ../../bsp/log)
+target_include_directories(ins_startup_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ../../framework/runtime/monitoring
+  ../../framework/runtime/monitoring ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_BSP_LOG_INCLUDES})
 target_compile_definitions(ins_startup_test PRIVATE MC02_CONFIG_GENERATED=1 MC02_PROFILE_BENCH_SAFE=1)
 target_compile_options(ins_startup_test PRIVATE -Wall -Wextra -Werror -ffunction-sections -fdata-sections)
 target_link_options(ins_startup_test PRIVATE -Wl,--gc-sections)
@@ -209,9 +274,9 @@ foreach(scenario success imu-core imu-aux heater-core heater-aux heater-disabled
 endforeach()
 add_executable(robot_monitor_plan_test robot_monitor_plan_test.c ../../framework/runtime/tasks/robot_monitor_plan.c
   ../../framework/runtime/composition/module_plan.c
-  ../../bsp/os/platform_periodic.c) # 复用固件启动时的精度和容量判断。
+  ../../framework/runtime/tasks/platform_periodic.c) # 复用固件启动时的精度和容量判断。
 target_include_directories(robot_monitor_plan_test BEFORE PRIVATE task_creation_fakes)
-target_include_directories(robot_monitor_plan_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ../../modules/task_monitor ../../bsp/os)
+target_include_directories(robot_monitor_plan_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ../../framework/runtime/monitoring ${MC02_TEST_BSP_OS_INCLUDES})
 target_compile_definitions(robot_monitor_plan_test PRIVATE MC02_CONFIG_GENERATED=1 # 使用车型依赖图。
   MC02_PROFILE_BENCH_SAFE=1 # 使用禁热诊断配置。
   MC02_BENCH_TIM5_DIAGNOSTICS=1) # 同时检查普通 RTOS 和显式 TIM5 周期的启动选择。
@@ -225,8 +290,8 @@ foreach(target IN ITEMS robot_task_cycle_test commissioning_command_cycle_test c
   add_executable(${target} robot_task_cycle_test.c ../../framework/runtime/tasks/robot_task.c
     ../../framework/runtime/tasks/robot_monitor_plan.c)
   target_include_directories(${target} PRIVATE task_creation_fakes . ${MC02_TEST_APPLICATION_INCLUDES}
-    ../../modules/task_monitor ../../modules/imu ../../modules/motor ../../modules/daemon
-    ../../bsp/os ../../bsp/log ../../bsp/dwt ../../bsp/crash)
+    ../../framework/runtime/monitoring ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MOTOR_INCLUDES} ../../framework/runtime/monitoring
+    ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_LOG_INCLUDES} ${MC02_TEST_BSP_DWT_INCLUDES} ${MC02_TEST_BSP_CRASH_INCLUDES})
   target_compile_definitions(${target} PRIVATE
     MC02_CONFIG_GENERATED=1 # 复用主机车型配置替身。
     MC02_FEATURE_UI=0 # 不编译本组无需执行的裁判界面。
@@ -238,7 +303,7 @@ target_compile_definitions(robot_task_cycle_test PRIVATE MC02_PROFILE_BENCH_SAFE
 target_compile_definitions(commissioning_command_cycle_test PRIVATE
   MC02_PROFILE_COMMISSIONING=1 # 受限调试共用常驻周期配置。
   MC02_PROFILE_COMMISSIONING_CHASSIS=1) # 人工命令的跳拍和超期立即撤销许可。
-target_include_directories(commissioning_command_cycle_test PRIVATE ../../modules/safety) # 替身实现公开失能接口。
+target_include_directories(commissioning_command_cycle_test PRIVATE ../../framework/runtime/safety) # 替身实现公开失能接口。
 foreach(task IN ITEMS ins comm daemon robot)
   add_test(NAME production_robot_task_cycle_${task} COMMAND robot_task_cycle_test ${task})
   set_tests_properties(production_robot_task_cycle_${task} PROPERTIES TIMEOUT 10)
@@ -255,13 +320,13 @@ add_test(NAME production_commissioning_command_pre_work_deadline COMMAND commiss
 set_tests_properties(production_commissioning_command_pre_work_deadline PROPERTIES TIMEOUT 10)
 # 在主机替身上编译正式底盘分支，分别检查监控、创建和实际任务入口。
 add_executable(robot_chassis_monitor_test robot_monitor_plan_test.c ../../framework/runtime/tasks/robot_monitor_plan.c
-  ../../framework/runtime/composition/module_plan.c ../../bsp/os/platform_periodic.c)
+  ../../framework/runtime/composition/module_plan.c ../../framework/runtime/tasks/platform_periodic.c)
 add_executable(robot_chassis_create_test robot_task_create_test.c ../../framework/runtime/tasks/robot_task_create.c)
 add_executable(robot_chassis_cycle_test robot_task_cycle_test.c ../../framework/runtime/tasks/robot_task.c)
 foreach(target IN ITEMS robot_chassis_monitor_test robot_chassis_create_test robot_chassis_cycle_test)
-  target_include_directories(${target} PRIVATE task_creation_fakes . ${MC02_TEST_APPLICATION_INCLUDES} ../../modules/task_monitor
-    ../../modules/imu ../../modules/motor ../../modules/daemon ../../bsp/os ../../bsp/log ../../bsp/dwt
-    ../../bsp/crash ../../bsp/usart)
+  target_include_directories(${target} PRIVATE task_creation_fakes . ${MC02_TEST_APPLICATION_INCLUDES} ../../framework/runtime/monitoring
+    ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MOTOR_INCLUDES} ../../framework/runtime/monitoring ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_LOG_INCLUDES} ${MC02_TEST_BSP_DWT_INCLUDES}
+    ${MC02_TEST_BSP_CRASH_INCLUDES} ${MC02_TEST_BSP_USART_INCLUDES})
   target_compile_definitions(${target} PRIVATE
     MC02_CONFIG_GENERATED=1 # 用主机替身提供编译模块定义。
     MC02_PROFILE_ROBOT=1 # 运行正式底盘任务选择路径。
@@ -277,8 +342,8 @@ target_compile_definitions(robot_chassis_cycle_test PRIVATE
   MC02_FEATURE_MOTOR_CONTROL=1 # 接入正式的电机分拍任务入口。
   MC02_SELECTED_DRIVER_DJI=1) # 只选支持独立计算和发送拍点的驱动。
 target_include_directories(robot_chassis_cycle_test PRIVATE
-  ../../modules/safety # 生产任务读取公开的整车失能接口。
-  ../../modules/algorithm) # DJI 诊断声明的 PID 与滤波类型。
+  ../../framework/runtime/safety # 生产任务读取公开的整车失能接口。
+  ${MC02_TEST_MODULES_ALGORITHM_INCLUDES}) # DJI 诊断声明的 PID 与滤波类型。
 target_compile_options(robot_chassis_cycle_test PRIVATE -ffunction-sections -fdata-sections)
 target_link_options(robot_chassis_cycle_test PRIVATE -Wl,--gc-sections)
 add_test(NAME production_chassis_task_monitor COMMAND robot_chassis_monitor_test chassis)
@@ -321,22 +386,22 @@ set_tests_properties(production_chassis_task_monitor production_chassis_task_cyc
   production_chassis_task_pre_work_deadline production_chassis_task_tim5_pre_work_clock production_motor_task_pre_work_budget
   PROPERTIES TIMEOUT 10)
 # 直接运行生成代码中的 FDCAN MSP，模拟重复初始化和跨总线退出。
-add_executable(fdcan_msp_test fdcan_msp_test.c ../../Core/Src/fdcan.c)
+add_executable(fdcan_msp_test fdcan_msp_test.c ../../framework/platform/mc02/cubemx/Core/Src/fdcan.c)
 target_include_directories(fdcan_msp_test BEFORE PRIVATE fdcan_msp_fakes .)
 target_compile_options(fdcan_msp_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_fdcan_msp_shared_clock COMMAND fdcan_msp_test)
 set_tests_properties(production_fdcan_msp_shared_clock PROPERTIES TIMEOUT 10)
 # 使用可控周期计数检查启动前固定期限和计数停止时的退出。
-add_executable(platform_clock_guard_test platform_clock_guard_test.c ../../bsp/os/platform_clock_guard.c)
-target_include_directories(platform_clock_guard_test PRIVATE . ../../bsp/os)
+add_executable(platform_clock_guard_test platform_clock_guard_test.c ../../framework/runtime/startup/platform_clock_guard.c)
+target_include_directories(platform_clock_guard_test PRIVATE . ${MC02_TEST_BSP_OS_INCLUDES})
 target_compile_options(platform_clock_guard_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_platform_clock_guard COMMAND platform_clock_guard_test)
 set_tests_properties(production_platform_clock_guard PROPERTIES TIMEOUT 10)
 # 用 HAL 和复位替身直接运行生产 H723 时钟适配器；测试缩短计数上限。
-add_executable(clock_startup_test clock_startup_test.c ../../bsp/board/platform_clock_startup_stm32.c
-  ../../bsp/os/platform_clock_guard.c ../../bsp/os/platform_startup_wait.c)
+add_executable(clock_startup_test clock_startup_test.c ../../framework/platform/mc02/bsp/startup/platform_clock_startup_stm32.c
+  ../../framework/runtime/startup/platform_clock_guard.c ../../framework/runtime/startup/platform_startup_wait.c)
 target_include_directories(clock_startup_test BEFORE PRIVATE clock_startup_fakes .
-  ../../bsp/board ../../bsp/os ../../bsp/reset_recovery ../../bsp/safety ${MC02_TEST_APPLICATION_INCLUDES})
+  ${MC02_TEST_BSP_BOARD_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_RESET_RECOVERY_INCLUDES} ../../framework/platform/mc02/bsp/safety ${MC02_TEST_APPLICATION_INCLUDES})
 target_compile_definitions(clock_startup_test PRIVATE CLOCK_STARTUP_TOTAL_CYCLES=50u
   CLOCK_STARTUP_TOTAL_POLLS=4u CLOCK_STARTUP_VOS_CYCLES=6u CLOCK_STARTUP_VOS_POLLS=4u
   CLOCK_STARTUP_TICK_CYCLES=6u CLOCK_STARTUP_TICK_POLLS=4u
@@ -349,13 +414,13 @@ foreach(scenario IN ITEMS success vos-timeout tick-stopped cycle-timeout raw-sto
   set_tests_properties(production_clock_startup_${scenario} PROPERTIES TIMEOUT 10)
 endforeach()
 add_executable(platform_startup_wait_test platform_startup_wait_test.c
-  ../../bsp/os/platform_startup_wait.c)
-target_include_directories(platform_startup_wait_test PRIVATE . ../../bsp/os)
+  ../../framework/runtime/startup/platform_startup_wait.c)
+target_include_directories(platform_startup_wait_test PRIVATE . ${MC02_TEST_BSP_OS_INCLUDES})
 target_compile_options(platform_startup_wait_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_platform_startup_wait COMMAND platform_startup_wait_test)
 set_tests_properties(production_platform_startup_wait PROPERTIES TIMEOUT 10)
 # 使用生产共享 EXTI 入口与 HAL 待处理位模型验证逐引脚派发。
-add_executable(exti_group_test exti_group_test.c ../../bsp/board/platform_exti_stm32.c)
+add_executable(exti_group_test exti_group_test.c ../../framework/platform/mc02/bsp/adapters/platform_exti_stm32.c)
 target_include_directories(exti_group_test BEFORE PRIVATE exti_fakes .)
 target_compile_options(exti_group_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_exti_group_dispatch COMMAND exti_group_test)
@@ -377,9 +442,9 @@ foreach(feature_case IN ITEMS none all adc_only imu alarm_heater)
     set(feature_adc 1) # VIN 和温控需要 ADC；其他测试组合可以不选择。
   endif()
   add_executable(feature_startup_${feature_case}_test feature_startup_test.c
-    ../../bsp/board/platform_feature_startup.c)
+    ../../framework/platform/mc02/bsp/startup/platform_feature_startup.c)
   target_include_directories(feature_startup_${feature_case}_test BEFORE PRIVATE
-    feature_startup_fakes . ../../bsp/board)
+    feature_startup_fakes . ${MC02_TEST_BSP_BOARD_INCLUDES})
   target_compile_definitions(feature_startup_${feature_case}_test PRIVATE
     MC02_FEATURE_ALARM=${feature_alarm}
     MC02_FEATURE_IMU=${feature_imu}
@@ -390,7 +455,7 @@ foreach(feature_case IN ITEMS none all adc_only imu alarm_heater)
 endforeach()
 # 两种固件宏都联编生产 GPIO 初始化，检查电源先关闭再配置输出。
 foreach(power_profile IN ITEMS bench robot)
-  add_executable(power_gpio_${power_profile}_test power_gpio_test.c ../../Core/Src/gpio.c)
+  add_executable(power_gpio_${power_profile}_test power_gpio_test.c ../../framework/platform/mc02/cubemx/Core/Src/gpio.c)
   target_include_directories(power_gpio_${power_profile}_test BEFORE PRIVATE power_gpio_fakes .)
   if(power_profile STREQUAL "bench")
     target_compile_definitions(power_gpio_${power_profile}_test PRIVATE MC02_PROFILE_BENCH_SAFE=1)
@@ -403,16 +468,16 @@ foreach(power_profile IN ITEMS bench robot)
 endforeach()
 # 使用真实板级资源绑定验证同步 SPI 注册及失败传递。
 add_executable(platform_spi_registration_test platform_spi_registration_test.c
-  ../../bsp/board/platform_spi_register_stm32.c ../../bsp/board/board_spi_stm32.c
-  ../../bsp/board/board_gpio_stm32.c)
+  ../../framework/platform/mc02/bsp/adapters/platform_spi_register_stm32.c ../../framework/platform/mc02/bsp/bindings/board_spi_stm32.c
+  ../../framework/platform/mc02/bsp/bindings/board_gpio_stm32.c)
 target_include_directories(platform_spi_registration_test BEFORE PRIVATE spi_registration_fakes ins_filter_fakes
-  . ../../bsp/board ../../bsp/dwt ../../modules/BMI088)
+  . ${MC02_TEST_BSP_BOARD_INCLUDES} ${MC02_TEST_BSP_DWT_INCLUDES} ../../framework/modules/sensors/bmi088)
 target_compile_options(platform_spi_registration_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_platform_spi_registration COMMAND platform_spi_registration_test)
 set_tests_properties(production_platform_spi_registration PROPERTIES TIMEOUT 10)
 add_executable(runtime_stats_test runtime_stats_test.c ../../framework/runtime/monitoring/runtime_stats.c)
 target_include_directories(runtime_stats_test PRIVATE . ../../framework/runtime/monitoring
-  ${MC02_TEST_APPLICATION_INCLUDES} ../../modules/task_monitor ../../bsp/os ../../bsp/log ../../bsp/observation ../../bsp/dwt)
+  ${MC02_TEST_APPLICATION_INCLUDES} ../../framework/runtime/monitoring ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_LOG_INCLUDES} ../../framework/platform/mc02/bsp/observation ${MC02_TEST_BSP_DWT_INCLUDES})
 target_compile_options(runtime_stats_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_runtime_stats_publication COMMAND runtime_stats_test)
 set_tests_properties(production_runtime_stats_publication PROPERTIES TIMEOUT 10)
@@ -420,7 +485,7 @@ set_tests_properties(production_runtime_stats_publication PROPERTIES TIMEOUT 10)
 # 使用可控的任务后端验证真实启动计划，失败不启动真实线程。
 add_executable(robot_task_create_test robot_task_create_test.c ../../framework/runtime/tasks/robot_task_create.c)
 target_include_directories(robot_task_create_test PRIVATE task_creation_fakes . ${MC02_TEST_APPLICATION_INCLUDES}
-  ../../modules/daemon ../../modules/task_monitor ../../bsp/os ../../bsp/usart ../../bsp/log)
+  ../../framework/runtime/monitoring ../../framework/runtime/monitoring ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_BSP_LOG_INCLUDES})
 target_compile_definitions(robot_task_create_test PRIVATE MC02_CONFIG_GENERATED=1 MC02_PROFILE_BENCH_SAFE=1)
 target_compile_options(robot_task_create_test PRIVATE -Wall -Wextra -Werror)
 foreach(scenario IN ITEMS normal core-ins aux-ins aux-ins-monitor-fail disabled-ins disabled-ins-monitor-fail core-motor core-daemon core-robot aux-ui core-ui disabled-ui
@@ -431,7 +496,7 @@ endforeach()
 # 使用机器人配置单独检查 HT 独立任务的创建结果如何进入整车故障。
 add_executable(robot_ht_task_create_test robot_task_create_test.c ../../framework/runtime/tasks/robot_task_create.c)
 target_include_directories(robot_ht_task_create_test PRIVATE task_creation_fakes . ${MC02_TEST_APPLICATION_INCLUDES}
-  ../../modules/daemon ../../modules/task_monitor ../../bsp/os ../../bsp/usart ../../bsp/log)
+  ../../framework/runtime/monitoring ../../framework/runtime/monitoring ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_BSP_LOG_INCLUDES})
 target_compile_definitions(robot_ht_task_create_test PRIVATE MC02_CONFIG_GENERATED=1
   MC02_SELECTED_DRIVER_HT=1 TEST_HT_TASK=1)
 target_compile_options(robot_ht_task_create_test PRIVATE -Wall -Wextra -Werror)
@@ -441,131 +506,144 @@ foreach(scenario IN ITEMS normal ht-failure core-ins)
 endforeach()
 # 每个消息中心测试都编译自己的平台适配器，使其使用该测试配置的锁和时钟替身。
 set(MC02_HOST_MESSAGE_CENTER_SOURCES
-  ../../modules/message_center/message_center.c # 实际话题实现。
-  ../../bsp/os/platform_sync_freertos.c) # 该目标所选的任务临界区和计时替身。
+  ../../framework/runtime/messaging/message_center.c # 实际话题实现。
+  ../../framework/platform/mc02/bsp/os/platform_sync_freertos.c) # 该目标所选的任务临界区和计时替身。
 # Daemon 同样使用当前目标选择的同步后端；与消息中心同时使用时 CMake 共用同一源码。
 set(MC02_HOST_DAEMON_SOURCES
-  ../../modules/daemon/daemon.c # 来源状态与期限计算。
-  ../../bsp/os/platform_sync_freertos.c) # 各测试选择自己的锁与时钟替身。
+  ../../framework/runtime/monitoring/daemon.c # 来源状态与期限计算。
+  ../../framework/platform/mc02/bsp/os/platform_sync_freertos.c) # 各测试选择自己的锁与时钟替身。
 # 遥控输入测试编译生产适配器，仍由目标原有替身控制屏蔽状态和时钟。
 set(MC02_HOST_REMOTE_SOURCES
-  ../../modules/remote/remote_control.c # 遥控输入及租约处理。
-  ../../bsp/os/platform_irq_stm32.c # 保存并恢复测试目标的中断状态。
-  ../../bsp/os/platform_sync_freertos.c # 使用测试目标的时钟与任务锁。
-  ../../bsp/board/board_uart_stm32.c # 生产 UART 绑定使用该目标的测试句柄。
-  ../../bsp/board/platform_uart_stm32.c # 逻辑 UART 接收适配复用测试设备。
+  ../../framework/modules/remote/remote_control.c # 遥控输入及租约处理。
+  ../../framework/platform/mc02/bsp/os/platform_irq_stm32.c # 保存并恢复测试目标的中断状态。
+  ../../framework/platform/mc02/bsp/os/platform_sync_freertos.c # 使用测试目标的时钟与任务锁。
+  ../../framework/platform/mc02/bsp/bindings/board_uart_stm32.c # 生产 UART 绑定使用该目标的测试句柄。
+  ../../framework/platform/mc02/bsp/bindings/platform_uart_stm32.c # 逻辑 UART 接收适配复用测试设备。
   remote_uart_handles.c) # 提供遥控测试未单独声明的其余 UART 句柄。
-set(MC02_HOST_DJI_CONTROL_CONFIG ../../modules/motor/DJImotor/dji_motor_control_config.c) # 预检和电机测试共用驱动的来源检查。
+set(MC02_HOST_DJI_CONTROL_CONFIG ../../framework/modules/motor/dji/dji_motor_control_config.c) # 预检和电机测试共用驱动的来源检查。
 # 电机测试按目标原有的 CAN 替身编译同一份板级绑定。
 set(MC02_HOST_DJI_SOURCES
-  ../../modules/motor/DJImotor/dji_motor.c # 生产电机驱动。
+  ../../framework/modules/motor/dji/dji_motor.c # 生产电机驱动。
   ${MC02_HOST_DJI_CONTROL_CONFIG}
-  ../../bsp/os/platform_irq_stm32.c # 电机反馈最终复核保存与恢复中断状态。
-  ../../bsp/board/board_can_stm32.c # 逻辑 CAN 到测试总线的绑定。
-  ../../bsp/board/platform_can_rx_stm32.c # 真实逻辑 CAN 接收适配。
-  ../../bsp/board/platform_probe_stm32.c # 周期计数到秒的换算适配。
-  ../../bsp/board/platform_time_us_stm32.c) # 沿用测试的微秒时间来源。
-set(MC02_HOST_LK_SOURCES ../../modules/motor/LKmotor/LK9025.c ../../bsp/board/board_can_stm32.c) # LK 及逻辑 CAN 绑定。
-set(MC02_HOST_HT_SOURCES ../../modules/motor/HTmotor/HT04.c) # HT 使用逻辑 CAN 端点替身。
-set(MC02_HOST_DM_SOURCES ../../modules/motor/DMmotor/dmmotor.c ../../bsp/board/board_can_stm32.c) # DM 及逻辑 CAN 绑定。
+  ../../framework/platform/mc02/bsp/os/platform_irq_stm32.c # 电机反馈最终复核保存与恢复中断状态。
+  ../../framework/platform/mc02/bsp/bindings/board_can_stm32.c # 逻辑 CAN 到测试总线的绑定。
+  ../../framework/platform/mc02/bsp/can/platform_can_rx_stm32.c # 真实逻辑 CAN 接收适配。
+  ../../framework/platform/mc02/bsp/adapters/platform_probe_stm32.c # 周期计数到秒的换算适配。
+  ../../framework/platform/mc02/bsp/adapters/platform_time_us_stm32.c) # 沿用测试的微秒时间来源。
+set(MC02_HOST_LK_SOURCES ../../framework/modules/motor/lk/LK9025.c ../../framework/platform/mc02/bsp/bindings/board_can_stm32.c) # LK 及逻辑 CAN 绑定。
+set(MC02_HOST_HT_SOURCES ../../framework/modules/motor/ht/HT04.c) # HT 使用逻辑 CAN 端点替身。
+set(MC02_HOST_DM_SOURCES ../../framework/platform/mc02/bsp/motor/dm/dmmotor.c ../../framework/platform/mc02/bsp/bindings/board_can_stm32.c) # DM 及逻辑 CAN 绑定。
 # 裁判裸板诊断使用框架时钟和任务锁替身，验证完成通知的竞争窗口。
 add_executable(referee_bench_platform_test referee_bench_platform_test.c
-  ../../modules/referee/referee_bench.c) # 使用生产诊断状态机和主机时间替身。
-target_include_directories(referee_bench_platform_test PRIVATE ../../modules/referee ../../bsp/os ../../bsp/usart)
+  ../../application/diagnostics/bench/referee_bench.c) # 使用生产诊断状态机和主机时间替身。
+target_include_directories(referee_bench_platform_test PRIVATE ${MC02_TEST_MODULES_REFEREE_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_USART_INCLUDES})
 target_compile_definitions(referee_bench_platform_test PRIVATE MC02_BENCH_REFEREE_DIAGNOSTICS=1 MC02_PROFILE_BENCH_SAFE=1)
 target_compile_options(referee_bench_platform_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_referee_bench_platform COMMAND referee_bench_platform_test)
 
 # 使用生产平台信号适配和 CMSIS 替身检查参数及返回值。
-add_executable(platform_signal_test platform_signal_test.c ../../bsp/os/platform_signal_freertos.c)
-target_include_directories(platform_signal_test BEFORE PRIVATE signal_fakes ../../bsp/os)
+add_executable(platform_signal_test platform_signal_test.c ../../framework/platform/rtos/freertos/platform_signal_freertos.c)
+target_include_directories(platform_signal_test BEFORE PRIVATE signal_fakes ${MC02_TEST_BSP_OS_INCLUDES})
 target_compile_options(platform_signal_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_platform_signal_adapter COMMAND platform_signal_test)
 
+# 原来与源文件同目录的接口现已独立；只给对应的实现补充搜索路径。
+set_property(SOURCE
+  ../../framework/platform/mc02/bsp/os/platform_irq_stm32.c
+  ../../framework/platform/mc02/bsp/os/platform_sync_freertos.c
+  ../../framework/platform/rtos/freertos/platform_os_freertos.c
+  ../../framework/platform/rtos/freertos/platform_scheduler_freertos.c
+  ../../framework/runtime/tasks/platform_periodic.c
+  APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../framework/platform/api")
+set_property(SOURCE
+  ../../framework/platform/mc02/bsp/motor/dm/dmmotor.c
+  ../../framework/platform/mc02/bsp/can/platform_can_rx_stm32.c
+  ../../framework/platform/mc02/bsp/can/platform_can_periodic_stm32.c
+  APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../framework/platform/mc02/bsp/bindings")
 # 消息中心单独取得平台公共头，其他主机测试不继承额外路径。
-set_property(SOURCE ../../modules/message_center/message_center.c APPEND PROPERTY
-  INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../bsp/os")
+set_property(SOURCE ../../framework/runtime/messaging/message_center.c APPEND PROPERTY
+  INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../framework/platform/api")
 # Daemon 只需框架同步头，不依赖厂商或 RTOS 的头路径。
-set_property(SOURCE ../../modules/daemon/daemon.c APPEND PROPERTY
-  INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../bsp/os")
+set_property(SOURCE ../../framework/runtime/monitoring/daemon.c APPEND PROPERTY
+  INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../framework/platform/api")
 # 裁判 UI 使用框架中断和时间接口，不再从串口头间接获取芯片声明。
-set_property(SOURCE ../../modules/referee/referee_task.c ../../modules/referee/referee_UI.c ../../modules/referee/rm_referee.c APPEND PROPERTY
-  INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../bsp/os")
+set_property(SOURCE ../../framework/modules/communication/referee/referee_task.c ../../framework/modules/communication/referee/referee_UI.c ../../framework/modules/communication/referee/rm_referee.c APPEND PROPERTY
+  INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../framework/platform/api")
 # 安全管理只调用框架同步接口，由每个测试目标提供对应的时钟和中断模型。
-set_property(SOURCE ../../modules/safety/robot_safety.c APPEND PROPERTY
-  INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../bsp/os")
+set_property(SOURCE ../../framework/runtime/safety/robot_safety.c APPEND PROPERTY
+  INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../framework/platform/api")
 # 板间接收及对时服务只通过框架接口获取时间与任务临界区。
-set_property(SOURCE ../../modules/can_comm/can_topic_link.c ../../application/topics/robot_can_bridge.c APPEND PROPERTY
-  INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../bsp/os")
+set_property(SOURCE ../../framework/modules/communication/can/can_topic_link.c ../../application/topics/robot_can_bridge.c APPEND PROPERTY
+  INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../framework/platform/api")
 # 上位机通信使用框架任务锁和原有毫秒时钟。
-set_property(SOURCE ../../modules/master_machine/master_process.c APPEND PROPERTY
-  INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../bsp/os")
-add_library(mc02_robot_safety_portable OBJECT ../../modules/safety/robot_safety.c)
-target_include_directories(mc02_robot_safety_portable PRIVATE ../../modules/safety ../../bsp/os ../../bsp/log
-  ../../bsp/reset_recovery) # 安全模块通过公开接口保存跨复位标志。
+set_property(SOURCE ../../application/vision/master_process.c APPEND PROPERTY
+  INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../framework/platform/api")
+add_library(mc02_robot_safety_portable OBJECT ../../framework/runtime/safety/robot_safety.c)
+target_include_directories(mc02_robot_safety_portable PRIVATE ../../framework/runtime/safety ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_LOG_INCLUDES}
+  ${MC02_TEST_BSP_RESET_RECOVERY_INCLUDES}) # 安全模块通过公开接口保存跨复位标志。
 target_compile_options(mc02_robot_safety_portable PRIVATE -Wall -Wextra -Werror)
 # 双板底盘路径也不得依赖厂商头或 RTOS 头。
-add_library(mc02_robot_safety_chassis_portable OBJECT ../../modules/safety/robot_safety.c)
-target_include_directories(mc02_robot_safety_chassis_portable PRIVATE ../../modules/safety ../../bsp/os ../../bsp/log
-  ../../bsp/reset_recovery) # 双板底盘采用同一接口。
+add_library(mc02_robot_safety_chassis_portable OBJECT ../../framework/runtime/safety/robot_safety.c)
+target_include_directories(mc02_robot_safety_chassis_portable PRIVATE ../../framework/runtime/safety ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_LOG_INCLUDES}
+  ${MC02_TEST_BSP_RESET_RECOVERY_INCLUDES}) # 双板底盘采用同一接口。
 target_compile_definitions(mc02_robot_safety_chassis_portable PRIVATE CHASSIS_BOARD=1)
 target_compile_options(mc02_robot_safety_chassis_portable PRIVATE -Wall -Wextra -Werror)
-add_library(mc02_referee_ui_portable OBJECT ../../modules/referee/referee_task.c)
-target_include_directories(mc02_referee_ui_portable PRIVATE ../../modules/referee ../../bsp/usart ../../bsp/os)
+add_library(mc02_referee_ui_portable OBJECT ../../framework/modules/communication/referee/referee_task.c)
+target_include_directories(mc02_referee_ui_portable PRIVATE ${MC02_TEST_MODULES_REFEREE_INCLUDES} ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES})
 target_compile_options(mc02_referee_ui_portable PRIVATE -Wall -Wextra -Werror)
 # 裁判图形编码与发送事件不依赖厂商或调度器头。
-add_library(mc02_referee_graphics_portable OBJECT ../../modules/referee/referee_UI.c)
-target_include_directories(mc02_referee_graphics_portable PRIVATE ../../modules/referee ../../bsp/usart ../../bsp/os)
+add_library(mc02_referee_graphics_portable OBJECT ../../framework/modules/communication/referee/referee_UI.c)
+target_include_directories(mc02_referee_graphics_portable PRIVATE ${MC02_TEST_MODULES_REFEREE_INCLUDES} ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES})
 target_compile_options(mc02_referee_graphics_portable PRIVATE -Wall -Wextra -Werror)
 # 裁判解析器只持有逻辑 UART 和框架同步类型。
-add_library(mc02_referee_parser_portable OBJECT ../../modules/referee/rm_referee.c)
-target_include_directories(mc02_referee_parser_portable PRIVATE ../../modules/referee ../../modules/daemon
-  ../../modules/algorithm ../../bsp/usart ../../bsp/os ../../bsp/log)
+add_library(mc02_referee_parser_portable OBJECT ../../framework/modules/communication/referee/rm_referee.c)
+target_include_directories(mc02_referee_parser_portable PRIVATE ${MC02_TEST_MODULES_REFEREE_INCLUDES} ../../framework/runtime/monitoring
+  ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_LOG_INCLUDES})
 target_compile_options(mc02_referee_parser_portable PRIVATE -Wall -Wextra -Werror)
 # 遥控源码通过框架头访问时间和中断屏蔽；其硬件串口依赖仍单独处理。
-set_property(SOURCE ../../modules/remote/remote_control.c APPEND PROPERTY
-  INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../bsp/os;${CMAKE_CURRENT_SOURCE_DIR}/../../bsp/board")
-set_property(SOURCE ../../modules/remote/remote_bench.c APPEND PROPERTY
-  INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../bsp/os") # 诊断任务复用框架时钟。
+set_property(SOURCE ../../framework/modules/remote/remote_control.c APPEND PROPERTY
+  INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../framework/platform/api")
+set_property(SOURCE ../../application/diagnostics/bench/remote_bench.c APPEND PROPERTY
+  INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../framework/platform/api") # 诊断任务复用框架时钟。
 # 电机驱动只在注册适配处引用板级头；现有 CAN 发送接口仍待迁移。
-set_property(SOURCE ../../modules/motor/DJImotor/dji_motor.c ../../modules/motor/LKmotor/LK9025.c
-  ../../modules/motor/HTmotor/HT04.c ../../modules/motor/DMmotor/dmmotor.c APPEND PROPERTY
-  INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../bsp/board")
-add_library(mc02_daemon_portable OBJECT ../../modules/daemon/daemon.c)
-target_include_directories(mc02_daemon_portable PRIVATE ../../modules/daemon ../../bsp/os)
+set_property(SOURCE ../../framework/modules/motor/dji/dji_motor.c ../../framework/modules/motor/lk/LK9025.c
+  ../../framework/modules/motor/ht/HT04.c ../../framework/platform/mc02/bsp/motor/dm/dmmotor.c APPEND PROPERTY
+  INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/../../framework/platform/api")
+add_library(mc02_daemon_portable OBJECT ../../framework/runtime/monitoring/daemon.c)
+target_include_directories(mc02_daemon_portable PRIVATE ../../framework/runtime/monitoring ${MC02_TEST_BSP_OS_INCLUDES})
 target_compile_options(mc02_daemon_portable PRIVATE -Wall -Wextra -Werror)
 # 只提供电机与算法公共头，验证配置不继承 HAL 或 RTOS 头路径。
 add_library(mc02_motor_config_portable OBJECT motor_config_public_header.c)
-target_include_directories(mc02_motor_config_portable PRIVATE ../../modules/motor ../../modules/algorithm)
+target_include_directories(mc02_motor_config_portable PRIVATE ${MC02_TEST_MODULES_MOTOR_INCLUDES} ${MC02_TEST_MODULES_ALGORITHM_INCLUDES})
 target_compile_options(mc02_motor_config_portable PRIVATE -Wall -Wextra -Werror)
 # CAN 帧和队列状态不需要芯片句柄或调度器头。
 add_library(mc02_can_tx_header_portable OBJECT can_tx_public_header.c)
 target_compile_options(mc02_can_tx_header_portable PRIVATE -Wall -Wextra -Werror)
 # 板间对时计算只使用逻辑 CAN、时间映射和软件 CRC 的公共头。
-add_library(mc02_can_time_sync_portable OBJECT ../../modules/can_comm/can_time_sync.c)
-target_include_directories(mc02_can_time_sync_portable PRIVATE ../../modules/can_comm ../../modules/time_sync ../../modules/algorithm)
+add_library(mc02_can_time_sync_portable OBJECT ../../framework/modules/communication/can/can_time_sync.c)
+target_include_directories(mc02_can_time_sync_portable PRIVATE ${MC02_TEST_MODULES_CAN_COMM_INCLUDES} ../../framework/modules/communication/time_sync ${MC02_TEST_MODULES_ALGORITHM_INCLUDES})
 target_compile_options(mc02_can_time_sync_portable PRIVATE -Wall -Wextra -Werror)
 # 话题分片与消息桥接只依赖框架消息和逻辑 CAN 接口。
-add_library(mc02_can_topic_portable OBJECT ../../modules/can_comm/can_topic_wire.c ../../modules/can_comm/can_topic_transport.c ../../modules/can_comm/can_topic_bridge.c ../../modules/can_comm/can_topic_link.c ../../modules/time_sync/time_mapping.c)
-target_include_directories(mc02_can_topic_portable PRIVATE ../../modules/can_comm ../../modules/message_center ../../modules/time_sync ../../modules/algorithm ../../bsp/os)
+add_library(mc02_can_topic_portable OBJECT ../../framework/modules/communication/can/can_topic_wire.c ../../framework/modules/communication/can/can_topic_transport.c ../../framework/modules/communication/can/can_topic_bridge.c ../../framework/modules/communication/can/can_topic_link.c ../../framework/modules/communication/time_sync/time_mapping.c)
+target_include_directories(mc02_can_topic_portable PRIVATE ${MC02_TEST_MODULES_CAN_COMM_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ../../framework/modules/communication/time_sync ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES})
 target_compile_options(mc02_can_topic_portable PRIVATE -Wall -Wextra -Werror)
 # 遥控公开头不需要 HAL 或 RTOS 头。
 add_library(mc02_remote_header_portable OBJECT remote_public_header.c)
-target_include_directories(mc02_remote_header_portable PRIVATE ../../modules/remote)
+target_include_directories(mc02_remote_header_portable PRIVATE ${MC02_TEST_MODULES_REMOTE_INCLUDES})
 target_compile_options(mc02_remote_header_portable PRIVATE -Wall -Wextra -Werror)
 # 遥控解析和在线状态只依赖逻辑 UART、来源监控及框架安全接口。
-add_library(mc02_remote_control_portable OBJECT ../../modules/remote/remote_control.c)
-target_include_directories(mc02_remote_control_portable PRIVATE ../../modules/remote ../../modules/daemon
-  ../../modules/safety ../../bsp/usart ../../bsp/os ../../bsp/log)
+add_library(mc02_remote_control_portable OBJECT ../../framework/modules/remote/remote_control.c)
+target_include_directories(mc02_remote_control_portable PRIVATE ${MC02_TEST_MODULES_REMOTE_INCLUDES} ../../framework/runtime/monitoring
+  ../../framework/runtime/safety ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_LOG_INCLUDES})
 target_compile_options(mc02_remote_control_portable PRIVATE -Wall -Wextra -Werror)
 # SP／V2 与 USB／UART 的四种组合均只提供框架头路径。
 foreach(protocol IN ITEMS sp v2)
   foreach(transport IN ITEMS usb uart)
     set(target "mc02_vision_${protocol}_${transport}_portable")
-    add_library(${target} OBJECT ../../modules/master_machine/master_process.c)
-    target_include_directories(${target} PRIVATE ../../modules/master_machine ../../modules/daemon
-      ../../modules/algorithm ../../modules/message_center ../../modules/referee ../../modules/time_sync
-      ../../bsp/usart ../../bsp/usb ../../bsp/os ../../bsp/log)
+    add_library(${target} OBJECT ../../application/vision/master_process.c)
+    target_include_directories(${target} PRIVATE ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ../../framework/runtime/monitoring
+      ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ${MC02_TEST_MODULES_REFEREE_INCLUDES} ../../framework/modules/communication/time_sync
+      ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_BSP_USB_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_LOG_INCLUDES})
     target_compile_options(${target} PRIVATE -Wall -Wextra -Werror)
     if(protocol STREQUAL "v2")
       target_compile_definitions(${target} PRIVATE MC02_VISION_PROTOCOL_V2=1)
@@ -578,46 +656,53 @@ foreach(protocol IN ITEMS sp v2)
   endforeach()
 endforeach()
 # 仅提供框架头，验证消息中心本身不依赖 HAL／FreeRTOS 头路径。
-add_library(mc02_message_center_portable OBJECT ../../modules/message_center/message_center.c)
-target_include_directories(mc02_message_center_portable PRIVATE ../../modules/message_center ../../bsp/os)
+add_library(mc02_message_center_portable OBJECT ../../framework/runtime/messaging/message_center.c)
+target_include_directories(mc02_message_center_portable PRIVATE ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES})
 target_compile_options(mc02_message_center_portable PRIVATE -Wall -Wextra -Werror)
 # 不继承厂商头路径，确保公共数值头可被独立业务编译。
 add_library(mc02_numeric_public_headers OBJECT numeric_public_headers.c)
-target_include_directories(mc02_numeric_public_headers PRIVATE ../../modules/algorithm)
+target_include_directories(mc02_numeric_public_headers PRIVATE ${MC02_TEST_MODULES_ALGORITHM_INCLUDES})
 target_compile_options(mc02_numeric_public_headers PRIVATE -Wall -Wextra -Werror)
 # 每份平台公开头都单独成为一个翻译单元，不能依靠其他头提前声明类型。
 set(MC02_PLATFORM_PUBLIC_HEADERS
-  bsp/board/platform_analog.h # 逻辑 PWM 和 ADC 输入。
-  bsp/board/platform_buzzer.h # 板载蜂鸣器输出。
-  bsp/board/platform_clock_startup.h # 主时钟启动与失败处理。
-  bsp/board/platform_feature_startup.h # 当前板载功能所需外设的启动入口。
-  bsp/board/platform_numeric_caps.h # 浮点与数学加速能力。
-  bsp/board/platform_power.h # 板级受控电源逻辑接口。
-  bsp/board/platform_resources.h # 各类逻辑资源编号。
-  bsp/board/platform_rgb.h # 板载 RGB 输出。
-  bsp/can/platform_can.h # 逻辑 CAN 收发。
-  bsp/dwt/platform_probe.h # 短时耗时测量。
-  bsp/os/platform_can_diagnostic.h # CAN 诊断入口。
-  bsp/os/platform_clock_guard.h # 主时钟启动的固定期限。
-  bsp/os/platform_dispatch.h # 接收和定时派发。
-  bsp/os/platform_irq.h # 中断屏蔽状态保存和恢复。
-  bsp/os/platform_maintenance.h # 存储等维护期入口。
-  bsp/os/platform_os.h # 任务创建和等待。
-  bsp/os/platform_periodic.h # 固定周期、时限结果和等待。
-  bsp/os/platform_safety.h # 安全输出平台入口。
-  bsp/os/platform_signal.h # 任务信号通知。
-  bsp/os/platform_startup_wait.h # 早期启动的有界等待。
-  bsp/os/platform_sync.h # 临界区和毫秒时钟。
-  bsp/os/platform_task_stats.h # 任务统计副本。
-  bsp/pwm/platform_pwm_legacy.h # 旧 PWM 设备适配。
-  bsp/spi/platform_spi_blocking.h # 逻辑 SPI 阻塞事务。
-  bsp/usart/platform_uart.h # 逻辑串口收发。
-  modules/algorithm/dsp_matrix.h # 公共矩阵运算。
-  modules/algorithm/fast_trig.h) # 公共三角函数。
+  framework/platform/api/can_tx.h
+  framework/platform/api/chassis_supercap_legacy.h
+  framework/platform/api/usart_rx.h
+  framework/platform/api/usart_tx.h
+  framework/platform/api/usb/usb_transport_port.h
+  framework/platform/api/platform_analog.h # 逻辑 PWM 和 ADC 输入。
+  framework/platform/api/platform_buzzer.h # 板载蜂鸣器输出。
+  framework/platform/mc02/bsp/startup/platform_clock_startup.h # 主时钟启动与失败处理。
+  framework/platform/mc02/bsp/startup/platform_feature_startup.h # 当前板载功能所需外设的启动入口。
+  framework/platform/api/platform_numeric_caps.h # 浮点与数学加速能力。
+  framework/platform/api/platform_power.h # 板级受控电源逻辑接口。
+  framework/platform/api/platform_resources.h # 各类逻辑资源编号。
+  framework/platform/api/platform_rgb.h # 板载 RGB 输出。
+  framework/platform/api/platform_can.h # 逻辑 CAN 收发。
+  framework/platform/api/platform_probe.h # 短时耗时测量。
+  framework/platform/api/platform_can_diagnostic.h # CAN 诊断入口。
+  framework/runtime/startup/platform_clock_guard.h # 主时钟启动的固定期限。
+  framework/platform/api/platform_dispatch.h # 接收和定时派发。
+  framework/platform/api/platform_irq.h # 中断屏蔽状态保存和恢复。
+  framework/platform/api/platform_maintenance.h # 存储等维护期入口。
+  framework/platform/api/platform_os.h # 任务创建和等待。
+  framework/platform/api/platform_periodic.h # 固定周期、时限结果和等待。
+  framework/platform/api/platform_safety.h # 安全输出平台入口。
+  framework/platform/api/platform_signal.h # 任务信号通知。
+  framework/runtime/startup/platform_startup_wait.h # 早期启动的有界等待。
+  framework/platform/api/platform_sync.h # 临界区和毫秒时钟。
+  framework/platform/api/platform_task_stats.h # 任务统计副本。
+  framework/platform/mc02/bsp/pwm/legacy/platform_pwm_legacy.h # 旧 PWM 设备适配。
+  framework/platform/api/platform_spi_blocking.h # 逻辑 SPI 阻塞事务。
+  framework/platform/api/platform_uart.h # 逻辑串口收发。
+  framework/modules/algorithm/dsp_matrix.h # 公共矩阵运算。
+  framework/modules/algorithm/fast_trig.h) # 公共三角函数。
 # 新平台公开头必须显式登记，避免增加接口后未进入独立编译检查。
 get_filename_component(MC02_PLATFORM_SOURCE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 file(GLOB_RECURSE MC02_DISCOVERED_PLATFORM_HEADERS CONFIGURE_DEPENDS
-  "${MC02_PLATFORM_SOURCE_ROOT}/bsp/platform_*.h")
+  "${MC02_PLATFORM_SOURCE_ROOT}/framework/platform/api/*.h"
+  "${MC02_PLATFORM_SOURCE_ROOT}/framework/platform/mc02/bsp/platform_*.h"
+  "${MC02_PLATFORM_SOURCE_ROOT}/framework/runtime/platform_*.h")
 foreach(header IN LISTS MC02_DISCOVERED_PLATFORM_HEADERS)
   if(header MATCHES "(_stm32|_freertos)\\.h$")
     continue() # 芯片和 RTOS 私有后端不属于业务公开接口。
@@ -635,20 +720,21 @@ foreach(header IN LISTS MC02_PLATFORM_PUBLIC_HEADERS)
   list(APPEND MC02_PLATFORM_HEADER_PROBES "${probe}")
 endforeach()
 add_library(mc02_platform_public_headers OBJECT ${MC02_PLATFORM_HEADER_PROBES})
+target_include_directories(mc02_platform_public_headers PRIVATE ../../framework/runtime/usb)
 set_target_properties(mc02_platform_public_headers PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 target_compile_options(mc02_platform_public_headers PRIVATE -Wall -Wextra -Werror)
-add_library(mc02_kf STATIC ../../modules/algorithm/kalman_filter.c)
-target_include_directories(mc02_kf PUBLIC ../../modules/algorithm)
+add_library(mc02_kf STATIC ../../framework/modules/algorithm/kalman_filter.c)
+target_include_directories(mc02_kf PUBLIC ${MC02_TEST_MODULES_ALGORITHM_INCLUDES})
 target_link_libraries(mc02_kf PUBLIC mc02_dsp_host)
 if(UNIX)
   target_link_libraries(mc02_kf PUBLIC m)
 endif()
 
 # 生产 CRC 仅依赖标准 C；协议与参数测试共同使用同一份实现。
-add_library(mc02_software_crc STATIC ../../modules/algorithm/crc.c)
-target_include_directories(mc02_software_crc PUBLIC ../../modules/algorithm)
+add_library(mc02_software_crc STATIC ../../framework/common/checksum/crc.c)
+target_include_directories(mc02_software_crc PUBLIC ${MC02_TEST_MODULES_ALGORITHM_INCLUDES})
 add_executable(crc_test crc_test.c)
-target_include_directories(crc_test PRIVATE ../../bsp/crash)
+target_include_directories(crc_test PRIVATE ${MC02_TEST_BSP_CRASH_INCLUDES})
 if(UNIX)
   find_package(Threads REQUIRED)
   target_link_libraries(crc_test PRIVATE Threads::Threads)
@@ -659,43 +745,43 @@ endif()
 if(UNIX AND NOT APPLE)
   # 查询 H723 固定硬件和当前编译目标能力，避免把未启用的外设当作已使用。
   add_executable(platform_numeric_caps_test platform_numeric_caps_test.c
-    ../../bsp/board/board_numeric_caps_mc02.c)
-  target_include_directories(platform_numeric_caps_test PRIVATE ../../bsp/board .)
+    ../../framework/platform/mc02/bsp/bindings/board_numeric_caps_mc02.c)
+  target_include_directories(platform_numeric_caps_test PRIVATE ${MC02_TEST_BSP_BOARD_INCLUDES} .)
   target_compile_options(platform_numeric_caps_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME production_platform_numeric_caps COMMAND platform_numeric_caps_test)
   set_tests_properties(production_platform_numeric_caps PROPERTIES TIMEOUT 10)
   # 生产车型选择和中断后端共用可控 PRIMASK，覆盖嵌套与核心／辅助故障。
-  add_executable(platform_irq_test platform_irq_test.c ../../bsp/os/platform_irq_stm32.c
+  add_executable(platform_irq_test platform_irq_test.c ../../framework/platform/mc02/bsp/os/platform_irq_stm32.c
     ../../framework/runtime/composition/vehicle_selection.c ../../framework/runtime/composition/module_plan.c)
   target_include_directories(platform_irq_test BEFORE PRIVATE platform_irq_fakes)
-  target_include_directories(platform_irq_test PRIVATE ../../bsp/os ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} .)
+  target_include_directories(platform_irq_test PRIVATE ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} .)
   target_compile_definitions(platform_irq_test PRIVATE MC02_CONFIG_GENERATED=1) # 使用测试生成的车型选择。
   target_compile_options(platform_irq_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME production_platform_irq_restore_and_vehicle_failure COMMAND platform_irq_test)
   set_tests_properties(production_platform_irq_restore_and_vehicle_failure PROPERTIES TIMEOUT 10)
   # 使用生产同步后端和可嵌套主机锁，验证任务临界区配对及毫秒回绕。
-  add_executable(platform_sync_test platform_sync_test.c ../../bsp/os/platform_sync_freertos.c
+  add_executable(platform_sync_test platform_sync_test.c ../../framework/platform/mc02/bsp/os/platform_sync_freertos.c
     host_critical_model.c)
   target_include_directories(platform_sync_test BEFORE PRIVATE daemon_source_fakes)
-  target_include_directories(platform_sync_test PRIVATE ../../bsp/os .)
+  target_include_directories(platform_sync_test PRIVATE ${MC02_TEST_BSP_OS_INCLUDES} .)
   target_compile_options(platform_sync_test PRIVATE -Wall -Wextra -Werror)
   target_link_libraries(platform_sync_test PRIVATE Threads::Threads)
   add_test(NAME production_platform_sync_nesting_and_wrap COMMAND platform_sync_test)
   set_tests_properties(production_platform_sync_nesting_and_wrap PROPERTIES TIMEOUT 10)
   # FreeRTOS 统计只在后端转换，测试验证名称边界、数量变化和失败输出不变。
   add_executable(platform_task_stats_test platform_task_stats_test.c
-    ../../bsp/os/platform_task_stats_freertos.c) # 用生产后端适配器，替身只实现 RTOS 返回数据。
+    ../../framework/platform/rtos/freertos/platform_task_stats_freertos.c) # 用生产后端适配器，替身只实现 RTOS 返回数据。
   target_include_directories(platform_task_stats_test BEFORE PRIVATE platform_task_stats_fakes)
-  target_include_directories(platform_task_stats_test PRIVATE ../../bsp/os .)
+  target_include_directories(platform_task_stats_test PRIVATE ${MC02_TEST_BSP_OS_INCLUDES} .)
   target_compile_options(platform_task_stats_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME production_platform_task_stats_snapshot_and_bounds COMMAND platform_task_stats_test)
   set_tests_properties(production_platform_task_stats_snapshot_and_bounds PROPERTIES TIMEOUT 10)
   add_executable(daemon_source_monitor_test daemon_source_monitor_test.c
-    ${MC02_HOST_DAEMON_SOURCES} ../../modules/daemon/daemon_event_task.c
-    ../../bsp/os/platform_os_freertos.c # 用生产适配器调用测试中的 CMSIS 替身。
+    ${MC02_HOST_DAEMON_SOURCES} ../../framework/runtime/monitoring/daemon_event_task.c
+    ../../framework/platform/rtos/freertos/platform_os_freertos.c # 用生产适配器调用测试中的 CMSIS 替身。
     host_critical_model.c)
   target_include_directories(daemon_source_monitor_test BEFORE PRIVATE daemon_source_fakes)
-  target_include_directories(daemon_source_monitor_test PRIVATE ../../modules/daemon ../../modules/task_monitor ../../bsp/os .)
+  target_include_directories(daemon_source_monitor_test PRIVATE ../../framework/runtime/monitoring ../../framework/runtime/monitoring ${MC02_TEST_BSP_OS_INCLUDES} .)
   target_compile_options(daemon_source_monitor_test PRIVATE -Wall -Wextra -Werror)
   target_link_libraries(daemon_source_monitor_test PRIVATE Threads::Threads)
   foreach(scenario IN ITEMS platform-task deadlines wrap fifo-overflow policies expiration consumers-task-retry threads)
@@ -703,21 +789,21 @@ if(UNIX AND NOT APPLE)
     set_tests_properties(production_daemon_${scenario} PROPERTIES TIMEOUT 10)
   endforeach()
 
-  add_executable(usb_diagnostic_test usb_backend_test.c ../../bsp/usb/usb_transport.c
-    ../../bsp/usb/usb_transport_port_stm32.c ../../bsp/usb/usb_diagnostic.c
-    ../../USB_DEVICE/App/usbd_cdc_if.c)
+  add_executable(usb_diagnostic_test usb_backend_test.c ../../framework/runtime/usb/usb_transport.c
+    ../../framework/platform/mc02/bsp/usb/usb_transport_port_stm32.c ../../framework/platform/mc02/bsp/diagnostics/usb_diagnostic.c
+    ../../framework/platform/mc02/cubemx/USB_DEVICE/App/usbd_cdc_if.c)
   target_include_directories(usb_diagnostic_test BEFORE PRIVATE usb_backend_fakes)
-  target_include_directories(usb_diagnostic_test PRIVATE ../../bsp/usb ../../USB_DEVICE/App)
+  target_include_directories(usb_diagnostic_test PRIVATE ${MC02_TEST_BSP_USB_INCLUDES} ../../framework/platform/mc02/cubemx/USB_DEVICE/App)
   target_compile_definitions(usb_diagnostic_test PRIVATE MC02_BENCH_USB_DIAGNOSTICS=1
     MC02_PROFILE_BENCH_SAFE=1 MC02_HEATER_ENABLED=0)
   target_compile_options(usb_diagnostic_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME production_usb_diagnostic_finite_recovery COMMAND usb_diagnostic_test diagnostic)
   set_tests_properties(production_usb_diagnostic_finite_recovery PROPERTIES TIMEOUT 10)
 
-  add_executable(usb_backend_test usb_backend_test.c ../../bsp/usb/usb_transport.c
-    ../../bsp/usb/usb_transport_port_stm32.c ../../USB_DEVICE/App/usbd_cdc_if.c)
+  add_executable(usb_backend_test usb_backend_test.c ../../framework/runtime/usb/usb_transport.c
+    ../../framework/platform/mc02/bsp/usb/usb_transport_port_stm32.c ../../framework/platform/mc02/cubemx/USB_DEVICE/App/usbd_cdc_if.c)
   target_include_directories(usb_backend_test BEFORE PRIVATE usb_backend_fakes)
-  target_include_directories(usb_backend_test PRIVATE ../../bsp/usb ../../USB_DEVICE/App)
+  target_include_directories(usb_backend_test PRIVATE ${MC02_TEST_BSP_USB_INCLUDES} ../../framework/platform/mc02/cubemx/USB_DEVICE/App)
   target_compile_options(usb_backend_test PRIVATE -Wall -Wextra -Werror)
   foreach(scenario completion fifo-failure stop rearm-error)
     add_test(NAME production_usb_backend_${scenario} COMMAND usb_backend_test ${scenario})
@@ -725,16 +811,16 @@ if(UNIX AND NOT APPLE)
   endforeach()
 
   add_executable(vision_sp_stream_test vision_sp_stream_test.c
-    ../../modules/master_machine/vision_protocol.c)
-  target_include_directories(vision_sp_stream_test PRIVATE ../../modules/master_machine)
+    ../../framework/modules/communication/vision/vision_protocol.c)
+  target_include_directories(vision_sp_stream_test PRIVATE ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES})
   target_link_libraries(vision_sp_stream_test PRIVATE mc02_software_crc)
   add_test(NAME production_vision_sp_stream_blocks COMMAND vision_sp_stream_test)
   set_tests_properties(production_vision_sp_stream_blocks PROPERTIES TIMEOUT 10)
 
   add_executable(vision_protocol_v2_test vision_protocol_v2_test.c
-    ../../modules/master_machine/vision_protocol_v2.c)
+    ../../framework/modules/communication/vision/vision_protocol_v2.c)
   target_include_directories(vision_protocol_v2_test PRIVATE
-    ../../modules/master_machine ../../modules/algorithm)
+    ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_ALGORITHM_INCLUDES})
   target_link_libraries(vision_protocol_v2_test PRIVATE mc02_software_crc m)
   target_compile_options(vision_protocol_v2_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
   add_test(NAME production_vision_v2_vectors_and_streaming COMMAND vision_protocol_v2_test)
@@ -742,18 +828,18 @@ if(UNIX AND NOT APPLE)
 
   # MasterProcess、消息中心和V2编解码共同运行；仅替换USB、Daemon与毫秒时钟。
   add_executable(vision_v2_link_test vision_v2_link_test.c
-    ../../modules/master_machine/master_process.c
-    ../../modules/master_machine/vision_protocol.c
-    ../../modules/master_machine/vision_protocol_v2.c
-    ../../modules/time_sync/time_mapping.c
+    ../../application/vision/master_process.c
+    ../../framework/modules/communication/vision/vision_protocol.c
+    ../../framework/modules/communication/vision/vision_protocol_v2.c
+    ../../framework/modules/communication/time_sync/time_mapping.c
     ../../application/topics/robot_topics.c
     ${MC02_HOST_MESSAGE_CENTER_SOURCES})
   target_include_directories(vision_v2_link_test BEFORE PRIVATE
     vision_v2_link_fakes crc_protocol_fakes)
   target_include_directories(vision_v2_link_test PRIVATE
-    ../../bsp/usb ../../bsp/usart ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_TOPICS_INCLUDES} ../../modules/master_machine
-    ../../modules/message_center ../../modules/referee ../../modules/daemon ../../modules/algorithm
-    ../../modules/time_sync)
+    ${MC02_TEST_BSP_USB_INCLUDES} ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_TOPICS_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES}
+    ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ${MC02_TEST_MODULES_REFEREE_INCLUDES} ../../framework/runtime/monitoring ${MC02_TEST_MODULES_ALGORITHM_INCLUDES}
+    ../../framework/modules/communication/time_sync)
   target_compile_definitions(vision_v2_link_test PRIVATE VISION_USE_VCP=1
     MC02_VISION_PROTOCOL_V2=1)
   target_compile_options(vision_v2_link_test PRIVATE -Wall -Wextra -Werror
@@ -764,8 +850,8 @@ if(UNIX AND NOT APPLE)
   set_tests_properties(production_v2_master_receive_topics_and_reports PROPERTIES TIMEOUT 10)
 
   # USB核心直接使用生产实现；端点模型与线程只在独立测试进程中存在。
-  add_executable(usb_transport_test usb_transport_test.c ../../bsp/usb/usb_transport.c)
-  target_include_directories(usb_transport_test PRIVATE ../../bsp/usb)
+  add_executable(usb_transport_test usb_transport_test.c ../../framework/runtime/usb/usb_transport.c)
+  target_include_directories(usb_transport_test PRIVATE ${MC02_TEST_BSP_USB_INCLUDES})
   target_link_libraries(usb_transport_test PRIVATE Threads::Threads)
   target_compile_options(usb_transport_test PRIVATE -Wall -Wextra -Werror)
   target_link_options(usb_transport_test PRIVATE -Wl,--wrap=malloc -Wl,--wrap=calloc -Wl,--wrap=free)
@@ -776,14 +862,14 @@ if(UNIX AND NOT APPLE)
   endforeach()
 
   # 继续注入 SPI 失败，确认共享外设相互隔离，不再模拟屏幕像素。
-  add_executable(spi_init_isolation_test spi_init_isolation_test.c ../../Core/Src/spi.c)
+  add_executable(spi_init_isolation_test spi_init_isolation_test.c ../../framework/platform/mc02/cubemx/Core/Src/spi.c)
   target_include_directories(spi_init_isolation_test BEFORE PRIVATE spi_init_fakes)
   target_compile_options(spi_init_isolation_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME production_spi_init_failure_isolation COMMAND spi_init_isolation_test)
   set_tests_properties(production_spi_init_failure_isolation PROPERTIES TIMEOUT 10)
   foreach(profile IN ITEMS bench_safe robot_disabled robot_enabled)
     set(target tim_profile_${profile})
-    add_executable(${target} tim_profile_test.c ../../Core/Src/tim.c)
+    add_executable(${target} tim_profile_test.c ../../framework/platform/mc02/cubemx/Core/Src/tim.c)
     target_include_directories(${target} BEFORE PRIVATE tim_profile_fakes)
     target_compile_options(${target} PRIVATE -ffunction-sections -fdata-sections)
     target_link_options(${target} PRIVATE -Wl,--gc-sections)
@@ -796,7 +882,7 @@ if(UNIX AND NOT APPLE)
     endif()
   endforeach()
   # 直接运行生产 TIM 初始化，在三个 HAL 步骤注入失败并检查输出引脚。
-  add_executable(tim_checked_test tim_checked_test.c ../../Core/Src/tim.c)
+  add_executable(tim_checked_test tim_checked_test.c ../../framework/platform/mc02/cubemx/Core/Src/tim.c)
   target_include_directories(tim_checked_test BEFORE PRIVATE tim_profile_fakes .)
   target_compile_options(tim_checked_test PRIVATE -ffunction-sections -fdata-sections -Wall -Wextra -Werror)
   target_link_options(tim_checked_test PRIVATE -Wl,--gc-sections)
@@ -807,9 +893,9 @@ include(CTest)
 
 # 验证周期维护入口各自只调用其板级后端。
 add_executable(platform_maintenance_test platform_maintenance_test.c
-  ../../bsp/board/platform_maintenance_stm32.c)
+  ../../framework/platform/mc02/bsp/adapters/platform_maintenance_stm32.c)
 target_include_directories(platform_maintenance_test BEFORE PRIVATE platform_maintenance_fakes)
-target_include_directories(platform_maintenance_test PRIVATE ../../bsp/os)
+target_include_directories(platform_maintenance_test PRIVATE ${MC02_TEST_BSP_OS_INCLUDES})
 target_compile_definitions(platform_maintenance_test PRIVATE TEST_ADC_SELECTED=1) # 默认兼容路径继续更新 ADC。
 target_compile_options(platform_maintenance_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_platform_maintenance_dispatch COMMAND platform_maintenance_test)
@@ -818,9 +904,9 @@ set_tests_properties(production_platform_maintenance_dispatch PROPERTIES TIMEOUT
 # 分别编译已选和未选 ADC 的生产维护入口，验证未选资源没有周期调用。
 foreach(adc_selected IN ITEMS 0 1)
   add_executable(platform_maintenance_adc_${adc_selected}_test platform_maintenance_test.c
-    ../../bsp/board/platform_maintenance_stm32.c)
+    ../../framework/platform/mc02/bsp/adapters/platform_maintenance_stm32.c)
   target_include_directories(platform_maintenance_adc_${adc_selected}_test BEFORE PRIVATE platform_maintenance_fakes)
-  target_include_directories(platform_maintenance_adc_${adc_selected}_test PRIVATE ../../bsp/os)
+  target_include_directories(platform_maintenance_adc_${adc_selected}_test PRIVATE ${MC02_TEST_BSP_OS_INCLUDES})
   target_compile_definitions(platform_maintenance_adc_${adc_selected}_test PRIVATE
     MC02_CONFIG_GENERATED=1 MC02_FEATURE_ADC=${adc_selected} TEST_ADC_SELECTED=${adc_selected})
   target_compile_options(platform_maintenance_adc_${adc_selected}_test PRIVATE -Wall -Wextra -Werror)
@@ -832,9 +918,9 @@ endforeach()
 # 对生成配置的 ADC 平台适配器验证绑定与实际读取行为。
 foreach(adc_selected IN ITEMS 0 1)
   add_executable(platform_adc_selection_${adc_selected}_test platform_adc_selection_test.c
-    ../../bsp/board/platform_adc_stm32.c)
+    ../../framework/platform/mc02/bsp/adapters/platform_adc_stm32.c)
   target_include_directories(platform_adc_selection_${adc_selected}_test PRIVATE
-    . ../../bsp/board ../../bsp/adc platform_maintenance_fakes)
+    . ${MC02_TEST_BSP_BOARD_INCLUDES} ../../framework/platform/mc02/bsp/adc platform_maintenance_fakes)
   target_compile_definitions(platform_adc_selection_${adc_selected}_test PRIVATE
     MC02_CONFIG_GENERATED=1 MC02_FEATURE_ADC=${adc_selected} TEST_ADC_SELECTED=${adc_selected})
   target_compile_options(platform_adc_selection_${adc_selected}_test PRIVATE -Wall -Wextra -Werror)
@@ -844,9 +930,9 @@ endforeach()
 
 # 只用替身验证显式启用的回环入口，主机测试不连接 CAN 硬件。
 add_executable(platform_can_diagnostic_test platform_can_diagnostic_test.c
-  ../../bsp/board/platform_can_diagnostic_stm32.c)
+  ../../framework/platform/mc02/bsp/can/platform_can_diagnostic_stm32.c)
 target_include_directories(platform_can_diagnostic_test BEFORE PRIVATE platform_maintenance_fakes)
-target_include_directories(platform_can_diagnostic_test PRIVATE ../../bsp/os ../../bsp/board)
+target_include_directories(platform_can_diagnostic_test PRIVATE ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_BOARD_INCLUDES})
 target_compile_definitions(platform_can_diagnostic_test PRIVATE CAN_SELFTEST_LOOPBACK=1)
 target_compile_options(platform_can_diagnostic_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_platform_can_diagnostic COMMAND platform_can_diagnostic_test)
@@ -854,26 +940,26 @@ set_tests_properties(production_platform_can_diagnostic PROPERTIES TIMEOUT 10)
 
 # 只替换 DWT 时间来源，检查诊断毫秒值经过平台后端保持不变。
 add_executable(platform_timeline_ms_test platform_timeline_ms_test.c
-  ../../bsp/board/platform_timeline_ms_stm32.c)
+  ../../framework/platform/mc02/bsp/adapters/platform_timeline_ms_stm32.c)
 target_include_directories(platform_timeline_ms_test BEFORE PRIVATE shoot_fakes)
-target_include_directories(platform_timeline_ms_test PRIVATE ../../bsp/dwt)
+target_include_directories(platform_timeline_ms_test PRIVATE ${MC02_TEST_BSP_DWT_INCLUDES})
 target_compile_options(platform_timeline_ms_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_platform_timeline_ms COMMAND platform_timeline_ms_test)
 set_tests_properties(production_platform_timeline_ms PROPERTIES TIMEOUT 10)
 
 add_executable(time_mapping_test time_mapping_test.c
-  ../../modules/time_sync/time_mapping.c)
-target_include_directories(time_mapping_test PRIVATE ../../modules/time_sync)
+  ../../framework/modules/communication/time_sync/time_mapping.c)
+target_include_directories(time_mapping_test PRIVATE ../../framework/modules/communication/time_sync)
 target_compile_options(time_mapping_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 add_test(NAME production_time_mapping_wrap_expiry_and_recovery COMMAND time_mapping_test)
 set_tests_properties(production_time_mapping_wrap_expiry_and_recovery PROPERTIES TIMEOUT 10)
 
 # 生产 WS2812 初始化只配置 PA7，避免改写 ADC 按键的 PA5 模拟输入。
 add_executable(ws2812_pin_ownership_test ws2812_pin_ownership_test.c
-  ../../bsp/ws2812/ws2812.c ../../bsp/board/platform_rgb_mc02.c
-  ../../modules/alarm/led.c ../../modules/alarm/robot_alarm_policy.c)
+  ../../framework/platform/mc02/bsp/ws2812/ws2812.c ../../framework/platform/mc02/bsp/adapters/platform_rgb_mc02.c
+  ../../framework/modules/alarm/led.c ../../framework/modules/alarm/robot_alarm_policy.c)
 target_include_directories(ws2812_pin_ownership_test BEFORE PRIVATE ws2812_pin_fakes)
-target_include_directories(ws2812_pin_ownership_test PRIVATE . ../../bsp/ws2812 ../../bsp/board ../../Core/Inc ../../bsp/startup/include ../../bsp/iic/include ../../modules/alarm)
+target_include_directories(ws2812_pin_ownership_test PRIVATE . ../../framework/platform/mc02/bsp/ws2812 ${MC02_TEST_BSP_BOARD_INCLUDES} ../../framework/platform/mc02/cubemx/Core/Inc ../../framework/platform/mc02/startup/include ../../framework/platform/mc02/bsp/i2c/include ../../framework/modules/alarm)
 target_compile_options(ws2812_pin_ownership_test PRIVATE -Wall -Wextra -Werror)
 foreach(scenario success timeout isolation error cache dirty cache-active early early-error late false-ready start-error complete-error policy resource-busy dma-stop-error spi-stop-error)
   add_test(NAME production_ws2812_${scenario} COMMAND ws2812_pin_ownership_test ${scenario})
@@ -889,8 +975,8 @@ endif()
 
 # 告警策略使用生产纯逻辑，独立覆盖仲裁、节奏、静音期限和输出通道降级。
 add_executable(robot_alarm_policy_test robot_alarm_policy_test.c
-  ../../modules/alarm/robot_alarm_policy.c)
-target_include_directories(robot_alarm_policy_test PRIVATE ../../modules/alarm ../../bsp/board)
+  ../../framework/modules/alarm/robot_alarm_policy.c)
+target_include_directories(robot_alarm_policy_test PRIVATE ../../framework/modules/alarm ${MC02_TEST_BSP_BOARD_INCLUDES})
 target_compile_options(robot_alarm_policy_test PRIVATE -Wall -Wextra -Werror
   -fno-fast-math)
 foreach(scenario priority timing mute validation outputs)
@@ -899,10 +985,10 @@ foreach(scenario priority timing mute validation outputs)
 endforeach()
 
 # 蜂鸣器目标链接生产音符映射；仅以记录 PWM 调用的替身代替定时器外设。
-add_executable(buzzer_driver_test buzzer_driver_test.c ../../modules/alarm/buzzer.c
-  ../../bsp/board/platform_buzzer_mc02.c)
+add_executable(buzzer_driver_test buzzer_driver_test.c ../../framework/modules/alarm/buzzer.c
+  ../../framework/platform/mc02/bsp/adapters/platform_buzzer_mc02.c)
 target_include_directories(buzzer_driver_test BEFORE PRIVATE alarm_driver_fakes)
-target_include_directories(buzzer_driver_test PRIVATE ../../modules/alarm ../../bsp/board)
+target_include_directories(buzzer_driver_test PRIVATE ../../framework/modules/alarm ${MC02_TEST_BSP_BOARD_INCLUDES})
 target_compile_options(buzzer_driver_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 if(UNIX)
   target_link_libraries(buzzer_driver_test PRIVATE m)
@@ -916,7 +1002,7 @@ endforeach()
 add_executable(alarm_startup_test alarm_startup_test.c ../../framework/runtime/startup/alarm_startup.c
   ../../framework/runtime/composition/module_plan.c)
 target_include_directories(alarm_startup_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES}
-  ../../modules/alarm ../../bsp/board)
+  ../../framework/modules/alarm ${MC02_TEST_BSP_BOARD_INCLUDES})
 target_compile_options(alarm_startup_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_alarm_startup_core_and_degraded COMMAND alarm_startup_test)
 set_tests_properties(production_alarm_startup_core_and_degraded PROPERTIES TIMEOUT 10)
@@ -924,7 +1010,7 @@ set_tests_properties(production_alarm_startup_core_and_degraded PROPERTIES TIMEO
 # 用生产依赖计划检查 RTT 失败时核心与辅助模块的不同结果。
 add_executable(log_startup_test log_startup_test.c ../../framework/runtime/startup/log_startup.c
   ../../framework/runtime/composition/module_plan.c)
-target_include_directories(log_startup_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ../../bsp/log)
+target_include_directories(log_startup_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ${MC02_TEST_BSP_LOG_INCLUDES})
 target_compile_options(log_startup_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_log_startup_core_and_degraded COMMAND log_startup_test)
 set_tests_properties(production_log_startup_core_and_degraded PROPERTIES TIMEOUT 10)
@@ -933,24 +1019,24 @@ set_tests_properties(production_log_startup_core_and_degraded PROPERTIES TIMEOUT
 add_executable(robot_can_guard_test robot_can_guard_test.c ../../framework/runtime/can/robot_can_guard.c
   ../../framework/runtime/composition/module_plan.c)
 target_include_directories(robot_can_guard_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES}
-  ../../bsp/can ../../bsp/board)
+  ${MC02_TEST_BSP_CAN_INCLUDES} ${MC02_TEST_BSP_BOARD_INCLUDES})
 target_compile_options(robot_can_guard_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_robot_can_guard_core_and_aux COMMAND robot_can_guard_test)
 set_tests_properties(production_robot_can_guard_core_and_aux PROPERTIES TIMEOUT 10)
 
 add_executable(robot_can_runtime_test robot_can_runtime_test.c ../../framework/runtime/can/robot_can_runtime.c
-  ../../framework/runtime/composition/module_plan.c ../../modules/safety/robot_safety.c
-  ../../modules/safety/can_recovery.c) # 使用生产模块依赖、安全管理和恢复计算。
+  ../../framework/runtime/composition/module_plan.c ../../framework/runtime/safety/robot_safety.c
+  ../../framework/runtime/safety/can_recovery.c) # 使用生产模块依赖、安全管理和恢复计算。
 target_include_directories(robot_can_runtime_test BEFORE PRIVATE robot_cmd_fakes) # 提供主机中断与日志替身。
 target_include_directories(robot_can_runtime_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES}
-  ../../modules/safety ../../bsp/can ../../bsp/board ../../bsp/os)
+  ../../framework/runtime/safety ${MC02_TEST_BSP_CAN_INCLUDES} ${MC02_TEST_BSP_BOARD_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES})
 target_compile_options(robot_can_runtime_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_robot_can_runtime_core_fault COMMAND robot_can_runtime_test) # 核心总线故障即时撤销许可。
 
 # 使用生产模块依赖图检查标准／扩展过滤器和全局登记容量。
 add_executable(robot_can_capacity_test robot_can_capacity_test.c ../../framework/runtime/can/robot_can_capacity.c
   ../../framework/runtime/composition/module_plan.c)
-target_include_directories(robot_can_capacity_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ../../bsp/board)
+target_include_directories(robot_can_capacity_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ${MC02_TEST_BSP_BOARD_INCLUDES})
 target_compile_options(robot_can_capacity_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_robot_can_capacity_core_and_aux COMMAND robot_can_capacity_test)
 set_tests_properties(production_robot_can_capacity_core_and_aux PROPERTIES TIMEOUT 10)
@@ -958,54 +1044,54 @@ set_tests_properties(production_robot_can_capacity_core_and_aux PROPERTIES TIMEO
 add_executable(robot_can_requirements_test robot_can_requirements_test.c ../../framework/runtime/can/robot_can_requirements.c
   ../../framework/runtime/can/robot_can_capacity.c ../../framework/runtime/composition/module_plan.c)
 target_include_directories(robot_can_requirements_test BEFORE PRIVATE robot_def_role_fakes)
-target_include_directories(robot_can_requirements_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES} ../../bsp/board)
+target_include_directories(robot_can_requirements_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES} ${MC02_TEST_BSP_BOARD_INCLUDES})
 target_compile_definitions(robot_can_requirements_test PRIVATE MC02_PROFILE_ROBOT=1 CHASSIS_BOARD=1)
 target_compile_options(robot_can_requirements_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_robot_can_requirements_mapping COMMAND robot_can_requirements_test)
 
 add_executable(robot_can_motor_recovery_test robot_can_motor_recovery_test.c
   ../../framework/runtime/can/robot_can_motor_recovery.c ../../framework/runtime/composition/module_plan.c
-  ../../modules/safety/can_recovery.c) # 核对车型设备与逐台恢复反馈。
+  ../../framework/runtime/safety/can_recovery.c) # 核对车型设备与逐台恢复反馈。
 target_include_directories(robot_can_motor_recovery_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES}
-  ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES} ../../modules ../../modules/motor ../../modules/motor/DJImotor
-  ../../modules/algorithm ../../modules/daemon ../../modules/safety ../../modules/alarm ../../modules/referee
-  ../../modules/imu ../../modules/master_machine ../../modules/message_center
-  ../../bsp/board ../../bsp/can ../../bsp/os ../../bsp/usart)
+  ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES} ../../framework/contracts ${MC02_TEST_MODULES_MOTOR_INCLUDES} ../../framework/modules/motor/dji
+  ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} ../../framework/runtime/monitoring ../../framework/runtime/safety ../../framework/modules/alarm ${MC02_TEST_MODULES_REFEREE_INCLUDES}
+  ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES}
+  ${MC02_TEST_BSP_BOARD_INCLUDES} ${MC02_TEST_BSP_CAN_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_USART_INCLUDES})
 target_compile_definitions(robot_can_motor_recovery_test PRIVATE MC02_PROFILE_ROBOT=1 ONE_BOARD=1)
 target_compile_options(robot_can_motor_recovery_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_can_recovery_motor_manifest COMMAND robot_can_motor_recovery_test)
 
 add_executable(robot_control_feedback_test robot_control_feedback_test.c ../../framework/runtime/supervision/robot_control_feedback.c) # 使用生产反馈汇总实现。
 target_include_directories(robot_control_feedback_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES}
-  ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES} ../../modules ../../modules/motor ../../modules/motor/DJImotor ../../modules/algorithm
-  ../../modules/daemon ../../modules/safety ../../modules/alarm ../../modules/referee ../../modules/imu
-  ../../modules/master_machine ../../modules/message_center ../../bsp/board ../../bsp/can ../../bsp/os ../../bsp/usart)
+  ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES} ../../framework/contracts ${MC02_TEST_MODULES_MOTOR_INCLUDES} ../../framework/modules/motor/dji ${MC02_TEST_MODULES_ALGORITHM_INCLUDES}
+  ../../framework/runtime/monitoring ../../framework/runtime/safety ../../framework/modules/alarm ${MC02_TEST_MODULES_REFEREE_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES}
+  ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ${MC02_TEST_BSP_BOARD_INCLUDES} ${MC02_TEST_BSP_CAN_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_USART_INCLUDES})
 target_compile_options(robot_control_feedback_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_control_feedback_by_function COMMAND robot_control_feedback_test)
 
 add_executable(robot_can_recovery_coordinator_test robot_can_recovery_coordinator_test.c
-  ../../framework/runtime/can/robot_can_recovery_coordinator.c ../../modules/safety/can_recovery.c # 验证实际协调逻辑。
-  ../../modules/message_center/message_center.c) # 由实际话题记录撤销和恢复后的新发布区间。
+  ../../framework/runtime/can/robot_can_recovery_coordinator.c ../../framework/runtime/safety/can_recovery.c # 验证实际协调逻辑。
+  ../../framework/runtime/messaging/message_center.c) # 由实际话题记录撤销和恢复后的新发布区间。
 target_include_directories(robot_can_recovery_coordinator_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES}
-  ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES} ../../modules ../../modules/motor ../../modules/motor/DJImotor
-  ../../modules/algorithm ../../modules/daemon ../../modules/safety ../../modules/alarm ../../modules/referee
-  ../../modules/imu ../../modules/master_machine ../../modules/message_center ../../modules/remote
-  ../../bsp/board ../../bsp/can ../../bsp/os ../../bsp/usart)
+  ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES} ../../framework/contracts ${MC02_TEST_MODULES_MOTOR_INCLUDES} ../../framework/modules/motor/dji
+  ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} ../../framework/runtime/monitoring ../../framework/runtime/safety ../../framework/modules/alarm ${MC02_TEST_MODULES_REFEREE_INCLUDES}
+  ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ${MC02_TEST_MODULES_REMOTE_INCLUDES}
+  ${MC02_TEST_BSP_BOARD_INCLUDES} ${MC02_TEST_BSP_CAN_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_USART_INCLUDES})
 target_compile_options(robot_can_recovery_coordinator_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_can_recovery_coordinator COMMAND robot_can_recovery_coordinator_test)
 
 add_executable(robot_can_requirements_disabled_test robot_can_requirements_disabled_test.c
   ../../framework/runtime/can/robot_can_requirements.c) # 使用关闭业务模块的生成配置检查双板需求。
 target_include_directories(robot_can_requirements_disabled_test BEFORE PRIVATE motor_profile_fakes robot_def_role_fakes)
-target_include_directories(robot_can_requirements_disabled_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES} ../../bsp/board)
+target_include_directories(robot_can_requirements_disabled_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES} ${MC02_TEST_BSP_BOARD_INCLUDES})
 target_compile_definitions(robot_can_requirements_disabled_test PRIVATE MC02_CONFIG_GENERATED=1 MC02_PROFILE_ROBOT=1 CHASSIS_BOARD=1)
 target_compile_options(robot_can_requirements_disabled_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_robot_can_requirements_disabled COMMAND robot_can_requirements_disabled_test)
 
 add_executable(robot_alarm_adapter_test robot_alarm_adapter_test.c
-  ../../modules/alarm/robot_alarm.c ../../modules/alarm/robot_alarm_policy.c)
+  ../../framework/modules/alarm/robot_alarm.c ../../framework/modules/alarm/robot_alarm_policy.c)
 target_include_directories(robot_alarm_adapter_test BEFORE PRIVATE robot_alarm_adapter_fakes)
-target_include_directories(robot_alarm_adapter_test PRIVATE ../../modules/alarm ../../bsp/os ../../bsp/board)
+target_include_directories(robot_alarm_adapter_test PRIVATE ../../framework/modules/alarm ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_BOARD_INCLUDES})
 target_compile_options(robot_alarm_adapter_test PRIVATE -Wall -Wextra -Werror
   -fno-fast-math)
 foreach(scenario init-degraded partial missing-resource mute-generation mute-serial snapshot-failure unknown-state idempotent-init)
@@ -1019,7 +1105,7 @@ function(mc02_add_vehicle_health_test suffix)
   add_executable(${target} vehicle_health_test.c ../../framework/runtime/health/vehicle_health.c
     ../../application/diagnostics/vehicle_health_diag.c ../../framework/runtime/startup/init_diagnostic.c)
   target_include_directories(${target} BEFORE PRIVATE init_diagnostic_fakes)
-  target_include_directories(${target} PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ../../bsp/log ../../bsp/os)
+  target_include_directories(${target} PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_BSP_LOG_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES})
   target_compile_features(${target} PRIVATE c_std_11)
   target_compile_options(${target} PRIVATE -Wall -Wextra -Werror)
   target_compile_definitions(${target} PRIVATE ${ARGN})
@@ -1048,18 +1134,18 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_executable(
   bsp_adc_snapshot_test
   bsp_adc_snapshot_test.c
-  ../../bsp/adc/bsp_adc.c)
+  ../../framework/platform/mc02/bsp/adc/bsp_adc.c)
 target_include_directories(bsp_adc_snapshot_test BEFORE PRIVATE bsp_adc_fakes)
-target_include_directories(bsp_adc_snapshot_test PRIVATE ../../bsp/adc)
+target_include_directories(bsp_adc_snapshot_test PRIVATE ../../framework/platform/mc02/bsp/adc)
 add_test(NAME production_adc_snapshot_age_error_and_diagnostics COMMAND bsp_adc_snapshot_test)
 set_tests_properties(production_adc_snapshot_age_error_and_diagnostics PROPERTIES TIMEOUT 10)
 
 add_executable(
   bsp_adc_invalid_config_test
   bsp_adc_snapshot_test.c
-  ../../bsp/adc/bsp_adc.c)
+  ../../framework/platform/mc02/bsp/adc/bsp_adc.c)
 target_include_directories(bsp_adc_invalid_config_test BEFORE PRIVATE bsp_adc_fakes)
-target_include_directories(bsp_adc_invalid_config_test PRIVATE ../../bsp/adc)
+target_include_directories(bsp_adc_invalid_config_test PRIVATE ../../framework/platform/mc02/bsp/adc)
 target_compile_definitions(bsp_adc_invalid_config_test PRIVATE
   BSP_ADC_EXPECT_INVALID_CONFIG
   BSP_ADC_VREF_MV=0u)
@@ -1070,8 +1156,8 @@ add_test(NAME production_adc_vin_measurement_tool
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/test_adc_vin_measurement.py)
 set_tests_properties(production_adc_vin_measurement_tool PROPERTIES TIMEOUT 10)
 
-add_executable(float_to_string_test float_to_string_test.c ../../bsp/log/float_to_string.c)
-target_include_directories(float_to_string_test PRIVATE ../../bsp/log)
+add_executable(float_to_string_test float_to_string_test.c ../../framework/runtime/log/float_to_string.c)
+target_include_directories(float_to_string_test PRIVATE ${MC02_TEST_BSP_LOG_INCLUDES})
 target_compile_features(float_to_string_test PRIVATE c_std_11)
 target_compile_options(float_to_string_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 if(UNIX)
@@ -1090,9 +1176,9 @@ set_tests_properties(production_float_to_string_decimal_reference PROPERTIES TIM
 
 # 两个独立调用源文件共同链接生产启动实现，防止头文件再次带入函数体。
 add_executable(bsp_init_link_test bsp_init_link_test.c bsp_init_caller_a.c
-  bsp_init_caller_b.c ../../bsp/bsp_init.c)
+  bsp_init_caller_b.c ../../framework/platform/mc02/bsp/startup/bsp_init.c)
 target_include_directories(bsp_init_link_test BEFORE PRIVATE bsp_init_fakes)
-target_include_directories(bsp_init_link_test PRIVATE ../../bsp)
+target_include_directories(bsp_init_link_test PRIVATE ${MC02_TEST_BSP_INCLUDES})
 target_compile_features(bsp_init_link_test PRIVATE c_std_11)
 target_compile_options(bsp_init_link_test PRIVATE -Wall -Wextra -Werror)
 foreach(caller IN ITEMS a b watchdog-fail adc-disabled adc-board-fail adc-start-fail deadline-enter-fail deadline-leave-fail log-rtt-fail log-uart-fail log-both-fail log-query-fail)
@@ -1101,13 +1187,13 @@ foreach(caller IN ITEMS a b watchdog-fail adc-disabled adc-board-fail adc-start-
 endforeach()
 # 生产 LK、PID 和 Daemon 共同链接；仅替换 CAN 与硬件时基，检查资源回滚及三总线路由。
 add_executable(lk_motor_registration_test lk_motor_registration_test.c
-  ${MC02_HOST_LK_SOURCES} ../../modules/motor/motor_feedback.c
-  ../../bsp/board/platform_time_us_stm32.c # 微秒时间沿用测试的 DWT 替身。
-  ../../modules/motor/motor_pid.c
-  ../../modules/algorithm/controller.c ${MC02_HOST_DAEMON_SOURCES})
+  ${MC02_HOST_LK_SOURCES} ../../framework/modules/motor/motor_feedback.c
+  ../../framework/platform/mc02/bsp/adapters/platform_time_us_stm32.c # 微秒时间沿用测试的 DWT 替身。
+  ../../framework/modules/motor/motor_pid.c
+  ../../framework/modules/algorithm/controller.c ${MC02_HOST_DAEMON_SOURCES})
 target_include_directories(lk_motor_registration_test BEFORE PRIVATE lk_motor_fakes)
-target_include_directories(lk_motor_registration_test PRIVATE ../../modules/motor/LKmotor
-  ../../modules/motor ../../modules ../../modules/algorithm ../../modules/daemon)
+target_include_directories(lk_motor_registration_test PRIVATE ../../framework/modules/motor/lk
+  ${MC02_TEST_MODULES_MOTOR_INCLUDES} ../../framework/contracts ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} ../../framework/runtime/monitoring)
 target_compile_options(lk_motor_registration_test PRIVATE -Wall -Wextra -Werror)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(lk_motor_registration_test PRIVATE -fno-builtin-malloc -fno-builtin-free)
@@ -1128,27 +1214,27 @@ add_executable(lk_motor_bsp_can_test lk_motor_bsp_can_test.c
   ../../framework/runtime/composition/module_plan.c # 联合依赖计划、真实消息中心与电机注册回退。
   ../../framework/runtime/can/robot_can_runtime.c # 联合车型核心依赖与实际故障通知。
   ../../framework/runtime/startup/robot_startup.c # 联合启动协调器检查核心失败不创建任务。
-  ${MC02_HOST_LK_SOURCES} ../../modules/motor/motor_feedback.c
-  ../../modules/super_cap/super_cap.c # 联合生产电容和 CAN 驱动验证启动回退。
-  ../../bsp/board/platform_can_stm32.c # 通过生产适配复用真实 CAN 队列。
-  ../../bsp/board/platform_can_oneshot_stm32.c # 一次性命令使用生产板级适配。
-  ../../bsp/board/platform_can_status_stm32.c # 通过生产适配查询逻辑总线状态。
-  ../../bsp/board/platform_can_periodic_stm32.c # 周期发送使用生产平台适配。
-  ../../bsp/board/platform_can_rx_stm32.c # 通过生产适配注册与派发接收端点。
-  ../../bsp/board/platform_can_start_stm32.c # 使用生产适配单独启动 CAN 总线。
-  ../../bsp/os/platform_irq_stm32.c # 运行期故障代次使用生产中断保护适配。
-  ../../modules/motor/motor_pid.c
+  ${MC02_HOST_LK_SOURCES} ../../framework/modules/motor/motor_feedback.c
+  ../../framework/platform/mc02/bsp/super_cap/super_cap.c # 联合生产电容和 CAN 驱动验证启动回退。
+  ../../framework/platform/mc02/bsp/can/platform_can_stm32.c # 通过生产适配复用真实 CAN 队列。
+  ../../framework/platform/mc02/bsp/can/platform_can_oneshot_stm32.c # 一次性命令使用生产板级适配。
+  ../../framework/platform/mc02/bsp/can/platform_can_status_stm32.c # 通过生产适配查询逻辑总线状态。
+  ../../framework/platform/mc02/bsp/can/platform_can_periodic_stm32.c # 周期发送使用生产平台适配。
+  ../../framework/platform/mc02/bsp/can/platform_can_rx_stm32.c # 通过生产适配注册与派发接收端点。
+  ../../framework/platform/mc02/bsp/can/platform_can_start_stm32.c # 使用生产适配单独启动 CAN 总线。
+  ../../framework/platform/mc02/bsp/os/platform_irq_stm32.c # 运行期故障代次使用生产中断保护适配。
+  ../../framework/modules/motor/motor_pid.c
   ${MC02_HOST_DJI_SOURCES}
-  ../../modules/algorithm/controller.c ${MC02_HOST_DAEMON_SOURCES} ../../bsp/can/bsp_can.c
-  ../../modules/can_comm/can_topic_wire.c ../../modules/can_comm/can_topic_transport.c
-  ../../modules/can_comm/can_topic_link.c ../../modules/can_comm/can_topic_bridge.c
-  ../../modules/can_comm/can_time_sync.c ../../modules/time_sync/time_mapping.c
+  ../../framework/modules/algorithm/controller.c ${MC02_HOST_DAEMON_SOURCES} ../../framework/platform/mc02/bsp/can/bsp_can.c
+  ../../framework/modules/communication/can/can_topic_wire.c ../../framework/modules/communication/can/can_topic_transport.c
+  ../../framework/modules/communication/can/can_topic_link.c ../../framework/modules/communication/can/can_topic_bridge.c
+  ../../framework/modules/communication/can/can_time_sync.c ../../framework/modules/communication/time_sync/time_mapping.c
   ${MC02_HOST_MESSAGE_CENTER_SOURCES})
-target_include_directories(lk_motor_bsp_can_test BEFORE PRIVATE ../../bsp/can lk_motor_can_fakes
-  lk_motor_fakes . ../../modules/motor/LKmotor ../../modules/motor ../../modules
-  ../../modules/motor/DJImotor ../../modules/algorithm ../../modules/daemon ../../modules/message_center ../../modules/can_comm ../../modules/time_sync)
-target_include_directories(lk_motor_bsp_can_test PRIVATE ../../modules/super_cap ${MC02_TEST_APPLICATION_CONFIG_INCLUDES}) # 引入生产电容和模块计划接口。
-target_include_directories(lk_motor_bsp_can_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ../../modules/task_monitor ../../modules/safety ../../bsp/os ../../bsp/board ../../bsp/watchdog ../../bsp/safety) # 协调器只使用框架接口。
+target_include_directories(lk_motor_bsp_can_test BEFORE PRIVATE ${MC02_TEST_BSP_CAN_INCLUDES} lk_motor_can_fakes
+  lk_motor_fakes . ../../framework/modules/motor/lk ${MC02_TEST_MODULES_MOTOR_INCLUDES} ../../framework/contracts
+  ../../framework/modules/motor/dji ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} ../../framework/runtime/monitoring ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ${MC02_TEST_MODULES_CAN_COMM_INCLUDES} ../../framework/modules/communication/time_sync)
+target_include_directories(lk_motor_bsp_can_test PRIVATE ../../framework/platform/mc02/bsp/super_cap ${MC02_TEST_APPLICATION_CONFIG_INCLUDES}) # 引入生产电容和模块计划接口。
+target_include_directories(lk_motor_bsp_can_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ../../framework/runtime/monitoring ../../framework/runtime/safety ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_BOARD_INCLUDES} ../../framework/platform/mc02/bsp/watchdog ../../framework/platform/mc02/bsp/safety) # 协调器只使用框架接口。
 target_compile_options(lk_motor_bsp_can_test PRIVATE -Wall -Wextra -Werror
   -Wno-type-limits -ffunction-sections -fdata-sections -fno-builtin-malloc -fno-builtin-free)
 target_compile_definitions(lk_motor_bsp_can_test PRIVATE MC02_CAN_SELFTEST_FAKE_HOOK=1) # 可在探针间模拟回环中断。
@@ -1239,11 +1325,11 @@ endforeach()
 
 # DM 测试链接生产电机、FDCAN 注册和 Daemon；测试仅替换 HAL、RTOS、时间与日志。
 add_executable(dm_motor_test dm_motor_test.c ${MC02_HOST_DM_SOURCES}
-  ../../bsp/can/bsp_can.c ${MC02_HOST_DAEMON_SOURCES})
+  ../../framework/platform/mc02/bsp/can/bsp_can.c ${MC02_HOST_DAEMON_SOURCES})
 target_include_directories(dm_motor_test BEFORE PRIVATE dm_motor_fakes lk_motor_can_fakes .)
-target_include_directories(dm_motor_test PRIVATE ../../modules/motor/DMmotor ../../modules/motor
-  ../../modules/algorithm ../../modules/daemon ../../modules/alarm ../../bsp/can
-  ../../modules/message_center ../../modules)
+target_include_directories(dm_motor_test PRIVATE ../../framework/modules/motor/dm ${MC02_TEST_MODULES_MOTOR_INCLUDES}
+  ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} ../../framework/runtime/monitoring ../../framework/modules/alarm ${MC02_TEST_BSP_CAN_INCLUDES}
+  ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ../../framework/contracts)
 # 生产 CAN 中已有一个无符号值与0比较的告警；只在此集成目标内屏蔽该既有告警。
 target_compile_options(dm_motor_test PRIVATE -Wall -Wextra -Werror -Wno-type-limits
   -ffunction-sections -fdata-sections -fno-builtin-malloc -fno-builtin-free)
@@ -1269,7 +1355,7 @@ endif()
 
 # 复用 DM 的 HAL/RTOS 替身，实际链接受限云台的 CAN 平台发送入口。
 add_executable(dm_gimbal_dispatch_test dm_motor_test.c ${MC02_HOST_DM_SOURCES}
-  ../../bsp/can/bsp_can.c ../../bsp/board/platform_dispatch_stm32.c ${MC02_HOST_DAEMON_SOURCES})
+  ../../framework/platform/mc02/bsp/can/bsp_can.c ../../framework/platform/mc02/bsp/adapters/platform_dispatch_stm32.c ${MC02_HOST_DAEMON_SOURCES})
 get_target_property(dm_dispatch_includes dm_motor_test INCLUDE_DIRECTORIES)
 target_include_directories(dm_gimbal_dispatch_test PRIVATE ${dm_dispatch_includes})
 target_compile_definitions(dm_gimbal_dispatch_test PRIVATE DM_TEST_GIMBAL_DISPATCH=1
@@ -1281,8 +1367,8 @@ add_test(NAME production_dm_gimbal_shared_bus COMMAND dm_gimbal_dispatch_test sh
 set_tests_properties(production_dm_gimbal_shared_bus PROPERTIES TIMEOUT 10)
 
 # PID 本身只依赖标准 C；Linux 用真实线程检查不同实例同时计算。
-add_executable(pid_test pid_test.c ../../modules/algorithm/controller.c ../../modules/motor/motor_pid.c)
-target_include_directories(pid_test PRIVATE ../../modules/algorithm ../../modules/motor)
+add_executable(pid_test pid_test.c ../../framework/modules/algorithm/controller.c ../../framework/modules/motor/motor_pid.c)
+target_include_directories(pid_test PRIVATE ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} ${MC02_TEST_MODULES_MOTOR_INCLUDES})
 if(UNIX)
   target_link_libraries(pid_test PRIVATE m)
   find_package(Threads REQUIRED)
@@ -1330,46 +1416,46 @@ foreach(scenario IN ITEMS reference failures instances response)
   set_tests_properties(production_sample_filter_${scenario} PROPERTIES TIMEOUT 15)
 endforeach()
 add_executable(motor_pid_integration_test motor_pid_integration_test.c
-  ${MC02_HOST_DJI_SOURCES} ../../modules/motor/motor_feedback.c
-  ../../bsp/os/platform_sync_freertos.c # 映射到此目标的临界区和毫秒时钟替身。
-  ../../bsp/board/platform_can_periodic_stm32.c # 周期发送适配到测试队列。
+  ${MC02_HOST_DJI_SOURCES} ../../framework/modules/motor/motor_feedback.c
+  ../../framework/platform/mc02/bsp/os/platform_sync_freertos.c # 映射到此目标的临界区和毫秒时钟替身。
+  ../../framework/platform/mc02/bsp/can/platform_can_periodic_stm32.c # 周期发送适配到测试队列。
   dji_can_unregister_fake.c # 此目标使用静态 CAN 测试实例。
-  ../../modules/motor/motor_pid.c
-  ../../modules/algorithm/controller.c)
+  ../../framework/modules/motor/motor_pid.c
+  ../../framework/modules/algorithm/controller.c)
 target_include_directories(motor_pid_integration_test BEFORE PRIVATE motor_pid_fakes)
-target_include_directories(motor_pid_integration_test PRIVATE ../../modules/motor
-  ../../modules/motor/DJImotor ../../modules/algorithm ../../modules/daemon)
+target_include_directories(motor_pid_integration_test PRIVATE ${MC02_TEST_MODULES_MOTOR_INCLUDES}
+  ../../framework/modules/motor/dji ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} ../../framework/runtime/monitoring)
 if(UNIX)
   target_link_libraries(motor_pid_integration_test PRIVATE m)
 endif()
 target_link_libraries(motor_pid_integration_test PRIVATE mc02_numeric)
 add_test(NAME production_motor_pid_cascade_and_failure COMMAND motor_pid_integration_test)
 # 使用公开头编译生产 DJI 普通控制路径，禁止继承芯片和 RTOS 头目录。
-add_library(dji_portable_compile OBJECT ../../modules/motor/DJImotor/dji_motor.c
+add_library(dji_portable_compile OBJECT ../../framework/modules/motor/dji/dji_motor.c
   ${MC02_HOST_DJI_CONTROL_CONFIG}) # 配置检查也须在无厂商头路径时编译。
 target_include_directories(dji_portable_compile PRIVATE
-  ../../modules # 通用单位换算定义。
-  ../../modules/motor # 电机公共定义与 PID 接口。
-  ../../modules/motor/DJImotor # DJI 公共接口。
-  ../../modules/algorithm # PID 和滤波接口。
-  ../../modules/daemon # 来源监控接口。
-  ../../modules/safety # 底盘许可接口。
-  ../../bsp/log # 固定事件日志接口。
-  ../../bsp/os # 平台时间与临界区接口。
-  ../../bsp/can) # 逻辑 CAN 接口。
+  ../../framework/contracts # 通用单位换算定义。
+  ${MC02_TEST_MODULES_MOTOR_INCLUDES} # 电机公共定义与 PID 接口。
+  ../../framework/modules/motor/dji # DJI 公共接口。
+  ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} # PID 和滤波接口。
+  ../../framework/runtime/monitoring # 来源监控接口。
+  ../../framework/runtime/safety # 底盘许可接口。
+  ${MC02_TEST_BSP_LOG_INCLUDES} # 固定事件日志接口。
+  ${MC02_TEST_BSP_OS_INCLUDES} # 平台时间与临界区接口。
+  ${MC02_TEST_BSP_CAN_INCLUDES}) # 逻辑 CAN 接口。
 target_compile_definitions(dji_portable_compile PRIVATE CHASSIS_BOARD=1) # 同时编译底盘许可路径。
 target_compile_options(dji_portable_compile PRIVATE -Wall -Wextra -Werror) # 把接口遗漏作为构建失败。
 add_executable(motor_feedback_filter_test motor_feedback_filter_test.c
-  ${MC02_HOST_DJI_SOURCES} ../../modules/motor/motor_pid.c
-  ../../bsp/os/platform_sync_freertos.c # 映射到此目标的临界区和毫秒时钟替身。
-  ../../bsp/board/platform_can_periodic_stm32.c # 周期发送适配到测试队列。
+  ${MC02_HOST_DJI_SOURCES} ../../framework/modules/motor/motor_pid.c
+  ../../framework/platform/mc02/bsp/os/platform_sync_freertos.c # 映射到此目标的临界区和毫秒时钟替身。
+  ../../framework/platform/mc02/bsp/can/platform_can_periodic_stm32.c # 周期发送适配到测试队列。
   dji_can_unregister_fake.c # 此目标使用静态 CAN 测试实例。
-  ../../modules/motor/motor_feedback.c
-  ../../modules/algorithm/controller.c ../../modules/algorithm/sample_filter.c
-  ../../modules/algorithm/math_utils.c)
+  ../../framework/modules/motor/motor_feedback.c
+  ../../framework/modules/algorithm/controller.c ../../framework/modules/algorithm/sample_filter.c
+  ../../framework/modules/algorithm/math_utils.c)
 target_include_directories(motor_feedback_filter_test BEFORE PRIVATE motor_pid_fakes)
-target_include_directories(motor_feedback_filter_test PRIVATE ../../modules/motor
-  ../../modules/motor/DJImotor ../../modules/algorithm ../../modules/daemon)
+target_include_directories(motor_feedback_filter_test PRIVATE ${MC02_TEST_MODULES_MOTOR_INCLUDES}
+  ../../framework/modules/motor/dji ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} ../../framework/runtime/monitoring)
 if(UNIX)
   target_link_libraries(motor_feedback_filter_test PRIVATE m)
 endif()
@@ -1383,16 +1469,16 @@ add_test(NAME production_dji_control_expired_feedback
 add_test(NAME production_dji_single_turn_angle
   COMMAND motor_feedback_filter_test single-turn-angle) # 单圈角度和时间来自同一反馈帧。
 add_executable(motor_chassis_safety_test motor_feedback_filter_test.c
-  ${MC02_HOST_DJI_SOURCES} ../../modules/motor/motor_pid.c
-  ../../bsp/board/platform_can_periodic_stm32.c # 周期发送适配到测试队列。
+  ${MC02_HOST_DJI_SOURCES} ../../framework/modules/motor/motor_pid.c
+  ../../framework/platform/mc02/bsp/can/platform_can_periodic_stm32.c # 周期发送适配到测试队列。
   dji_can_unregister_fake.c # 此目标使用静态 CAN 测试实例。
-  ../../modules/motor/motor_feedback.c ../../modules/algorithm/controller.c
-  ../../modules/algorithm/sample_filter.c ../../modules/algorithm/math_utils.c
-  ../../modules/safety/robot_safety.c)
+  ../../framework/modules/motor/motor_feedback.c ../../framework/modules/algorithm/controller.c
+  ../../framework/modules/algorithm/sample_filter.c ../../framework/modules/algorithm/math_utils.c
+  ../../framework/runtime/safety/robot_safety.c)
 target_include_directories(motor_chassis_safety_test BEFORE PRIVATE motor_safety_fakes motor_pid_fakes bsp_recovery_fakes)
-target_include_directories(motor_chassis_safety_test PRIVATE ../../modules/motor
-  ../../modules/motor/DJImotor ../../modules/algorithm ../../modules/daemon ../../modules/safety
-  ../../modules/imu ../../modules/master_machine ${MC02_TEST_APPLICATION_INCLUDES} ../../bsp/usart)
+target_include_directories(motor_chassis_safety_test PRIVATE ${MC02_TEST_MODULES_MOTOR_INCLUDES}
+  ../../framework/modules/motor/dji ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} ../../framework/runtime/monitoring ../../framework/runtime/safety
+  ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_BSP_USART_INCLUDES})
 target_compile_definitions(motor_chassis_safety_test PRIVATE CHASSIS_BOARD=1)
 if(MSVC)
   target_compile_options(motor_chassis_safety_test PRIVATE /FIstm32h7xx_hal.h)
@@ -1406,24 +1492,24 @@ target_link_libraries(motor_chassis_safety_test PRIVATE mc02_numeric)
 add_test(NAME production_dji_chassis_safety_output_gate
   COMMAND motor_chassis_safety_test chassis-safety-output)
 add_executable(motor_single_safety_test motor_feedback_filter_test.c
-  ${MC02_HOST_DJI_SOURCES} ../../modules/motor/motor_pid.c
+  ${MC02_HOST_DJI_SOURCES} ../../framework/modules/motor/motor_pid.c
   ../../framework/runtime/can/robot_can_recovery_coordinator.c # 联合真实安全管理和电机反馈验证恢复协调。
   ../../framework/runtime/supervision/robot_control_feedback.c # 联合真实反馈和安全管理验证功能期限。
   ../../framework/runtime/supervision/robot_control_feedback_runtime.c # 复用固件周期提交入口，无需由测试复制反馈数据。
   ../../framework/runtime/can/robot_can_motor_recovery.c ../../framework/runtime/composition/module_plan.c # 使用真实车型映射处理生产驱动反馈。
   ../../framework/runtime/can/robot_can_runtime.c # 将电机、总线与真实安全管理共同用于恢复测试。
-  ../../bsp/board/platform_can_periodic_stm32.c dji_can_unregister_fake.c
-  ../../modules/motor/motor_feedback.c ../../modules/algorithm/controller.c
-  ../../modules/algorithm/sample_filter.c ../../modules/algorithm/math_utils.c
-  ../../modules/safety/robot_safety.c ../../modules/safety/can_recovery.c
-  ../../modules/message_center/message_center.c) # 使用实际方向发布、撤销和队列发送前检查。
+  ../../framework/platform/mc02/bsp/can/platform_can_periodic_stm32.c dji_can_unregister_fake.c
+  ../../framework/modules/motor/motor_feedback.c ../../framework/modules/algorithm/controller.c
+  ../../framework/modules/algorithm/sample_filter.c ../../framework/modules/algorithm/math_utils.c
+  ../../framework/runtime/safety/robot_safety.c ../../framework/runtime/safety/can_recovery.c
+  ../../framework/runtime/messaging/message_center.c) # 使用实际方向发布、撤销和队列发送前检查。
 target_include_directories(motor_single_safety_test BEFORE PRIVATE motor_safety_fakes motor_pid_fakes bsp_recovery_fakes)
-target_include_directories(motor_single_safety_test PRIVATE ../../modules/motor
-  ../../modules/motor/DJImotor ../../modules/algorithm ../../modules/daemon ../../modules/safety
-  ../../modules/remote # 协调器的人工来源定义。
-  ../../modules/imu ../../modules/master_machine ../../modules/alarm ../../modules/referee
-  ../../modules/message_center ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES}
-  ../../bsp/usart ../../bsp/board ../../bsp/can ../../bsp/os)
+target_include_directories(motor_single_safety_test PRIVATE ${MC02_TEST_MODULES_MOTOR_INCLUDES}
+  ../../framework/modules/motor/dji ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} ../../framework/runtime/monitoring ../../framework/runtime/safety
+  ${MC02_TEST_MODULES_REMOTE_INCLUDES} # 协调器的人工来源定义。
+  ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ../../framework/modules/alarm ${MC02_TEST_MODULES_REFEREE_INCLUDES}
+  ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES}
+  ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_BSP_BOARD_INCLUDES} ${MC02_TEST_BSP_CAN_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES})
 target_compile_definitions(motor_single_safety_test PRIVATE ONE_BOARD=1) # 选择单板发送路径。
 if(MSVC)
   target_compile_options(motor_single_safety_test PRIVATE /FIstm32h7xx_hal.h)
@@ -1463,8 +1549,8 @@ set_tests_properties(production_dji_chassis_safety_output_gate PROPERTIES TIMEOU
 add_test(NAME production_dji_feedback_after_observed_tick
   COMMAND motor_chassis_safety_test feedback-after-observed-tick)
 set_tests_properties(production_dji_feedback_after_observed_tick PROPERTIES TIMEOUT 10)
-add_executable(motor_feedback_test motor_feedback_test.c ../../modules/motor/motor_feedback.c)
-target_include_directories(motor_feedback_test PRIVATE ../../modules/motor)
+add_executable(motor_feedback_test motor_feedback_test.c ../../framework/modules/motor/motor_feedback.c)
+target_include_directories(motor_feedback_test PRIVATE ${MC02_TEST_MODULES_MOTOR_INCLUDES})
 target_include_directories(motor_feedback_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(motor_feedback_test PRIVATE -Wall -Wextra -Werror)
 if(UNIX)
@@ -1483,10 +1569,10 @@ add_test(NAME host_test_check_negative_control
     -P ${CMAKE_CURRENT_SOURCE_DIR}/expect_check_failure.cmake)
 
 add_executable(quaternion_ekf_inv_sqrt_test quaternion_ekf_inv_sqrt_test.c
-  ../../modules/algorithm/QuaternionEKF.c
+  ../../framework/modules/algorithm/QuaternionEKF.c
   )
 target_link_libraries(quaternion_ekf_inv_sqrt_test PRIVATE mc02_kf)
-target_include_directories(quaternion_ekf_inv_sqrt_test PRIVATE ../../modules/algorithm)
+target_include_directories(quaternion_ekf_inv_sqrt_test PRIVATE ${MC02_TEST_MODULES_ALGORITHM_INCLUDES})
 if(UNIX)
   target_compile_options(quaternion_ekf_inv_sqrt_test PRIVATE -ffunction-sections -fdata-sections)
   target_link_options(quaternion_ekf_inv_sqrt_test PRIVATE -Wl,--gc-sections)
@@ -1495,12 +1581,12 @@ endif()
 add_test(NAME production_quaternion_inverse_sqrt_accuracy COMMAND quaternion_ekf_inv_sqrt_test)
 
 add_executable(attitude_filter_test attitude_filter_test.c
-  ../../modules/algorithm/attitude_filter.c
-  ../../modules/algorithm/QuaternionEKF.c
-  ../../Middlewares/Third_Party/Fusion/FusionAhrs.c)
+  ../../framework/modules/algorithm/attitude_filter.c
+  ../../framework/modules/algorithm/QuaternionEKF.c
+  ../../framework/platform/mc02/cubemx/Middlewares/Third_Party/Fusion/FusionAhrs.c)
 target_include_directories(attitude_filter_test PRIVATE
-  ../../modules/algorithm
-  ../../Middlewares/Third_Party/Fusion)
+  ${MC02_TEST_MODULES_ALGORITHM_INCLUDES}
+  ../../framework/platform/mc02/cubemx/Middlewares/Third_Party/Fusion)
 target_compile_definitions(attitude_filter_test PRIVATE
   MC02_ATTITUDE_FILTER_ENABLE_BOTH_BACKENDS=1 MC02_PROFILE_COMMISSIONING_GIMBAL=1)
 target_link_libraries(attitude_filter_test PRIVATE mc02_kf m)
@@ -1510,22 +1596,22 @@ set_tests_properties(production_attitude_backends_quality_prediction_and_isolati
 
 add_executable(message_freshness_test message_freshness_test.c ${MC02_HOST_MESSAGE_CENTER_SOURCES})
 target_include_directories(message_freshness_test BEFORE PRIVATE init_resource_fakes)
-target_include_directories(message_freshness_test PRIVATE ../../modules/message_center)
+target_include_directories(message_freshness_test PRIVATE ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES})
 add_test(NAME message_freshness_age_and_snapshot_consistency COMMAND message_freshness_test)
 set_tests_properties(message_freshness_age_and_snapshot_consistency PROPERTIES TIMEOUT 10)
 add_executable(message_center_capacity_test message_center_capacity_test.c
   ${MC02_HOST_MESSAGE_CENTER_SOURCES})
 target_include_directories(message_center_capacity_test BEFORE PRIVATE init_resource_fakes)
-target_include_directories(message_center_capacity_test PRIVATE ../../modules/message_center)
+target_include_directories(message_center_capacity_test PRIVATE ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES})
 add_test(NAME production_message_center_payload_storage_capacity COMMAND message_center_capacity_test)
 set_tests_properties(production_message_center_payload_storage_capacity PROPERTIES TIMEOUT 10)
 add_executable(message_center_pair_test message_center_pair_test.c ${MC02_HOST_MESSAGE_CENTER_SOURCES}) # 使用生产消息中心测试成对登记。
 add_executable(message_center_source_deadline_test message_center_source_deadline_test.c ${MC02_HOST_MESSAGE_CENTER_SOURCES}) # 来源和发布期限各自检查。
 target_include_directories(message_center_source_deadline_test BEFORE PRIVATE init_resource_fakes) # 复用主机锁替身。
-target_include_directories(message_center_source_deadline_test PRIVATE . ../../modules/message_center) # 引入断言和消息接口。
+target_include_directories(message_center_source_deadline_test PRIVATE . ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES}) # 引入断言和消息接口。
 add_test(NAME production_message_center_source_deadline COMMAND message_center_source_deadline_test) # 检查重复发布、边界和回绕。
 target_include_directories(message_center_pair_test BEFORE PRIVATE init_resource_fakes) # 复用主机锁替身。
-target_include_directories(message_center_pair_test PRIVATE . ../../modules/message_center) # 引入测试断言和公共接口。
+target_include_directories(message_center_pair_test PRIVATE . ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES}) # 引入测试断言和公共接口。
 add_test(NAME production_message_center_pair_payload_capacity COMMAND message_center_pair_test payload) # 订阅负载不足。
 add_test(NAME production_message_center_pair_publisher_capacity COMMAND message_center_pair_test publishers) # 发布槽不足。
 if(UNIX AND NOT APPLE)
@@ -1533,7 +1619,7 @@ if(UNIX AND NOT APPLE)
   add_executable(message_center_thread_test message_center_thread_test.c
     ${MC02_HOST_MESSAGE_CENTER_SOURCES})
   target_include_directories(message_center_thread_test BEFORE PRIVATE message_center_thread_fakes)
-  target_include_directories(message_center_thread_test PRIVATE ../../modules/message_center)
+  target_include_directories(message_center_thread_test PRIVATE ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES})
   target_link_libraries(message_center_thread_test PRIVATE Threads::Threads)
   target_compile_options(message_center_thread_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME production_message_center_cross_thread_snapshot COMMAND message_center_thread_test)
@@ -1545,9 +1631,9 @@ if(UNIX AND NOT APPLE)
   target_include_directories(message_center_pointer_eval_test BEFORE PRIVATE
     message_center_thread_fakes robot_cmd_fakes)
   target_include_directories(message_center_pointer_eval_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES}
-    ${MC02_TEST_APPLICATION_TOPICS_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ../../modules ../../modules/imu
-    ../../modules/master_machine ../../modules/message_center ../../modules/algorithm
-    ../../bsp/usart)
+    ${MC02_TEST_APPLICATION_TOPICS_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ../../framework/contracts ${MC02_TEST_MODULES_IMU_INCLUDES}
+    ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ${MC02_TEST_MODULES_ALGORITHM_INCLUDES}
+    ${MC02_TEST_BSP_USART_INCLUDES})
   target_compile_definitions(message_center_pointer_eval_test PRIVATE ONE_BOARD=1)
   target_compile_options(message_center_pointer_eval_test PRIVATE -Wall -Wextra -Werror
     -fno-builtin-memcpy -include ${CMAKE_CURRENT_SOURCE_DIR}/robot_cmd_fakes/main.h)
@@ -1559,51 +1645,51 @@ if(UNIX AND NOT APPLE)
     PROPERTIES TIMEOUT 10)
 
   add_executable(dwt_timeline_thread_test dwt_timeline_thread_test.c
-    ../../bsp/dwt/bsp_dwt.c host_critical_model.c)
+    ../../framework/platform/mc02/bsp/dwt/bsp_dwt.c host_critical_model.c)
   target_include_directories(dwt_timeline_thread_test BEFORE PRIVATE dwt_thread_fakes)
-  target_include_directories(dwt_timeline_thread_test PRIVATE ../../bsp/dwt)
+  target_include_directories(dwt_timeline_thread_test PRIVATE ${MC02_TEST_BSP_DWT_INCLUDES})
   target_link_libraries(dwt_timeline_thread_test PRIVATE Threads::Threads m)
   target_compile_options(dwt_timeline_thread_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
   add_test(NAME production_dwt_timeline_atomic_snapshot COMMAND dwt_timeline_thread_test)
   set_tests_properties(production_dwt_timeline_atomic_snapshot PROPERTIES TIMEOUT 10)
 endif()
-add_executable(can_comm_freshness_test can_comm_freshness_test.c ../../modules/can_comm/can_comm.c)
+add_executable(can_comm_freshness_test can_comm_freshness_test.c ../../framework/modules/communication/legacy/can_comm.c)
 target_include_directories(can_comm_freshness_test BEFORE PRIVATE can_comm_fakes)
-target_include_directories(can_comm_freshness_test PRIVATE ../../modules/can_comm ../../modules/message_center)
+target_include_directories(can_comm_freshness_test PRIVATE ${MC02_TEST_MODULES_CAN_COMM_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES})
 if(UNIX)
   target_compile_options(can_comm_freshness_test PRIVATE -ffunction-sections -fdata-sections)
   target_link_options(can_comm_freshness_test PRIVATE -Wl,--gc-sections)
 endif()
 add_test(NAME can_comm_crc_and_snapshot_expiry COMMAND can_comm_freshness_test)
-add_executable(can_topic_wire_test can_topic_wire_test.c ../../modules/can_comm/can_topic_wire.c)
-target_include_directories(can_topic_wire_test PRIVATE ../../modules/can_comm)
+add_executable(can_topic_wire_test can_topic_wire_test.c ../../framework/modules/communication/can/can_topic_wire.c)
+target_include_directories(can_topic_wire_test PRIVATE ${MC02_TEST_MODULES_CAN_COMM_INCLUDES})
 target_link_libraries(can_topic_wire_test PRIVATE mc02_software_crc)
 target_compile_options(can_topic_wire_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 add_test(NAME production_can_topic_wire COMMAND can_topic_wire_test)
 set_tests_properties(production_can_topic_wire PROPERTIES TIMEOUT 10)
 add_executable(can_time_sync_test can_time_sync_test.c
-  ../../modules/can_comm/can_time_sync.c ../../modules/time_sync/time_mapping.c platform_can_request_fake.c)
+  ../../framework/modules/communication/can/can_time_sync.c ../../framework/modules/communication/time_sync/time_mapping.c platform_can_request_fake.c)
 target_include_directories(can_time_sync_test BEFORE PRIVATE can_comm_fakes)
-target_include_directories(can_time_sync_test PRIVATE ../../modules/can_comm ../../modules/time_sync)
+target_include_directories(can_time_sync_test PRIVATE ${MC02_TEST_MODULES_CAN_COMM_INCLUDES} ../../framework/modules/communication/time_sync)
 target_link_libraries(can_time_sync_test PRIVATE mc02_software_crc)
 target_compile_options(can_time_sync_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 add_test(NAME production_can_time_sync COMMAND can_time_sync_test)
 set_tests_properties(production_can_time_sync PROPERTIES TIMEOUT 10)
 add_executable(can_topic_transport_test can_topic_transport_test.c
-  ../../modules/can_comm/can_topic_transport.c ../../modules/can_comm/can_topic_wire.c)
+  ../../framework/modules/communication/can/can_topic_transport.c ../../framework/modules/communication/can/can_topic_wire.c)
 target_include_directories(can_topic_transport_test BEFORE PRIVATE can_comm_fakes)
-target_include_directories(can_topic_transport_test PRIVATE ../../modules/can_comm)
+target_include_directories(can_topic_transport_test PRIVATE ${MC02_TEST_MODULES_CAN_COMM_INCLUDES})
 target_link_libraries(can_topic_transport_test PRIVATE mc02_software_crc)
 target_compile_options(can_topic_transport_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 add_test(NAME production_can_topic_transport COMMAND can_topic_transport_test)
 set_tests_properties(production_can_topic_transport PROPERTIES TIMEOUT 10)
-add_executable(can_topic_bridge_test can_topic_bridge_test.c ../../modules/can_comm/can_topic_bridge.c
-  ../../modules/can_comm/can_topic_transport.c ../../modules/can_comm/can_topic_wire.c
-  ../../modules/can_comm/can_topic_link.c ../../modules/can_comm/can_time_sync.c ../../modules/time_sync/time_mapping.c
+add_executable(can_topic_bridge_test can_topic_bridge_test.c ../../framework/modules/communication/can/can_topic_bridge.c
+  ../../framework/modules/communication/can/can_topic_transport.c ../../framework/modules/communication/can/can_topic_wire.c
+  ../../framework/modules/communication/can/can_topic_link.c ../../framework/modules/communication/can/can_time_sync.c ../../framework/modules/communication/time_sync/time_mapping.c
   ${MC02_HOST_MESSAGE_CENTER_SOURCES} ../../application/topics/chassis_topic_codec.c platform_can_request_fake.c
-  platform_can_rx_fake.c ../../bsp/board/platform_can_rx_stm32.c)
+  platform_can_rx_fake.c ../../framework/platform/mc02/bsp/can/platform_can_rx_stm32.c)
 target_include_directories(can_topic_bridge_test BEFORE PRIVATE can_comm_fakes init_resource_fakes chassis_fakes)
-target_include_directories(can_topic_bridge_test PRIVATE ../../modules/can_comm ../../modules/message_center ../../modules/time_sync ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_TOPICS_INCLUDES})
+target_include_directories(can_topic_bridge_test PRIVATE ${MC02_TEST_MODULES_CAN_COMM_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ../../framework/modules/communication/time_sync ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_TOPICS_INCLUDES})
 target_link_libraries(can_topic_bridge_test PRIVATE mc02_software_crc)
 target_compile_options(can_topic_bridge_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 add_test(NAME production_can_topic_bridge COMMAND can_topic_bridge_test)
@@ -1612,22 +1698,22 @@ foreach(role IN ITEMS CHASSIS_BOARD GIMBAL_BOARD)
   string(TOLOWER ${role} role_name)
   set(robot_can_bridge_test_sources robot_can_bridge_test.c
     ../../application/topics/robot_can_bridge.c ../../application/topics/robot_topics.c
-    ../../bsp/board/board_can_stm32.c # 用生产板级绑定验证逻辑总线到测试句柄。
-    ../../bsp/board/platform_can_stm32.c # 使用生产逻辑总线发送适配。
-    ../../bsp/board/platform_can_rx_stm32.c # 使用生产接收端点适配。
+    ../../framework/platform/mc02/bsp/bindings/board_can_stm32.c # 用生产板级绑定验证逻辑总线到测试句柄。
+    ../../framework/platform/mc02/bsp/can/platform_can_stm32.c # 使用生产逻辑总线发送适配。
+    ../../framework/platform/mc02/bsp/can/platform_can_rx_stm32.c # 使用生产接收端点适配。
     ../../application/topics/chassis_topic_codec.c ${MC02_HOST_MESSAGE_CENTER_SOURCES}
-    ../../modules/can_comm/can_topic_link.c ../../modules/can_comm/can_topic_bridge.c
-    ../../modules/can_comm/can_topic_transport.c ../../modules/can_comm/can_topic_wire.c
-    ../../modules/can_comm/can_time_sync.c ../../modules/time_sync/time_mapping.c)
+    ../../framework/modules/communication/can/can_topic_link.c ../../framework/modules/communication/can/can_topic_bridge.c
+    ../../framework/modules/communication/can/can_topic_transport.c ../../framework/modules/communication/can/can_topic_wire.c
+    ../../framework/modules/communication/can/can_time_sync.c ../../framework/modules/communication/time_sync/time_mapping.c)
   if(role STREQUAL "CHASSIS_BOARD")
-    list(APPEND robot_can_bridge_test_sources ../../modules/safety/robot_safety.c)
+    list(APPEND robot_can_bridge_test_sources ../../framework/runtime/safety/robot_safety.c)
   endif()
   add_executable(robot_can_bridge_${role_name}_test ${robot_can_bridge_test_sources})
   target_include_directories(robot_can_bridge_${role_name}_test BEFORE PRIVATE
     can_bridge_fakes can_comm_fakes init_resource_fakes chassis_fakes bsp_recovery_fakes)
   target_include_directories(robot_can_bridge_${role_name}_test PRIVATE
-    ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_TOPICS_INCLUDES} ../../modules/can_comm ../../modules/message_center
-    ../../modules/time_sync ../../modules/imu ../../modules/master_machine ../../modules/safety ../../bsp/board)
+    ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_TOPICS_INCLUDES} ${MC02_TEST_MODULES_CAN_COMM_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES}
+    ../../framework/modules/communication/time_sync ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ../../framework/runtime/safety ${MC02_TEST_BSP_BOARD_INCLUDES})
   target_compile_definitions(robot_can_bridge_${role_name}_test PRIVATE ${role}=1 MC02_PROFILE_ROBOT=1
     MC02_CAN_BRIDGE_BOARD_TEST=1) # 板级绑定使用测试中的三条 CAN 句柄。
   target_link_libraries(robot_can_bridge_${role_name}_test PRIVATE mc02_software_crc)
@@ -1652,8 +1738,8 @@ set_tests_properties(production_chassis_topic_codec PROPERTIES TIMEOUT 10)
 add_executable(init_resource_test init_resource_test.c
   ${MC02_HOST_DAEMON_SOURCES} ${MC02_HOST_MESSAGE_CENTER_SOURCES})
 target_include_directories(init_resource_test BEFORE PRIVATE init_resource_fakes)
-target_include_directories(init_resource_test PRIVATE ../../bsp/dwt ../../modules/daemon
-  ../../modules/message_center ../../modules/alarm)
+target_include_directories(init_resource_test PRIVATE ${MC02_TEST_BSP_DWT_INCLUDES} ../../framework/runtime/monitoring
+  ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ../../framework/modules/alarm)
 if(UNIX AND NOT APPLE)
   target_compile_options(init_resource_test PRIVATE -ffunction-sections -fdata-sections)
   target_link_options(init_resource_test PRIVATE -Wl,--gc-sections
@@ -1661,11 +1747,11 @@ if(UNIX AND NOT APPLE)
 endif()
 add_test(NAME production_init_resource_failures COMMAND init_resource_test)
 add_executable(iic_registration_test iic_registration_test.c
-  ../../bsp/iic/bsp_iic.c ../../modules/TFminiPlus/tfminiplus.c
-  ../../modules/ist8310/ist8310.c)
+  ../../framework/platform/mc02/bsp/i2c/bsp_iic.c ../../framework/modules/sensors/tfmini_plus/tfminiplus.c
+  ../../framework/modules/sensors/ist8310/ist8310.c)
 target_include_directories(iic_registration_test BEFORE PRIVATE iic_registration_fakes)
-target_include_directories(iic_registration_test PRIVATE ../../bsp/iic ../../bsp/dwt
-  ../../modules/TFminiPlus ../../modules/ist8310)
+target_include_directories(iic_registration_test PRIVATE ../../framework/platform/mc02/bsp/i2c ${MC02_TEST_BSP_DWT_INCLUDES}
+  ../../framework/modules/sensors/tfmini_plus ../../framework/modules/sensors/ist8310)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(iic_registration_test PRIVATE -ffunction-sections -fdata-sections
     -fno-builtin-malloc -fno-builtin-calloc -fno-builtin-free)
@@ -1686,7 +1772,7 @@ set_tests_properties(production_iic_registration_contract production_iic_registr
   PROPERTIES TIMEOUT 10)
 add_executable(init_diagnostic_test init_diagnostic_test.c ../../framework/runtime/startup/init_diagnostic.c)
 target_include_directories(init_diagnostic_test BEFORE PRIVATE init_diagnostic_fakes)
-target_include_directories(init_diagnostic_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ../../bsp/os)
+target_include_directories(init_diagnostic_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES})
 add_test(NAME production_init_diagnostic_preserves_first_failure COMMAND init_diagnostic_test first-failure)
 add_test(NAME production_init_diagnostic_event_ring COMMAND init_diagnostic_test history)
 set_tests_properties(production_init_diagnostic_preserves_first_failure
@@ -1703,28 +1789,29 @@ target_link_libraries(dsp_numeric_test PRIVATE mc02_kf)
 add_test(NAME production_dsp_matrix_and_trigonometry COMMAND dsp_numeric_test)
 set_tests_properties(production_dsp_matrix_and_trigonometry PROPERTIES TIMEOUT 10)
 # 姿态任务只接触样本、时间、同步和数值公共头，不继承硬件替身目录。
-add_library(mc02_ins_portable OBJECT ../../modules/imu/ins_task.c)
-target_include_directories(mc02_ins_portable PRIVATE ../../modules/imu ../../modules/BMI088 ../../modules/algorithm
-  ../../modules/task_monitor ../../modules/safety ../../modules/master_machine ../../bsp/usart ../../bsp/os ../../bsp/dwt ../../bsp/log)
+add_library(mc02_ins_portable OBJECT ../../framework/modules/imu/ins_task.c)
+target_include_directories(mc02_ins_portable PRIVATE ${MC02_TEST_MODULES_IMU_INCLUDES} ../../framework/modules/sensors/bmi088 ${MC02_TEST_MODULES_ALGORITHM_INCLUDES}
+  ../../framework/runtime/monitoring ../../framework/runtime/safety ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_DWT_INCLUDES} ${MC02_TEST_BSP_LOG_INCLUDES})
 target_compile_options(mc02_ins_portable PRIVATE -Wall -Wextra -Werror)
 # 两种温控编译配置都只提供框架和算法头，不提供芯片或 RTOS 头。
 foreach(heater_enabled IN ITEMS 0 1)
-  add_library(mc02_heater_portable_${heater_enabled} OBJECT ../../modules/imu/imu_heater.c)
-  target_include_directories(mc02_heater_portable_${heater_enabled} PRIVATE ../../modules/imu ../../modules/BMI088
-    ../../modules/algorithm ../../bsp/os ../../bsp/log)
+  add_library(mc02_heater_portable_${heater_enabled} OBJECT ../../framework/modules/imu/imu_heater.c)
+  target_include_directories(mc02_heater_portable_${heater_enabled} PRIVATE ${MC02_TEST_MODULES_IMU_INCLUDES} ../../framework/modules/sensors/bmi088
+    ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_LOG_INCLUDES})
   target_compile_definitions(mc02_heater_portable_${heater_enabled} PRIVATE MC02_HEATER_ENABLED=${heater_enabled})
   target_compile_options(mc02_heater_portable_${heater_enabled} PRIVATE -Wall -Wextra -Werror)
 endforeach()
-add_executable(ins_filter_test ins_filter_test.c ../../modules/imu/ins_task.c
-  ../../bsp/os/platform_sync_freertos.c # 使用测试的任务锁和模拟毫秒时钟。
-  ../../bsp/board/ins_sensor_mc02.c # 用板级适配器连接传感器替身。
-  ../../bsp/board/board_spi_stm32.c ../../bsp/board/board_gpio_stm32.c # 使用真实资源映射。
-  ../../bsp/board/platform_probe_stm32.c # 用同一短时探针后端连接测试时钟。
-  ../../modules/algorithm/attitude_filter.c ../../modules/algorithm/QuaternionEKF.c
-  ../../Middlewares/Third_Party/Fusion/FusionAhrs.c)
+add_executable(ins_filter_test ins_filter_test.c ../../framework/modules/imu/ins_task.c
+  ../../application/vision/ins_telemetry.c ${MC02_HOST_SENTINEL_CONFIG_DIR}/imu_mount.c
+  ../../framework/platform/mc02/bsp/os/platform_sync_freertos.c # 使用测试的任务锁和模拟毫秒时钟。
+  ../../framework/platform/mc02/bsp/bindings/ins_sensor_mc02.c # 用板级适配器连接传感器替身。
+  ../../framework/platform/mc02/bsp/bindings/board_spi_stm32.c ../../framework/platform/mc02/bsp/bindings/board_gpio_stm32.c # 使用真实资源映射。
+  ../../framework/platform/mc02/bsp/adapters/platform_probe_stm32.c # 用同一短时探针后端连接测试时钟。
+  ../../framework/modules/algorithm/attitude_filter.c ../../framework/modules/algorithm/QuaternionEKF.c
+  ../../framework/platform/mc02/cubemx/Middlewares/Third_Party/Fusion/FusionAhrs.c)
 target_include_directories(ins_filter_test BEFORE PRIVATE ins_filter_fakes)
-target_include_directories(ins_filter_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ../../modules/imu ../../modules/BMI088
-  ../../Middlewares/Third_Party/Fusion ../../bsp/os ../../bsp/dwt ../../bsp/board)
+target_include_directories(ins_filter_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES} ../../framework/modules/sensors/bmi088
+  ../../framework/platform/mc02/cubemx/Middlewares/Third_Party/Fusion ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_DWT_INCLUDES} ${MC02_TEST_BSP_BOARD_INCLUDES})
 target_compile_definitions(ins_filter_test PRIVATE MC02_VISION_PROTOCOL_V2=1
   MC02_ATTITUDE_FILTER_ENABLE_BOTH_BACKENDS=1 MC02_IMU_BACKEND_FUSION=0)
 target_link_libraries(ins_filter_test PRIVATE mc02_kf mc02_numeric)
@@ -1732,8 +1819,8 @@ target_link_libraries(ins_filter_test PRIVATE mc02_kf mc02_numeric)
 get_target_property(ins_filter_sources ins_filter_test SOURCES)
 add_executable(ins_heater_degraded_test ${ins_filter_sources})
 target_include_directories(ins_heater_degraded_test BEFORE PRIVATE ins_heater_degraded_fakes ins_filter_fakes)
-target_include_directories(ins_heater_degraded_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ../../modules/imu ../../modules/BMI088
-  ../../Middlewares/Third_Party/Fusion ../../bsp/os ../../bsp/dwt ../../bsp/board)
+target_include_directories(ins_heater_degraded_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES} ../../framework/modules/sensors/bmi088
+  ../../framework/platform/mc02/cubemx/Middlewares/Third_Party/Fusion ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_DWT_INCLUDES} ${MC02_TEST_BSP_BOARD_INCLUDES})
 target_compile_definitions(ins_heater_degraded_test PRIVATE MC02_CONFIG_GENERATED=1 INS_TEST_HEATER_DEGRADED=1
   MC02_VISION_PROTOCOL_V2=1 MC02_ATTITUDE_FILTER_ENABLE_BOTH_BACKENDS=1 MC02_IMU_BACKEND_FUSION=0)
 target_link_libraries(ins_heater_degraded_test PRIVATE mc02_kf mc02_numeric)
@@ -1748,16 +1835,17 @@ foreach(direction IN ITEMS tilt inverted zero short)
   set_tests_properties(production_ins_numeric_initial_${direction} PROPERTIES TIMEOUT 10)
 endforeach()
 set_tests_properties(production_ins_numeric_init_failure PROPERTIES TIMEOUT 10)
-add_executable(ins_filter_fusion_test ins_filter_test.c ../../modules/imu/ins_task.c
-  ../../bsp/os/platform_sync_freertos.c # 与 EKF 测试使用相同的平台同步入口。
-  ../../bsp/board/ins_sensor_mc02.c # 同时验证板级传感器适配。
-  ../../bsp/board/board_spi_stm32.c ../../bsp/board/board_gpio_stm32.c # 验证相同板级绑定。
-  ../../bsp/board/platform_probe_stm32.c # 保留测试原有的耗时探针替身。
-  ../../modules/algorithm/attitude_filter.c ../../modules/algorithm/QuaternionEKF.c
-  ../../Middlewares/Third_Party/Fusion/FusionAhrs.c)
+add_executable(ins_filter_fusion_test ins_filter_test.c ../../framework/modules/imu/ins_task.c
+  ../../application/vision/ins_telemetry.c ${MC02_HOST_SENTINEL_CONFIG_DIR}/imu_mount.c
+  ../../framework/platform/mc02/bsp/os/platform_sync_freertos.c # 与 EKF 测试使用相同的平台同步入口。
+  ../../framework/platform/mc02/bsp/bindings/ins_sensor_mc02.c # 同时验证板级传感器适配。
+  ../../framework/platform/mc02/bsp/bindings/board_spi_stm32.c ../../framework/platform/mc02/bsp/bindings/board_gpio_stm32.c # 验证相同板级绑定。
+  ../../framework/platform/mc02/bsp/adapters/platform_probe_stm32.c # 保留测试原有的耗时探针替身。
+  ../../framework/modules/algorithm/attitude_filter.c ../../framework/modules/algorithm/QuaternionEKF.c
+  ../../framework/platform/mc02/cubemx/Middlewares/Third_Party/Fusion/FusionAhrs.c)
 target_include_directories(ins_filter_fusion_test BEFORE PRIVATE ins_filter_fakes)
-target_include_directories(ins_filter_fusion_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ../../modules/imu ../../modules/BMI088
-  ../../Middlewares/Third_Party/Fusion ../../bsp/os ../../bsp/dwt ../../bsp/board)
+target_include_directories(ins_filter_fusion_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES} ../../framework/modules/sensors/bmi088
+  ../../framework/platform/mc02/cubemx/Middlewares/Third_Party/Fusion ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_DWT_INCLUDES} ${MC02_TEST_BSP_BOARD_INCLUDES})
 target_compile_definitions(ins_filter_fusion_test PRIVATE MC02_VISION_PROTOCOL_V2=1
   MC02_ATTITUDE_FILTER_ENABLE_BOTH_BACKENDS=1 MC02_IMU_BACKEND_FUSION=1)
 target_link_libraries(ins_filter_fusion_test PRIVATE mc02_kf mc02_numeric)
@@ -1798,48 +1886,48 @@ if(UNIX AND NOT APPLE)
   target_compile_definitions(kalman_filter_init_test PRIVATE KF_TEST_THREADS=1 KF_TEST_ALLOC_WRAP=1)
   target_link_options(kalman_filter_init_test PRIVATE -Wl,--wrap=malloc -Wl,--wrap=calloc -Wl,--wrap=free)
 endif()
-add_executable(robot_safety_test robot_safety_test.c ../../modules/safety/robot_safety.c)
-add_executable(robot_safety_control_test robot_safety_control_test.c ../../modules/safety/robot_safety.c)
+add_executable(robot_safety_test robot_safety_test.c ../../framework/runtime/safety/robot_safety.c)
+add_executable(robot_safety_control_test robot_safety_control_test.c ../../framework/runtime/safety/robot_safety.c)
 target_include_directories(robot_safety_control_test BEFORE PRIVATE robot_cmd_fakes)
-target_include_directories(robot_safety_control_test PRIVATE ../../modules/safety)
+target_include_directories(robot_safety_control_test PRIVATE ../../framework/runtime/safety)
 target_compile_options(robot_safety_control_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_safety_control_manager COMMAND robot_safety_control_test)
 set_tests_properties(production_safety_control_manager PROPERTIES TIMEOUT 10)
 target_include_directories(robot_safety_test BEFORE PRIVATE robot_cmd_fakes)
-target_include_directories(robot_safety_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ../../modules/imu
-  ../../modules/master_machine ../../modules/safety ../../bsp/usart)
+target_include_directories(robot_safety_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES}
+  ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ../../framework/runtime/safety ${MC02_TEST_BSP_USART_INCLUDES})
 add_test(NAME production_safety_reported_faults COMMAND robot_safety_test)
 add_test(NAME production_safety_immediate_inhibit COMMAND robot_safety_test immediate)
 add_test(NAME production_safety_fault_recovery_priority COMMAND robot_safety_test recovery)
 add_test(NAME production_safety_init_failure_sticky COMMAND robot_safety_test init-failure)
 add_test(NAME production_safety_reset_recovery_lockout COMMAND robot_safety_test reset-lockout)
-add_executable(robot_safety_chassis_test robot_safety_chassis_test.c ../../modules/safety/robot_safety.c)
+add_executable(robot_safety_chassis_test robot_safety_chassis_test.c ../../framework/runtime/safety/robot_safety.c)
 target_include_directories(robot_safety_chassis_test BEFORE PRIVATE robot_cmd_fakes)
-target_include_directories(robot_safety_chassis_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ../../modules/imu
-  ../../modules/master_machine ../../modules/safety ../../bsp/usart)
+target_include_directories(robot_safety_chassis_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES}
+  ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ../../framework/runtime/safety ${MC02_TEST_BSP_USART_INCLUDES})
 target_compile_definitions(robot_safety_chassis_test PRIVATE CHASSIS_BOARD=1)
 add_test(NAME production_safety_chassis_remote_permit COMMAND robot_safety_chassis_test)
 if(UNIX AND NOT APPLE)
   find_package(Threads REQUIRED)
   add_executable(robot_safety_thread_test robot_safety_test.c
-    ../../modules/safety/robot_safety.c host_critical_model.c)
+    ../../framework/runtime/safety/robot_safety.c host_critical_model.c)
   target_include_directories(robot_safety_thread_test BEFORE PRIVATE remote_fakes robot_cmd_fakes)
-  target_include_directories(robot_safety_thread_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ../../modules/imu
-    ../../modules/master_machine ../../modules/safety ../../bsp/usart)
+  target_include_directories(robot_safety_thread_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES}
+    ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ../../framework/runtime/safety ${MC02_TEST_BSP_USART_INCLUDES})
   target_compile_definitions(robot_safety_thread_test PRIVATE MC02_THREAD_CRITICAL=1 MC02_THREAD_TEST=1)
   target_link_libraries(robot_safety_thread_test PRIVATE Threads::Threads)
   add_test(NAME production_safety_concurrent_snapshot COMMAND robot_safety_thread_test threads)
   add_test(NAME production_safety_irq_restore COMMAND robot_safety_thread_test irq-restore)
   set_tests_properties(production_safety_concurrent_snapshot PROPERTIES TIMEOUT 10)
 endif()
-add_executable(remote_control_test remote_control_test.c ../../bsp/usart/bsp_usart.c
-  ../../modules/remote/remote_safety.c
-  ../../modules/standard_cmd/std_cmd.c ../../modules/standard_cmd/std_cmd_remote.c # 联合真实遥控接收与人工转换。
-  ../../modules/safety/can_recovery.c # 联合真实遥控来源验证恢复屏障。
-  ${MC02_HOST_REMOTE_SOURCES} ${MC02_HOST_DAEMON_SOURCES} ../../modules/safety/robot_safety.c)
+add_executable(remote_control_test remote_control_test.c ../../framework/platform/mc02/bsp/usart/bsp_usart.c
+  ../../framework/modules/remote/remote_safety.c
+  ../../framework/modules/input/std_cmd.c ../../framework/modules/input/std_cmd_remote.c # 联合真实遥控接收与人工转换。
+  ../../framework/runtime/safety/can_recovery.c # 联合真实遥控来源验证恢复屏障。
+  ${MC02_HOST_REMOTE_SOURCES} ${MC02_HOST_DAEMON_SOURCES} ../../framework/runtime/safety/robot_safety.c)
 target_include_directories(remote_control_test BEFORE PRIVATE remote_fakes robot_cmd_fakes)
-target_include_directories(remote_control_test PRIVATE ../../bsp/usart ../../modules/remote ../../modules/standard_cmd
-  ../../modules/daemon ../../modules/safety ../../modules/imu ../../modules/master_machine ../../modules/message_center ${MC02_TEST_APPLICATION_INCLUDES})
+target_include_directories(remote_control_test PRIVATE ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_MODULES_REMOTE_INCLUDES} ../../framework/modules/input
+  ../../framework/runtime/monitoring ../../framework/runtime/safety ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ${MC02_TEST_APPLICATION_INCLUDES})
 target_compile_definitions(remote_control_test PRIVATE MC02_STD_CMD_ADAPTER_TEST=1) # 启用真实来源与转换联测。
 target_compile_definitions(remote_control_test PRIVATE MC02_REMOTE_CAPTURE_RESET_ESTOP=1) # 记录安全模块提交的跨复位标志。
 add_test(NAME production_remote_startup_offline COMMAND remote_control_test)
@@ -1870,24 +1958,24 @@ set_tests_properties(production_pc_lease_age_zero production_pc_lease_age_tick_w
   PROPERTIES TIMEOUT 10)
 add_test(NAME production_pc_sequence_and_invalid_frames COMMAND remote_control_test pc-boundaries)
 if(UNIX AND NOT APPLE)
-  add_executable(remote_control_thread_test remote_control_test.c ../../bsp/usart/bsp_usart.c
-    ../../modules/remote/remote_safety.c ${MC02_HOST_REMOTE_SOURCES}
-    ${MC02_HOST_DAEMON_SOURCES} ../../modules/safety/robot_safety.c
-    ../../modules/safety/can_recovery.c host_critical_model.c)
+  add_executable(remote_control_thread_test remote_control_test.c ../../framework/platform/mc02/bsp/usart/bsp_usart.c
+    ../../framework/modules/remote/remote_safety.c ${MC02_HOST_REMOTE_SOURCES}
+    ${MC02_HOST_DAEMON_SOURCES} ../../framework/runtime/safety/robot_safety.c
+    ../../framework/runtime/safety/can_recovery.c host_critical_model.c)
   target_include_directories(remote_control_thread_test BEFORE PRIVATE remote_fakes robot_cmd_fakes)
-  target_include_directories(remote_control_thread_test PRIVATE ../../bsp/usart ../../modules/remote
-    ../../modules/daemon ../../modules/safety ../../modules/imu ../../modules/master_machine
-    ../../modules/message_center ${MC02_TEST_APPLICATION_INCLUDES})
+  target_include_directories(remote_control_thread_test PRIVATE ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_MODULES_REMOTE_INCLUDES}
+    ../../framework/runtime/monitoring ../../framework/runtime/safety ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES}
+    ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ${MC02_TEST_APPLICATION_INCLUDES})
   target_compile_definitions(remote_control_thread_test PRIVATE
     MC02_THREAD_CRITICAL=1 MC02_REMOTE_THREAD_TEST=1)
   target_link_libraries(remote_control_thread_test PRIVATE Threads::Threads)
   add_test(NAME production_remote_concurrent_snapshot COMMAND remote_control_thread_test threads)
   set_tests_properties(production_remote_concurrent_snapshot PROPERTIES TIMEOUT 10)
 endif()
-add_executable(usart_snapshot_test usart_snapshot_test.c ../../bsp/usart/bsp_usart.c)
+add_executable(usart_snapshot_test usart_snapshot_test.c ../../framework/platform/mc02/bsp/usart/bsp_usart.c)
 target_compile_definitions(usart_snapshot_test PRIVATE MC02_UART_IRQ_TEST=1)
 target_include_directories(usart_snapshot_test BEFORE PRIVATE remote_fakes)
-target_include_directories(usart_snapshot_test PRIVATE ../../bsp/usart ../../modules/message_center)
+target_include_directories(usart_snapshot_test PRIVATE ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES})
 if(UNIX AND NOT APPLE)
   target_link_options(usart_snapshot_test PRIVATE -Wl,--wrap=malloc -Wl,--wrap=calloc -Wl,--wrap=free)
 endif()
@@ -1895,25 +1983,25 @@ add_test(NAME production_uart_immutable_dispatch COMMAND usart_snapshot_test)
 add_test(NAME production_uart_registration_irq_state COMMAND usart_snapshot_test registration-irq)
 add_test(NAME production_uart_start_retry COMMAND usart_snapshot_test start-retry) # 遗留接收忙时停止一次后重试成功。
 set_tests_properties(production_uart_immutable_dispatch PROPERTIES TIMEOUT 10)
-add_executable(remote_bench_test remote_control_test.c ../../bsp/usart/bsp_usart.c
-  ${MC02_HOST_REMOTE_SOURCES} ../../modules/remote/remote_safety.c
-  ../../modules/remote/remote_bench.c ${MC02_HOST_DAEMON_SOURCES} ../../modules/safety/robot_safety.c
-  ../../modules/safety/can_recovery.c)
+add_executable(remote_bench_test remote_control_test.c ../../framework/platform/mc02/bsp/usart/bsp_usart.c
+  ${MC02_HOST_REMOTE_SOURCES} ../../framework/modules/remote/remote_safety.c
+  ../../application/diagnostics/bench/remote_bench.c ${MC02_HOST_DAEMON_SOURCES} ../../framework/runtime/safety/robot_safety.c
+  ../../framework/runtime/safety/can_recovery.c)
 target_include_directories(remote_bench_test BEFORE PRIVATE remote_fakes robot_cmd_fakes)
-target_include_directories(remote_bench_test PRIVATE ../../bsp/usart ../../modules/remote
-  ../../modules/daemon ../../modules/safety ../../modules/imu ../../modules/master_machine ../../modules/message_center ${MC02_TEST_APPLICATION_INCLUDES})
+target_include_directories(remote_bench_test PRIVATE ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_MODULES_REMOTE_INCLUDES}
+  ../../framework/runtime/monitoring ../../framework/runtime/safety ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ${MC02_TEST_APPLICATION_INCLUDES})
 target_compile_definitions(remote_bench_test PRIVATE MC02_PROFILE_BENCH_SAFE=1 MC02_BENCH_RC_DIAGNOSTICS=1)
 add_test(NAME production_remote_bench_never_ready COMMAND remote_bench_test)
 add_executable(remote_command_integration_test remote_command_integration_test.c
-  ../../bsp/usart/bsp_usart.c ${MC02_HOST_REMOTE_SOURCES} ../../modules/remote/remote_safety.c
-  ${MC02_HOST_DAEMON_SOURCES} ../../modules/safety/robot_safety.c ../../application/cmd/robot_cmd.c
+  ../../framework/platform/mc02/bsp/usart/bsp_usart.c ${MC02_HOST_REMOTE_SOURCES} ../../framework/modules/remote/remote_safety.c
+  ${MC02_HOST_DAEMON_SOURCES} ../../framework/runtime/safety/robot_safety.c ../../application/cmd/robot_cmd.c
   ../../application/topics/robot_topics.c
-  ${MC02_HOST_MESSAGE_CENTER_SOURCES} ../../modules/master_machine/vision_control.c)
+  ${MC02_HOST_MESSAGE_CENTER_SOURCES} ../../application/vision/vision_control.c)
 target_include_directories(remote_command_integration_test BEFORE PRIVATE remote_fakes robot_cmd_fakes)
 target_include_directories(remote_command_integration_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CMD_INCLUDES}
-  ../../modules
-  ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ../../modules/remote ../../modules/daemon ../../modules/safety ../../bsp/usart
-  ../../modules/imu ../../modules/master_machine ../../modules/message_center)
+  ../../framework/contracts
+  ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ${MC02_TEST_MODULES_REMOTE_INCLUDES} ../../framework/runtime/monitoring ../../framework/runtime/safety ${MC02_TEST_BSP_USART_INCLUDES}
+  ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES})
 if(UNIX)
   target_link_libraries(remote_command_integration_test PRIVATE m)
 endif()
@@ -1923,14 +2011,14 @@ add_test(NAME production_pc_mouse_burst_and_overflow COMMAND remote_command_inte
 add_test(NAME production_pc_mouse_event_boundaries COMMAND remote_command_integration_test pc-mouse-boundary) # 快照交错、过期与切档清理。
 add_test(NAME production_pc_mouse_publish_expiry COMMAND remote_command_integration_test pc-mouse-publish-expiry) # 发布前过期不得在下一周期复用。
 add_executable(pc_vision_integration_test remote_command_integration_test.c
-  ../../bsp/usart/bsp_usart.c ${MC02_HOST_REMOTE_SOURCES} ../../modules/remote/remote_safety.c
-  ${MC02_HOST_DAEMON_SOURCES} ../../modules/safety/robot_safety.c ../../application/cmd/robot_cmd.c
+  ../../framework/platform/mc02/bsp/usart/bsp_usart.c ${MC02_HOST_REMOTE_SOURCES} ../../framework/modules/remote/remote_safety.c
+  ${MC02_HOST_DAEMON_SOURCES} ../../framework/runtime/safety/robot_safety.c ../../application/cmd/robot_cmd.c
   ../../application/topics/robot_topics.c
-  ${MC02_HOST_MESSAGE_CENTER_SOURCES} ../../modules/master_machine/vision_control.c)
+  ${MC02_HOST_MESSAGE_CENTER_SOURCES} ../../application/vision/vision_control.c)
 target_include_directories(pc_vision_integration_test BEFORE PRIVATE remote_fakes robot_cmd_fakes)
 target_include_directories(pc_vision_integration_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CMD_INCLUDES}
-  ../../modules ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ../../modules/remote ../../modules/daemon ../../modules/safety
-  ../../bsp/usart ../../modules/imu ../../modules/master_machine ../../modules/message_center)
+  ../../framework/contracts ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ${MC02_TEST_MODULES_REMOTE_INCLUDES} ../../framework/runtime/monitoring ../../framework/runtime/safety
+  ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES})
 target_compile_definitions(pc_vision_integration_test PRIVATE VISION_LIMITS_CONFIGURED=1
   VISION_YAW_CONSTRAINT=VISION_YAW_BOUNDED VISION_YAW_MIN_DEG=-180.0f VISION_YAW_MAX_DEG=180.0f
   PITCH_MIN_ANGLE=-20.0f PITCH_MAX_ANGLE=30.0f VISION_PITCH_ZERO_OFFSET_DEG=5.0f)
@@ -1938,8 +2026,8 @@ if(UNIX)
   target_link_libraries(pc_vision_integration_test PRIVATE m)
 endif()
 add_test(NAME production_pc_expiry_preserves_vision COMMAND pc_vision_integration_test pc-vision)
-add_executable(vision_limits_test vision_limits_test.c ../../modules/master_machine/vision_control.c)
-target_include_directories(vision_limits_test PRIVATE ../../modules/master_machine)
+add_executable(vision_limits_test vision_limits_test.c ../../application/vision/vision_control.c)
+target_include_directories(vision_limits_test PRIVATE ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES})
 if(UNIX)
   target_link_libraries(vision_limits_test PRIVATE m)
 endif()
@@ -1962,15 +2050,15 @@ foreach(chassis_limits_profile IN ITEMS configured unconfigured)
     ${MC02_HOST_MESSAGE_CENTER_SOURCES})
   target_include_directories(${target} BEFORE PRIVATE chassis_fakes)
   target_include_directories(${target} PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES}
-    ../../modules ../../modules/message_center ../../modules/imu ../../modules/master_machine ../../bsp/os ../../bsp/board)
+    ../../framework/contracts ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_BOARD_INCLUDES})
   target_link_libraries(${target} PRIVATE mc02_dsp_host)
   if(UNIX)
     target_link_libraries(${target} PRIVATE m)
   endif()
   if(chassis_limits_profile STREQUAL "configured")
     target_include_directories(${target} PRIVATE
-      ../../modules/referee # 使用生产裁判读口声明测试 V2 底盘。
-      ../../bsp/usart) # 裁判公共声明引用 UART 发送状态。
+      ${MC02_TEST_MODULES_REFEREE_INCLUDES} # 使用生产裁判读口声明测试 V2 底盘。
+      ${MC02_TEST_BSP_USART_INCLUDES}) # 裁判公共声明引用 UART 发送状态。
     target_compile_definitions(${target} PRIVATE CHASSIS_TASK_EXPECT_CONFIGURED=1
       CHASSIS_TEST_TRACK_CRITICAL=1 # 记录派发任务是否可能在轮组操作期间插入。
       MC02_VISION_PROTOCOL_V2=1 # 同一目标回归方向和裁判两种依赖。
@@ -1997,11 +2085,11 @@ add_executable(chassis_dual_topic_test chassis_task_test.c
   ../../application/chassis/chassis.c ../../framework/platform/mc02/bsp/adapters/chassis_supercap_legacy.c ../../application/chassis/chassis_motion.c
     ../../framework/modules/kinematics/chassis_kinematics.c ../../framework/modules/kinematics/mecanum.c ../../framework/modules/kinematics/omni.c
   ../../application/topics/robot_topics.c ${MC02_HOST_MESSAGE_CENTER_SOURCES}
-  ../../modules/safety/robot_safety.c)
+  ../../framework/runtime/safety/robot_safety.c)
 target_include_directories(chassis_dual_topic_test BEFORE PRIVATE chassis_fakes bsp_recovery_fakes)
 target_include_directories(chassis_dual_topic_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES}
-  ../../modules ../../modules/message_center ../../modules/imu ../../modules/master_machine
-  ../../modules/safety ../../bsp/usart ../../bsp/os ../../bsp/board)
+  ../../framework/contracts ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES}
+  ../../framework/runtime/safety ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_BOARD_INCLUDES})
 target_compile_definitions(chassis_dual_topic_test PRIVATE CHASSIS_BOARD=1 CHASSIS_TASK_EXPECT_CONFIGURED=1
   CHASSIS_MOTION_LIMITS_CONFIGURED=1 CHASSIS_MAX_WZ_DEG_S=10.0f
   CHASSIS_ROTATE_WZ_DEG_S=8.0f CHASSIS_MAX_MOTOR_SPEED_DEG_S=10000.0f)
@@ -2012,15 +2100,15 @@ add_executable(chassis_bridge_integration_test chassis_task_test.c
   ../../application/chassis/chassis.c ../../framework/platform/mc02/bsp/adapters/chassis_supercap_legacy.c ../../application/chassis/chassis_motion.c
     ../../framework/modules/kinematics/chassis_kinematics.c ../../framework/modules/kinematics/mecanum.c ../../framework/modules/kinematics/omni.c
   ../../application/topics/robot_topics.c ../../application/topics/chassis_topic_codec.c
-  ${MC02_HOST_MESSAGE_CENTER_SOURCES} ../../modules/can_comm/can_topic_link.c
-  ../../modules/can_comm/can_topic_bridge.c ../../modules/can_comm/can_topic_transport.c
-  ../../modules/can_comm/can_topic_wire.c ../../modules/can_comm/can_time_sync.c
-  ../../modules/time_sync/time_mapping.c ../../modules/safety/robot_safety.c platform_can_request_fake.c
-  platform_can_rx_fake.c ../../bsp/board/platform_can_rx_stm32.c)
+  ${MC02_HOST_MESSAGE_CENTER_SOURCES} ../../framework/modules/communication/can/can_topic_link.c
+  ../../framework/modules/communication/can/can_topic_bridge.c ../../framework/modules/communication/can/can_topic_transport.c
+  ../../framework/modules/communication/can/can_topic_wire.c ../../framework/modules/communication/can/can_time_sync.c
+  ../../framework/modules/communication/time_sync/time_mapping.c ../../framework/runtime/safety/robot_safety.c platform_can_request_fake.c
+  platform_can_rx_fake.c ../../framework/platform/mc02/bsp/can/platform_can_rx_stm32.c)
 target_include_directories(chassis_bridge_integration_test BEFORE PRIVATE chassis_fakes can_comm_fakes bsp_recovery_fakes)
 target_include_directories(chassis_bridge_integration_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES}
-  ${MC02_TEST_APPLICATION_TOPICS_INCLUDES} ../../modules ../../modules/message_center ../../modules/imu ../../modules/master_machine
-  ../../modules/can_comm ../../modules/time_sync ../../modules/safety ../../bsp/usart ../../bsp/os ../../bsp/board)
+  ${MC02_TEST_APPLICATION_TOPICS_INCLUDES} ../../framework/contracts ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES}
+  ${MC02_TEST_MODULES_CAN_COMM_INCLUDES} ../../framework/modules/communication/time_sync ../../framework/runtime/safety ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_BOARD_INCLUDES})
 target_compile_definitions(chassis_bridge_integration_test PRIVATE CHASSIS_BOARD=1 CHASSIS_BRIDGE_INTEGRATION=1
   CHASSIS_TASK_EXPECT_CONFIGURED=1 CHASSIS_MOTION_LIMITS_CONFIGURED=1 CHASSIS_MAX_WZ_DEG_S=10.0f
   CHASSIS_ROTATE_WZ_DEG_S=8.0f CHASSIS_MAX_MOTOR_SPEED_DEG_S=10000.0f)
@@ -2042,7 +2130,7 @@ add_executable(chassis_generated_cap_test chassis_task_test.c
   ${MC02_HOST_MESSAGE_CENTER_SOURCES})
 target_include_directories(chassis_generated_cap_test BEFORE PRIVATE chassis_fakes chassis_generated_fakes)
 target_include_directories(chassis_generated_cap_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES}
-  ../../modules ../../modules/message_center ../../modules/imu ../../modules/master_machine ../../bsp/os ../../bsp/board)
+  ../../framework/contracts ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_BOARD_INCLUDES})
 target_compile_definitions(chassis_generated_cap_test PRIVATE MC02_CONFIG_GENERATED=1 ONE_BOARD=1
   CHASSIS_TASK_EXPECT_CONFIGURED=1 CHASSIS_MOTION_LIMITS_CONFIGURED=1
   CHASSIS_MAX_WZ_DEG_S=10.0f CHASSIS_ROTATE_WZ_DEG_S=8.0f CHASSIS_MAX_MOTOR_SPEED_DEG_S=10000.0f)
@@ -2060,19 +2148,19 @@ if(UNIX AND NOT APPLE)
 endif()
 set_tests_properties(production_chassis_cap_missing_fail_closed PROPERTIES TIMEOUT 10)
 add_executable(robot_cmd_task_test robot_cmd_task_test.c ../../application/cmd/robot_cmd.c
-  ../../modules/remote/remote_safety.c
+  ../../framework/modules/remote/remote_safety.c
   ../../application/topics/robot_topics.c
-  ../../modules/safety/robot_safety.c ${MC02_HOST_MESSAGE_CENTER_SOURCES}
-  ../../modules/master_machine/vision_control.c)
+  ../../framework/runtime/safety/robot_safety.c ${MC02_HOST_MESSAGE_CENTER_SOURCES}
+  ../../application/vision/vision_control.c)
 add_executable(robot_cmd_generated_manual_test robot_cmd_task_test.c ../../application/cmd/robot_cmd.c
-  ../../application/cmd/robot_manual_motion.c ../../modules/standard_cmd/std_cmd.c
-  ../../modules/standard_cmd/std_cmd_remote.c ../../modules/remote/remote_safety.c
-  ../../application/topics/robot_topics.c ../../modules/safety/robot_safety.c
-  ${MC02_HOST_MESSAGE_CENTER_SOURCES} ../../modules/master_machine/vision_control.c) # 使用生产命令与适配实现检查生成配置。
+  ../../application/cmd/robot_manual_motion.c ../../framework/modules/input/std_cmd.c
+  ../../framework/modules/input/std_cmd_remote.c ../../framework/modules/remote/remote_safety.c
+  ../../application/topics/robot_topics.c ../../framework/runtime/safety/robot_safety.c
+  ${MC02_HOST_MESSAGE_CENTER_SOURCES} ../../application/vision/vision_control.c) # 使用生产命令与适配实现检查生成配置。
 target_include_directories(robot_cmd_generated_manual_test BEFORE PRIVATE robot_cmd_generated_fakes robot_cmd_fakes)
 target_include_directories(robot_cmd_generated_manual_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CMD_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES}
-  ../../modules ../../modules/standard_cmd ../../modules/remote ../../modules/imu ../../modules/master_machine
-  ../../modules/message_center ../../modules/safety ../../modules/daemon ../../bsp/usart)
+  ../../framework/contracts ../../framework/modules/input ${MC02_TEST_MODULES_REMOTE_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES}
+  ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ../../framework/runtime/safety ../../framework/runtime/monitoring ${MC02_TEST_BSP_USART_INCLUDES})
 target_compile_definitions(robot_cmd_generated_manual_test PRIVATE MC02_CONFIG_GENERATED=1 MC02_MANUAL_GENERATED_TEST=1 ONE_BOARD=1
   VISION_LIMITS_CONFIGURED=1 VISION_YAW_CONSTRAINT=VISION_YAW_BOUNDED
   VISION_YAW_MIN_DEG=-180.0f VISION_YAW_MAX_DEG=180.0f) # 视觉辅助只用于验证失败时不能重新接管。
@@ -2088,23 +2176,23 @@ add_test(NAME production_command_generated_manual_unsupported_frame COMMAND robo
 add_test(NAME production_command_generated_manual_frame_feedback COMMAND robot_cmd_generated_manual_test manual-frame-feedback)
 add_executable(commissioning_chassis_cmd_test commissioning_chassis_cmd_test.c
   ../../framework/runtime/config/vehicle_validation.c # 车型选择通过实际预检，确认启动前拒绝非法输入参数。
-  ${MC02_HOST_DJI_CONTROL_CONFIG} ../../modules/motor/motor_feedback.c # 使用与驱动相同的反馈及前馈声明检查。
-  ../../modules/algorithm/controller.c # 预检使用正式 PID 参数校验。
+  ${MC02_HOST_DJI_CONTROL_CONFIG} ../../framework/modules/motor/motor_feedback.c # 使用与驱动相同的反馈及前馈声明检查。
+  ../../framework/modules/algorithm/controller.c # 预检使用正式 PID 参数校验。
   ../../application/chassis/chassis_input_validation.c # 车型选择和命令登记共用这套检查。
   ../../framework/modules/kinematics/chassis_kinematics.c ../../framework/modules/kinematics/omni.c # 使用真实的全向轮几何预检。
   ../../application/cmd/commissioning/commissioning_chassis_cmd.c # 测试受限调试实际命令入口。
   ../../application/cmd/robot_manual_motion.c # 沿用实际的本体速度换算。
   ../../application/topics/robot_topics.c # 只建立底盘话题。
-  ../../modules/message_center/message_center.c # 读取实际发布的命令和来源时间。
-  ../../modules/remote/remote_safety.c # 使用真实的人工使能手势。
-  ../../modules/safety/robot_safety.c # 执行真实许可修改与故障撤销。
-  ../../modules/standard_cmd/std_cmd.c ../../modules/standard_cmd/std_cmd_remote.c) # 复用人工来源适配。
+  ../../framework/runtime/messaging/message_center.c # 读取实际发布的命令和来源时间。
+  ../../framework/modules/remote/remote_safety.c # 使用真实的人工使能手势。
+  ../../framework/runtime/safety/robot_safety.c # 执行真实许可修改与故障撤销。
+  ../../framework/modules/input/std_cmd.c ../../framework/modules/input/std_cmd_remote.c) # 复用人工来源适配。
 target_include_directories(commissioning_chassis_cmd_test BEFORE PRIVATE commissioning_chassis_fakes motor_pid_fakes)
 target_include_directories(commissioning_chassis_cmd_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CMD_INCLUDES}
-  ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ${MC02_HOST_SENTINEL_CONFIG_DIR} ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES} ../../modules ../../modules/standard_cmd ../../modules/remote
-  ../../modules/imu ../../modules/algorithm ../../modules/motor ../../modules/motor/DJImotor ../../modules/daemon
-  ../../modules/alarm ../../modules/referee ../../modules/message_center ../../modules/safety ../../bsp/os
-  ../../bsp/can ../../bsp/board ../../bsp/reset_recovery ../../bsp/crash ../../bsp/usart ../../modules/master_machine)
+  ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ${MC02_HOST_SENTINEL_CONFIG_DIR} ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES} ../../framework/contracts ../../framework/modules/input ${MC02_TEST_MODULES_REMOTE_INCLUDES}
+  ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} ${MC02_TEST_MODULES_MOTOR_INCLUDES} ../../framework/modules/motor/dji ../../framework/runtime/monitoring
+  ../../framework/modules/alarm ${MC02_TEST_MODULES_REFEREE_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ../../framework/runtime/safety ${MC02_TEST_BSP_OS_INCLUDES}
+  ${MC02_TEST_BSP_CAN_INCLUDES} ${MC02_TEST_BSP_BOARD_INCLUDES} ${MC02_TEST_BSP_RESET_RECOVERY_INCLUDES} ${MC02_TEST_BSP_CRASH_INCLUDES} ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES})
 target_compile_definitions(commissioning_chassis_cmd_test PRIVATE
   ONE_BOARD=1 # 只检查当前哨兵的单板选择。
   MC02_CONFIG_GENERATED=1 # 读取主机联测的机构选择。
@@ -2117,7 +2205,7 @@ add_executable(commissioning_vehicle_cmd_test commissioning_vehicle_cmd_test.c
     ../../application/cmd/vehicle/commissioning_vehicle_cmd.c ../../application/cmd/vehicle/commissioning_vehicle_plan.c
     ../../application/gimbal/gimbal_input_validation.c
     ${MC02_HOST_SENTINEL_CONFIG_DIR}/gimbal_input.c ../../application/gimbal/gimbal_follow.c
-    ../../modules/standard_cmd/std_cmd.c ../../modules/standard_cmd/std_cmd_remote.c)
+    ../../framework/modules/input/std_cmd.c ../../framework/modules/input/std_cmd_remote.c)
 get_target_property(vehicle_command_includes commissioning_chassis_cmd_test INCLUDE_DIRECTORIES)
 target_include_directories(commissioning_vehicle_cmd_test PRIVATE ${vehicle_command_includes} ${MC02_TEST_APPLICATION_GIMBAL_INCLUDES})
 target_compile_definitions(commissioning_vehicle_cmd_test PRIVATE ONE_BOARD=1 MC02_CONFIG_GENERATED=1
@@ -2127,7 +2215,7 @@ target_link_libraries(commissioning_vehicle_cmd_test PRIVATE m)
 add_test(NAME production_commissioning_vehicle_paired_publication COMMAND commissioning_vehicle_cmd_test)
 # 整车必须用实际话题目录登记两组命令，避免替身隐藏单机构条件编译遗漏。
 add_executable(commissioning_vehicle_topics_test commissioning_vehicle_topics_test.c
-    ../../application/topics/robot_topics.c ../../modules/message_center/message_center.c)
+    ../../application/topics/robot_topics.c ../../framework/runtime/messaging/message_center.c)
 target_include_directories(commissioning_vehicle_topics_test PRIVATE ${vehicle_command_includes})
 target_compile_definitions(commissioning_vehicle_topics_test PRIVATE ONE_BOARD=1 MC02_CONFIG_GENERATED=1
     MC02_PROFILE_COMMISSIONING_VEHICLE=1 MC02_PROFILE_COMMISSIONING_GIMBAL=1 MC02_PROFILE_COMMISSIONING_CHASSIS=1)
@@ -2142,18 +2230,18 @@ add_executable(sentinel_chassis_config_test sentinel_chassis_config_test.c
   ../../application/chassis/chassis_motion.c # 质量模型的纯函数实现。
   ../../framework/modules/kinematics/chassis_kinematics.c ../../framework/modules/kinematics/omni.c # 使用真实的全向轮准备。
   ../../framework/modules/kinematics/mecanum.c # 运动层同时引用麦轮准备接口。
-  ../../modules/standard_cmd/std_cmd.c ../../modules/standard_cmd/std_cmd_remote.c) # 复用人工来源适配检查。
+  ../../framework/modules/input/std_cmd.c ../../framework/modules/input/std_cmd_remote.c) # 复用人工来源适配检查。
 target_include_directories(sentinel_chassis_config_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES}
   ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ${MC02_HOST_SENTINEL_CONFIG_DIR} ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES}
-  ../../modules ../../modules/standard_cmd ../../modules/remote ../../modules/motor
-  ../../modules/algorithm)
+  ../../framework/contracts ../../framework/modules/input ${MC02_TEST_MODULES_REMOTE_INCLUDES} ${MC02_TEST_MODULES_MOTOR_INCLUDES}
+  ${MC02_TEST_MODULES_ALGORITHM_INCLUDES})
 target_compile_options(sentinel_chassis_config_test PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(sentinel_chassis_config_test PRIVATE mc02_dsp_host m)
 add_test(NAME production_sentinel_chassis_config COMMAND sentinel_chassis_config_test) # 方向未确认时几何必须拒绝。
 target_include_directories(robot_cmd_task_test BEFORE PRIVATE robot_cmd_fakes)
 target_include_directories(robot_cmd_task_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CMD_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES}
-  ../../modules ../../modules/remote ../../modules/imu ../../modules/master_machine ../../modules/message_center
-  ../../modules/safety ../../bsp/usart)
+  ../../framework/contracts ${MC02_TEST_MODULES_REMOTE_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES}
+  ../../framework/runtime/safety ${MC02_TEST_BSP_USART_INCLUDES})
 if(UNIX)
   target_link_libraries(robot_cmd_task_test PRIVATE m)
 endif()
@@ -2163,14 +2251,14 @@ add_test(NAME production_command_task_fault_revocation COMMAND robot_cmd_task_te
 add_test(NAME production_shoot_manual_source_switches COMMAND robot_cmd_task_test shoot-switches)
 add_test(NAME production_remote_gesture_tick_zero COMMAND robot_cmd_task_test gesture-zero)
 add_executable(robot_cmd_vision_test robot_cmd_task_test.c ../../application/cmd/robot_cmd.c
-  ../../modules/remote/remote_safety.c
+  ../../framework/modules/remote/remote_safety.c
   ../../application/topics/robot_topics.c
-  ../../modules/safety/robot_safety.c ${MC02_HOST_MESSAGE_CENTER_SOURCES}
-  ../../modules/master_machine/vision_control.c)
+  ../../framework/runtime/safety/robot_safety.c ${MC02_HOST_MESSAGE_CENTER_SOURCES}
+  ../../application/vision/vision_control.c)
 target_include_directories(robot_cmd_vision_test BEFORE PRIVATE robot_cmd_fakes)
 target_include_directories(robot_cmd_vision_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CMD_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES}
-  ../../modules ../../modules/remote ../../modules/imu ../../modules/master_machine ../../modules/message_center
-  ../../modules/safety ../../bsp/usart)
+  ../../framework/contracts ${MC02_TEST_MODULES_REMOTE_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES}
+  ../../framework/runtime/safety ${MC02_TEST_BSP_USART_INCLUDES})
 # These mechanical values belong to this simulation executable only.
 target_compile_definitions(robot_cmd_vision_test PRIVATE VISION_LIMITS_CONFIGURED=1
   VISION_YAW_CONSTRAINT=VISION_YAW_BOUNDED VISION_YAW_MIN_DEG=-180.0f VISION_YAW_MAX_DEG=180.0f
@@ -2186,14 +2274,14 @@ add_test(NAME production_shoot_formal_authority COMMAND robot_cmd_vision_test sh
 add_test(NAME production_shoot_local_permission COMMAND robot_cmd_vision_test shoot-local-permission) # 发射局部禁止不依赖整车是否 READY。
 add_test(NAME production_shoot_command_short_fault COMMAND robot_cmd_vision_test shoot-short-fault) # 命令计算期间的短故障不能借恢复放行。
 add_executable(robot_cmd_v2_test robot_cmd_v2_test.c ../../application/cmd/robot_cmd.c
-  ../../modules/remote/remote_safety.c ../../application/topics/robot_topics.c
-  ../../modules/safety/robot_safety.c ${MC02_HOST_MESSAGE_CENTER_SOURCES}
-  ../../modules/master_machine/vision_control.c)
+  ../../framework/modules/remote/remote_safety.c ../../application/topics/robot_topics.c
+  ../../framework/runtime/safety/robot_safety.c ${MC02_HOST_MESSAGE_CENTER_SOURCES}
+  ../../application/vision/vision_control.c)
 target_include_directories(robot_cmd_v2_test BEFORE PRIVATE robot_cmd_fakes init_resource_fakes)
 target_include_directories(robot_cmd_v2_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CMD_INCLUDES}
-  ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ../../modules ../../modules/remote ../../modules/imu
-  ../../modules/master_machine ../../modules/message_center ../../modules/referee
-  ../../modules/safety ../../bsp/usart)
+  ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ../../framework/contracts ${MC02_TEST_MODULES_REMOTE_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES}
+  ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ${MC02_TEST_MODULES_REFEREE_INCLUDES}
+  ../../framework/runtime/safety ${MC02_TEST_BSP_USART_INCLUDES})
 target_compile_definitions(robot_cmd_v2_test PRIVATE MC02_VISION_PROTOCOL_V2=1
   VISION_LIMITS_CONFIGURED=1 VISION_YAW_CONSTRAINT=VISION_YAW_BOUNDED
   VISION_YAW_MIN_DEG=-180.0f VISION_YAW_MAX_DEG=180.0f
@@ -2207,49 +2295,49 @@ add_test(NAME production_command_task_v2_independent_topics COMMAND robot_cmd_v2
 set_tests_properties(production_command_task_v2_independent_topics PROPERTIES TIMEOUT 10)
 # 直接编译生产云台任务；仅将 INS、消息中心和电机操作接到固定的主机替身。
 add_executable(gimbal_mode_test gimbal_mode_test.c ../../application/gimbal/gimbal.c
-  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_follow.c ../../framework/modules/control/gimbal_smc.c ../../modules/algorithm/controller.c)
+  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_follow.c ../../framework/modules/control/gimbal_smc.c ../../framework/modules/algorithm/controller.c)
 target_include_directories(gimbal_mode_test BEFORE PRIVATE gimbal_mode_fakes)
 target_include_directories(gimbal_mode_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_GIMBAL_INCLUDES}
-  ${MC02_TEST_APPLICATION_TOPICS_INCLUDES} ../../modules/imu ../../modules/master_machine ../../modules/motor
-  ../../modules/motor/DJImotor ../../modules/algorithm ../../modules/daemon
-  ../../modules/message_center ../../modules ../../bsp/can ../../bsp/os)
+  ${MC02_TEST_APPLICATION_TOPICS_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_MOTOR_INCLUDES}
+  ../../framework/modules/motor/dji ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} ../../framework/runtime/monitoring
+  ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ../../framework/contracts ${MC02_TEST_BSP_CAN_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES})
 target_compile_definitions(gimbal_mode_test PRIVATE MC02_PROFILE_BENCH_SAFE=1 MC02_HOST_TEST=1)
 target_compile_options(gimbal_mode_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(gimbal_mode_test PRIVATE m)
 add_test(NAME production_gimbal_mode_state_transitions COMMAND gimbal_mode_test)
 add_executable(gimbal_single_mode_test gimbal_mode_test.c ../../application/gimbal/gimbal.c
-  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_follow.c ../../framework/modules/control/gimbal_smc.c ../../modules/algorithm/controller.c)
+  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_follow.c ../../framework/modules/control/gimbal_smc.c ../../framework/modules/algorithm/controller.c)
 target_include_directories(gimbal_single_mode_test BEFORE PRIVATE gimbal_mode_fakes)
 target_include_directories(gimbal_single_mode_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_GIMBAL_INCLUDES}
-  ${MC02_TEST_APPLICATION_TOPICS_INCLUDES} ../../modules/imu ../../modules/master_machine ../../modules/motor
-  ../../modules/motor/DJImotor ../../modules/algorithm ../../modules/daemon
-  ../../modules/message_center ../../modules ../../bsp/can ../../bsp/os)
+  ${MC02_TEST_APPLICATION_TOPICS_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_MOTOR_INCLUDES}
+  ../../framework/modules/motor/dji ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} ../../framework/runtime/monitoring
+  ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ../../framework/contracts ${MC02_TEST_BSP_CAN_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES})
 target_compile_definitions(gimbal_single_mode_test PRIVATE MC02_PROFILE_BENCH_SAFE=1 ONE_BOARD=1 MC02_HOST_TEST=1) # 单板路径检查命令代际。
 target_compile_options(gimbal_single_mode_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(gimbal_single_mode_test PRIVATE m)
 add_test(NAME production_gimbal_single_generation COMMAND gimbal_single_mode_test)
 # 三轴构型：登记小 yaw、按配置限位钳位 pitch；不连接电机。
 add_executable(gimbal_three_axis_test gimbal_three_axis_test.c ../../application/gimbal/gimbal.c
-  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_follow.c ../../framework/modules/control/gimbal_smc.c ../../modules/algorithm/controller.c)
+  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_follow.c ../../framework/modules/control/gimbal_smc.c ../../framework/modules/algorithm/controller.c)
 target_include_directories(gimbal_three_axis_test BEFORE PRIVATE gimbal_mode_fakes)
 target_include_directories(gimbal_three_axis_test PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_GIMBAL_INCLUDES}
-  ${MC02_TEST_APPLICATION_TOPICS_INCLUDES} ../../modules/imu ../../modules/master_machine ../../modules/motor
-  ../../modules/motor/DJImotor ../../modules/algorithm ../../modules/daemon
-  ../../modules/message_center ../../modules ../../bsp/can ../../bsp/os)
+  ${MC02_TEST_APPLICATION_TOPICS_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_MOTOR_INCLUDES}
+  ../../framework/modules/motor/dji ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} ../../framework/runtime/monitoring
+  ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ../../framework/contracts ${MC02_TEST_BSP_CAN_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES})
 target_compile_definitions(gimbal_three_axis_test PRIVATE MC02_PROFILE_BENCH_SAFE=1 ONE_BOARD=1 MC02_HOST_TEST=1) # 与单板云台路径一致。
 target_compile_options(gimbal_three_axis_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(gimbal_three_axis_test PRIVATE m)
 # pitch 外部 IMU 闭环：目标钳位、输出方向、限幅与失效停止。
 add_executable(gimbal_pitch_test gimbal_pitch_test.c
-  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_follow.c ../../framework/modules/control/gimbal_smc.c ../../modules/algorithm/controller.c)
-target_include_directories(gimbal_pitch_test PRIVATE . ${MC02_TEST_APPLICATION_GIMBAL_INCLUDES} ../../modules/algorithm)
+  ../../application/gimbal/gimbal_pitch.c ../../application/gimbal/gimbal_follow.c ../../framework/modules/control/gimbal_smc.c ../../framework/modules/algorithm/controller.c)
+target_include_directories(gimbal_pitch_test PRIVATE . ${MC02_TEST_APPLICATION_GIMBAL_INCLUDES} ${MC02_TEST_MODULES_ALGORITHM_INCLUDES})
 target_compile_options(gimbal_pitch_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(gimbal_pitch_test PRIVATE m)
 add_test(NAME production_gimbal_pitch_loop COMMAND gimbal_pitch_test)
 # 整车调试版额外保存控制拍；主机只验证记录完整性，不推断机械稳定性。
 add_executable(gimbal_pitch_trace_test gimbal_pitch_trace_test.c
-  ../../application/gimbal/gimbal_pitch.c ../../framework/modules/control/gimbal_smc.c ../../modules/algorithm/controller.c)
-target_include_directories(gimbal_pitch_trace_test PRIVATE . ${MC02_TEST_APPLICATION_GIMBAL_INCLUDES} ../../modules/algorithm)
+  ../../application/gimbal/gimbal_pitch.c ../../framework/modules/control/gimbal_smc.c ../../framework/modules/algorithm/controller.c)
+target_include_directories(gimbal_pitch_trace_test PRIVATE . ${MC02_TEST_APPLICATION_GIMBAL_INCLUDES} ${MC02_TEST_MODULES_ALGORITHM_INCLUDES})
 target_compile_definitions(gimbal_pitch_trace_test PRIVATE MC02_PROFILE_COMMISSIONING_INTEGRATED=1)
 target_compile_options(gimbal_pitch_trace_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(gimbal_pitch_trace_test PRIVATE m)
@@ -2284,16 +2372,16 @@ set_tests_properties(production_gimbal_mode_state_transitions PROPERTIES TIMEOUT
 # 两项目标隔离计数插桩；构建或 CTest 失败时由对应命令返回非零状态。
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   set(ROBOT_CMD_PERF_SOURCES robot_cmd_perf_test.c ../../application/cmd/robot_cmd.c
-    ../../modules/remote/remote_safety.c ../../application/topics/robot_topics.c
-    ../../modules/safety/robot_safety.c ${MC02_HOST_MESSAGE_CENTER_SOURCES}
-    ../../modules/master_machine/vision_control.c ${MC02_HOST_DAEMON_SOURCES})
+    ../../framework/modules/remote/remote_safety.c ../../application/topics/robot_topics.c
+    ../../framework/runtime/safety/robot_safety.c ${MC02_HOST_MESSAGE_CENTER_SOURCES}
+    ../../application/vision/vision_control.c ${MC02_HOST_DAEMON_SOURCES})
   function(add_robot_cmd_perf_target target)
     add_executable(${target} ${ROBOT_CMD_PERF_SOURCES})
     target_include_directories(${target} BEFORE PRIVATE robot_cmd_fakes)
     target_include_directories(${target} PRIVATE . ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CMD_INCLUDES}
-      ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ../../modules ../../modules/remote ../../modules/imu
-      ../../modules/master_machine ../../modules/message_center ../../modules/safety
-      ../../modules/daemon ../../bsp/usart)
+      ${MC02_TEST_APPLICATION_CONFIG_INCLUDES} ../../framework/contracts ${MC02_TEST_MODULES_REMOTE_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES}
+      ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ../../framework/runtime/safety
+      ../../framework/runtime/monitoring ${MC02_TEST_BSP_USART_INCLUDES})
     target_compile_definitions(${target} PRIVATE ONE_BOARD=1)
     target_compile_options(${target} PRIVATE -Wall -Wextra -Werror)
     target_link_libraries(${target} PRIVATE m)
@@ -2309,13 +2397,13 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   set_tests_properties(production_robot_cmd_cpu_time PROPERTIES TIMEOUT 10)
 endif()
 add_executable(robot_cmd_dual_test robot_cmd_task_test.c ../../application/cmd/robot_cmd.c
-  ../../modules/remote/remote_safety.c ../../modules/safety/robot_safety.c
+  ../../framework/modules/remote/remote_safety.c ../../framework/runtime/safety/robot_safety.c
   ../../application/topics/robot_topics.c
-  ${MC02_HOST_MESSAGE_CENTER_SOURCES} ../../modules/master_machine/vision_control.c)
+  ${MC02_HOST_MESSAGE_CENTER_SOURCES} ../../application/vision/vision_control.c)
 target_include_directories(robot_cmd_dual_test BEFORE PRIVATE robot_cmd_fakes)
 target_include_directories(robot_cmd_dual_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ${MC02_TEST_APPLICATION_CMD_INCLUDES} ${MC02_TEST_APPLICATION_CONFIG_INCLUDES}
-  ../../modules ../../modules/remote ../../modules/imu ../../modules/master_machine ../../modules/message_center
-  ../../modules/safety ../../bsp/usart ../../modules/can_comm)
+  ../../framework/contracts ${MC02_TEST_MODULES_REMOTE_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES}
+  ../../framework/runtime/safety ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_MODULES_CAN_COMM_INCLUDES})
 target_compile_definitions(robot_cmd_dual_test PRIVATE GIMBAL_BOARD=1)
 if(UNIX)
   target_link_libraries(robot_cmd_dual_test PRIVATE m)
@@ -2324,18 +2412,18 @@ add_test(NAME production_dual_board_command_skips_unused_feedback_read COMMAND r
 add_test(NAME production_dual_board_command_source_deadline COMMAND robot_cmd_dual_test dual-freshness) # 双板固定期限不能被重复发布延长。
 foreach(target IN ITEMS robot_cmd_task_test robot_cmd_generated_manual_test robot_cmd_vision_test robot_cmd_v2_test robot_cmd_dual_test)
   target_sources(${target} PRIVATE ${MC02_HOST_DAEMON_SOURCES})
-  target_include_directories(${target} PRIVATE ../../modules/daemon)
+  target_include_directories(${target} PRIVATE ../../framework/runtime/monitoring)
 endforeach()
 add_executable(shoot_freshness_test shoot_freshness_test.c
   ../../application/shoot/shoot.c ../../application/topics/robot_topics.c
-  ../../modules/safety/robot_safety.c # 使用真实安全管理验证发射任务的跨周期检查。
+  ../../framework/runtime/safety/robot_safety.c # 使用真实安全管理验证发射任务的跨周期检查。
   ${MC02_HOST_MESSAGE_CENTER_SOURCES})
 target_include_directories(shoot_freshness_test BEFORE PRIVATE shoot_fakes init_resource_fakes bsp_recovery_fakes)
 target_include_directories(shoot_freshness_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ../../application/shoot
-  ../../modules ../../modules/message_center ../../modules/master_machine ../../modules/imu ../../modules/safety
-  ../../modules/algorithm ../../modules/BMI088
-  ../../Middlewares/Third_Party/CMSIS-DSP-1.7.0/Include ../../Drivers/CMSIS/Include
-  ../../Drivers/CMSIS/Device/ST/STM32H7xx/Include ../../bsp/usart ../../bsp/os ../../bsp/dwt)
+  ../../framework/contracts ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_IMU_INCLUDES} ../../framework/runtime/safety
+  ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} ../../framework/modules/sensors/bmi088
+  ../../framework/platform/mc02/cubemx/Middlewares/Third_Party/CMSIS-DSP-1.7.0/Include ../../framework/platform/mc02/cubemx/Drivers/CMSIS/Include
+  ../../framework/platform/mc02/cubemx/Drivers/CMSIS/Device/ST/STM32H7xx/Include ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES} ${MC02_TEST_BSP_DWT_INCLUDES})
 add_test(NAME production_shoot_init_and_expired_command_rearm COMMAND shoot_freshness_test)
 add_test(NAME production_shoot_generation_revalidation COMMAND shoot_freshness_test safety-generation) # 故障恢复不复用排队旧命令。
 add_test(NAME production_shoot_fire_revalidation COMMAND shoot_freshness_test safety-fire) # 击发撤销后连续供弹等待新来源。
@@ -2350,11 +2438,11 @@ endif()
 if(UNIX AND NOT APPLE)
   foreach(profile IN ITEMS bench_safe robot robot_chassis robot_chassis_generated)
     set(target motor_profile_${profile})
-    add_executable(${target} motor_profile_test.c ../../modules/motor/motor_task.c
-      ../../bsp/board/platform_dispatch_stm32.c # 使用真实派发适配器及测试队列。
-      ../../bsp/os/platform_periodic.c) # 使用生产周期计算验证分开的拍点。
+    add_executable(${target} motor_profile_test.c ../../framework/runtime/tasks/motor_task.c
+      ../../framework/platform/mc02/bsp/adapters/platform_dispatch_stm32.c # 使用真实派发适配器及测试队列。
+      ../../framework/runtime/tasks/platform_periodic.c) # 使用生产周期计算验证分开的拍点。
     target_include_directories(${target} BEFORE PRIVATE motor_profile_fakes)
-    target_include_directories(${target} PRIVATE ../../modules/motor ../../modules/daemon ../../bsp/usb)
+    target_include_directories(${target} PRIVATE ${MC02_TEST_MODULES_MOTOR_INCLUDES} ../../framework/runtime/monitoring ${MC02_TEST_BSP_USB_INCLUDES})
     if(profile STREQUAL "bench_safe")
       target_compile_definitions(${target} PRIVATE MC02_PROFILE_BENCH_SAFE=1)
     else()
@@ -2369,11 +2457,11 @@ if(UNIX AND NOT APPLE)
     add_test(NAME production_motor_task_profile_${profile} COMMAND ${target})
   endforeach()
 endif()
-add_library(motor_task_portable_compile OBJECT ../../modules/motor/motor_task.c)
+add_library(motor_task_portable_compile OBJECT ../../framework/runtime/tasks/motor_task.c)
 target_include_directories(motor_task_portable_compile PRIVATE
-  ../../modules/motor # 轻量电机周期入口。
-  ../../modules/daemon # 离线事件处理接口。
-  ../../bsp/usb) # USB 任务派发接口。
+  ${MC02_TEST_MODULES_MOTOR_INCLUDES} # 轻量电机周期入口。
+  ../../framework/runtime/monitoring # 离线事件处理接口。
+  ${MC02_TEST_BSP_USB_INCLUDES}) # USB 任务派发接口。
 target_compile_definitions(motor_task_portable_compile PRIVATE MC02_PROFILE_ROBOT=1 CHASSIS_BOARD=1) # 同时检查双板桥接路径。
 target_compile_options(motor_task_portable_compile PRIVATE -Wall -Wextra -Werror) # 不依赖厂商头路径。
 if(UNIX AND NOT APPLE)
@@ -2387,9 +2475,9 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 add_executable(
   vision_protocol_test
   vision_protocol_test.c
-  ../../modules/master_machine/vision_protocol.c
-  ../../modules/master_machine/vision_control.c)
-target_include_directories(vision_protocol_test PRIVATE ../../modules/master_machine)
+  ../../framework/modules/communication/vision/vision_protocol.c
+  ../../application/vision/vision_control.c)
+target_include_directories(vision_protocol_test PRIVATE ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES})
 if(UNIX)
   target_link_libraries(vision_protocol_test PRIVATE m)
 endif()
@@ -2398,26 +2486,26 @@ add_test(NAME vision_protocol_and_control_safety COMMAND vision_protocol_test)
 add_executable(
   bsp_safety_test
   bsp_safety_test.c
-  ../../bsp/safety/bsp_safety.c)
+  ../../framework/platform/mc02/bsp/safety/bsp_safety.c)
 target_include_directories(bsp_safety_test BEFORE PRIVATE fakes)
-target_include_directories(bsp_safety_test PRIVATE ../../bsp/safety)
+target_include_directories(bsp_safety_test PRIVATE ../../framework/platform/mc02/bsp/safety)
 target_compile_definitions(bsp_safety_test PRIVATE MC02_SAFETY_TRACE_TEST)
 add_test(NAME production_emergency_output_shutdown COMMAND bsp_safety_test)
 
 add_executable(
   fatal_error_entry_test
   fatal_error_entry_test.c
-  ../../bsp/safety/bsp_safety.c
-  ../../bsp/safety/bsp_safety_error.c)
+  ../../framework/platform/mc02/bsp/safety/bsp_safety.c
+  ../../framework/platform/mc02/bsp/safety/bsp_safety_error.c)
 target_include_directories(fatal_error_entry_test BEFORE PRIVATE fakes)
-target_include_directories(fatal_error_entry_test PRIVATE ../../bsp/safety)
+target_include_directories(fatal_error_entry_test PRIVATE ../../framework/platform/mc02/bsp/safety)
 target_compile_definitions(fatal_error_entry_test PRIVATE MC02_HOST_TEST)
 add_test(NAME production_fatal_error_entry_shutdown COMMAND fatal_error_entry_test)
 
 # 使用生产致命错误入口模拟提前失败与恢复额度耗尽；不会触发真实复位。
-add_executable(fatal_startup_test fatal_startup_test.c ../../bsp/safety/bsp_safety_error.c)
+add_executable(fatal_startup_test fatal_startup_test.c ../../framework/platform/mc02/bsp/safety/bsp_safety_error.c)
 target_include_directories(fatal_startup_test BEFORE PRIVATE fatal_startup_fakes .
-  ../../bsp/safety ../../bsp/reset_recovery)
+  ../../framework/platform/mc02/bsp/safety ${MC02_TEST_BSP_RESET_RECOVERY_INCLUDES})
 target_compile_options(fatal_startup_test PRIVATE -Wall -Wextra -Werror)
 foreach(scenario IN ITEMS reset locked)
   add_test(NAME production_fatal_startup_${scenario} COMMAND fatal_startup_test ${scenario})
@@ -2427,32 +2515,32 @@ endforeach()
 add_executable(
   bsp_crash_frame_test
   bsp_crash_frame_test.c
-  ../../bsp/crash/bsp_crash_frame.c)
-target_include_directories(bsp_crash_frame_test PRIVATE ../../bsp/crash)
+  ../../framework/platform/mc02/bsp/crash/bsp_crash_frame.c)
+target_include_directories(bsp_crash_frame_test PRIVATE ${MC02_TEST_BSP_CRASH_INCLUDES})
 add_test(NAME crash_frame_range_and_stacking_errors COMMAND bsp_crash_frame_test)
 set_tests_properties(crash_frame_range_and_stacking_errors PROPERTIES TIMEOUT 10)
 
 add_executable(
   bsp_crash_record_test
   bsp_crash_record_test.c
-  ../../bsp/crash/bsp_crash_record.c)
-target_include_directories(bsp_crash_record_test PRIVATE ../../bsp/crash)
+  ../../framework/runtime/diagnostics/bsp_crash_record.c)
+target_include_directories(bsp_crash_record_test PRIVATE ${MC02_TEST_BSP_CRASH_INCLUDES})
 add_test(NAME crash_record_layout_crc_and_legacy_detection COMMAND bsp_crash_record_test)
 set_tests_properties(crash_record_layout_crc_and_legacy_detection PROPERTIES TIMEOUT 10)
 
 # 同时验证纯策略边界和使用生产 NOLOAD 存储适配的跨启动行为。
 add_executable(reset_recovery_policy_test reset_recovery_policy_test.c
-  ../../bsp/reset_recovery/reset_recovery_policy.c)
-target_include_directories(reset_recovery_policy_test PRIVATE ../../bsp/reset_recovery)
+  ../../framework/runtime/recovery/reset_recovery_policy.c)
+target_include_directories(reset_recovery_policy_test PRIVATE ${MC02_TEST_BSP_RESET_RECOVERY_INCLUDES})
 target_compile_options(reset_recovery_policy_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME reset_recovery_policy_bounds COMMAND reset_recovery_policy_test)
 set_tests_properties(reset_recovery_policy_bounds PROPERTIES TIMEOUT 10)
 
 add_executable(reset_recovery_test reset_recovery_test.c
-  ../../bsp/reset_recovery/bsp_reset_recovery.c
-  ../../bsp/reset_recovery/reset_recovery_policy.c)
+  ../../framework/platform/mc02/bsp/reset_recovery/bsp_reset_recovery.c
+  ../../framework/runtime/recovery/reset_recovery_policy.c)
 target_include_directories(reset_recovery_test BEFORE PRIVATE reset_recovery_fakes)
-target_include_directories(reset_recovery_test PRIVATE ../../bsp/reset_recovery ../../bsp/crash)
+target_include_directories(reset_recovery_test PRIVATE ${MC02_TEST_BSP_RESET_RECOVERY_INCLUDES} ${MC02_TEST_BSP_CRASH_INCLUDES})
 target_compile_options(reset_recovery_test PRIVATE -Wall -Wextra -Werror)
 target_compile_definitions(reset_recovery_test PRIVATE MC02_RESET_RECOVERY_TESTING=1)
 add_test(NAME production_reset_recovery_persistence_and_lockout COMMAND reset_recovery_test)
@@ -2461,76 +2549,76 @@ set_tests_properties(production_reset_recovery_persistence_and_lockout PROPERTIE
 add_executable(
   crash_guard_test
   crash_guard_test.c
-  ../../bsp/crash/bsp_crash_guard.c)
+  ../../framework/platform/mc02/bsp/crash/bsp_crash_guard.c)
 target_include_directories(crash_guard_test BEFORE PRIVATE fakes)
-target_include_directories(crash_guard_test PRIVATE ../../bsp/crash)
+target_include_directories(crash_guard_test PRIVATE ${MC02_TEST_BSP_CRASH_INCLUDES})
 add_test(NAME crash_reentry_immediate_reset COMMAND crash_guard_test)
 
 add_executable(
   task_monitor_shutdown_test
   task_monitor_shutdown_test.c
-  ../../modules/task_monitor/task_monitor.c
-  ../../bsp/board/platform_safety_stm32.c # 通过生产平台适配保留关断顺序。
+  ../../framework/runtime/monitoring/task_monitor.c
+  ../../framework/platform/mc02/bsp/adapters/platform_safety_stm32.c # 通过生产平台适配保留关断顺序。
   task_monitor_delay_fake.c # 任务等待映射到可控时钟。
-  ../../bsp/os/platform_scheduler_freertos.c # 使用生产调度器状态适配。
-  ../../bsp/board/platform_startup_delay_stm32.c # 使用生产启动前等待适配。
-  ../../bsp/board/platform_context_stm32.c # 使用可控异常编号验证上下文检查。
-  ../../bsp/os/platform_irq_stm32.c # 验证生产中断状态保存与恢复。
-  ../../bsp/os/platform_sync_freertos.c # 验证生产毫秒时钟适配。
-  ../../bsp/safety/bsp_safety.c)
+  ../../framework/platform/rtos/freertos/platform_scheduler_freertos.c # 使用生产调度器状态适配。
+  ../../framework/platform/mc02/bsp/adapters/platform_startup_delay_stm32.c # 使用生产启动前等待适配。
+  ../../framework/platform/mc02/bsp/adapters/platform_context_stm32.c # 使用可控异常编号验证上下文检查。
+  ../../framework/platform/mc02/bsp/os/platform_irq_stm32.c # 验证生产中断状态保存与恢复。
+  ../../framework/platform/mc02/bsp/os/platform_sync_freertos.c # 验证生产毫秒时钟适配。
+  ../../framework/platform/mc02/bsp/safety/bsp_safety.c)
 target_include_directories(task_monitor_shutdown_test BEFORE PRIVATE task_monitor_fakes fakes)
-target_include_directories(task_monitor_shutdown_test PRIVATE ../../modules/task_monitor ../../bsp/safety)
+target_include_directories(task_monitor_shutdown_test PRIVATE ../../framework/runtime/monitoring ../../framework/platform/mc02/bsp/safety)
 add_test(NAME task_monitor_fault_shutdown_order COMMAND task_monitor_shutdown_test)
 set_tests_properties(task_monitor_fault_shutdown_order PROPERTIES TIMEOUT 10)
 
 add_executable(
   task_monitor_progress_test
   task_monitor_progress_test.c
-  ../../modules/task_monitor/task_monitor.c
-  ../../bsp/board/platform_safety_stm32.c # 通过生产平台适配保留看门狗行为。
+  ../../framework/runtime/monitoring/task_monitor.c
+  ../../framework/platform/mc02/bsp/adapters/platform_safety_stm32.c # 通过生产平台适配保留看门狗行为。
   task_monitor_delay_fake.c # 任务等待映射到可控时钟。
-  ../../bsp/os/platform_scheduler_freertos.c # 使用生产调度器状态适配。
-  ../../bsp/board/platform_startup_delay_stm32.c # 使用生产启动前等待适配。
-  ../../bsp/board/platform_context_stm32.c # 使用可控异常编号验证上下文检查。
-  ../../bsp/os/platform_irq_stm32.c # 复用生产中断屏蔽适配。
-  ../../bsp/os/platform_sync_freertos.c # 复用生产毫秒时钟适配。
-  ../../bsp/safety/bsp_safety.c)
+  ../../framework/platform/rtos/freertos/platform_scheduler_freertos.c # 使用生产调度器状态适配。
+  ../../framework/platform/mc02/bsp/adapters/platform_startup_delay_stm32.c # 使用生产启动前等待适配。
+  ../../framework/platform/mc02/bsp/adapters/platform_context_stm32.c # 使用可控异常编号验证上下文检查。
+  ../../framework/platform/mc02/bsp/os/platform_irq_stm32.c # 复用生产中断屏蔽适配。
+  ../../framework/platform/mc02/bsp/os/platform_sync_freertos.c # 复用生产毫秒时钟适配。
+  ../../framework/platform/mc02/bsp/safety/bsp_safety.c)
 target_include_directories(task_monitor_progress_test BEFORE PRIVATE task_monitor_fakes fakes)
-target_include_directories(task_monitor_progress_test PRIVATE ../../modules/task_monitor ../../bsp/safety)
+target_include_directories(task_monitor_progress_test PRIVATE ../../framework/runtime/monitoring ../../framework/platform/mc02/bsp/safety)
 target_compile_definitions(task_monitor_progress_test PRIVATE MC02_MONITOR_CONFIGURED_CAPACITY=8) # 用固件容量检查高编号仍可使用。
 add_test(NAME task_monitor_progress_deadlines_and_auxiliary_degrade COMMAND task_monitor_progress_test)
 set_tests_properties(task_monitor_progress_deadlines_and_auxiliary_degrade PROPERTIES TIMEOUT 10)
 
 # 生产任务监控应只依赖框架接口，不继承芯片或 RTOS 头目录。
-add_library(task_monitor_portable_compile OBJECT ../../modules/task_monitor/task_monitor.c)
+add_library(task_monitor_portable_compile OBJECT ../../framework/runtime/monitoring/task_monitor.c)
 target_include_directories(task_monitor_portable_compile PRIVATE
-  ../../modules/task_monitor # 任务期限和状态接口。
-  ../../modules/safety # 整车安全状态接口。
-  ../../bsp/log) # 有界日志事件接口。
+  ../../framework/runtime/monitoring # 任务期限和状态接口。
+  ../../framework/runtime/safety # 整车安全状态接口。
+  ${MC02_TEST_BSP_LOG_INCLUDES}) # 有界日志事件接口。
 target_compile_options(task_monitor_portable_compile PRIVATE -Wall -Wextra -Werror)
 
 add_executable(
   watchdog_debug_safety_test
   watchdog_debug_safety_test.c
-  ../../bsp/watchdog/bsp_watchdog.c
-  ../../bsp/os/platform_startup_wait.c) # 与固件相同的固定期限和计数停止兜底。
+  ../../framework/platform/mc02/bsp/watchdog/bsp_watchdog.c
+  ../../framework/runtime/startup/platform_startup_wait.c) # 与固件相同的固定期限和计数停止兜底。
 target_include_directories(watchdog_debug_safety_test BEFORE PRIVATE watchdog_fakes fakes)
-target_include_directories(watchdog_debug_safety_test PRIVATE ../../bsp/watchdog ../../bsp/dwt)
+target_include_directories(watchdog_debug_safety_test PRIVATE ../../framework/platform/mc02/bsp/watchdog ${MC02_TEST_BSP_DWT_INCLUDES})
 add_test(NAME watchdog_debug_freeze_and_bounded_wait COMMAND watchdog_debug_safety_test)
 set_tests_properties(watchdog_debug_freeze_and_bounded_wait PROPERTIES TIMEOUT 2)
 
 add_executable(bmi088_temperature_test bmi088_temperature_test.c)
-target_include_directories(bmi088_temperature_test PRIVATE ../../modules/BMI088)
+target_include_directories(bmi088_temperature_test PRIVATE ../../framework/modules/sensors/bmi088)
 add_test(NAME bmi088_temperature_signed_decode COMMAND bmi088_temperature_test)
 
 # 同一生产源码分别验证 Windows 顺序交错和 WSL 真实线程；分配器只在该目标重命名。
-add_library(bsp_spi_host_model STATIC ../../bsp/spi/bsp_spi.c)
+add_library(bsp_spi_host_model STATIC ../../framework/platform/mc02/bsp/spi/bsp_spi.c)
 target_include_directories(bsp_spi_host_model BEFORE PRIVATE bsp_spi_fakes)
-target_include_directories(bsp_spi_host_model PRIVATE ../../bsp/spi)
+target_include_directories(bsp_spi_host_model PRIVATE ${MC02_TEST_BSP_SPI_INCLUDES})
 target_compile_definitions(bsp_spi_host_model PRIVATE malloc=mc02_spi_malloc free=mc02_spi_free)
 add_executable(bsp_spi_status_test bsp_spi_status_test.c)
 target_include_directories(bsp_spi_status_test BEFORE PRIVATE bsp_spi_fakes)
-target_include_directories(bsp_spi_status_test PRIVATE ../../bsp/spi)
+target_include_directories(bsp_spi_status_test PRIVATE ${MC02_TEST_BSP_SPI_INCLUDES})
 target_link_libraries(bsp_spi_status_test PRIVATE bsp_spi_host_model)
 foreach(spi_case IN ITEMS registration operations invalid ownership wait timeout wrap error isolation false-ready early dirty-start late ws2812-dispatch)
   add_test(NAME production_spi_${spi_case} COMMAND bsp_spi_status_test ${spi_case})
@@ -2549,9 +2637,9 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND UNIX AND NOT APPLE)
   add_executable(
     hal_tick_suspend_test
     hal_tick_suspend_test.c
-    ../../Core/Src/stm32h7xx_hal_timebase_tim.c)
+    ../../framework/platform/mc02/cubemx/Core/Src/stm32h7xx_hal_timebase_tim.c)
   target_include_directories(hal_tick_suspend_test BEFORE PRIVATE hal_timebase_fakes)
-  target_include_directories(hal_tick_suspend_test PRIVATE ../../Core/Inc ../../bsp/startup/include ../../bsp/iic/include)
+  target_include_directories(hal_tick_suspend_test PRIVATE ../../framework/platform/mc02/cubemx/Core/Inc ../../framework/platform/mc02/startup/include ../../framework/platform/mc02/bsp/i2c/include)
   target_compile_options(hal_tick_suspend_test PRIVATE -ffunction-sections -fdata-sections)
   target_link_options(hal_tick_suspend_test PRIVATE -Wl,--gc-sections)
   add_test(NAME production_hal_tick_suspend_and_spi_wait_lease COMMAND hal_tick_suspend_test)
@@ -2559,9 +2647,9 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND UNIX AND NOT APPLE)
   add_executable(
     imu_heater_sample_test
     imu_heater_sample_test.c
-    ../../modules/imu/imu_heater.c ../../modules/algorithm/controller.c)
+    ../../framework/modules/imu/imu_heater.c ../../framework/modules/algorithm/controller.c)
   target_include_directories(imu_heater_sample_test BEFORE PRIVATE imu_heater_fakes)
-  target_include_directories(imu_heater_sample_test PRIVATE ../../modules/imu ../../modules/BMI088)
+  target_include_directories(imu_heater_sample_test PRIVATE ${MC02_TEST_MODULES_IMU_INCLUDES} ../../framework/modules/sensors/bmi088)
   target_compile_definitions(imu_heater_sample_test PRIVATE MC02_HEATER_ENABLED=1)
   target_link_libraries(imu_heater_sample_test PRIVATE m)
   add_test(NAME production_heater_rejects_stale_imu_sample COMMAND imu_heater_sample_test)
@@ -2571,12 +2659,12 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND UNIX AND NOT APPLE)
     add_executable(
       ${heater_recovery_target}
       imu_heater_fault_recovery_test.c
-      ../../modules/imu/imu_heater.c
-      ../../modules/algorithm/controller.c)
+      ../../framework/modules/imu/imu_heater.c
+      ../../framework/modules/algorithm/controller.c)
     target_include_directories(${heater_recovery_target} BEFORE PRIVATE imu_heater_recovery_fakes)
     target_include_directories(
       ${heater_recovery_target}
-      PRIVATE ../../modules/imu ../../modules/BMI088 ../../modules/algorithm)
+      PRIVATE ${MC02_TEST_MODULES_IMU_INCLUDES} ../../framework/modules/sensors/bmi088 ${MC02_TEST_MODULES_ALGORITHM_INCLUDES})
     if(heater_profile STREQUAL "enabled")
       target_compile_definitions(${heater_recovery_target} PRIVATE MC02_HEATER_ENABLED=1)
     else()
@@ -2600,10 +2688,10 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND UNIX AND NOT APPLE)
 
   # 注入 PID 初始化拒绝，检查失败发生在 PWM 启动之前。
   add_executable(imu_heater_pid_init_failure_test imu_heater_pid_init_failure_test.c
-    ../../modules/imu/imu_heater.c ../../modules/algorithm/controller.c)
+    ../../framework/modules/imu/imu_heater.c ../../framework/modules/algorithm/controller.c)
   target_include_directories(imu_heater_pid_init_failure_test BEFORE PRIVATE imu_heater_recovery_fakes)
   target_include_directories(imu_heater_pid_init_failure_test PRIVATE
-    ../../modules/imu ../../modules/BMI088 ../../modules/algorithm)
+    ${MC02_TEST_MODULES_IMU_INCLUDES} ../../framework/modules/sensors/bmi088 ${MC02_TEST_MODULES_ALGORITHM_INCLUDES})
   target_compile_definitions(imu_heater_pid_init_failure_test PRIVATE MC02_HEATER_ENABLED=1)
   target_link_libraries(imu_heater_pid_init_failure_test PRIVATE m)
   target_link_options(imu_heater_pid_init_failure_test PRIVATE -Wl,--wrap=PIDInit)
@@ -2612,18 +2700,18 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND UNIX AND NOT APPLE)
   # 温控回归使用实际板级 PWM／ADC、时钟和中断适配；硬件仍由各自测试替身提供。
   foreach(target IN ITEMS imu_heater_sample_test imu_heater_fault_recovery_enabled
       imu_heater_fault_recovery_disabled imu_heater_pid_init_failure_test)
-    target_sources(${target} PRIVATE ../../bsp/board/platform_pwm_stm32.c ../../bsp/board/platform_adc_stm32.c
-      ../../bsp/os/platform_irq_stm32.c ../../bsp/os/platform_sync_freertos.c)
-    target_include_directories(${target} PRIVATE imu_heater_os_fakes ../../bsp/board ../../bsp/os)
+    target_sources(${target} PRIVATE ../../framework/platform/mc02/bsp/adapters/platform_pwm_stm32.c ../../framework/platform/mc02/bsp/adapters/platform_adc_stm32.c
+      ../../framework/platform/mc02/bsp/os/platform_irq_stm32.c ../../framework/platform/mc02/bsp/os/platform_sync_freertos.c)
+    target_include_directories(${target} PRIVATE imu_heater_os_fakes ${MC02_TEST_BSP_BOARD_INCLUDES} ${MC02_TEST_BSP_OS_INCLUDES})
   endforeach()
 
   add_executable(
     param_operation_test
     param_operation_test.c
-    ../../bsp/flash/bsp_flash.c
-    ../../bsp/param/bsp_param.c)
+    ../../framework/platform/mc02/bsp/flash/bsp_flash.c
+    ../../framework/platform/mc02/bsp/param/bsp_param.c)
   target_include_directories(param_operation_test BEFORE PRIVATE param_operation_fakes)
-  target_include_directories(param_operation_test PRIVATE ../../bsp/flash ../../bsp/param)
+  target_include_directories(param_operation_test PRIVATE ../../framework/platform/mc02/bsp/flash ../../framework/platform/mc02/bsp/param)
   target_compile_options(param_operation_test PRIVATE -fno-pie)
   target_link_options(param_operation_test PRIVATE -no-pie
     -Wl,--defsym=__mc02_flash_start__=0x08000000
@@ -2657,9 +2745,9 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND UNIX AND NOT APPLE)
 
   # 错误链接边界必须在运行时拒绝，且不能触碰 HAL 擦写入口。
   add_executable(bsp_flash_invalid_layout_test bsp_flash_invalid_layout_test.c
-    ../../bsp/flash/bsp_flash.c)
+    ../../framework/platform/mc02/bsp/flash/bsp_flash.c)
   target_include_directories(bsp_flash_invalid_layout_test BEFORE PRIVATE param_operation_fakes)
-  target_include_directories(bsp_flash_invalid_layout_test PRIVATE ../../bsp/flash)
+  target_include_directories(bsp_flash_invalid_layout_test PRIVATE ../../framework/platform/mc02/bsp/flash)
   target_compile_options(bsp_flash_invalid_layout_test PRIVATE -Wall -Wextra -Werror)
   target_link_options(bsp_flash_invalid_layout_test PRIVATE -no-pie
     -Wl,--defsym=__mc02_flash_start__=0x08000000
@@ -2676,15 +2764,15 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND UNIX AND NOT APPLE)
     bmi088_calibration_temperature_test
     bmi088_calibration_temperature_test.c
     bmi088_host_fixture.c
-    ../../modules/BMI088/bmi088.c
-    ../../bsp/board/platform_spi_blocking_stm32.c
-    ../../bsp/board/platform_pwm_legacy_stm32.c) # 复用生产 SPI 和旧 PWM 适配。
+    ../../framework/modules/sensors/bmi088/bmi088.c
+    ../../framework/platform/mc02/bsp/adapters/platform_spi_blocking_stm32.c
+    ../../framework/platform/mc02/bsp/adapters/platform_pwm_legacy_stm32.c) # 复用生产 SPI 和旧 PWM 适配。
   target_include_directories(
     bmi088_calibration_temperature_test
     BEFORE PRIVATE bmi088_fakes)
   target_include_directories(
     bmi088_calibration_temperature_test
-    PRIVATE ../../modules/BMI088)
+    PRIVATE ../../framework/modules/sensors/bmi088)
   target_compile_options(bmi088_calibration_temperature_test PRIVATE -ffunction-sections -fdata-sections)
   target_link_options(bmi088_calibration_temperature_test PRIVATE -Wl,--gc-sections)
   target_link_libraries(bmi088_calibration_temperature_test PRIVATE m)
@@ -2692,10 +2780,10 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND UNIX AND NOT APPLE)
 
   # 使用生产 BMI088 标定和同一传感器替身，检查温控降级后的长操作。
   add_executable(bmi088_heater_degraded_test bmi088_heater_degraded_test.c bmi088_host_fixture.c
-    ../../modules/BMI088/bmi088.c ../../bsp/board/platform_spi_blocking_stm32.c
-    ../../bsp/board/platform_pwm_legacy_stm32.c)
+    ../../framework/modules/sensors/bmi088/bmi088.c ../../framework/platform/mc02/bsp/adapters/platform_spi_blocking_stm32.c
+    ../../framework/platform/mc02/bsp/adapters/platform_pwm_legacy_stm32.c)
   target_include_directories(bmi088_heater_degraded_test BEFORE PRIVATE ins_heater_degraded_fakes bmi088_fakes .)
-  target_include_directories(bmi088_heater_degraded_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ../../modules/BMI088)
+  target_include_directories(bmi088_heater_degraded_test PRIVATE ${MC02_TEST_APPLICATION_INCLUDES} ../../framework/modules/sensors/bmi088)
   target_compile_definitions(bmi088_heater_degraded_test PRIVATE MC02_CONFIG_GENERATED=1)
   target_compile_options(bmi088_heater_degraded_test PRIVATE -ffunction-sections -fdata-sections)
   target_link_options(bmi088_heater_degraded_test PRIVATE -Wl,--gc-sections)
@@ -2708,11 +2796,11 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND UNIX AND NOT APPLE)
     bmi088_init_failure_test
     bmi088_init_failure_test.c
     bmi088_host_fixture.c
-    ../../modules/BMI088/bmi088.c
-    ../../bsp/board/platform_spi_blocking_stm32.c
-    ../../bsp/board/platform_pwm_legacy_stm32.c) # 复用生产 SPI 和旧 PWM 适配。
+    ../../framework/modules/sensors/bmi088/bmi088.c
+    ../../framework/platform/mc02/bsp/adapters/platform_spi_blocking_stm32.c
+    ../../framework/platform/mc02/bsp/adapters/platform_pwm_legacy_stm32.c) # 复用生产 SPI 和旧 PWM 适配。
   target_include_directories(bmi088_init_failure_test BEFORE PRIVATE bmi088_fakes)
-  target_include_directories(bmi088_init_failure_test PRIVATE . ../../modules/BMI088)
+  target_include_directories(bmi088_init_failure_test PRIVATE . ../../framework/modules/sensors/bmi088)
   target_compile_options(bmi088_init_failure_test PRIVATE -ffunction-sections -fdata-sections)
   target_link_options(bmi088_init_failure_test PRIVATE -Wl,--gc-sections)
   target_link_libraries(bmi088_init_failure_test PRIVATE m)
@@ -2722,11 +2810,11 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND UNIX AND NOT APPLE)
     bmi088_post_reset_dummy_read_test
     bmi088_post_reset_dummy_read_test.c
     bmi088_host_fixture.c
-    ../../modules/BMI088/bmi088.c
-    ../../bsp/board/platform_spi_blocking_stm32.c
-    ../../bsp/board/platform_pwm_legacy_stm32.c) # 复用生产 SPI 和旧 PWM 适配。
+    ../../framework/modules/sensors/bmi088/bmi088.c
+    ../../framework/platform/mc02/bsp/adapters/platform_spi_blocking_stm32.c
+    ../../framework/platform/mc02/bsp/adapters/platform_pwm_legacy_stm32.c) # 复用生产 SPI 和旧 PWM 适配。
   target_include_directories(bmi088_post_reset_dummy_read_test BEFORE PRIVATE bmi088_fakes)
-  target_include_directories(bmi088_post_reset_dummy_read_test PRIVATE . ../../modules/BMI088)
+  target_include_directories(bmi088_post_reset_dummy_read_test PRIVATE . ../../framework/modules/sensors/bmi088)
   target_compile_options(bmi088_post_reset_dummy_read_test PRIVATE -ffunction-sections -fdata-sections)
   target_link_options(bmi088_post_reset_dummy_read_test PRIVATE -Wl,--gc-sections)
   target_link_libraries(bmi088_post_reset_dummy_read_test PRIVATE m)
@@ -2736,11 +2824,11 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND UNIX AND NOT APPLE)
     bmi088_init_write_error_test
     bmi088_init_write_error_test.c
     bmi088_host_fixture.c
-    ../../modules/BMI088/bmi088.c
-    ../../bsp/board/platform_spi_blocking_stm32.c
-    ../../bsp/board/platform_pwm_legacy_stm32.c) # 复用生产 SPI 和旧 PWM 适配。
+    ../../framework/modules/sensors/bmi088/bmi088.c
+    ../../framework/platform/mc02/bsp/adapters/platform_spi_blocking_stm32.c
+    ../../framework/platform/mc02/bsp/adapters/platform_pwm_legacy_stm32.c) # 复用生产 SPI 和旧 PWM 适配。
   target_include_directories(bmi088_init_write_error_test BEFORE PRIVATE bmi088_fakes)
-  target_include_directories(bmi088_init_write_error_test PRIVATE . ../../modules/BMI088)
+  target_include_directories(bmi088_init_write_error_test PRIVATE . ../../framework/modules/sensors/bmi088)
   target_compile_options(bmi088_init_write_error_test PRIVATE -ffunction-sections -fdata-sections)
   target_link_options(bmi088_init_write_error_test PRIVATE -Wl,--gc-sections)
   target_link_libraries(bmi088_init_write_error_test PRIVATE m)
@@ -2750,11 +2838,11 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND UNIX AND NOT APPLE)
     bmi088_sample_status_test
     bmi088_sample_status_test.c
     bmi088_host_fixture.c
-    ../../modules/BMI088/bmi088.c
-    ../../bsp/board/platform_spi_blocking_stm32.c
-    ../../bsp/board/platform_pwm_legacy_stm32.c) # 复用生产 SPI 和旧 PWM 适配。
+    ../../framework/modules/sensors/bmi088/bmi088.c
+    ../../framework/platform/mc02/bsp/adapters/platform_spi_blocking_stm32.c
+    ../../framework/platform/mc02/bsp/adapters/platform_pwm_legacy_stm32.c) # 复用生产 SPI 和旧 PWM 适配。
   target_include_directories(bmi088_sample_status_test BEFORE PRIVATE bmi088_fakes)
-  target_include_directories(bmi088_sample_status_test PRIVATE . ../../modules/BMI088)
+  target_include_directories(bmi088_sample_status_test PRIVATE . ../../framework/modules/sensors/bmi088)
   target_compile_options(bmi088_sample_status_test PRIVATE -ffunction-sections -fdata-sections)
   target_link_options(bmi088_sample_status_test PRIVATE -Wl,--gc-sections)
   target_link_libraries(bmi088_sample_status_test PRIVATE m)
@@ -2775,23 +2863,23 @@ set_tests_properties(historical_crc_a5_compatibility PROPERTIES TIMEOUT 10 LABEL
 
 # 传输替身保留真实协议解析；包装只用于让选定的一次 CRC 调用返回失败。
 add_executable(crc_protocol_test crc_protocol_test.c
-  ../../bsp/usb/usb_transport.c
-  ../../modules/master_machine/master_process.c ../../modules/master_machine/vision_protocol.c
-  ../../modules/referee/rm_referee.c ../../modules/referee/referee_UI.c
-  ../../bsp/os/platform_sync_freertos.c) # 复用当前测试的任务锁与时钟。
-target_include_directories(crc_protocol_test PRIVATE ../../bsp/os)
+  ../../framework/runtime/usb/usb_transport.c
+  ../../application/vision/master_process.c ../../framework/modules/communication/vision/vision_protocol.c
+  ../../framework/modules/communication/referee/rm_referee.c ../../framework/modules/communication/referee/referee_UI.c
+  ../../framework/platform/mc02/bsp/os/platform_sync_freertos.c) # 复用当前测试的任务锁与时钟。
+target_include_directories(crc_protocol_test PRIVATE ${MC02_TEST_BSP_OS_INCLUDES})
 target_include_directories(crc_protocol_test BEFORE PRIVATE crc_protocol_fakes can_comm_fakes)
-target_include_directories(crc_protocol_test PRIVATE ../../modules/master_machine ../../modules/referee
-  ../../modules/message_center ../../bsp/usb)
+target_include_directories(crc_protocol_test PRIVATE ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_REFEREE_INCLUDES}
+  ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ${MC02_TEST_BSP_USB_INCLUDES})
 add_test(NAME production_crc_protocol_failure_and_compatibility COMMAND crc_protocol_test)
 
 # UI使用生产构图、组帧和任务逻辑；只替代传输与时钟，包装用于选定的一次计算失败。
 add_executable(referee_ui_test referee_ui_test.c crc_injection.c
-  ../../modules/referee/referee_UI.c ../../modules/referee/rm_referee.c
-  ../../modules/referee/referee_task.c referee_ui_platform_port.c)
+  ../../framework/modules/communication/referee/referee_UI.c ../../framework/modules/communication/referee/rm_referee.c
+  ../../framework/modules/communication/referee/referee_task.c referee_ui_platform_port.c)
 target_include_directories(referee_ui_test BEFORE PRIVATE crc_protocol_fakes can_comm_fakes)
-target_include_directories(referee_ui_test PRIVATE ../../modules/referee ../../modules/master_machine
-  ../../modules/message_center)
+target_include_directories(referee_ui_test PRIVATE ${MC02_TEST_MODULES_REFEREE_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES}
+  ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES})
 target_link_libraries(referee_ui_test PRIVATE mc02_software_crc m)
 target_compile_options(referee_ui_test PRIVATE -Wall -Wextra -Werror)
 target_link_options(referee_ui_test PRIVATE -Wl,--wrap=CRCCompute)
@@ -2826,8 +2914,8 @@ if(TARGET param_operation_test)
 endif()
 
 # RLS 主机回归链接真实 CMSIS-DSP；Linux 额外注入矩阵失败并并发运行独立实例。
-add_executable(rls_test rls_test.c ../../modules/algorithm/RLS.c)
-target_include_directories(rls_test PRIVATE ../../modules/algorithm)
+add_executable(rls_test rls_test.c ../../framework/modules/algorithm/RLS.c)
+target_include_directories(rls_test PRIVATE ${MC02_TEST_MODULES_ALGORITHM_INCLUDES})
 target_link_libraries(rls_test PRIVATE mc02_dsp_host)
 # RLS 故障注入包装 CMSIS 符号，测试本身显式依赖后端头和可移植分支。
 target_include_directories(rls_test PRIVATE ${MC02_DSP_ROOT}/Include)
@@ -2852,25 +2940,25 @@ endforeach()
 
 # HT04生产接收回调保留真实平均和PID，只替换CAN、任务及计时。
 add_executable(ht_numeric_test ht_numeric_test.c ${MC02_HOST_HT_SOURCES}
-  ../../bsp/os/platform_os_freertos.c # 任务入口使用生产平台适配。
-  ../../modules/motor/motor_feedback.c ../../modules/motor/motor_pid.c
-  ../../modules/algorithm/controller.c)
+  ../../framework/platform/rtos/freertos/platform_os_freertos.c # 任务入口使用生产平台适配。
+  ../../framework/modules/motor/motor_feedback.c ../../framework/modules/motor/motor_pid.c
+  ../../framework/modules/algorithm/controller.c)
 target_include_directories(ht_numeric_test BEFORE PRIVATE ht_numeric_fakes motor_pid_fakes)
-target_include_directories(ht_numeric_test PRIVATE ../../modules/motor/HTmotor
-  ../../modules/motor ../../modules/daemon ../../modules/task_monitor)
+target_include_directories(ht_numeric_test PRIVATE ../../framework/modules/motor/ht
+  ${MC02_TEST_MODULES_MOTOR_INCLUDES} ../../framework/runtime/monitoring ../../framework/runtime/monitoring)
 target_link_libraries(ht_numeric_test PRIVATE mc02_numeric)
 add_test(NAME production_ht_numeric_feedback COMMAND ht_numeric_test)
 set_tests_properties(production_ht_numeric_feedback PROPERTIES TIMEOUT 10)
 
 # HT04 控制回归捕获生产任务入口，并用有限延时轮次检查反馈源和失败输出。
 add_executable(ht_control_test ht_control_test.c ${MC02_HOST_HT_SOURCES}
-  ../../bsp/os/platform_os_freertos.c # 任务入口使用生产平台适配。
-  ../../modules/motor/motor_feedback.c ../../modules/motor/motor_pid.c
-  ../../modules/algorithm/controller.c)
+  ../../framework/platform/rtos/freertos/platform_os_freertos.c # 任务入口使用生产平台适配。
+  ../../framework/modules/motor/motor_feedback.c ../../framework/modules/motor/motor_pid.c
+  ../../framework/modules/algorithm/controller.c)
 target_include_directories(ht_control_test BEFORE PRIVATE ht_control_fakes ht_numeric_fakes
   lk_motor_fakes motor_pid_fakes)
-target_include_directories(ht_control_test PRIVATE ../../modules/motor/HTmotor
-  ../../modules/motor ../../modules/daemon ../../modules/task_monitor .)
+target_include_directories(ht_control_test PRIVATE ../../framework/modules/motor/ht
+  ${MC02_TEST_MODULES_MOTOR_INCLUDES} ../../framework/runtime/monitoring ../../framework/runtime/monitoring .)
 target_link_libraries(ht_control_test PRIVATE mc02_numeric)
 foreach(scenario IN ITEMS feedback_0 feedback_1 feedback_2 feedback_3
     feedforward_1 feedforward_2 feedforward_3 init_failures runtime_recovery
@@ -2894,11 +2982,11 @@ endforeach()
 # 模长与分配失败注入仅在支持链接包装的Linux运行，其余路径仍执行真实计算。
 if(UNIX AND NOT APPLE)
   add_executable(bmi088_numeric_test bmi088_numeric_test.c bmi088_host_fixture.c
-    ../../modules/BMI088/bmi088.c
-    ../../bsp/board/platform_spi_blocking_stm32.c
-    ../../bsp/board/platform_pwm_legacy_stm32.c) # 复用生产 SPI 和旧 PWM 适配。
+    ../../framework/modules/sensors/bmi088/bmi088.c
+    ../../framework/platform/mc02/bsp/adapters/platform_spi_blocking_stm32.c
+    ../../framework/platform/mc02/bsp/adapters/platform_pwm_legacy_stm32.c) # 复用生产 SPI 和旧 PWM 适配。
   target_include_directories(bmi088_numeric_test BEFORE PRIVATE bmi088_fakes)
-  target_include_directories(bmi088_numeric_test PRIVATE ../../modules/BMI088)
+  target_include_directories(bmi088_numeric_test PRIVATE ../../framework/modules/sensors/bmi088)
   target_link_options(bmi088_numeric_test PRIVATE -Wl,--wrap=Vec3NormF32 -Wl,--wrap=calloc)
   foreach(scenario IN ITEMS once persistent allocation)
     add_test(NAME production_bmi088_numeric_${scenario} COMMAND bmi088_numeric_test ${scenario})
@@ -2916,12 +3004,12 @@ foreach(target IN ITEMS bmi088_calibration_temperature_test bmi088_heater_degrad
 endforeach()
 
 # 真实UART队列及两种流式协议一起运行；只替代HAL、时钟与看门狗。
-add_executable(uart_stream_test uart_stream_test.c ../../bsp/usart/bsp_usart.c
-  ../../modules/master_machine/master_process.c ../../modules/master_machine/vision_protocol.c)
-target_include_directories(uart_stream_test BEFORE PRIVATE remote_fakes ../../bsp/usart
+add_executable(uart_stream_test uart_stream_test.c ../../framework/platform/mc02/bsp/usart/bsp_usart.c
+  ../../application/vision/master_process.c ../../framework/modules/communication/vision/vision_protocol.c)
+target_include_directories(uart_stream_test BEFORE PRIVATE remote_fakes ${MC02_TEST_BSP_USART_INCLUDES}
   crc_protocol_fakes can_comm_fakes)
-target_include_directories(uart_stream_test PRIVATE ../../modules/master_machine ../../modules/referee
-  ../../modules/message_center)
+target_include_directories(uart_stream_test PRIVATE ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_REFEREE_INCLUDES}
+  ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES})
 target_compile_definitions(uart_stream_test PRIVATE VISION_USE_UART=1)
 target_compile_options(uart_stream_test PRIVATE -Wall -Wextra -Werror)
 target_link_options(uart_stream_test PRIVATE -Wl,--wrap=USARTRegister)
@@ -2939,13 +3027,13 @@ set_tests_properties(production_uart_stream_protocols production_uart_pool_limit
   PROPERTIES TIMEOUT 10)
 
 # 裁判生产解析器和UART块队列一起运行；Linux线程共享真实互斥临界区模型。
-add_executable(referee_snapshot_test referee_snapshot_test.c ../../bsp/usart/bsp_usart.c
-  ../../modules/referee/rm_referee.c ../../bsp/os/platform_sync_freertos.c) # 沿用测试的互斥锁与时钟。
-target_include_directories(referee_snapshot_test PRIVATE ../../bsp/os)
+add_executable(referee_snapshot_test referee_snapshot_test.c ../../framework/platform/mc02/bsp/usart/bsp_usart.c
+  ../../framework/modules/communication/referee/rm_referee.c ../../framework/platform/mc02/bsp/os/platform_sync_freertos.c) # 沿用测试的互斥锁与时钟。
+target_include_directories(referee_snapshot_test PRIVATE ${MC02_TEST_BSP_OS_INCLUDES})
 target_include_directories(referee_snapshot_test BEFORE PRIVATE referee_snapshot_fakes remote_fakes
-  ../../bsp/usart crc_protocol_fakes)
-target_include_directories(referee_snapshot_test PRIVATE ../../modules/referee ../../modules/master_machine
-  ../../modules/algorithm ../../modules/daemon ../../modules/message_center)
+  ${MC02_TEST_BSP_USART_INCLUDES} crc_protocol_fakes)
+target_include_directories(referee_snapshot_test PRIVATE ${MC02_TEST_MODULES_REFEREE_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES}
+  ${MC02_TEST_MODULES_ALGORITHM_INCLUDES} ../../framework/runtime/monitoring ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES})
 target_compile_options(referee_snapshot_test PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(referee_snapshot_test PRIVATE mc02_software_crc)
 if(UNIX)
@@ -2956,8 +3044,8 @@ if(UNIX)
 endif()
 add_test(NAME production_referee_snapshot COMMAND referee_snapshot_test)
 # 使用生产超级电容接口，CAN 由主机模型提供；每次测试进程重新初始化。
-add_executable(super_cap_test super_cap_test.c ../../modules/super_cap/super_cap.c)
-target_include_directories(super_cap_test BEFORE PRIVATE super_cap_fakes ../../modules/super_cap)
+add_executable(super_cap_test super_cap_test.c ../../framework/platform/mc02/bsp/super_cap/super_cap.c)
+target_include_directories(super_cap_test BEFORE PRIVATE super_cap_fakes ../../framework/platform/mc02/bsp/super_cap)
 target_compile_options(super_cap_test PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(super_cap_test PRIVATE Threads::Threads)
 target_link_options(super_cap_test PRIVATE -Wl,--wrap=malloc -Wl,--wrap=calloc -Wl,--wrap=free)
@@ -2973,14 +3061,14 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/referee_sim/referee_sim_app/p
 endif()
 set_tests_properties(production_referee_snapshot PROPERTIES TIMEOUT 30)
 # 生产日志核心只替代平台时钟、临界区、任务创建和整条RTT写入。
-add_executable(log_test log_test.c ../../bsp/log/bsp_log.c
+add_executable(log_test log_test.c ../../framework/runtime/log/bsp_log.c
   ${MC02_HOST_MESSAGE_CENTER_SOURCES} ../../application/diagnostics/robot_topics_diag.c
   ../../application/diagnostics/chassis_motion_diag.c) # 通过真实串口解析器检查底盘只读应答。
 target_include_directories(log_test BEFORE PRIVATE init_resource_fakes)
-target_include_directories(log_test PRIVATE . ../../bsp/log ../../modules/message_center
+target_include_directories(log_test PRIVATE . ${MC02_TEST_BSP_LOG_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES}
   ${MC02_TEST_APPLICATION_TOPICS_INCLUDES}
   ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES}) # 使用不依赖电机驱动的底盘反馈声明。
-target_include_directories(log_test PRIVATE ../../modules/algorithm)
+target_include_directories(log_test PRIVATE ${MC02_TEST_MODULES_ALGORITHM_INCLUDES})
 target_compile_definitions(log_test PRIVATE LOG_TEST=1 LOG_TEST_WRAP_FORMAT=1 BSP_LOG_TESTING=1
   MC02_LOG_COMPILED_MAX_LEVEL=3 LOG_TOPIC_DIAGNOSTIC_TEST=1)
 target_compile_options(log_test PRIVATE -Wall -Wextra -Werror)
@@ -3004,8 +3092,8 @@ foreach(case IN ITEMS values history sequence queue catalog task levels diagnost
   set_tests_properties(production_log_${case} PROPERTIES TIMEOUT 10)
 endforeach()
 
-add_executable(log_cap_test log_test.c ../../bsp/log/bsp_log.c)
-target_include_directories(log_cap_test PRIVATE . ../../bsp/log ../../modules/algorithm)
+add_executable(log_cap_test log_test.c ../../framework/runtime/log/bsp_log.c)
+target_include_directories(log_cap_test PRIVATE . ${MC02_TEST_BSP_LOG_INCLUDES} ${MC02_TEST_MODULES_ALGORITHM_INCLUDES})
 target_compile_definitions(log_cap_test PRIVATE BSP_LOG_TESTING=1 MC02_LOG_COMPILED_MAX_LEVEL=2)
 target_compile_options(log_cap_test PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(log_cap_test PRIVATE mc02_software_crc)
@@ -3017,8 +3105,8 @@ set_tests_properties(production_log_compile_cap PROPERTIES TIMEOUT 10)
 add_test(NAME production_log_diagnostic_compile_cap COMMAND log_cap_test diagnostic)
 set_tests_properties(production_log_diagnostic_compile_cap PROPERTIES TIMEOUT 10)
 
-add_executable(log_fault_cap_test log_test.c ../../bsp/log/bsp_log.c)
-target_include_directories(log_fault_cap_test PRIVATE . ../../bsp/log ../../modules/algorithm)
+add_executable(log_fault_cap_test log_test.c ../../framework/runtime/log/bsp_log.c)
+target_include_directories(log_fault_cap_test PRIVATE . ${MC02_TEST_BSP_LOG_INCLUDES} ${MC02_TEST_MODULES_ALGORITHM_INCLUDES})
 target_compile_definitions(log_fault_cap_test PRIVATE BSP_LOG_TESTING=1 MC02_LOG_COMPILED_MAX_LEVEL=1)
 target_compile_options(log_fault_cap_test PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(log_fault_cap_test PRIVATE mc02_software_crc)
@@ -3031,13 +3119,13 @@ set_tests_properties(production_log_fault_cap_levels production_log_fault_cap_di
   PROPERTIES TIMEOUT 10)
 
 add_executable(log_disabled_test log_disabled_test.c)
-target_include_directories(log_disabled_test PRIVATE ../../bsp/log .)
+target_include_directories(log_disabled_test PRIVATE ${MC02_TEST_BSP_LOG_INCLUDES} .)
 target_compile_definitions(log_disabled_test PRIVATE DISABLE_LOG_SYSTEM=1)
 target_compile_options(log_disabled_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_log_disabled COMMAND log_disabled_test)
 set_tests_properties(production_log_disabled PROPERTIES TIMEOUT 10)
 
-add_executable(log_stdio_test log_stdio_test.c ../../bsp/log/bsp_log_stdio.c)
+add_executable(log_stdio_test log_stdio_test.c ../../framework/runtime/log/bsp_log_stdio.c)
 target_compile_options(log_stdio_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_log_stdio COMMAND log_stdio_test)
 set_tests_properties(production_log_stdio PROPERTIES TIMEOUT 10)
@@ -3058,14 +3146,14 @@ set_tests_properties(production_format_compile_commands PROPERTIES TIMEOUT 10)
 foreach(rx_target remote_control_test remote_control_thread_test usart_snapshot_test remote_bench_test remote_command_integration_test
     pc_vision_integration_test uart_stream_test referee_snapshot_test)
   if(TARGET ${rx_target})
-    target_sources(${rx_target} PRIVATE ../../bsp/usart/bsp_usart_tx.c usart_tx_host_port.c)
-    target_include_directories(${rx_target} PRIVATE ../../Core/Inc ../../bsp/startup/include ../../bsp/iic/include)
+    target_sources(${rx_target} PRIVATE ../../framework/platform/mc02/bsp/usart/bsp_usart_tx.c usart_tx_host_port.c)
+    target_include_directories(${rx_target} PRIVATE ../../framework/platform/mc02/cubemx/Core/Inc ../../framework/platform/mc02/startup/include ../../framework/platform/mc02/bsp/i2c/include)
   endif()
 endforeach()
 add_executable(uart_tx_test uart_tx_test.c usart_tx_host_port.c
-  ../../bsp/usart/bsp_usart.c ../../bsp/usart/bsp_usart_tx.c)
+  ../../framework/platform/mc02/bsp/usart/bsp_usart.c ../../framework/platform/mc02/bsp/usart/bsp_usart_tx.c)
 target_include_directories(uart_tx_test BEFORE PRIVATE remote_fakes)
-target_include_directories(uart_tx_test PRIVATE . ../../bsp/usart ../../modules/message_center ../../Core/Inc ../../bsp/startup/include ../../bsp/iic/include)
+target_include_directories(uart_tx_test PRIVATE . ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ../../framework/platform/mc02/cubemx/Core/Inc ../../framework/platform/mc02/startup/include ../../framework/platform/mc02/bsp/i2c/include)
 target_compile_definitions(uart_tx_test PRIVATE USART_TX_THREADS=1 USART_TX_ABORT_MODEL=1 USART_TX_LEASE_MODEL=1)
 find_package(Threads REQUIRED)
 target_link_libraries(uart_tx_test PRIVATE Threads::Threads)
@@ -3077,15 +3165,15 @@ endforeach()
 
 # UI及协议的纯发送类型已独立，所有相关目标显式获得同一声明。
 foreach(protocol_target crc_protocol_test referee_ui_test)
-  target_include_directories(${protocol_target} PRIVATE ../../bsp/usart)
+  target_include_directories(${protocol_target} PRIVATE ${MC02_TEST_BSP_USART_INCLUDES})
 endforeach()
 
 
 # 完整H723发送接入：寄存器/IRQ由模型提供，后端条件检查仍运行生产实现。
 add_executable(uart_tx_backend_test uart_tx_backend_test.c uart_tx_hal_model.c
-  ../../bsp/usart/bsp_usart.c ../../bsp/usart/bsp_usart_tx.c ../../bsp/usart/usart_tx_port.c)
+  ../../framework/platform/mc02/bsp/usart/bsp_usart.c ../../framework/platform/mc02/bsp/usart/bsp_usart_tx.c ../../framework/platform/mc02/bsp/usart/usart_tx_port.c)
 target_include_directories(uart_tx_backend_test BEFORE PRIVATE usart_tx_fakes remote_fakes)
-target_include_directories(uart_tx_backend_test PRIVATE . ../../bsp/usart ../../modules/message_center ../../Core/Inc ../../bsp/startup/include ../../bsp/iic/include)
+target_include_directories(uart_tx_backend_test PRIVATE . ${MC02_TEST_BSP_USART_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ../../framework/platform/mc02/cubemx/Core/Inc ../../framework/platform/mc02/startup/include ../../framework/platform/mc02/bsp/i2c/include)
 target_link_libraries(uart_tx_backend_test PRIVATE Threads::Threads)
 target_compile_options(uart_tx_backend_test PRIVATE -Wall -Wextra -Werror)
 foreach(scenario arguments guard completion race deadline-race error timeout isolate lost-dmat bounded)
@@ -3095,12 +3183,12 @@ endforeach()
 
 # UI状态机实际消费真实队列结果，身份从生产接收分帧和CRC发布。
 add_executable(uart_ui_integration_test uart_ui_integration_test.c uart_tx_hal_model.c
-  ../../bsp/usart/bsp_usart.c ../../bsp/usart/bsp_usart_tx.c ../../bsp/usart/usart_tx_port.c
-  ../../modules/referee/rm_referee.c ../../modules/referee/referee_UI.c ../../modules/referee/referee_task.c referee_ui_platform_port.c)
-target_include_directories(uart_ui_integration_test BEFORE PRIVATE usart_tx_fakes ../../bsp/usart
+  ../../framework/platform/mc02/bsp/usart/bsp_usart.c ../../framework/platform/mc02/bsp/usart/bsp_usart_tx.c ../../framework/platform/mc02/bsp/usart/usart_tx_port.c
+  ../../framework/modules/communication/referee/rm_referee.c ../../framework/modules/communication/referee/referee_UI.c ../../framework/modules/communication/referee/referee_task.c referee_ui_platform_port.c)
+target_include_directories(uart_ui_integration_test BEFORE PRIVATE usart_tx_fakes ${MC02_TEST_BSP_USART_INCLUDES}
   remote_fakes crc_protocol_fakes can_comm_fakes)
-target_include_directories(uart_ui_integration_test PRIVATE . ../../modules/referee ../../modules/message_center
-  ../../modules/master_machine ../../Core/Inc ../../bsp/startup/include ../../bsp/iic/include)
+target_include_directories(uart_ui_integration_test PRIVATE . ${MC02_TEST_MODULES_REFEREE_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES}
+  ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ../../framework/platform/mc02/cubemx/Core/Inc ../../framework/platform/mc02/startup/include ../../framework/platform/mc02/bsp/i2c/include)
 target_link_libraries(uart_ui_integration_test PRIVATE mc02_software_crc Threads::Threads m)
 target_compile_options(uart_ui_integration_test PRIVATE -Wall -Wextra -Werror)
 foreach(scenario identity-before-start old-generation cadence failure latest queue-full partial-init reinit-inflight readonly link-recovery irq-restore)
@@ -3110,24 +3198,24 @@ endforeach()
 
 # 任务创建和运行入口均为生产实现；只以有限循环替代主机上的RTOS调度。
 add_executable(uart_tx_worker_test uart_tx_worker_test.c uart_tx_hal_model.c
-  ../../bsp/usart/bsp_usart.c ../../bsp/usart/bsp_usart_tx.c ../../bsp/usart/usart_tx_port.c
-  ../../bsp/usart/usart_tx_task.c)
+  ../../framework/platform/mc02/bsp/usart/bsp_usart.c ../../framework/platform/mc02/bsp/usart/bsp_usart_tx.c ../../framework/platform/mc02/bsp/usart/usart_tx_port.c
+  ../../framework/platform/mc02/bsp/usart/usart_tx_task.c)
 target_include_directories(uart_tx_worker_test BEFORE PRIVATE usart_tx_fakes remote_fakes)
-target_include_directories(uart_tx_worker_test PRIVATE . ../../bsp/usart ../../Core/Inc ../../bsp/startup/include ../../bsp/iic/include ../../modules/message_center ../../modules/task_monitor)
+target_include_directories(uart_tx_worker_test PRIVATE . ${MC02_TEST_BSP_USART_INCLUDES} ../../framework/platform/mc02/cubemx/Core/Inc ../../framework/platform/mc02/startup/include ../../framework/platform/mc02/bsp/i2c/include ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ../../framework/runtime/monitoring)
 target_link_libraries(uart_tx_worker_test PRIVATE Threads::Threads)
 target_compile_options(uart_tx_worker_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_uart_tx_worker_creation_and_loop COMMAND uart_tx_worker_test)
 set_tests_properties(production_uart_tx_worker_creation_and_loop PROPERTIES TIMEOUT 10)
 
 add_executable(uart_tx_callers_test uart_tx_callers_test.c uart_tx_hal_model.c
-  ../../bsp/usart/bsp_usart.c ../../bsp/usart/bsp_usart_tx.c ../../bsp/usart/usart_tx_port.c
-  ../../modules/motor/servo_motor/servo_motor.c ../../modules/bluetooth/HC05.c
-  ../../modules/master_machine/master_process.c ../../modules/master_machine/vision_protocol.c
-  ../../modules/master_machine/vision_control.c)
-target_include_directories(uart_tx_callers_test BEFORE PRIVATE usart_tx_fakes ../../bsp/usart
+  ../../framework/platform/mc02/bsp/usart/bsp_usart.c ../../framework/platform/mc02/bsp/usart/bsp_usart_tx.c ../../framework/platform/mc02/bsp/usart/usart_tx_port.c
+  ../../framework/modules/motor/servo/servo_motor.c ../../framework/modules/communication/hc05/HC05.c
+  ../../application/vision/master_process.c ../../framework/modules/communication/vision/vision_protocol.c
+  ../../application/vision/vision_control.c)
+target_include_directories(uart_tx_callers_test BEFORE PRIVATE usart_tx_fakes ${MC02_TEST_BSP_USART_INCLUDES}
   remote_fakes crc_protocol_fakes can_comm_fakes)
-target_include_directories(uart_tx_callers_test PRIVATE . ../../Core/Inc ../../bsp/startup/include ../../bsp/iic/include ../../modules/motor/servo_motor
-  ../../modules/bluetooth ../../modules/master_machine ../../modules/message_center)
+target_include_directories(uart_tx_callers_test PRIVATE . ../../framework/platform/mc02/cubemx/Core/Inc ../../framework/platform/mc02/startup/include ../../framework/platform/mc02/bsp/i2c/include ../../framework/modules/motor/servo
+  ../../framework/modules/communication/hc05 ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES})
 target_compile_definitions(uart_tx_callers_test PRIVATE VISION_USE_UART=1)
 target_link_libraries(uart_tx_callers_test PRIVATE Threads::Threads mc02_software_crc m)
 target_compile_options(uart_tx_callers_test PRIVATE -Wall -Wextra -Werror)
@@ -3167,10 +3255,10 @@ add_test(NAME dt7_input_tool COMMAND ${Python3_EXECUTABLE}
 set_tests_properties(dt7_input_tool PROPERTIES TIMEOUT 10)
 # 使用真实裁判和UART后端，验证两种业务竞争同一份发送额度。
 add_executable(referee_budget_test referee_budget_test.c uart_tx_hal_model.c
-  ../../bsp/usart/bsp_usart.c ../../bsp/usart/bsp_usart_tx.c ../../bsp/usart/usart_tx_port.c
-  ../../modules/referee/rm_referee.c ../../modules/referee/referee_UI.c ../../modules/referee/referee_task.c referee_ui_platform_port.c)
-target_include_directories(referee_budget_test BEFORE PRIVATE usart_tx_fakes ../../bsp/usart remote_fakes crc_protocol_fakes can_comm_fakes)
-target_include_directories(referee_budget_test PRIVATE . ../../modules/referee ../../modules/message_center ../../modules/master_machine ../../Core/Inc ../../bsp/startup/include ../../bsp/iic/include)
+  ../../framework/platform/mc02/bsp/usart/bsp_usart.c ../../framework/platform/mc02/bsp/usart/bsp_usart_tx.c ../../framework/platform/mc02/bsp/usart/usart_tx_port.c
+  ../../framework/modules/communication/referee/rm_referee.c ../../framework/modules/communication/referee/referee_UI.c ../../framework/modules/communication/referee/referee_task.c referee_ui_platform_port.c)
+target_include_directories(referee_budget_test BEFORE PRIVATE usart_tx_fakes ${MC02_TEST_BSP_USART_INCLUDES} remote_fakes crc_protocol_fakes can_comm_fakes)
+target_include_directories(referee_budget_test PRIVATE . ${MC02_TEST_MODULES_REFEREE_INCLUDES} ${MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES} ../../framework/platform/mc02/cubemx/Core/Inc ../../framework/platform/mc02/startup/include ../../framework/platform/mc02/bsp/i2c/include)
 target_link_libraries(referee_budget_test PRIVATE mc02_software_crc Threads::Threads m)
 target_compile_options(referee_budget_test PRIVATE -Wall -Wextra -Werror)
 target_link_options(referee_budget_test PRIVATE -Wl,--wrap=malloc -Wl,--wrap=calloc -Wl,--wrap=free)
@@ -3183,13 +3271,13 @@ get_property(referee_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
 foreach(target IN LISTS referee_targets)
   get_target_property(target_sources ${target} SOURCES)
   if("${target_sources}" MATCHES "rm_referee[.]c")
-    target_sources(${target} PRIVATE ../../modules/referee/referee_tx_budget.c)
+    target_sources(${target} PRIVATE ../../framework/modules/communication/referee/referee_tx_budget.c)
   endif()
 endforeach()
 # OLED使用生产显存及刷新，仅替换I2C并注入格式化失败；不增加生产显存读取入口。
-add_executable(oled_bounds_test oled_bounds_test.c ../../modules/oled/oled.c)
+add_executable(oled_bounds_test oled_bounds_test.c ../../framework/modules/display/oled/oled.c)
 target_include_directories(oled_bounds_test BEFORE PRIVATE oled_fakes)
-target_include_directories(oled_bounds_test PRIVATE . ../../modules/oled)
+target_include_directories(oled_bounds_test PRIVATE . ../../framework/modules/display/oled)
 target_compile_options(oled_bounds_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_options(oled_bounds_test PRIVATE -Wl,--wrap=vsnprintf -Wl,--wrap=__vsnprintf_chk)
 foreach(scenario lines invalid characters strings formatting)
@@ -3202,13 +3290,13 @@ foreach(target IN LISTS host_targets)
   get_target_property(type ${target} TYPE)
   get_target_property(target_sources ${target} SOURCES)
   if(type STREQUAL "EXECUTABLE" AND "${target_sources}" MATCHES "robot_safety[.]c")
-    target_sources(${target} PRIVATE ../../modules/safety/robot_control_policy.c) # 安全管理在任务和查询中复用同一纯C策略。
+    target_sources(${target} PRIVATE ../../framework/runtime/safety/robot_control_policy.c) # 安全管理在任务和查询中复用同一纯C策略。
     # 编译生产平台适配器，继续使用每个目标自己的中断和时钟替身。
     if(NOT "${target_sources}" MATCHES "platform_irq_stm32[.]c")
-      target_sources(${target} PRIVATE ../../bsp/os/platform_irq_stm32.c)
+      target_sources(${target} PRIVATE ../../framework/platform/mc02/bsp/os/platform_irq_stm32.c)
     endif()
     if(NOT "${target_sources}" MATCHES "platform_sync_freertos[.]c")
-      target_sources(${target} PRIVATE ../../bsp/os/platform_sync_freertos.c)
+      target_sources(${target} PRIVATE ../../framework/platform/mc02/bsp/os/platform_sync_freertos.c)
     endif()
   endif()
   # 独立头文件和可移植性编译目标同样需要仓库的格式诊断。
@@ -3257,9 +3345,9 @@ target_compile_definitions(robot_def_mecanum_role_compile PRIVATE MC02_PROFILE_R
 target_compile_options(robot_def_mecanum_role_compile PRIVATE -Wall -Wextra -Werror)
 mc02_apply_format_diagnostics(robot_def_mecanum_role_compile)
 add_executable(robot_def_chassis_config_test robot_def_chassis_config_test.c
-  ${MC02_HOST_DJI_CONTROL_CONFIG} ../../modules/motor/motor_feedback.c # 用真实 DJI 和公共来源检查核对车型配置。
+  ${MC02_HOST_DJI_CONTROL_CONFIG} ../../framework/modules/motor/motor_feedback.c # 用真实 DJI 和公共来源检查核对车型配置。
   ../../framework/runtime/config/vehicle_validation.c ../../framework/modules/kinematics/chassis_kinematics.c
-  ../../framework/modules/kinematics/omni.c ../../modules/algorithm/controller.c)
+  ../../framework/modules/kinematics/omni.c ../../framework/modules/algorithm/controller.c)
 target_include_directories(robot_def_chassis_config_test BEFORE PRIVATE robot_def_role_fakes)
 target_include_directories(robot_def_chassis_config_test PRIVATE . ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES})
 target_compile_definitions(robot_def_chassis_config_test PRIVATE MC02_PROFILE_ROBOT=1
@@ -3271,9 +3359,9 @@ mc02_apply_format_diagnostics(robot_def_chassis_config_test)
 add_test(NAME production_chassis_config_rejects_invalid_geometry COMMAND robot_def_chassis_config_test)
 # 同一车型校验入口也执行麦轮组合，几何只检查编入的麦轮模型。
 add_executable(robot_def_mecanum_config_test robot_def_chassis_config_test.c
-  ${MC02_HOST_DJI_CONTROL_CONFIG} ../../modules/motor/motor_feedback.c # 麦轮复用同一电机和来源检查。
+  ${MC02_HOST_DJI_CONTROL_CONFIG} ../../framework/modules/motor/motor_feedback.c # 麦轮复用同一电机和来源检查。
   ../../framework/runtime/config/vehicle_validation.c ../../framework/modules/kinematics/chassis_kinematics.c
-  ../../framework/modules/kinematics/mecanum.c ../../modules/algorithm/controller.c)
+  ../../framework/modules/kinematics/mecanum.c ../../framework/modules/algorithm/controller.c)
 target_include_directories(robot_def_mecanum_config_test BEFORE PRIVATE robot_def_role_fakes)
 target_include_directories(robot_def_mecanum_config_test PRIVATE . ${MC02_TEST_APPLICATION_CHASSIS_INCLUDES})
 target_compile_definitions(robot_def_mecanum_config_test PRIVATE MC02_PROFILE_ROBOT=1
@@ -3295,7 +3383,7 @@ endforeach()
 foreach(target IN ITEMS robot_can_requirements_test robot_can_requirements_disabled_test
     robot_def_chassis_role_compile robot_def_gimbal_role_compile robot_def_mecanum_role_compile
     robot_def_chassis_config_test robot_def_mecanum_config_test)
-  target_include_directories(${target} PRIVATE ../../modules/algorithm)
+  target_include_directories(${target} PRIVATE ${MC02_TEST_MODULES_ALGORITHM_INCLUDES})
 endforeach()
 foreach(check IN ITEMS mode pid period sources)
   add_test(NAME production_chassis_config_motor_${check} COMMAND robot_def_chassis_config_test motor-${check})
@@ -3311,11 +3399,12 @@ endif()
 # 裁判协议测试使用可控句柄；板级映射由遥控测试单独验证。
 add_library(mc02_referee_header_portable OBJECT referee_public_header.c)
 # 只提供通用发送类型所在目录，不提供芯片或 RTOS 头目录。
-target_include_directories(mc02_referee_header_portable PRIVATE ../../bsp/usart)
+target_include_directories(mc02_referee_header_portable PRIVATE ${MC02_TEST_BSP_USART_INCLUDES})
 mc02_apply_format_diagnostics(mc02_referee_header_portable)
 add_library(mc02_vision_header_portable OBJECT vision_public_header.c)
 # UART 发送结果类型是框架头，不需要芯片或 RTOS 目录。
-target_include_directories(mc02_vision_header_portable PRIVATE ../../bsp/usart)
+target_include_directories(mc02_vision_header_portable PRIVATE
+  ${MC02_TEST_BSP_USART_INCLUDES} ../../framework/modules/communication/vision)
 mc02_apply_format_diagnostics(mc02_vision_header_portable)
 foreach(target IN ITEMS crc_protocol_test referee_ui_test referee_snapshot_test referee_budget_test uart_ui_integration_test uart_stream_test uart_tx_callers_test)
   target_sources(${target} PRIVATE protocol_uart_binding_fake.c)
@@ -3324,14 +3413,14 @@ foreach(target IN ITEMS crc_protocol_test referee_ui_test referee_snapshot_test 
 endforeach()
 # 裁判测试使用真实平台转接层，底层 UART 与板级绑定仍由各测试控制。
 foreach(target IN ITEMS crc_protocol_test referee_ui_test referee_snapshot_test referee_budget_test uart_ui_integration_test)
-  target_sources(${target} PRIVATE ../../bsp/board/platform_uart_stm32.c ../../bsp/board/platform_uart_tx_stm32.c)
+  target_sources(${target} PRIVATE ../../framework/platform/mc02/bsp/bindings/platform_uart_stm32.c ../../framework/platform/mc02/bsp/bindings/platform_uart_tx_stm32.c)
   mc02_apply_format_diagnostics(${target}) # 后追加的适配源码也执行格式检查。
 endforeach()
 # UART 视觉测试也复用生产逻辑端口转接层。
 foreach(target IN ITEMS uart_stream_test uart_tx_callers_test)
-  target_sources(${target} PRIVATE ../../bsp/board/platform_uart_stm32.c ../../bsp/board/platform_uart_tx_stm32.c
-    ../../bsp/os/platform_sync_freertos.c)
-  target_include_directories(${target} PRIVATE ../../bsp/os)
+  target_sources(${target} PRIVATE ../../framework/platform/mc02/bsp/bindings/platform_uart_stm32.c ../../framework/platform/mc02/bsp/bindings/platform_uart_tx_stm32.c
+    ../../framework/platform/mc02/bsp/os/platform_sync_freertos.c)
+  target_include_directories(${target} PRIVATE ${MC02_TEST_BSP_OS_INCLUDES})
   mc02_apply_format_diagnostics(${target}) # 后追加的适配源码也执行格式检查。
 endforeach()
 
@@ -3404,7 +3493,7 @@ add_test(NAME production_friction_remote_master_stop COMMAND friction_remote_tes
 
 # 复用既有HAL替身，测试真实两组周期帧和第二次发送的期限检查。
 add_executable(friction_pair_dispatch_test dm_motor_test.c ${MC02_HOST_DM_SOURCES}
-  ../../bsp/can/bsp_can.c ../../bsp/board/platform_dispatch_stm32.c ${MC02_HOST_DAEMON_SOURCES})
+  ../../framework/platform/mc02/bsp/can/bsp_can.c ../../framework/platform/mc02/bsp/adapters/platform_dispatch_stm32.c ${MC02_HOST_DAEMON_SOURCES})
 target_include_directories(friction_pair_dispatch_test PRIVATE ${dm_dispatch_includes})
 target_compile_definitions(friction_pair_dispatch_test PRIVATE DM_TEST_GIMBAL_DISPATCH=1 MC02_PROFILE_COMMISSIONING_FRICTION=1)
 target_compile_options(friction_pair_dispatch_test PRIVATE -Wall -Wextra -Werror -Wno-type-limits -ffunction-sections -fdata-sections)
@@ -3446,7 +3535,7 @@ add_executable(commissioning_integrated_cmd_test commissioning_integrated_cmd_te
     ../../application/cmd/vehicle/commissioning_integrated_cmd.c ../../application/cmd/vehicle/integrated_rc_mode.c
     ../../application/cmd/vehicle/commissioning_vehicle_plan.c ../../application/gimbal/gimbal_input_validation.c
     ${MC02_HOST_SENTINEL_CONFIG_DIR}/gimbal_input.c
-    ../../application/gimbal/gimbal_follow.c ../../modules/standard_cmd/std_cmd.c ../../modules/standard_cmd/std_cmd_remote.c)
+    ../../application/gimbal/gimbal_follow.c ../../framework/modules/input/std_cmd.c ../../framework/modules/input/std_cmd_remote.c)
 target_include_directories(commissioning_integrated_cmd_test PRIVATE ${vehicle_command_includes} ${MC02_TEST_APPLICATION_GIMBAL_INCLUDES})
 target_compile_definitions(commissioning_integrated_cmd_test PRIVATE ONE_BOARD=1 MC02_CONFIG_GENERATED=1 MC02_PROFILE_COMMISSIONING_INTEGRATED=1 MC02_PROFILE_COMMISSIONING_SHOOTER=1 MC02_PROFILE_COMMISSIONING_VEHICLE=1 MC02_PROFILE_COMMISSIONING_GIMBAL=1 MC02_PROFILE_COMMISSIONING_CHASSIS=1)
 target_compile_options(commissioning_integrated_cmd_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
@@ -3456,16 +3545,16 @@ add_executable(commissioning_integrated_vision_cmd_test commissioning_integrated
     ../../application/cmd/vehicle/commissioning_integrated_cmd.c ../../application/cmd/vehicle/integrated_rc_mode.c
     ../../application/cmd/vehicle/commissioning_vehicle_plan.c ../../application/gimbal/gimbal_input_validation.c
     ${MC02_HOST_SENTINEL_CONFIG_DIR}/gimbal_input.c
-    ../../application/gimbal/gimbal_follow.c ../../modules/standard_cmd/std_cmd.c
-    ../../modules/standard_cmd/std_cmd_remote.c ../../modules/master_machine/vision_control.c)
-target_include_directories(commissioning_integrated_vision_cmd_test PRIVATE ${vehicle_command_includes} ${MC02_TEST_APPLICATION_GIMBAL_INCLUDES} ../../modules/master_machine)
+    ../../application/gimbal/gimbal_follow.c ../../framework/modules/input/std_cmd.c
+    ../../framework/modules/input/std_cmd_remote.c ../../application/vision/vision_control.c)
+target_include_directories(commissioning_integrated_vision_cmd_test PRIVATE ${vehicle_command_includes} ${MC02_TEST_APPLICATION_GIMBAL_INCLUDES} ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES})
 target_compile_definitions(commissioning_integrated_vision_cmd_test PRIVATE ONE_BOARD=1 MC02_CONFIG_GENERATED=1 MC02_PROFILE_COMMISSIONING_INTEGRATED=1 MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION=1 MC02_PROFILE_COMMISSIONING_SHOOTER=1 MC02_PROFILE_COMMISSIONING_VEHICLE=1 MC02_PROFILE_COMMISSIONING_GIMBAL=1 MC02_PROFILE_COMMISSIONING_CHASSIS=1)
 target_compile_options(commissioning_integrated_vision_cmd_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 target_link_libraries(commissioning_integrated_vision_cmd_test PRIVATE m)
 add_test(NAME production_integrated_vision_command COMMAND commissioning_integrated_vision_cmd_test)
 add_executable(commissioning_vision_gimbal_cmd_test commissioning_vision_gimbal_cmd_test.c
     ../../application/cmd/commissioning/commissioning_vision_gimbal_cmd.c
-    ../../modules/master_machine/vision_control.c ../../modules/remote/remote_safety.c)
+    ../../application/vision/vision_control.c ../../framework/modules/remote/remote_safety.c)
 target_include_directories(commissioning_vision_gimbal_cmd_test PRIVATE
     ${vehicle_command_includes} ${MC02_TEST_APPLICATION_GIMBAL_INCLUDES})
 target_compile_definitions(commissioning_vision_gimbal_cmd_test PRIVATE
@@ -3509,14 +3598,14 @@ endforeach()
 
 # 只读观察器与生产SP流一起验证；不链接任何执行器实现。
 add_executable(vision_protocol_observer_test vision_protocol_observer_test.c
-  ../../modules/master_machine/vision_protocol_observer.c ../../modules/master_machine/vision_protocol.c)
-target_include_directories(vision_protocol_observer_test PRIVATE ../../modules/master_machine)
+  ../../application/diagnostics/vision/vision_protocol_observer.c ../../framework/modules/communication/vision/vision_protocol.c)
+target_include_directories(vision_protocol_observer_test PRIVATE ${MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES})
 target_link_libraries(vision_protocol_observer_test PRIVATE mc02_software_crc m)
 target_compile_options(vision_protocol_observer_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 add_test(NAME production_vision_protocol_observer COMMAND vision_protocol_observer_test)
 set_tests_properties(production_vision_protocol_observer PROPERTIES TIMEOUT 10)
 # 原有USB生产链路测试同时检查诊断钩子，UART和V2目标仍走默认路径。
-target_sources(crc_protocol_test PRIVATE ../../modules/master_machine/vision_protocol_observer.c)
+target_sources(crc_protocol_test PRIVATE ../../application/diagnostics/vision/vision_protocol_observer.c)
 target_compile_definitions(crc_protocol_test PRIVATE MC02_BENCH_PROTOCOL_OBSERVER=1)
 mc02_apply_format_diagnostics(crc_protocol_test)
 

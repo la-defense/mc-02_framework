@@ -19,6 +19,6 @@
   <ol><li>CRC 正确的旧帧为什么不能永久保持“在线”？</li><li>通信已经断开，为什么还需要下位机自己的超时撤销？</li></ol>
   <details><summary>核对答案</summary><p>CRC 不包含“当前还新鲜”这个事实，因此状态必须按接收时间过期。链路断开时上位机无法发送中立帧，所以下位机必须自行清除旧控制。</p></details>
   <p>去做 <a href="../exercises/03-vision-timeout-revoke/problem/readme.md">练习 3</a>，再看 <a href="../reference/03-vision-timeout-revoke.html">安全撤销速查页</a>。</p>
-  <p>主要资料：<a href="../../../../modules/master_machine/master_process.c">MC-02 视觉离线回调和状态读取</a>、<a href="../../../学习笔记/16-USB-CDC虚拟串口通信.md">USB CDC 状态说明</a>。不要把课程模拟结果当作机械限位实测。</p>
+  <p>主要资料：<a href="../../../../application/vision/master_process.c">MC-02 视觉离线回调和状态读取</a>、<a href="../../../学习笔记/16-USB-CDC虚拟串口通信.md">USB CDC 状态说明</a>。不要把课程模拟结果当作机械限位实测。</p>
   <nav><a href="0002-usb-cdc.html">上一课</a><a href="../README.md">课程主页</a><a href="0004-windows-wsl-bridge.html">下一课：Windows–WSL 桥接</a></nav>
 </main></body></html>

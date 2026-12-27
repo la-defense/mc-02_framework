@@ -8,8 +8,8 @@
 
 ## 实现与接口
 
-- [bsp_init.h](../../../bsp/bsp_init.h) 只维护声明、包含保护和调用条件，不再自包含或间接提供底层头文件。
-- [bsp_init.c](../../../bsp/bsp_init.c) 按原顺序执行七步：DWT（480 MHz）、看门狗（4000 ms）、日志、ADC、复位原因输出、崩溃记录、参数载入。`RobotInit()` 仍负责中断状态和调度器启动前的调用，任务创建完成后仍把看门狗等待时间改为 200 ms。
+- [bsp_init.h](../../../framework/platform/mc02/bsp/startup/bsp_init.h) 只维护声明、包含保护和调用条件，不再自包含或间接提供底层头文件。
+- [bsp_init.c](../../../framework/platform/mc02/bsp/startup/bsp_init.c) 按原顺序执行七步：DWT（480 MHz）、看门狗（4000 ms）、日志、ADC、复位原因输出、崩溃记录、参数载入。`RobotInit()` 仍负责中断状态和调度器启动前的调用，任务创建完成后仍把看门狗等待时间改为 200 ms。
 - `robot_task.h` 为自己使用的 DWT 函数直接包含声明；活动 CMake 源码收集自动纳入新文件，旧 Makefile 显式补齐来源。本轮不扩大为 BUILD-02。
 
 ## 主机与构建证据

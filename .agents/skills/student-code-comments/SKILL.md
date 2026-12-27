@@ -40,6 +40,6 @@ description: "为学生编写简明中文代码注释。新增或修改自有源
 
 ## 参照
 
-已认可的样例：[vision_control.h](../../../modules/master_machine/vision_control.h)、[vision_control.c](../../../modules/master_machine/vision_control.c)。需要判断注释密度或格式时查看，按当前文件语言调整。
+已认可的样例：[vision_control.h](../../../application/vision/vision_control.h)、[vision_control.c](../../../application/vision/vision_control.c)。需要判断注释密度或格式时查看，按当前文件语言调整。
 
 中文表达参考 [Humanizer-zh](https://github.com/op7418/Humanizer-zh/blob/main/SKILL.md)；本技能已整理所需规则，日常编写不依赖联网读取。

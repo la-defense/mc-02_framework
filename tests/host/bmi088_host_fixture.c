@@ -6,9 +6,9 @@
 #include "bmi088_regNdef.h"
 #include "imu_heater.h"
 #include "task_monitor.h"
-#include "../../bsp/os/platform_os.h"
-#include "../../bsp/os/platform_sync.h"
-#include "../../bsp/dwt/platform_probe.h"
+#include "../../framework/platform/api/platform_os.h"
+#include "../../framework/platform/api/platform_sync.h"
+#include "../../framework/platform/api/platform_probe.h"
 
 #include <math.h>
 #include <stdlib.h>

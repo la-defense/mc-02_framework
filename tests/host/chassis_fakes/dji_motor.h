@@ -4,9 +4,9 @@
 #include <stdint.h>
 #include "main.h"
 // PID 参数复用生产声明，替身只记录电机调用。
-#include "../../../modules/motor/motor_pid.h"
-#include "../../../bsp/board/platform_resources.h"
-#include "../../../modules/motor/motor_output_role.h"
+#include "../../../framework/modules/motor/motor_pid.h"
+#include "../../../framework/platform/api/platform_resources.h"
+#include "../../../framework/modules/motor/motor_output_role.h"
 typedef PID_Init_Config_s ChassisPidConfig_s;
 typedef struct { ChassisPidConfig_s speed_PID, current_PID; } ChassisControllerParam_s;
 typedef struct {

@@ -2,7 +2,7 @@
  * @brief 将对时测试的平台请求查询接到该测试已有的 CAN 队列模型。
  */
 #include "bsp_can.h"
-#include "../../bsp/can/platform_can.h"
+#include "../../framework/platform/api/platform_can.h"
 
 CAN_TxSubmitStatus_t PlatformCanSubmitBatch(PlatformCanBus_t bus, const void *source,
     const CAN_TxFrame_t *frames, size_t count, CAN_TxPriority_t priority,

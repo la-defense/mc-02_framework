@@ -19,7 +19,7 @@ UI = 'UICharDraw((String_Data_t *)0,"abc",0u,0u,0u,1u,1u,0u,0u,'
 
 def policy_flags() -> list[str]:
     """从唯一固件 CMake 声明读取自有源码使用的格式检查选项。"""
-    cmake = (ROOT / "cmake/mc02_format_diagnostics.cmake").read_text(encoding="utf-8")
+    cmake = (ROOT / "framework/build/mc02_format_diagnostics.cmake").read_text(encoding="utf-8")
     match = re.search(r"set\(MC02_FORMAT_FLAGS\s+([^)]*)\)", cmake)
     if match is None:
         raise RuntimeError("MC02_FORMAT_FLAGS is missing")
@@ -73,8 +73,10 @@ def audit_commands(path: Path) -> None:
                 generated_header_count += 1
                 continue
             raise RuntimeError(f"unexpected C source outside repository: {source}") from error
-        own = relative.startswith(("bsp/", "modules/", "application/", "Core/Src/", "USB_DEVICE/", "tests/",
-                                   "docs/history/seasky/"))
+        vendor = relative.startswith(("framework/platform/mc02/cubemx/Drivers/",
+                                      "framework/platform/mc02/cubemx/Middlewares/"))
+        own = not vendor and relative.startswith(("framework/", "vehicle/", "application/", "tests/",
+                                                  "docs/history/seasky/"))
         command = entry.get("arguments") or shlex.split(entry["command"], posix=os.name != "nt")
         if own:
             if not all(flag in command for flag in flags):
@@ -118,8 +120,8 @@ def main() -> int:
     flags = policy_flags()
     report = {"compiler": compiler, "version": version, "machine": machine,
               "optimization": args.optimization, "flags": flags, "cases": [], "limitations": []}
-    includes = [ROOT / "tests/host/log_fakes", ROOT / "bsp/log",
-                ROOT / "modules/referee", ROOT / "modules/oled", ROOT / "bsp/usart"]
+    includes = [ROOT / "tests/host/log_fakes", ROOT / "framework/runtime/log",
+                ROOT / "framework/modules/communication/referee", ROOT / "framework/modules/display/oled", ROOT / "framework/platform/api"]
     for disabled in (0, 1):
         for name, body, valid, length in cases():
             group = "length" if length else ("legacy" if name.startswith("legacy_") else

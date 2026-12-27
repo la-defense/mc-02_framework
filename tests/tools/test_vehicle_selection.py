@@ -25,14 +25,14 @@ class VehicleSelectionTest(unittest.TestCase):
 
     def test_usb_fallback_follows_application_registration(self):
         # 默认任务必须先让业务注册回调，空配置只能作为未选业务时的兜底。
-        source = (ROOT / "bsp/startup/scheduler.c").read_bytes()
+        source = (ROOT / "framework/platform/mc02/startup/scheduler.c").read_bytes()
         body = source.split(b"void StartDefaultTask(void const * argument)", 1)[1]
         self.assertLess(body.index(b"RobotStartupRun()"), body.index(b"MX_USB_DEVICE_Init()"))
         self.assertLess(body.index(b"MX_USB_DEVICE_Init()"), body.index(b"USBTransportProcess()"))
 
     def test_early_watchdog_precedes_peripheral_setup(self):
         # 按执行顺序检查独立入口，不能用生成器的默认初始化替代上电保护。
-        main = (ROOT / "bsp/startup/board_entry.c").read_bytes()
+        main = (ROOT / "framework/platform/mc02/startup/board_entry.c").read_bytes()
         body = main.split(b"int main(void)", 1)[1].split(b"void SystemClock_Config(void)", 1)[0]
         self.assertLess(body.index(b"SystemClock_Config();"), body.index(b"BSPStartupProtectionInit()"))
         self.assertLess(body.index(b"BSPStartupProtectionInit()"), body.index(b"MX_GPIO_Init();"))
@@ -170,7 +170,7 @@ class VehicleSelectionTest(unittest.TestCase):
     def run_case(self, body):
         with tempfile.TemporaryDirectory(prefix="mc02-0054-") as directory:
             script = pathlib.Path(directory) / "check.cmake"
-            script.write_text(f'include("{ROOT.as_posix()}/cmake/mc02_vehicle_selection.cmake")\n' + body,
+            script.write_text(f'include("{ROOT.as_posix()}/framework/build/mc02_vehicle_selection.cmake")\n' + body,
                               encoding="utf-8")
             return subprocess.run(["cmake", "-P", str(script)], text=True,
                                   capture_output=True, timeout=15)
@@ -193,7 +193,7 @@ class VehicleSelectionTest(unittest.TestCase):
         # 仍允许底层接口和主机测试存在，但业务、平台及其他驱动都不能再发人工请求。
         unexpected = []
         found_driver = []
-        for group in ("application", "vehicle", "framework", "modules", "bsp", "Core", "USB_DEVICE"):
+        for group in ("application", "vehicle", "framework"):
             for path in (ROOT / group).rglob("*"):
                 if path.suffix not in (".c", ".h", ".cpp", ".hpp") or {"Drivers", "Middlewares"} & set(path.parts):
                     continue
@@ -249,7 +249,7 @@ class VehicleSelectionTest(unittest.TestCase):
         self.assertIsNotNone(enum_body)
         c_names = re.findall(r"ROBOT_MODULE_([A-Z_]+)", enum_body.group(1))
 
-        cmake_selection = (ROOT / "cmake/mc02_vehicle_selection.cmake").read_text(encoding="utf-8")
+        cmake_selection = (ROOT / "framework/build/mc02_vehicle_selection.cmake").read_text(encoding="utf-8")
         cmake_body = re.search(r"set\(MC02_MODULE_NAMES\s+(.*?)\)", cmake_selection, re.S)
         self.assertIsNotNone(cmake_body)
         cmake_names = re.findall(r"[A-Z][A-Z_]+", cmake_body.group(1))
@@ -289,7 +289,7 @@ set(MC02_VISION_PROTOCOL {protocol})
 set(MC02_FEATURE_CHASSIS TRUE)
 set(MC02_FEATURE_VISION FALSE)
 set(MC02_FEATURE_HEATER {str(heater_enabled).upper()})
-include("{(ROOT / "cmake/mc02_firmware_sources.cmake").as_posix()}")
+include("{(ROOT / "framework/build/mc02_firmware_sources.cmake").as_posix()}")
 file(WRITE "${{CMAKE_BINARY_DIR}}/selected-sources.txt" "${{MC02_SELECTED_SOURCES}}")
 '''
                     (source_dir / "CMakeLists.txt").write_text(project, encoding="utf-8")
@@ -297,25 +297,27 @@ file(WRITE "${{CMAKE_BINARY_DIR}}/selected-sources.txt" "${{MC02_SELECTED_SOURCE
                                             text=True, capture_output=True, timeout=30)
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     sources = (build_dir / "selected-sources.txt").read_text(encoding="utf-8").split(";")
-                    self.assertIn("modules/imu/ins_task.c", sources)
+                    self.assertIn("framework/modules/imu/ins_task.c", sources)
                     for vision_source in (
-                        "modules/master_machine/master_process.c",
-                        "modules/master_machine/vision_control.c",
-                        "modules/master_machine/vision_protocol.c",
-                        "modules/master_machine/vision_protocol_v2.c",
+                        "application/vision/ins_telemetry.c",
+                        "application/vision/master_process.c",
+                        "application/vision/vision_control.c",
+                        "framework/modules/communication/vision/vision_protocol.c",
+                        "framework/modules/communication/vision/vision_protocol_v2.c",
                     ):
                         self.assertNotIn(vision_source, sources)
-                    self.assertEqual("modules/imu/imu_heater.c" in sources, heater_enabled)
+                    self.assertEqual("framework/modules/imu/imu_heater.c" in sources, heater_enabled)
 
         for feature, path, pattern in (
-            ("VISION", "modules/imu/ins_task.c", r"\bVisionUpdate(?:Tx|IMUSample)\s*\("),
+            ("VISION", "framework/modules/imu/ins_task.c", r"\bInsPublish(?:Attitude|Acceleration)\s*\("),
+            ("VISION", "application/vision/ins_telemetry.c", r"\bVisionUpdate(?:Tx|IMUSample)\s*\("),
             ("VISION", "application/robot.c", r"\bVision(?:Init|Send)\s*\("),
             ("VISION", "framework/platform/mc02/bsp/adapters/vehicle_health_port_stm32.c", r"\bVisionGetSnapshot\s*\("),
             ("HEATER", "application/robot.c", r"\bIMUHeater(?:BeginLongOperation|EndLongOperation)\s*\("),
             ("HEATER", "framework/runtime/tasks/robot_task.h", r"\bIMUHeaterForceOff\s*\("),
             ("HEATER", "framework/platform/mc02/bsp/adapters/vehicle_health_port_stm32.c", r"\bIMUHeaterGetStatus\s*\("),
-            ("HEATER", "modules/imu/ins_task.c", r"\bIMUHeater(?:Init|Update|ForceOff)\s*\("),
-            ("HEATER", "modules/BMI088/bmi088.c", r"\bIMUHeater(?:BeginLongOperation|EndLongOperation)\s*\("),
+            ("HEATER", "framework/modules/imu/ins_task.c", r"\bIMUHeater(?:Init|Update|ForceOff)\s*\("),
+            ("HEATER", "framework/modules/sensors/bmi088/bmi088.c", r"\bIMUHeater(?:BeginLongOperation|EndLongOperation)\s*\("),
         ):
             with self.subTest(disabled_feature=feature, source=path):
                 self.assert_feature_calls_disabled(path, pattern, feature)

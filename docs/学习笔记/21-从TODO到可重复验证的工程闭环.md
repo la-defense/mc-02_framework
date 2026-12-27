@@ -156,9 +156,9 @@ RGB 与蜂鸣器联动对应 [MC02-0025、MC02-0084](../../.Doc/TODO.md)。安�
 
 | 职责 | 工程位置 | 接口应表达的事实 |
 |---|---|---|
-| 故障和运行许可 | [robot_safety.h](../../modules/safety/robot_safety.h) | 当前故障集合、运行许可、恢复信息 |
-| 告警模式和仲裁 | [robot_alarm.h](../../modules/alarm/robot_alarm.h)、[robot_alarm_policy.c](../../modules/alarm/robot_alarm_policy.c)、[sentinel_config.c](../../tests/fixtures/sentinel_robot/sentinel_config.c) | 配置故障／状态映射、优先级、节奏和静音等级；策略纯逻辑从一致 safety 快照选当前事件 |
-| 光与声音输出 | [ws2812.h](../../bsp/ws2812/ws2812.h)、[led.h](../../modules/alarm/led.h)、[buzzer.h](../../modules/alarm/buzzer.h) | 返回底层提交结果；灯声在 Daemon 任务中按共同事件起点、各自时间线推进 |
+| 故障和运行许可 | [robot_safety.h](../../framework/runtime/safety/robot_safety.h) | 当前故障集合、运行许可、恢复信息 |
+| 告警模式和仲裁 | [robot_alarm.h](../../framework/modules/alarm/robot_alarm.h)、[robot_alarm_policy.c](../../framework/modules/alarm/robot_alarm_policy.c)、[sentinel_config.c](../../tests/fixtures/sentinel_robot/sentinel_config.c) | 配置故障／状态映射、优先级、节奏和静音等级；策略纯逻辑从一致 safety 快照选当前事件 |
+| 光与声音输出 | [ws2812.h](../../framework/platform/mc02/bsp/ws2812/ws2812.h)、[led.h](../../framework/modules/alarm/led.h)、[buzzer.h](../../framework/modules/alarm/buzzer.h) | 返回底层提交结果；灯声在 Daemon 任务中按共同事件起点、各自时间线推进 |
 
 多个故障同时存在时，低优先级事件不会覆盖最高优先级；最高项清除后下一项接替。完整故障集合仍由 safety 快照保留。哨兵配置中的颜色和节奏是软件默认提示值，不是实测的亮度、声压或车辆安全等级标定。
 
@@ -210,13 +210,13 @@ PID 原 MC02-0015 曾建议统一分配实例，本轮选择调用者提供存�
 
 ### 真实算法与测试替身提供的证据不同
 
-[MC02-0099](../../.Doc/TODO.md)固定同源DSP源码和头文件，是为了让“代码声明了什么”和“实际链接执行了什么”一致。本轮固件与主机使用[同一份九文件清单](../../cmake/mc02_dsp.cmake)，来源是CMSIS_5 5.7.0提交`a65b7c9a3e6502127fdb80eb288d8cbdf251a6f4`中的DSP1.7.0。文件、许可和SHA256留在[第三方目录](../../Middlewares/Third_Party/CMSIS-DSP-1.7.0/README.md)，构建无需联网。Core、HAL、RTOS保持原版本，实际使用的Core编译器头另记指纹。
+[MC02-0099](../../.Doc/TODO.md)固定同源DSP源码和头文件，是为了让“代码声明了什么”和“实际链接执行了什么”一致。本轮固件与主机使用[同一份九文件清单](../../framework/build/mc02_dsp.cmake)，来源是CMSIS_5 5.7.0提交`a65b7c9a3e6502127fdb80eb288d8cbdf251a6f4`中的DSP1.7.0。文件、许可和SHA256留在[第三方目录](../../framework/platform/mc02/cubemx/Middlewares/Third_Party/CMSIS-DSP-1.7.0/README.md)，构建无需联网。Core、HAL、RTOS保持原版本，实际使用的Core编译器头另记指纹。
 
 旧KF测试中“只返回成功、不计算”的矩阵替身已经删除。现在[dsp_numeric_test.c](../../tests/host/dsp_numeric_test.c)比较固定答案、独立双精度求逆以及`A×A⁻¹`残差；三角函数用`−8π～8π`网格对照标准数学函数，允许绝对误差为`3×10⁻⁵`。矩阵失败测试仅在指定步骤返回失败，其余步骤继续调用真实DSP。采样、USB和SWD仍可以使用各自的硬件替身，它们提供的证据范围不同。
 
 该版本的[求逆实现](https://github.com/ARM-software/CMSIS_5/blob/a65b7c9a3e6502127fdb80eb288d8cbdf251a6f4/CMSIS/DSP/Source/MatrixFunctions/arm_mat_inverse_f32.c)还说明一个容易忽略的问题：输入描述符为const，不代表其指向的数据不会被修改。算法会在工作区消元，失败时也可能留下中间状态。因此要先复制到独立工作区，完整成功且数值有效后才接受新结果。这与统一数值接口“失败保留旧有效结果”的约定一致。
 
-[DSPMatrixInverseF32](../../modules/algorithm/dsp_matrix.h)需要`2*n*n`个float：一半保存可改写的输入副本，一半保存候选输出。方阵尺寸、容量、对齐、重叠和有限数值全部检查通过才调用厂商求逆；失败时原输入和旧输出保持。只在适配层保护输入，并不改变第三方源码。
+[DSPMatrixInverseF32](../../framework/modules/algorithm/dsp_matrix.h)需要`2*n*n`个float：一半保存可改写的输入副本，一半保存候选输出。方阵尺寸、容量、对齐、重叠和有限数值全部检查通过才调用厂商求逆；失败时原输入和旧输出保持。只在适配层保护输入，并不改变第三方源码。
 
 MC02-0078把KF改为调用者长期保存实例及工作区。主机验证回答的是数值、容量和失效规则是否正确；六种固件构建回答的是头来源、链接、ABI和配置隔离是否正确；裸板被动观察回答的是这次固件能否启动并保持IMU、禁热和输出隔离。三种证据各自记录在[本轮任务详情](../workflow/tickets/MC02-0099.md)，不能用裸板上一次正常姿态代替20ms／2倍方差的软件边界测试。
 
@@ -246,7 +246,7 @@ MC02-0078把KF改为调用者长期保存实例及工作区。主机验证回答
 
 固件和主机测试是两个独立 CMake 工程。根目录只接受 `CMakePresets.json` 中的 Ninja 固件配置；Windows VSCode 任务把工作区路径作为独立参数交给 `wsl.exe`，由 WSL 中的 CMake 和 ARM GCC 执行构建。`tests/host/CMakePresets.json` 单独提供主机 Debug／Release。构建产物统一放在 `build/wsl/<预设名>/`，避免 Windows 本机缓存与 WSL 编译器混用。
 
-`cmake/mc02_firmware_sources.cmake` 按平台、BSP、当前公共依赖和应用角色登记固件 `.c`。单板含 RobotCMD、底盘、云台和发射；底盘板只含底盘应用；云台板含 RobotCMD、云台和发射。裁判 UI 与视觉 USB／UART 另由明确配置选择。新增源码要登记到所属清单，清单改动会触发已有目录重新配置；未登记文件不自动参与构建。没有替保留模块逐个增加开关，当前清单之外的驱动仍可留在仓库供后续任务使用。
+`framework/build/mc02_firmware_sources.cmake` 按平台、BSP、当前公共依赖和应用角色登记固件 `.c`。单板含 RobotCMD、底盘、云台和发射；底盘板只含底盘应用；云台板含 RobotCMD、云台和发射。裁判 UI 与视觉 USB／UART 另由明确配置选择。新增源码要登记到所属清单，清单改动会触发已有目录重新配置；未登记文件不自动参与构建。没有替保留模块逐个增加开关，当前清单之外的驱动仍可留在仓库供后续任务使用。
 
 “参与编译”不等于“保留在最终 ELF”：`compile_commands.json` 证明某源码有编译命令，Ninja 链接命令证明其对象被交给链接器，ELF 符号再说明哪些入口最终留下。角色验收应联合检查这几份证据。单板、底盘板和云台板虽然复用 CANComm 及当前通信格式，但本机编译和链接成功只证明代码可构建，不证明跨板控制已具备真实总线和业务验证。
 
@@ -395,7 +395,7 @@ MC02-0144 的受限上车调试配置需要独立身份：裸板配置继续禁�
 
 构建检查要同时看生成头里的模块与电源选择、源码清单里的编译对象，以及 ELF 里实际链接的入口。只检查文件名无法证明观察固件中没有执行器代码。当前车型仍只有观察固件可用，底盘、云台及组合运动请求都要经过各自的构建检查。[MC02-0144](../workflow/tickets/MC02-0144.md)
 
-受限底盘的构建提示会列出尚缺的确认项。轮组和独立供电归一组，人工映射、期限、周期与变化率归另一组。两组都缺时，配置一次就能看到两项。CMake 从车型文件取确认状态，命令行传入的同名值不能改变结果。进入启动后，框架还会检查具体数值和期限是否匹配。[构建检查](../../cmake/mc02_configure_vehicle.cmake) · [车型确认项](../workflow/tickets/MC02-0144.md#受限底盘构建提示)
+受限底盘的构建提示会列出尚缺的确认项。轮组和独立供电归一组，人工映射、期限、周期与变化率归另一组。两组都缺时，配置一次就能看到两项。CMake 从车型文件取确认状态，命令行传入的同名值不能改变结果。进入启动后，框架还会检查具体数值和期限是否匹配。[构建检查](../../framework/build/mc02_configure_vehicle.cmake) · [车型确认项](../workflow/tickets/MC02-0144.md#受限底盘构建提示)
 
 ### 受限底盘如何接受人工输入
 

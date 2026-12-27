@@ -4,7 +4,7 @@
 #ifndef ROBOT_CAN_BRIDGE_CONFIG_H
 #define ROBOT_CAN_BRIDGE_CONFIG_H
 
-#include "../../bsp/board/platform_resources.h"
+#include "../platform/api/platform_resources.h"
 #include <stdint.h>
 
 /** @brief 一块板所使用的板间总线与话题；修改后须两端同时核对。 */

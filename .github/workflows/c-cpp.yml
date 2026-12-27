@@ -64,6 +64,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build ccache gcc-arm-none-eabi libnewlib-arm-none-eabi
 
+      - name: Compile and inspect common objects for MC-02 and RM-C, both roles
+        run: python3 tests/portable/check_targets.py
+
       - name: Check generated peripherals, startup and pinned SDK
         run: python3 tools/workflow/regenerate_mc02.py --check-sdk
 
@@ -90,7 +93,7 @@ jobs:
 
       - name: Check incremental explicit source manifests
         if: steps.product.outputs.configured == 'true'
-        run: python3 tools/workflow/check_cmake_regeneration.py --work-dir build/cmake-regeneration --generator Ninja --build-type Debug --jobs 2
+        run: python3 tools/workflow/check_cmake_incremental_build.py --work-dir build/cmake-regeneration --generator Ninja --build-type Debug --jobs 2
 
       - name: Validate and run learning exercises
         run: python3 tools/workflow/check_exercises.py --build --generator Ninja
@@ -145,7 +148,7 @@ jobs:
           reject_config() {
             name="$1"
             shift
-            if cmake -S . -B "build/wsl/invalid-${name}" -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi-toolchain.cmake "$@"; then
+            if cmake -S . -B "build/wsl/invalid-${name}" -G Ninja -DCMAKE_TOOLCHAIN_FILE=framework/build/arm-none-eabi-toolchain.cmake "$@"; then
               echo "Invalid configuration unexpectedly accepted: ${name}"
               exit 1
             fi
@@ -164,7 +167,7 @@ jobs:
             directory="$1"
             shift
             cmake -S . -B "build/wsl/${directory}" -G Ninja \
-              -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi-toolchain.cmake \
+              -DCMAKE_TOOLCHAIN_FILE=framework/build/arm-none-eabi-toolchain.cmake \
               -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_BUILD_TYPE=Debug "$@"
             cmake --build "build/wsl/${directory}" --parallel 2
           }

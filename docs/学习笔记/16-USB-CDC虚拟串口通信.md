@@ -2,7 +2,7 @@
 
 本文说明 MC-02 的 USB 接收、发送和重新连接。先认识主机、端点和 CDC，再读生产接口。MC02-0062 的实施与验收依据集中在[任务记录](../workflow/tickets/MC02-0062.md)；文中介绍代码规则，不能据此认定板上验收已经完成。
 
-主要入口：[usb_transport.h](../../bsp/usb/usb_transport.h)、[传输核心](../../bsp/usb/usb_transport.c)、[H723后端](../../bsp/usb/usb_transport_port_stm32.c)、[CDC回调](../../USB_DEVICE/App/usbd_cdc_if.c)和[SP解析](../../modules/master_machine/vision_protocol.c)。调用方先初始化，再由普通任务推进；中断不运行协议解析或用户完成回调。
+主要入口：[usb_transport.h](../../framework/runtime/usb/usb_transport.h)、[传输核心](../../framework/runtime/usb/usb_transport.c)、[H723后端](../../framework/platform/mc02/bsp/usb/usb_transport_port_stm32.c)、[CDC回调](../../framework/platform/mc02/cubemx/USB_DEVICE/App/usbd_cdc_if.c)和[SP解析](../../framework/modules/communication/vision/vision_protocol.c)。调用方先初始化，再由普通任务推进；中断不运行协议解析或用户完成回调。
 
 ## 1. USB 和物理串口的本质区别
 

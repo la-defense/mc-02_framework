@@ -9,7 +9,7 @@
 #include "platform_can.h"
 #include "platform_irq.h"
 #include "platform_sync.h"
-#include "../../../modules/standard_cmd/std_cmd_remote.h" // 读取已声明人工映射的期限。
+#include "../../modules/input/std_cmd_remote.h" // 读取已声明人工映射的期限。
 #include <stddef.h>
 
 static RobotCanRecoveryCoordinator_t command_recovery; // 唯一命令任务的固定恢复存储。

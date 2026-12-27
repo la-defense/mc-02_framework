@@ -5,7 +5,7 @@
 #define MC02_CRC_TEST_USART_H
 #include <stdint.h>
 typedef struct { int unused; } UART_HandleTypeDef;
-#include "../../../bsp/usart/bsp_usart.h"
+#include "../../../framework/platform/mc02/bsp/usart/bsp_usart.h"
 static inline uint32_t __get_PRIMASK(void) { return 0u; }
 static inline void __disable_irq(void) {}
 static inline void __set_PRIMASK(uint32_t mask) { (void)mask; }

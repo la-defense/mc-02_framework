@@ -33,7 +33,7 @@ static RemoteSafetyGestures_s remote_gestures;
 #endif
 #include "daemon.h"
 #include "vision_control.h"
-#include "../../bsp/os/platform_sync.h"
+#include "../../framework/platform/api/platform_sync.h"
 #if defined(MC02_CONFIG_GENERATED)
 #include "vehicle_selection.h"
 #endif

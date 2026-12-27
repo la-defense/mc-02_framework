@@ -18,9 +18,9 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 BOARD = ROOT / "framework/platform/mc02"
-PROJECT = ROOT  # 外设工程在整组迁移前位于根目录。
-STARTUP = ROOT / "bsp/startup"
-TRANSPORT = ROOT / "bsp/usb/usb_transport.h"
+PROJECT = BOARD / "cubemx"
+STARTUP = BOARD / "startup"
+TRANSPORT = ROOT / "framework/runtime/usb/usb_transport.h"
 REVIEW = BOARD / "regeneration"
 IOC = "Basic_Framework_MC02.ioc"
 PATCH = "mc02.patch"

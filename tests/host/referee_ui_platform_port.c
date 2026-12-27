@@ -2,8 +2,8 @@
  * @brief 将裁判 UI 主机测试的平台调用接到各测试原有的时钟和中断模型。
  */
 #include "bsp_usart.h"
-#include "../../bsp/os/platform_irq.h"
-#include "../../bsp/os/platform_sync.h"
+#include "../../framework/platform/api/platform_irq.h"
+#include "../../framework/platform/api/platform_sync.h"
 #include "FreeRTOS.h"
 #include "task.h"
 

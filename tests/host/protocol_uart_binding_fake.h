@@ -3,7 +3,7 @@
  */
 #ifndef MC02_PROTOCOL_UART_BINDING_FAKE_H
 #define MC02_PROTOCOL_UART_BINDING_FAKE_H
-#include "../../bsp/board/board_uart_stm32.h"
+#include "../../framework/platform/mc02/bsp/bindings/board_uart_stm32.h"
 
 /** @brief 将测试句柄绑定至串口 1，句柄须活到测试结束。 */
 void TestRefereeUartBind(UART_HandleTypeDef *handle);

@@ -9,7 +9,7 @@
 #include "task_monitor.h"
 #include "platform_periodic.h"
 #if MC02_TASK_MOTOR_SPLIT
-#include "../../../modules/motor/motor_task.h"
+#include "motor_task.h"
 #endif
 
 typedef enum {

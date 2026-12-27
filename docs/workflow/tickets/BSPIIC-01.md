@@ -36,4 +36,4 @@
 ## 教学入口
 
 - [学习笔记03：非阻塞通信与 CAN 收发技术细节](../../学习笔记/03-非阻塞通信与CAN收发技术细节.md)
-- [BSP I²C 注册接口](../../../bsp/iic/bsp_iic.h)
+- [BSP I²C 注册接口](../../../framework/platform/mc02/bsp/i2c/bsp_iic.h)

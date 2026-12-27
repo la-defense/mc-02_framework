@@ -6,7 +6,7 @@
 #ifndef MC02_HOST_BSP_RESET_RECOVERY_H
 #define MC02_HOST_BSP_RESET_RECOVERY_H
 
-#include "../../../bsp/reset_recovery/reset_recovery_policy.h"
+#include "../../../framework/runtime/recovery/reset_recovery_policy.h"
 
 static inline void BSP_ResetRecoveryMarkFault(ResetRecoveryCause_e cause)
 {

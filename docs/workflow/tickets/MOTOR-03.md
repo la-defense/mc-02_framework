@@ -56,4 +56,4 @@ Windows 原生编译器支持子集未运行，也不属于当前验收范围；
 
 - [学习笔记23：电机参考值、DM 力矩处理和启停顺序](../../学习笔记/23-Ozone辅助PID调参.md#dm-只在显式使能后发送力矩motor-03)
 - [DM 主机回归](../../../tests/host/dm_motor_test.c)
-- [DM 公开接口](../../../modules/motor/DMmotor/dmmotor.h)
+- [DM 公开接口](../../../framework/modules/motor/dm/dmmotor.h)

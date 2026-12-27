@@ -49,7 +49,7 @@ class BranchChecks(unittest.TestCase):
         # 旧构建残留的对象不能代表当前命令；活动对象包含同名测试头必须失败。
         base = self.root.resolve() / check_config_inputs.ACTIVE
         fixture = self.root.resolve() / check_config_inputs.FIXTURE
-        names = ("sentinel_config.c", "gimbal_input.c", "sentinel_chassis_config.c")
+        names = ("imu_mount.c", "sentinel_config.c", "gimbal_input.c", "sentinel_chassis_config.c")
         objects = {p + ".obj": base / p for p in names}
         records = "".join(f"{p}.obj: #deps 1, deps mtime 1 (VALID)\n    {base / p}\n" for p in names)
         records += f"    {base}/sentinel_config.h\n    {base}/sentinel_chassis_config.h\n"
@@ -57,7 +57,7 @@ class BranchChecks(unittest.TestCase):
         def check(text):
             return check_config_inputs.origins(self.root.resolve(), objects, text, configured=True, host=False)
 
-        self.assertEqual(len(check(records + stale)), 5)
+        self.assertEqual(len(check(records + stale)), 6)
         for invalid in (records.replace(str(base), str(fixture)), records.replace("(VALID)", "(STALE)"),
                         records + f"    {fixture}/sentinel_config.h\n", stale):
             with self.assertRaises(ValueError):

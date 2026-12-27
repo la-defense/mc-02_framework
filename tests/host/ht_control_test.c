@@ -12,8 +12,8 @@ static uint8_t runtime_released = 1u; // 大多数控制测试从放行后的状
 uint8_t TaskMonitorRuntimeReleased(void) { return runtime_released; }
 #include "general_def.h"
 #include "motor_feedback_test_support.h"
-#include "../../bsp/os/platform_sync.h"
-#include "../../bsp/dwt/platform_probe.h"
+#include "../../framework/platform/api/platform_sync.h"
+#include "../../framework/platform/api/platform_probe.h"
 #include <float.h>
 #include <math.h>
 #include <setjmp.h>

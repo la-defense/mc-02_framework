@@ -18,7 +18,7 @@
 #include "robot_monitor_plan.h"
 #endif
 #if !defined(MC02_PROFILE_BENCH_SAFE) && MC02_SELECTED_DRIVER_HT
-#include "../../../modules/motor/HTmotor/ht_motor_task.h"
+#include "../../modules/motor/ht/ht_motor_task.h"
 #endif
 
 #include "../monitoring/runtime_stats.h"

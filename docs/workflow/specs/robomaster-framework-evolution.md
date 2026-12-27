@@ -117,7 +117,7 @@ RLS 先验证数学、初始化、重置和数值失败，再接入有真实功�
 
 ## R29：safety、RGB 与蜂鸣器联动
 
-相关实现入口：[robot_safety.h](../../../modules/safety/robot_safety.h)、[robot_alarm.h](../../../modules/alarm/robot_alarm.h)、[robot_alarm_policy.c](../../../modules/alarm/robot_alarm_policy.c)、[sentinel_config.c](../../../tests/fixtures/sentinel_robot/sentinel_config.c)、[led.h](../../../modules/alarm/led.h)、[buzzer.h](../../../modules/alarm/buzzer.h)、[ws2812.h](../../../bsp/ws2812/ws2812.h)。
+相关实现入口：[robot_safety.h](../../../framework/runtime/safety/robot_safety.h)、[robot_alarm.h](../../../framework/modules/alarm/robot_alarm.h)、[robot_alarm_policy.c](../../../framework/modules/alarm/robot_alarm_policy.c)、[sentinel_config.c](../../../tests/fixtures/sentinel_robot/sentinel_config.c)、[led.h](../../../framework/modules/alarm/led.h)、[buzzer.h](../../../framework/modules/alarm/buzzer.h)、[ws2812.h](../../../framework/platform/mc02/bsp/ws2812/ws2812.h)。
 
 安全管理拥有故障和运行许可；告警模块读取一致快照，选择输出模式，不反向清除故障或改变使能。车型声明故障／状态的 RGB 颜色、闪烁频率或节奏、蜂鸣器节拍／音调及告警优先级，频率和时间单位明确。不同故障通过颜色与节奏组合可区分，表覆盖当前配置启用的故障，未知故障有明确兜底。
 
@@ -169,7 +169,7 @@ H723启动先建立关断、复位诊断、时基和看门狗条件，再按IRQ�
 
 OS适配支持小于1ms的启动配置周期：平台定时触发仅记录／唤醒，控制计算在任务中；启动校验真实分辨率、可用资源、执行预算和任务时限，不以静默取整掩盖能力不足。周期启动后固定；只读任务统计适配既有来源，不新增R11耗时分布平台。标准输出与交互式标准输入不接入固件；`_write`／`fputc`对有效正长度请求返回失败，`_read`返回不支持，诊断统一通过类型化事件和独立诊断能力推进。newlib和FreeRTOS堆的边界／预算分别检查。
 
-BUILD-02已将CMake设为唯一固件入口并删除根Makefile及其编辑器任务。根目录Ninja预设按bench_safe／诊断配置和robot single／chassis／gimbal角色选择；`cmake/mc02_firmware_sources.cmake`显式登记当前选用的平台、BSP、公共依赖与应用源码，未登记模块保留在仓库但不自动编入。修改清单后已有构建目录重新生成；回归将编译数据库、头目录、Ninja链接输入与干净配置比较，再由ELF检查最终角色隔离。VSCode保留Windows窗口并通过参数数组调用WSL构建，launch和Ozone公共入口指向匹配ELF，个人安装路径／探针序列号不写入公共配置。Core／RTOS／USB／启动链接布局的CubeMX重新生成保护仍采用人工核对流程，新增自动化后置。
+BUILD-02已将CMake设为唯一固件入口并删除根Makefile及其编辑器任务。根目录Ninja预设按bench_safe／诊断配置和robot single／chassis／gimbal角色选择；`framework/build/mc02_firmware_sources.cmake`显式登记当前选用的平台、BSP、公共依赖与应用源码，未登记模块保留在仓库但不自动编入。修改清单后已有构建目录重新生成；回归将编译数据库、头目录、Ninja链接输入与干净配置比较，再由ELF检查最终角色隔离。VSCode保留Windows窗口并通过参数数组调用WSL构建，launch和Ozone公共入口指向匹配ELF，个人安装路径／探针序列号不写入公共配置。Core／RTOS／USB／启动链接布局的CubeMX重新生成保护仍采用人工核对流程，新增自动化后置。
 
 系统库锁定并核对现用基线：HAL1.11.1、FreeRTOS10.3.1、RTT7.58c，CMSIS／USB按实际文件来源／指纹记录，整体升级另行安排，必要补丁单独说明并保留许可。选RTOS port需核对内核修订、FPU和中断约束，不凭ARM_CM4F目录名判错。日志适配器整条检查RTT上行空余空间，不调用可能等待的输出路径；当前启用DCache时停用RTT后端并保留RAM历史。本轮主机和固件构建不验证RTT查看器显示、板上输出耗时或物理吞吐。
 

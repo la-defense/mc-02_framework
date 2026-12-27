@@ -7,7 +7,7 @@
 #include "dji_motor.h"
 #include "super_cap.h"
 #include "bsp_can.h"
-#include "../../bsp/can/platform_can.h"
+#include "../../framework/platform/api/platform_can.h"
 #include "can_topic_transport.h"
 #include "can_topic_link.h"
 #include "bsp_dwt.h"
