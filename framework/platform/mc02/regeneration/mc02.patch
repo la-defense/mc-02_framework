@@ -1,0 +1,3499 @@
+--- a/Core/Inc/adc.h
++++ b/Core/Inc/adc.h
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -41,6 +41,11 @@
+ void MX_ADC1_Init(void);
+
+ /* USER CODE BEGIN Prototypes */
++/** @brief 在启动阶段检查 ADC1 的时钟、DMA 和通道配置。
++ * @return 成功返回 1；失败或 ADC 已在使用时返回 0。
++ * @note 失败释放本次取得的资源；重新生成后须核对实现。
++ */
++uint8_t MX_ADC1_InitChecked(void);
+
+ /* USER CODE END Prototypes */
+
+--- a/Core/Inc/dma.h
++++ b/Core/Inc/dma.h
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+--- a/Core/Inc/fdcan.h
++++ b/Core/Inc/fdcan.h
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -47,6 +47,10 @@
+ void MX_FDCAN3_Init(void);
+
+ /* USER CODE BEGIN Prototypes */
++/** @brief 准备对应 FDCAN，失败返回 0 且不释放其他控制器资源。 */
++uint8_t MX_FDCAN1_InitChecked(void);
++uint8_t MX_FDCAN2_InitChecked(void);
++uint8_t MX_FDCAN3_InitChecked(void);
+
+ /* USER CODE END Prototypes */
+
+--- a/Core/Inc/gpio.h
++++ b/Core/Inc/gpio.h
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+--- a/Core/Inc/main.h
++++ b/Core/Inc/main.h
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -75,14 +75,14 @@
+ #define GYRO_INT_GPIO_Port GPIOE
+ #define LCD_CS_Pin GPIO_PIN_15
+ #define LCD_CS_GPIO_Port GPIOE
+-#define LCD_BLK_Pin GPIO_PIN_10
+-#define LCD_BLK_GPIO_Port GPIOB
+-#define LCD_RES_Pin GPIO_PIN_11
+-#define LCD_RES_GPIO_Port GPIOB
+ #define DCMI_REST_Pin GPIO_PIN_12
+ #define DCMI_REST_GPIO_Port GPIOB
+ #define LCD_DC_Pin GPIO_PIN_10
+ #define LCD_DC_GPIO_Port GPIOD
++#define LCD_RES_Pin GPIO_PIN_11
++#define LCD_RES_GPIO_Port GPIOB
++#define LCD_BLK_Pin GPIO_PIN_10
++#define LCD_BLK_GPIO_Port GPIOB
+
+ /* USER CODE BEGIN Private defines */
+
+--- a/Core/Inc/octospi.h
++++ b/Core/Inc/octospi.h
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+--- a/Core/Inc/spi.h
++++ b/Core/Inc/spi.h
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -44,6 +44,14 @@
+ void MX_SPI2_Init(void);
+
+ /* USER CODE BEGIN Prototypes */
++/** @brief 配置板载 LCD 的 SPI1，并向启动协调流程返回结果。
++ * @return 1 表示配置成功；0 表示失败且 SPI1 资源已释放。
++ */
++uint8_t MX_SPI1_InitChecked(void);
++/** @brief 配置板载 IMU 的 SPI2，并向启动协调流程返回结果。
++ * @return 1 表示配置成功；0 表示失败且 SPI2 资源已释放。
++ */
++uint8_t MX_SPI2_InitChecked(void);
+
+ /* USER CODE END Prototypes */
+
+--- a/Core/Inc/stm32h7xx_hal_conf.h
++++ b/Core/Inc/stm32h7xx_hal_conf.h
+@@ -58,6 +58,7 @@
+ /* #define HAL_GFXMMU_MODULE_ENABLED   */
+ /* #define HAL_JPEG_MODULE_ENABLED   */
+ /* #define HAL_OPAMP_MODULE_ENABLED   */
++/* #define HAL_OSPI_MODULE_ENABLED   */
+ #define HAL_OSPI_MODULE_ENABLED
+ /* #define HAL_I2S_MODULE_ENABLED   */
+ /* #define HAL_SMBUS_MODULE_ENABLED   */
+--- a/Core/Inc/stm32h7xx_it.h
++++ b/Core/Inc/stm32h7xx_it.h
+@@ -6,14 +6,14 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+   * in the root directory of this software component.
+   * If no LICENSE file comes with this software, it is provided AS-IS.
+   *
+-  ******************************************************************************
++ ******************************************************************************
+   */
+ /* USER CODE END Header */
+
+@@ -22,7 +22,7 @@
+ #define __STM32H7xx_IT_H
+
+ #ifdef __cplusplus
+-extern "C" {
++ extern "C" {
+ #endif
+
+ /* Private includes ----------------------------------------------------------*/
+@@ -54,6 +54,8 @@
+ void DebugMon_Handler(void);
+ void DMA1_Stream0_IRQHandler(void);
+ void DMA1_Stream1_IRQHandler(void);
++void DMA1_Stream2_IRQHandler(void);
++void DMA1_Stream3_IRQHandler(void);
+ void DMA1_Stream4_IRQHandler(void);
+ void DMA1_Stream5_IRQHandler(void);
+ void DMA1_Stream6_IRQHandler(void);
+@@ -61,6 +63,7 @@
+ void FDCAN2_IT0_IRQHandler(void);
+ void FDCAN1_IT1_IRQHandler(void);
+ void FDCAN2_IT1_IRQHandler(void);
++void I2C2_EV_IRQHandler(void);
+ void USART1_IRQHandler(void);
+ void USART2_IRQHandler(void);
+ void USART3_IRQHandler(void);
+--- a/Core/Inc/tim.h
++++ b/Core/Inc/tim.h
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -52,6 +52,10 @@
+ void HAL_TIM_MspPostInit(TIM_HandleTypeDef *htim);
+
+ /* USER CODE BEGIN Prototypes */
++/** @brief 准备 IMU 加热定时器；失败时释放定时器并返回 0。 */
++uint8_t MX_TIM3_InitChecked(void);
++/** @brief 准备蜂鸣器定时器；失败时释放定时器并返回 0。 */
++uint8_t MX_TIM12_InitChecked(void);
+
+ /* USER CODE END Prototypes */
+
+--- a/Core/Inc/usart.h
++++ b/Core/Inc/usart.h
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -62,6 +62,18 @@
+ void MX_USART10_UART_Init(void);
+
+ /* USER CODE BEGIN Prototypes */
++/** @brief 受检查的串口启动入口，仅供启动阶段串行调用。
++ * @return 成功返回 1；资源或外设初始化失败、或设备已在使用时返回 0。
++ * @note 失败会释放本次取得的资源；重新生成 CubeMX 代码后须保留这些声明和实现。
++ */
++uint8_t MX_UART5_InitChecked(void); // UART5 初始化失败时返回 0。
++uint8_t MX_UART7_InitChecked(void); // UART7 初始化失败时返回 0。
++uint8_t MX_UART8_InitChecked(void); // UART8 初始化失败时返回 0。
++uint8_t MX_UART9_InitChecked(void); // UART9 初始化失败时返回 0。
++uint8_t MX_USART1_UART_InitChecked(void); // USART1 初始化失败时返回 0。
++uint8_t MX_USART2_UART_InitChecked(void); // USART2 初始化失败时返回 0。
++uint8_t MX_USART3_UART_InitChecked(void); // USART3 初始化失败时返回 0。
++uint8_t MX_USART10_UART_InitChecked(void); // USART10 初始化失败时返回 0。
+
+ /* USER CODE END Prototypes */
+
+--- a/USB_DEVICE/App/usb_device.h
++++ b/USB_DEVICE/App/usb_device.h
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+--- a/USB_DEVICE/App/usbd_cdc_if.h
++++ b/USB_DEVICE/App/usbd_cdc_if.h
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -19,7 +19,6 @@
+ /* USER CODE END Header */
+
+ /* Define to prevent recursive inclusion -------------------------------------*/
+-
+ #ifndef __USBD_CDC_IF_H__
+ #define __USBD_CDC_IF_H__
+
+@@ -66,6 +65,7 @@
+
+ /* USER CODE BEGIN EXPORTED_TYPES */
+
++
+ /* USER CODE END EXPORTED_TYPES */
+
+ /**
+@@ -106,9 +106,9 @@
+   * @{
+   */
+
+-uint8_t CDC_Transmit_HS(uint8_t* Buf, uint16_t Len);
+
+ /* USER CODE BEGIN EXPORTED_FUNCTIONS */
++
+
+ /* USER CODE END EXPORTED_FUNCTIONS */
+
+--- a/USB_DEVICE/Target/usbd_conf.h
++++ b/USB_DEVICE/Target/usbd_conf.h
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+--- a/USB_DEVICE/App/usbd_desc.h
++++ b/USB_DEVICE/App/usbd_desc.h
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -41,10 +41,10 @@
+   * @{
+   */
+
+-/*
+- * User to provide a unique ID to define the USB device serial number
+- * The use of UID_BASE register can be considered as an example
+- */
++/** @defgroup USBD_DESC_Exported_Constants USBD_DESC_Exported_Constants
++  * @brief Constants.
++  * @{
++  */
+ #define         DEVICE_ID1          (UID_BASE)
+ #define         DEVICE_ID2          (UID_BASE + 0x4)
+ #define         DEVICE_ID3          (UID_BASE + 0x8)
+--- a/Core/Src/adc.c
++++ b/Core/Src/adc.c
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -21,6 +21,10 @@
+ #include "adc.h"
+
+ /* USER CODE BEGIN 0 */
++static uint8_t adc_checked_attempt; // 受检查启动时将 MSP 错误返回给调用者。
++static uint8_t adc_msp_failed; // 记录时钟或 DMA 是否失败。
++static uint8_t adc_msp_acquired; // 时钟准备后失败时需要释放本次资源。
++static ADC_HandleTypeDef *adc_prepared; // HAL 再次调用 MSP 时跳过已经准备的资源。
+
+ /* USER CODE END 0 */
+
+@@ -30,6 +34,12 @@
+ /* ADC1 init function */
+ void MX_ADC1_Init(void)
+ {
++  if (!MX_ADC1_InitChecked()) Error_Handler(); // 旧入口保留原有致命处理。
++}
++
++uint8_t MX_ADC1_InitChecked(void)
++{
++  if (hadc1.State != HAL_ADC_STATE_RESET) return 0u; // 不覆盖正在使用的 ADC。
+
+   /* USER CODE BEGIN ADC1_Init 0 */
+
+@@ -59,10 +69,21 @@
+   hadc1.Init.Overrun = ADC_OVR_DATA_PRESERVED;
+   hadc1.Init.LeftBitShift = ADC_LEFTBITSHIFT_NONE;
+   hadc1.Init.OversamplingMode = DISABLE;
+-  hadc1.Init.Oversampling.Ratio = 1;
++  adc_msp_failed = 0u; // 每次启动使用独立结果。
++  adc_msp_acquired = 0u; // 当前尚未取得板级资源。
++  adc_checked_attempt = 1u; // MSP 内的错误应返回而非进入致命处理。
++  HAL_ADC_MspInit(&hadc1); // 在 HAL 访问 ADC 寄存器前准备硬件。
++  adc_checked_attempt = 0u; // 此次板级准备已经结束。
++  if (adc_msp_failed)
++  {
++    if (adc_msp_acquired) HAL_ADC_MspDeInit(&hadc1); // 清理本次已取得的 DMA 和引脚。
++    hadc1.Instance = NULL; // 禁止后续调用使用失败句柄。
++    return 0u;
++  }
++  adc_prepared = &hadc1; // HAL 内部回调不能再次分配相同资源。
+   if (HAL_ADC_Init(&hadc1) != HAL_OK)
+   {
+-    Error_Handler();
++    goto adc_failure; // 保持外设时钟有效，交给 HAL 退出。
+   }
+
+   /** Configure the ADC multi-mode
+@@ -70,7 +91,7 @@
+   multimode.Mode = ADC_MODE_INDEPENDENT;
+   if (HAL_ADCEx_MultiModeConfigChannel(&hadc1, &multimode) != HAL_OK)
+   {
+-    Error_Handler();
++    goto adc_failure; // 多模式失败时释放本 ADC。
+   }
+
+   /** Configure Regular Channel
+@@ -84,7 +105,7 @@
+   sConfig.OffsetSignedSaturation = DISABLE;
+   if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK)
+   {
+-    Error_Handler();
++    goto adc_failure; // 第一采样通道配置失败。
+   }
+
+   /** Configure Regular Channel
+@@ -93,16 +114,24 @@
+   sConfig.Rank = ADC_REGULAR_RANK_2;
+   if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK)
+   {
+-    Error_Handler();
++    goto adc_failure; // 第二采样通道配置失败。
+   }
+   /* USER CODE BEGIN ADC1_Init 2 */
+
+   /* USER CODE END ADC1_Init 2 */
+
++  adc_prepared = NULL; // 后续独立初始化不得复用本次标记。
++  return 1u; // 时钟、DMA 和两个通道均准备完成。
++adc_failure:
++  adc_prepared = NULL; // 退出时恢复正常 MSP 行为。
++  (void)HAL_ADC_DeInit(&hadc1); // 关闭 ADC 并释放已取得的板级资源。
++  hadc1.Instance = NULL; // 上层不能注册失败的 ADC。
++  return 0u;
+ }
+
+ void HAL_ADC_MspInit(ADC_HandleTypeDef* adcHandle)
+ {
++  if (adc_prepared == adcHandle) return; // HAL 再次进入时不重复初始化。
+
+   GPIO_InitTypeDef GPIO_InitStruct = {0};
+   RCC_PeriphCLKInitTypeDef PeriphClkInitStruct = {0};
+@@ -126,8 +155,10 @@
+     PeriphClkInitStruct.AdcClockSelection = RCC_ADCCLKSOURCE_PLL2;
+     if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
+     {
++      if (adc_checked_attempt) { adc_msp_failed = 1u; return; } // 时钟失败立即交还启动入口。
+       Error_Handler();
+     }
++    if (adc_checked_attempt) adc_msp_acquired = 1u; // 后续失败须释放该 ADC 的引脚和 DMA。
+
+     /* ADC1 clock enable */
+     __HAL_RCC_ADC12_CLK_ENABLE();
+@@ -160,15 +191,18 @@
+     hdma_adc1.Init.Mode = DMA_CIRCULAR;
+     hdma_adc1.Init.Priority = DMA_PRIORITY_LOW;
+     hdma_adc1.Init.FIFOMode = DMA_FIFOMODE_DISABLE;
++    __HAL_LINKDMA(adcHandle,DMA_Handle,hdma_adc1); // 先绑定，初始化失败时也可清理。
+     if (HAL_DMA_Init(&hdma_adc1) != HAL_OK)
+     {
++      if (adc_checked_attempt) { adc_msp_failed = 1u; return; } // 报告 DMA 失败。
+       Error_Handler();
+     }
+
+-    __HAL_LINKDMA(adcHandle,DMA_Handle,hdma_adc1);
+-
+   /* USER CODE BEGIN ADC1_MspInit 1 */
+-
++    HAL_NVIC_DisableIRQ(DMA1_Stream0_IRQn); // 清理旧事件期间禁止进入处理函数。
++    HAL_NVIC_ClearPendingIRQ(DMA1_Stream0_IRQn); // 不把上次采集的事件交给新实例。
++    HAL_NVIC_SetPriority(DMA1_Stream0_IRQn, 5, 0); // 沿用现有 RTOS 中断优先级。
++    HAL_NVIC_EnableIRQ(DMA1_Stream0_IRQn); // DMA 配置成功后才允许中断。
+   /* USER CODE END ADC1_MspInit 1 */
+   }
+ }
+@@ -179,6 +213,8 @@
+   if(adcHandle->Instance==ADC1)
+   {
+   /* USER CODE BEGIN ADC1_MspDeInit 0 */
++    HAL_NVIC_DisableIRQ(DMA1_Stream0_IRQn); // 先停止 ADC 的 DMA 中断。
++    HAL_NVIC_ClearPendingIRQ(DMA1_Stream0_IRQn); // 清除退出前残留的事件。
+
+   /* USER CODE END ADC1_MspDeInit 0 */
+     /* Peripheral clock disable */
+--- a/Core/Src/dma.c
++++ b/Core/Src/dma.c
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -46,46 +46,52 @@
+   /* DMA interrupt init */
+   /* DMA1_Stream0_IRQn interrupt configuration */
+   HAL_NVIC_SetPriority(DMA1_Stream0_IRQn, 5, 0);
+-  HAL_NVIC_EnableIRQ(DMA1_Stream0_IRQn);
++  /* ADC1 初始化完成后启用此中断。 */
+   /* DMA1_Stream1_IRQn interrupt configuration */
+   HAL_NVIC_SetPriority(DMA1_Stream1_IRQn, 5, 0);
+-  HAL_NVIC_EnableIRQ(DMA1_Stream1_IRQn);
++  /* USART3 初始化完成后启用此中断。 */
++  /* DMA1_Stream2_IRQn interrupt configuration */
++  HAL_NVIC_SetPriority(DMA1_Stream2_IRQn, 5, 0);
++  /* I2C2 初始化完成后启用此中断。 */
++  /* DMA1_Stream3_IRQn interrupt configuration */
++  HAL_NVIC_SetPriority(DMA1_Stream3_IRQn, 5, 0);
++  /* I2C2 初始化完成后启用此中断。 */
+   /* DMA1_Stream4_IRQn interrupt configuration */
+   HAL_NVIC_SetPriority(DMA1_Stream4_IRQn, 5, 0);
+-  HAL_NVIC_EnableIRQ(DMA1_Stream4_IRQn);
++  /* UART9 初始化完成后启用此中断。 */
+   /* DMA1_Stream5_IRQn interrupt configuration */
+   HAL_NVIC_SetPriority(DMA1_Stream5_IRQn, 5, 0);
+-  HAL_NVIC_EnableIRQ(DMA1_Stream5_IRQn);
++  /* UART9 初始化完成后启用此中断。 */
+   /* DMA1_Stream6_IRQn interrupt configuration */
+   HAL_NVIC_SetPriority(DMA1_Stream6_IRQn, 5, 0);
+-  HAL_NVIC_EnableIRQ(DMA1_Stream6_IRQn);
++  /* USART3 初始化完成后启用此中断。 */
+   /* DMA1_Stream7_IRQn interrupt configuration */
+   HAL_NVIC_SetPriority(DMA1_Stream7_IRQn, 5, 0);
+-  HAL_NVIC_EnableIRQ(DMA1_Stream7_IRQn);
++  /* UART5 初始化完成后启用此中断。 */
+   /* DMA2_Stream0_IRQn interrupt configuration */
+   HAL_NVIC_SetPriority(DMA2_Stream0_IRQn, 5, 0);
+-  HAL_NVIC_EnableIRQ(DMA2_Stream0_IRQn);
++  /* USART2 初始化完成后启用此中断。 */
+   /* DMA2_Stream1_IRQn interrupt configuration */
+   HAL_NVIC_SetPriority(DMA2_Stream1_IRQn, 5, 0);
+-  HAL_NVIC_EnableIRQ(DMA2_Stream1_IRQn);
++  /* USART2 初始化完成后启用此中断。 */
+   /* DMA2_Stream2_IRQn interrupt configuration */
+   HAL_NVIC_SetPriority(DMA2_Stream2_IRQn, 5, 0);
+-  HAL_NVIC_EnableIRQ(DMA2_Stream2_IRQn);
++  /* USART1 初始化完成后启用此中断。 */
+   /* DMA2_Stream3_IRQn interrupt configuration */
+   HAL_NVIC_SetPriority(DMA2_Stream3_IRQn, 5, 0);
+-  HAL_NVIC_EnableIRQ(DMA2_Stream3_IRQn);
++  /* USART1 初始化完成后启用此中断。 */
+   /* DMA2_Stream4_IRQn interrupt configuration */
+   HAL_NVIC_SetPriority(DMA2_Stream4_IRQn, 5, 0);
+-  HAL_NVIC_EnableIRQ(DMA2_Stream4_IRQn);
++  /* USART10 初始化完成后启用此中断。 */
+   /* DMA2_Stream5_IRQn interrupt configuration */
+   HAL_NVIC_SetPriority(DMA2_Stream5_IRQn, 5, 0);
+-  HAL_NVIC_EnableIRQ(DMA2_Stream5_IRQn);
++  /* USART10 初始化完成后启用此中断。 */
+   /* DMA2_Stream6_IRQn interrupt configuration */
+   HAL_NVIC_SetPriority(DMA2_Stream6_IRQn, 5, 0);
+-  HAL_NVIC_EnableIRQ(DMA2_Stream6_IRQn);
++  /* UART8 初始化完成后启用此中断。 */
+   /* DMA2_Stream7_IRQn interrupt configuration */
+   HAL_NVIC_SetPriority(DMA2_Stream7_IRQn, 5, 0);
+-  HAL_NVIC_EnableIRQ(DMA2_Stream7_IRQn);
++  /* UART8 初始化完成后启用此中断。 */
+
+ }
+
+--- a/Core/Src/fdcan.c
++++ b/Core/Src/fdcan.c
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -21,6 +21,94 @@
+ #include "fdcan.h"
+
+ /* USER CODE BEGIN 0 */
++#include <stddef.h> // NULL 用于检查 HAL 传入的控制器句柄。
++// SRAMCAN 以 32 位字计址；接收元素预留64字节，避免 HAL 按异常 DLC 读取相邻元素。
++#define MC02_FDCAN_RAM_WORDS (0x2800u / 4u) // H723 的共享消息 RAM 总字数。
++#define MC02_FDCAN_STD_FILTERS 14u // 每条总线保留14个标准过滤器。
++#define MC02_FDCAN_EXT_FILTERS 16u // 每条总线保留16个扩展过滤器，每项占2字。
++#define MC02_FDCAN_RX_FIFO_ITEMS 4u // 每个接收 FIFO 保持4个元素。
++#define MC02_FDCAN_TX_FIFO_ITEMS 16u // 每个发送 FIFO 保持16个经典 CAN 元素。
++#define MC02_FDCAN_RAM_OFFSET_1 0u // 第一条总线的消息 RAM 起始字偏移。
++#define MC02_FDCAN_RAM_OFFSET_2 0x406u // 第二条总线的消息 RAM 起始字偏移。
++#define MC02_FDCAN_RAM_OFFSET_3 0x812u // 第三条总线的消息 RAM 起始字偏移。
++#define MC02_FDCAN_WORDS_PER_BUS (MC02_FDCAN_STD_FILTERS + 2u * MC02_FDCAN_EXT_FILTERS + \
++  2u * MC02_FDCAN_RX_FIFO_ITEMS * FDCAN_DATA_BYTES_64 + MC02_FDCAN_TX_FIFO_ITEMS * FDCAN_DATA_BYTES_8)
++_Static_assert(MC02_FDCAN_RAM_OFFSET_1 + MC02_FDCAN_WORDS_PER_BUS <= MC02_FDCAN_RAM_OFFSET_2,
++               "FDCAN1 and FDCAN2 message RAM overlaps");
++_Static_assert(MC02_FDCAN_RAM_OFFSET_2 + MC02_FDCAN_WORDS_PER_BUS <= MC02_FDCAN_RAM_OFFSET_3,
++               "FDCAN2 and FDCAN3 message RAM overlaps");
++_Static_assert(MC02_FDCAN_RAM_OFFSET_3 + MC02_FDCAN_WORDS_PER_BUS <= MC02_FDCAN_RAM_WORDS,
++               "FDCAN3 message RAM exceeds SRAMCAN");
++// 三个控制器共用一个时钟；每位记录一个已完成 MSP 初始化的控制器。
++static uint8_t fdcan_clock_users;
++static uint8_t fdcan_checked_attempt; // 受检查入口自行处理时钟失败，不进入致命处理。
++
++// 只接受本板声明的三个控制器，未知地址不能改变共享时钟。
++static uint8_t FdcanClockUserBit(const FDCAN_GlobalTypeDef *instance)
++{
++  if (instance == FDCAN1) return 1u << 0; // FDCAN1 独占第 0 位。
++  if (instance == FDCAN2) return 1u << 1; // FDCAN2 独占第 1 位。
++  if (instance == FDCAN3) return 1u << 2; // FDCAN3 独占第 2 位。
++  return 0u; // 未知控制器不能取得资源。
++}
++
++// 首个使用者配置并开启共享时钟；调用方须串行初始化和退出控制器。
++static uint8_t FdcanClockAcquire(uint8_t bit)
++{
++  if (bit == 0u) return 0u; // 无效控制器不能配置时钟。
++  if ((fdcan_clock_users & bit) != 0u) return 1u; // 重复调用不增加占用次数。
++  if (fdcan_clock_users == 0u)
++  {
++    RCC_PeriphCLKInitTypeDef clock_config = {0}; // 首次使用前准备完整时钟选择。
++    clock_config.PeriphClockSelection = RCC_PERIPHCLK_FDCAN; // 三个 FDCAN 共用选择项。
++    clock_config.FdcanClockSelection = RCC_FDCANCLKSOURCE_PLL; // 沿用当前 PLL 时钟源。
++    if (HAL_RCCEx_PeriphCLKConfig(&clock_config) != HAL_OK) return 0u; // 失败时不登记使用者。
++    __HAL_RCC_FDCAN_CLK_ENABLE(); // 时钟源配置成功后才开启外设时钟。
++  }
++  fdcan_clock_users |= bit; // 记录本控制器，供后续独立退出。
++  return 1u;
++}
++
++// 最后一个使用者退出后关闭时钟；重复退出不改变其他使用者。
++static void FdcanClockRelease(uint8_t bit)
++{
++  if (bit == 0u || (fdcan_clock_users & bit) == 0u) return; // 未持有资源时不操作。
++  fdcan_clock_users &= (uint8_t)~bit; // 清除本控制器的使用标记。
++  if (fdcan_clock_users == 0u) __HAL_RCC_FDCAN_CLK_DISABLE(); // 无其他使用者时关闭时钟。
++}
++
++// 已配置过的控制器无需重复配置 GPIO；时钟失败仍沿用当前错误入口。
++static uint8_t FdcanMspBegin(FDCAN_HandleTypeDef *handle)
++{
++  if (handle == NULL) return 0u; // 空句柄不能申请板级资源。
++  const uint8_t bit = FdcanClockUserBit(handle->Instance); // 按控制器确定占用标记。
++  if (bit == 0u || (fdcan_clock_users & bit) != 0u) return 0u; // 无效或重复初始化不改状态。
++  if (FdcanClockAcquire(bit) == 0u)
++  {
++    if (!fdcan_checked_attempt) Error_Handler(); // 其他旧入口仍保留原有致命处理。
++    return 0u; // 测试替身返回时不能继续配置 GPIO。
++  }
++  return 1u; // 已获得共享时钟，可以配置本控制器的引脚和中断。
++}
++
++// 在 HAL 访问寄存器前准备时钟和引脚，拒绝重复取得已使用的控制器。
++static uint8_t FdcanPrepareChecked(FDCAN_HandleTypeDef *handle)
++{
++  const uint8_t bit = FdcanClockUserBit(handle->Instance); // 确定本控制器的资源位。
++  if (bit == 0u || (fdcan_clock_users & bit) != 0u) return 0u; // 不覆盖已有使用者。
++  fdcan_checked_attempt = 1u; // 此次时钟错误应返回给启动计划。
++  HAL_FDCAN_MspInit(handle); // 先准备共享时钟和本控制器引脚。
++  fdcan_checked_attempt = 0u; // 离开受检查入口后恢复原行为。
++  return (uint8_t)((fdcan_clock_users & bit) != 0u); // 取得资源后才能进入 HAL 初始化。
++}
++
++// 只允许退出持有共享时钟的控制器。
++static uint8_t FdcanMspCanEnd(FDCAN_HandleTypeDef *handle)
++{
++  if (handle == NULL) return 0u; // 空句柄无资源可退出。
++  const uint8_t bit = FdcanClockUserBit(handle->Instance); // 找到本控制器的占用位。
++  return (uint8_t)(bit != 0u && (fdcan_clock_users & bit) != 0u); // 重复退出不影响其他总线。
++}
+
+ /* USER CODE END 0 */
+
+@@ -31,6 +119,12 @@
+ /* FDCAN1 init function */
+ void MX_FDCAN1_Init(void)
+ {
++  if (!MX_FDCAN1_InitChecked()) Error_Handler(); // 兼容旧入口的失败处理。
++}
++
++uint8_t MX_FDCAN1_InitChecked(void)
++{
++  if (fdcan_clock_users & (1u << 0)) return 0u; // 已在使用的控制器不重新配置。
+
+   /* USER CODE BEGIN FDCAN1_Init 0 */
+
+@@ -53,32 +147,46 @@
+   hfdcan1.Init.DataSyncJumpWidth = 10;
+   hfdcan1.Init.DataTimeSeg1 = 29;
+   hfdcan1.Init.DataTimeSeg2 = 10;
+-  hfdcan1.Init.MessageRAMOffset = 0;
+-  hfdcan1.Init.StdFiltersNbr = 14;
+-  hfdcan1.Init.ExtFiltersNbr = 16;
+-  hfdcan1.Init.RxFifo0ElmtsNbr = 4;
+-  hfdcan1.Init.RxFifo0ElmtSize = FDCAN_DATA_BYTES_64;
+-  hfdcan1.Init.RxFifo1ElmtsNbr = 4;
+-  hfdcan1.Init.RxFifo1ElmtSize = FDCAN_DATA_BYTES_64;
++  hfdcan1.Init.MessageRAMOffset = MC02_FDCAN_RAM_OFFSET_1; // 第一条总线的共享 RAM 起点。
++  hfdcan1.Init.StdFiltersNbr = MC02_FDCAN_STD_FILTERS; // 标准 ID 过滤器数量。
++  hfdcan1.Init.ExtFiltersNbr = MC02_FDCAN_EXT_FILTERS; // 扩展 ID 过滤器数量。
++  hfdcan1.Init.RxFifo0ElmtsNbr = MC02_FDCAN_RX_FIFO_ITEMS; // FIFO0 元素数。
++  hfdcan1.Init.RxFifo0ElmtSize = FDCAN_DATA_BYTES_64; // 容纳 HAL 对异常 DLC 的最大读取。
++  hfdcan1.Init.RxFifo1ElmtsNbr = MC02_FDCAN_RX_FIFO_ITEMS; // FIFO1 元素数。
++  hfdcan1.Init.RxFifo1ElmtSize = FDCAN_DATA_BYTES_64; // FIFO1 与 FIFO0 使用相同边界。
+   hfdcan1.Init.RxBuffersNbr = 0;
+   hfdcan1.Init.RxBufferSize = FDCAN_DATA_BYTES_8;
+   hfdcan1.Init.TxEventsNbr = 0;
+   hfdcan1.Init.TxBuffersNbr = 0;
+-  hfdcan1.Init.TxFifoQueueElmtsNbr = 16;
++  hfdcan1.Init.TxFifoQueueElmtsNbr = MC02_FDCAN_TX_FIFO_ITEMS; // 经典 CAN 发送队列容量。
+   hfdcan1.Init.TxFifoQueueMode = FDCAN_TX_FIFO_OPERATION;
+   hfdcan1.Init.TxElmtSize = FDCAN_DATA_BYTES_8;
++  if (!FdcanPrepareChecked(&hfdcan1))
++  {
++    hfdcan1.Instance = NULL; // 没取得时钟时不能继续访问硬件。
++    return 0u;
++  }
+   if (HAL_FDCAN_Init(&hfdcan1) != HAL_OK)
+   {
+-    Error_Handler();
++    HAL_FDCAN_MspDeInit(&hfdcan1); // 仅撤销本控制器取得的资源。
++    hfdcan1.Instance = NULL;
++    return 0u;
+   }
+   /* USER CODE BEGIN FDCAN1_Init 2 */
+
+   /* USER CODE END FDCAN1_Init 2 */
+
++  return 1u; // 此控制器已准备，业务注册时才启动收发。
+ }
+ /* FDCAN2 init function */
+ void MX_FDCAN2_Init(void)
+ {
++  if (!MX_FDCAN2_InitChecked()) Error_Handler(); // 兼容旧入口的失败处理。
++}
++
++uint8_t MX_FDCAN2_InitChecked(void)
++{
++  if (fdcan_clock_users & (1u << 1)) return 0u; // 不覆盖已有总线状态。
+
+   /* USER CODE BEGIN FDCAN2_Init 0 */
+
+@@ -101,32 +209,46 @@
+   hfdcan2.Init.DataSyncJumpWidth = 10;
+   hfdcan2.Init.DataTimeSeg1 = 29;
+   hfdcan2.Init.DataTimeSeg2 = 10;
+-  hfdcan2.Init.MessageRAMOffset = 0x406;
+-  hfdcan2.Init.StdFiltersNbr = 14;
+-  hfdcan2.Init.ExtFiltersNbr = 16;
+-  hfdcan2.Init.RxFifo0ElmtsNbr = 4;
+-  hfdcan2.Init.RxFifo0ElmtSize = FDCAN_DATA_BYTES_64;
+-  hfdcan2.Init.RxFifo1ElmtsNbr = 4;
+-  hfdcan2.Init.RxFifo1ElmtSize = FDCAN_DATA_BYTES_64;
++  hfdcan2.Init.MessageRAMOffset = MC02_FDCAN_RAM_OFFSET_2; // 第二条总线的共享 RAM 起点。
++  hfdcan2.Init.StdFiltersNbr = MC02_FDCAN_STD_FILTERS; // 标准 ID 过滤器数量。
++  hfdcan2.Init.ExtFiltersNbr = MC02_FDCAN_EXT_FILTERS; // 扩展 ID 过滤器数量。
++  hfdcan2.Init.RxFifo0ElmtsNbr = MC02_FDCAN_RX_FIFO_ITEMS; // FIFO0 元素数。
++  hfdcan2.Init.RxFifo0ElmtSize = FDCAN_DATA_BYTES_64; // 保证 HAL 最大读取不跨元素。
++  hfdcan2.Init.RxFifo1ElmtsNbr = MC02_FDCAN_RX_FIFO_ITEMS; // FIFO1 元素数。
++  hfdcan2.Init.RxFifo1ElmtSize = FDCAN_DATA_BYTES_64; // FIFO1 使用相同边界。
+   hfdcan2.Init.RxBuffersNbr = 0;
+   hfdcan2.Init.RxBufferSize = FDCAN_DATA_BYTES_8;
+   hfdcan2.Init.TxEventsNbr = 0;
+   hfdcan2.Init.TxBuffersNbr = 0;
+-  hfdcan2.Init.TxFifoQueueElmtsNbr = 16;
++  hfdcan2.Init.TxFifoQueueElmtsNbr = MC02_FDCAN_TX_FIFO_ITEMS; // 经典 CAN 发送队列容量。
+   hfdcan2.Init.TxFifoQueueMode = FDCAN_TX_FIFO_OPERATION;
+   hfdcan2.Init.TxElmtSize = FDCAN_DATA_BYTES_8;
++  if (!FdcanPrepareChecked(&hfdcan2))
++  {
++    hfdcan2.Instance = NULL; // 没取得时钟时不能继续访问硬件。
++    return 0u;
++  }
+   if (HAL_FDCAN_Init(&hfdcan2) != HAL_OK)
+   {
+-    Error_Handler();
++    HAL_FDCAN_MspDeInit(&hfdcan2); // 不停止其他控制器的共享时钟。
++    hfdcan2.Instance = NULL;
++    return 0u;
+   }
+   /* USER CODE BEGIN FDCAN2_Init 2 */
+
+   /* USER CODE END FDCAN2_Init 2 */
+
++  return 1u;
+ }
+ /* FDCAN3 init function */
+ void MX_FDCAN3_Init(void)
+ {
++  if (!MX_FDCAN3_InitChecked()) Error_Handler(); // 兼容旧入口的失败处理。
++}
++
++uint8_t MX_FDCAN3_InitChecked(void)
++{
++  if (fdcan_clock_users & (1u << 2)) return 0u; // 不覆盖已有总线状态。
+
+   /* USER CODE BEGIN FDCAN3_Init 0 */
+
+@@ -149,57 +271,48 @@
+   hfdcan3.Init.DataSyncJumpWidth = 10;
+   hfdcan3.Init.DataTimeSeg1 = 29;
+   hfdcan3.Init.DataTimeSeg2 = 10;
+-  hfdcan3.Init.MessageRAMOffset = 0x812;
+-  hfdcan3.Init.StdFiltersNbr = 14;
+-  hfdcan3.Init.ExtFiltersNbr = 16;
+-  hfdcan3.Init.RxFifo0ElmtsNbr = 4;
+-  hfdcan3.Init.RxFifo0ElmtSize = FDCAN_DATA_BYTES_64;
+-  hfdcan3.Init.RxFifo1ElmtsNbr = 4;
+-  hfdcan3.Init.RxFifo1ElmtSize = FDCAN_DATA_BYTES_64;
++  hfdcan3.Init.MessageRAMOffset = MC02_FDCAN_RAM_OFFSET_3; // 第三条总线的共享 RAM 起点。
++  hfdcan3.Init.StdFiltersNbr = MC02_FDCAN_STD_FILTERS; // 标准 ID 过滤器数量。
++  hfdcan3.Init.ExtFiltersNbr = MC02_FDCAN_EXT_FILTERS; // 扩展 ID 过滤器数量。
++  hfdcan3.Init.RxFifo0ElmtsNbr = MC02_FDCAN_RX_FIFO_ITEMS; // FIFO0 元素数。
++  hfdcan3.Init.RxFifo0ElmtSize = FDCAN_DATA_BYTES_64; // 保证 HAL 最大读取不跨元素。
++  hfdcan3.Init.RxFifo1ElmtsNbr = MC02_FDCAN_RX_FIFO_ITEMS; // FIFO1 元素数。
++  hfdcan3.Init.RxFifo1ElmtSize = FDCAN_DATA_BYTES_64; // FIFO1 使用相同边界。
+   hfdcan3.Init.RxBuffersNbr = 0;
+   hfdcan3.Init.RxBufferSize = FDCAN_DATA_BYTES_8;
+   hfdcan3.Init.TxEventsNbr = 0;
+   hfdcan3.Init.TxBuffersNbr = 0;
+-  hfdcan3.Init.TxFifoQueueElmtsNbr = 16;
++  hfdcan3.Init.TxFifoQueueElmtsNbr = MC02_FDCAN_TX_FIFO_ITEMS; // 经典 CAN 发送队列容量。
+   hfdcan3.Init.TxFifoQueueMode = FDCAN_TX_FIFO_OPERATION;
+   hfdcan3.Init.TxElmtSize = FDCAN_DATA_BYTES_8;
++  if (!FdcanPrepareChecked(&hfdcan3))
++  {
++    hfdcan3.Instance = NULL; // 没取得时钟时不能继续访问硬件。
++    return 0u;
++  }
+   if (HAL_FDCAN_Init(&hfdcan3) != HAL_OK)
+   {
+-    Error_Handler();
++    HAL_FDCAN_MspDeInit(&hfdcan3); // 清理本控制器，不改动其他控制器。
++    hfdcan3.Instance = NULL;
++    return 0u;
+   }
+   /* USER CODE BEGIN FDCAN3_Init 2 */
+
+   /* USER CODE END FDCAN3_Init 2 */
+
+-}
+-
+-static uint32_t HAL_RCC_FDCAN_CLK_ENABLED=0;
++  return 1u;
++}
+
+ void HAL_FDCAN_MspInit(FDCAN_HandleTypeDef* fdcanHandle)
+ {
+
+   GPIO_InitTypeDef GPIO_InitStruct = {0};
+-  RCC_PeriphCLKInitTypeDef PeriphClkInitStruct = {0};
++  if (fdcanHandle == NULL) return; // 空句柄不能操作板级资源。
+   if(fdcanHandle->Instance==FDCAN1)
+   {
+   /* USER CODE BEGIN FDCAN1_MspInit 0 */
+-
++    if (!FdcanMspBegin(fdcanHandle)) return; // 首次取得共享时钟；重复初始化直接退出。
+   /* USER CODE END FDCAN1_MspInit 0 */
+-
+-  /** Initializes the peripherals clock
+-  */
+-    PeriphClkInitStruct.PeriphClockSelection = RCC_PERIPHCLK_FDCAN;
+-    PeriphClkInitStruct.FdcanClockSelection = RCC_FDCANCLKSOURCE_PLL;
+-    if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
+-    {
+-      Error_Handler();
+-    }
+-
+-    /* FDCAN1 clock enable */
+-    HAL_RCC_FDCAN_CLK_ENABLED++;
+-    if(HAL_RCC_FDCAN_CLK_ENABLED==1){
+-      __HAL_RCC_FDCAN_CLK_ENABLE();
+-    }
+
+     __HAL_RCC_GPIOD_CLK_ENABLE();
+     /**FDCAN1 GPIO Configuration
+@@ -214,6 +327,10 @@
+     HAL_GPIO_Init(GPIOD, &GPIO_InitStruct);
+
+     /* FDCAN1 interrupt Init */
++    HAL_NVIC_DisableIRQ(FDCAN1_IT0_IRQn); // 配置前先屏蔽第一条中断线。
++    HAL_NVIC_DisableIRQ(FDCAN1_IT1_IRQn); // 同时屏蔽第二条中断线。
++    HAL_NVIC_ClearPendingIRQ(FDCAN1_IT0_IRQn); // 清除上次退出遗留的待处理中断。
++    HAL_NVIC_ClearPendingIRQ(FDCAN1_IT1_IRQn); // 两条线都清理后才允许启用。
+     HAL_NVIC_SetPriority(FDCAN1_IT0_IRQn, 5, 0);
+     HAL_NVIC_EnableIRQ(FDCAN1_IT0_IRQn);
+     HAL_NVIC_SetPriority(FDCAN1_IT1_IRQn, 5, 0);
+@@ -225,23 +342,8 @@
+   else if(fdcanHandle->Instance==FDCAN2)
+   {
+   /* USER CODE BEGIN FDCAN2_MspInit 0 */
+-
++    if (!FdcanMspBegin(fdcanHandle)) return; // 只在此控制器首次初始化时配置引脚。
+   /* USER CODE END FDCAN2_MspInit 0 */
+-
+-  /** Initializes the peripherals clock
+-  */
+-    PeriphClkInitStruct.PeriphClockSelection = RCC_PERIPHCLK_FDCAN;
+-    PeriphClkInitStruct.FdcanClockSelection = RCC_FDCANCLKSOURCE_PLL;
+-    if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
+-    {
+-      Error_Handler();
+-    }
+-
+-    /* FDCAN2 clock enable */
+-    HAL_RCC_FDCAN_CLK_ENABLED++;
+-    if(HAL_RCC_FDCAN_CLK_ENABLED==1){
+-      __HAL_RCC_FDCAN_CLK_ENABLE();
+-    }
+
+     __HAL_RCC_GPIOB_CLK_ENABLE();
+     /**FDCAN2 GPIO Configuration
+@@ -256,6 +358,10 @@
+     HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+     /* FDCAN2 interrupt Init */
++    HAL_NVIC_DisableIRQ(FDCAN2_IT0_IRQn); // 配置前先屏蔽第一条中断线。
++    HAL_NVIC_DisableIRQ(FDCAN2_IT1_IRQn); // 同时屏蔽第二条中断线。
++    HAL_NVIC_ClearPendingIRQ(FDCAN2_IT0_IRQn); // 避免处理先前残留事件。
++    HAL_NVIC_ClearPendingIRQ(FDCAN2_IT1_IRQn); // 只处理此控制器的中断。
+     HAL_NVIC_SetPriority(FDCAN2_IT0_IRQn, 5, 0);
+     HAL_NVIC_EnableIRQ(FDCAN2_IT0_IRQn);
+     HAL_NVIC_SetPriority(FDCAN2_IT1_IRQn, 5, 0);
+@@ -267,23 +373,8 @@
+   else if(fdcanHandle->Instance==FDCAN3)
+   {
+   /* USER CODE BEGIN FDCAN3_MspInit 0 */
+-
++    if (!FdcanMspBegin(fdcanHandle)) return; // 与其他控制器共享已打开的时钟。
+   /* USER CODE END FDCAN3_MspInit 0 */
+-
+-  /** Initializes the peripherals clock
+-  */
+-    PeriphClkInitStruct.PeriphClockSelection = RCC_PERIPHCLK_FDCAN;
+-    PeriphClkInitStruct.FdcanClockSelection = RCC_FDCANCLKSOURCE_PLL;
+-    if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
+-    {
+-      Error_Handler();
+-    }
+-
+-    /* FDCAN3 clock enable */
+-    HAL_RCC_FDCAN_CLK_ENABLED++;
+-    if(HAL_RCC_FDCAN_CLK_ENABLED==1){
+-      __HAL_RCC_FDCAN_CLK_ENABLE();
+-    }
+
+     __HAL_RCC_GPIOD_CLK_ENABLE();
+     /**FDCAN3 GPIO Configuration
+@@ -298,6 +389,10 @@
+     HAL_GPIO_Init(GPIOD, &GPIO_InitStruct);
+
+     /* FDCAN3 interrupt Init */
++    HAL_NVIC_DisableIRQ(FDCAN3_IT0_IRQn); // 配置前先屏蔽第一条中断线。
++    HAL_NVIC_DisableIRQ(FDCAN3_IT1_IRQn); // 同时屏蔽第二条中断线。
++    HAL_NVIC_ClearPendingIRQ(FDCAN3_IT0_IRQn); // 清理本控制器的旧待处理位。
++    HAL_NVIC_ClearPendingIRQ(FDCAN3_IT1_IRQn); // 不更改其他总线的中断状态。
+     HAL_NVIC_SetPriority(FDCAN3_IT0_IRQn, 5, 0);
+     HAL_NVIC_EnableIRQ(FDCAN3_IT0_IRQn);
+     HAL_NVIC_SetPriority(FDCAN3_IT1_IRQn, 5, 0);
+@@ -310,17 +405,16 @@
+
+ void HAL_FDCAN_MspDeInit(FDCAN_HandleTypeDef* fdcanHandle)
+ {
+-
++  if (fdcanHandle == NULL) return; // 空句柄不能释放板级资源。
+   if(fdcanHandle->Instance==FDCAN1)
+   {
+   /* USER CODE BEGIN FDCAN1_MspDeInit 0 */
+-
++    if (!FdcanMspCanEnd(fdcanHandle)) return; // 未初始化或重复退出不释放其他总线资源。
+   /* USER CODE END FDCAN1_MspDeInit 0 */
+-    /* Peripheral clock disable */
+-    HAL_RCC_FDCAN_CLK_ENABLED--;
+-    if(HAL_RCC_FDCAN_CLK_ENABLED==0){
+-      __HAL_RCC_FDCAN_CLK_DISABLE();
+-    }
++    HAL_NVIC_DisableIRQ(FDCAN1_IT0_IRQn); // 先阻止新中断访问正在释放的控制器。
++    HAL_NVIC_DisableIRQ(FDCAN1_IT1_IRQn); // 关闭该控制器的第二条中断线。
++    HAL_NVIC_ClearPendingIRQ(FDCAN1_IT0_IRQn); // 清除已挂起的第一条中断。
++    HAL_NVIC_ClearPendingIRQ(FDCAN1_IT1_IRQn); // 清除已挂起的第二条中断。
+
+     /**FDCAN1 GPIO Configuration
+     PD0     ------> FDCAN1_RX
+@@ -328,23 +422,19 @@
+     */
+     HAL_GPIO_DeInit(GPIOD, GPIO_PIN_0|GPIO_PIN_1);
+
+-    /* FDCAN1 interrupt Deinit */
+-    HAL_NVIC_DisableIRQ(FDCAN1_IT0_IRQn);
+-    HAL_NVIC_DisableIRQ(FDCAN1_IT1_IRQn);
+   /* USER CODE BEGIN FDCAN1_MspDeInit 1 */
+-
++    FdcanClockRelease(FdcanClockUserBit(fdcanHandle->Instance)); // 本控制器退出后释放共享时钟。
+   /* USER CODE END FDCAN1_MspDeInit 1 */
+   }
+   else if(fdcanHandle->Instance==FDCAN2)
+   {
+   /* USER CODE BEGIN FDCAN2_MspDeInit 0 */
+-
++    if (!FdcanMspCanEnd(fdcanHandle)) return; // 只退出当前持有资源的控制器。
+   /* USER CODE END FDCAN2_MspDeInit 0 */
+-    /* Peripheral clock disable */
+-    HAL_RCC_FDCAN_CLK_ENABLED--;
+-    if(HAL_RCC_FDCAN_CLK_ENABLED==0){
+-      __HAL_RCC_FDCAN_CLK_DISABLE();
+-    }
++    HAL_NVIC_DisableIRQ(FDCAN2_IT0_IRQn); // 停止本控制器的第一条中断。
++    HAL_NVIC_DisableIRQ(FDCAN2_IT1_IRQn); // 停止本控制器的第二条中断。
++    HAL_NVIC_ClearPendingIRQ(FDCAN2_IT0_IRQn); // 清除本控制器的待处理中断。
++    HAL_NVIC_ClearPendingIRQ(FDCAN2_IT1_IRQn); // 避免重新启用后处理旧事件。
+
+     /**FDCAN2 GPIO Configuration
+     PB5     ------> FDCAN2_RX
+@@ -352,23 +442,19 @@
+     */
+     HAL_GPIO_DeInit(GPIOB, GPIO_PIN_5|GPIO_PIN_6);
+
+-    /* FDCAN2 interrupt Deinit */
+-    HAL_NVIC_DisableIRQ(FDCAN2_IT0_IRQn);
+-    HAL_NVIC_DisableIRQ(FDCAN2_IT1_IRQn);
+   /* USER CODE BEGIN FDCAN2_MspDeInit 1 */
+-
++    FdcanClockRelease(FdcanClockUserBit(fdcanHandle->Instance)); // 其他总线使用时保留共享时钟。
+   /* USER CODE END FDCAN2_MspDeInit 1 */
+   }
+   else if(fdcanHandle->Instance==FDCAN3)
+   {
+   /* USER CODE BEGIN FDCAN3_MspDeInit 0 */
+-
++    if (!FdcanMspCanEnd(fdcanHandle)) return; // 未持有时钟的控制器不修改 GPIO 或中断。
+   /* USER CODE END FDCAN3_MspDeInit 0 */
+-    /* Peripheral clock disable */
+-    HAL_RCC_FDCAN_CLK_ENABLED--;
+-    if(HAL_RCC_FDCAN_CLK_ENABLED==0){
+-      __HAL_RCC_FDCAN_CLK_DISABLE();
+-    }
++    HAL_NVIC_DisableIRQ(FDCAN3_IT0_IRQn); // 停止本控制器的第一条中断。
++    HAL_NVIC_DisableIRQ(FDCAN3_IT1_IRQn); // 停止本控制器的第二条中断。
++    HAL_NVIC_ClearPendingIRQ(FDCAN3_IT0_IRQn); // 清除本控制器的待处理中断。
++    HAL_NVIC_ClearPendingIRQ(FDCAN3_IT1_IRQn); // 避免重新启用后处理旧事件。
+
+     /**FDCAN3 GPIO Configuration
+     PD12     ------> FDCAN3_RX
+@@ -376,11 +462,8 @@
+     */
+     HAL_GPIO_DeInit(GPIOD, GPIO_PIN_12|GPIO_PIN_13);
+
+-    /* FDCAN3 interrupt Deinit */
+-    HAL_NVIC_DisableIRQ(FDCAN3_IT0_IRQn);
+-    HAL_NVIC_DisableIRQ(FDCAN3_IT1_IRQn);
+   /* USER CODE BEGIN FDCAN3_MspDeInit 1 */
+-
++    FdcanClockRelease(FdcanClockUserBit(fdcanHandle->Instance)); // 最后一个使用者才关闭时钟。
+   /* USER CODE END FDCAN3_MspDeInit 1 */
+   }
+ }
+--- a/Core/Src/gpio.c
++++ b/Core/Src/gpio.c
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -53,17 +53,13 @@
+   __HAL_RCC_GPIOB_CLK_ENABLE();
+   __HAL_RCC_GPIOD_CLK_ENABLE();
+
+-  /*Configure GPIO pin Output Level */
++  /* 受控电源先保持低电平，具体开启由已确认的启动计划负责。 */
+   HAL_GPIO_WritePin(GPIOC, POWER_24V_2_Pin|POWER_24V_1_Pin|POWER_5V_Pin, GPIO_PIN_RESET);
+-
+-  /*Configure GPIO pin Output Level */
++  /* 传感器片选和摄像头待机引脚沿用原有初始电平。 */
+   HAL_GPIO_WritePin(GPIOC, CS2_ACCEL_Pin|CS2_GYRO_Pin|DCMI_PWDN_Pin, GPIO_PIN_SET);
+
+   /*Configure GPIO pin Output Level */
+   HAL_GPIO_WritePin(LCD_CS_GPIO_Port, LCD_CS_Pin, GPIO_PIN_RESET);
+-
+-  /*Configure GPIO pin Output Level */
+-  HAL_GPIO_WritePin(GPIOB, LCD_BLK_Pin|LCD_RES_Pin, GPIO_PIN_RESET);
+
+   /*Configure GPIO pin Output Level */
+   HAL_GPIO_WritePin(DCMI_REST_GPIO_Port, DCMI_REST_Pin, GPIO_PIN_SET);
+@@ -71,53 +67,52 @@
+   /*Configure GPIO pin Output Level */
+   HAL_GPIO_WritePin(LCD_DC_GPIO_Port, LCD_DC_Pin, GPIO_PIN_RESET);
+
+-  /*Configure GPIO pins : POWER_24V_2_Pin POWER_24V_1_Pin POWER_5V_Pin */
++  /*Configure LCD reset/backlight output level: reset low, backlight off */
++  HAL_GPIO_WritePin(LCD_BLK_GPIO_Port, LCD_BLK_Pin|LCD_RES_Pin, GPIO_PIN_RESET);
++
++  /*Configure GPIO pins : PCPin PCPin PCPin */
+   GPIO_InitStruct.Pin = POWER_24V_2_Pin|POWER_24V_1_Pin|POWER_5V_Pin;
+   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+   GPIO_InitStruct.Pull = GPIO_NOPULL;
+   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+   HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
+-  /*Configure GPIO pins : CS2_ACCEL_Pin CS2_GYRO_Pin DCMI_PWDN_Pin */
++  /*Configure GPIO pins : PCPin PCPin PCPin */
+   GPIO_InitStruct.Pin = CS2_ACCEL_Pin|CS2_GYRO_Pin|DCMI_PWDN_Pin;
+   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+   GPIO_InitStruct.Pull = GPIO_NOPULL;
+   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+   HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
+-  /*Configure GPIO pins : ACC_INT_Pin GYRO_INT_Pin */
+-  GPIO_InitStruct.Pin = ACC_INT_Pin|GYRO_INT_Pin;
+-  GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
+-  GPIO_InitStruct.Pull = GPIO_NOPULL;
+-  HAL_GPIO_Init(GPIOE, &GPIO_InitStruct);
++  /* 当前只使用同步 IMU 采样，不配置数据就绪引脚的 EXTI。 */
+
+-  /*Configure GPIO pin : LCD_CS_Pin */
++  /*Configure GPIO pin : PtPin */
+   GPIO_InitStruct.Pin = LCD_CS_Pin;
+   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+   GPIO_InitStruct.Pull = GPIO_NOPULL;
+   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+   HAL_GPIO_Init(LCD_CS_GPIO_Port, &GPIO_InitStruct);
+
+-  /*Configure GPIO pins : LCD_BLK_Pin LCD_RES_Pin */
+-  GPIO_InitStruct.Pin = LCD_BLK_Pin|LCD_RES_Pin;
+-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+-  GPIO_InitStruct.Pull = GPIO_NOPULL;
+-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+-  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+-
+-  /*Configure GPIO pin : DCMI_REST_Pin */
++  /*Configure GPIO pin : PtPin */
+   GPIO_InitStruct.Pin = DCMI_REST_Pin;
+   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+   GPIO_InitStruct.Pull = GPIO_PULLUP;
+   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+   HAL_GPIO_Init(DCMI_REST_GPIO_Port, &GPIO_InitStruct);
+
+-  /*Configure GPIO pin : LCD_DC_Pin */
++  /*Configure GPIO pin : PtPin */
+   GPIO_InitStruct.Pin = LCD_DC_Pin;
+   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+   GPIO_InitStruct.Pull = GPIO_NOPULL;
+   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+   HAL_GPIO_Init(LCD_DC_GPIO_Port, &GPIO_InitStruct);
++
++  /*Configure GPIO pins : LCD_BLK / LCD_RES (PB10/PB11, released from I2C2) */
++  GPIO_InitStruct.Pin = LCD_BLK_Pin|LCD_RES_Pin;
++  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
++  GPIO_InitStruct.Pull = GPIO_NOPULL;
++  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
++  HAL_GPIO_Init(LCD_BLK_GPIO_Port, &GPIO_InitStruct);
+
+   /*Configure GPIO pin : PA8 */
+   GPIO_InitStruct.Pin = GPIO_PIN_8;
+@@ -133,8 +128,8 @@
+   GPIO_InitStruct.Pull = GPIO_NOPULL;
+   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+
+-  /*AnalogSwitch Config */
+-  HAL_SYSCFG_AnalogSwitchConfig(SYSCFG_SWITCH_PC3, SYSCFG_SWITCH_PC3_CLOSE);
++  /* 当前 BMI088 使用同步采样；不启用未接入的引脚中断。 */
++  HAL_NVIC_DisableIRQ(EXTI15_10_IRQn);
+
+ }
+
+--- a/Core/Src/main.c
++++ b/Core/Src/main.c
+@@ -2,11 +2,11 @@
+ /**
+   ******************************************************************************
+   * @file           : main.c
+-  * @brief          : Main program body
++  * @brief          : 时钟和 TIM23 回调；上电流程见 board_entry.c。
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -18,117 +18,8 @@
+ /* USER CODE END Header */
+ /* Includes ------------------------------------------------------------------*/
+ #include "main.h"
+-#include "adc.h"
+-#include "dma.h"
+-#include "fdcan.h"
+-#include "octospi.h"
+-#include "spi.h"
+ #include "tim.h"
+-#include "usart.h"
+-#include "usb_device.h"
+-#include "gpio.h"
+-
+-/* Private includes ----------------------------------------------------------*/
+-/* USER CODE BEGIN Includes */
+-
+-/* USER CODE END Includes */
+-
+-/* Private typedef -----------------------------------------------------------*/
+-/* USER CODE BEGIN PTD */
+-
+-/* USER CODE END PTD */
+-
+-/* Private define ------------------------------------------------------------*/
+-/* USER CODE BEGIN PD */
+-
+-/* USER CODE END PD */
+-
+-/* Private macro -------------------------------------------------------------*/
+-/* USER CODE BEGIN PM */
+-
+-/* USER CODE END PM */
+-
+-/* Private variables ---------------------------------------------------------*/
+-
+-/* USER CODE BEGIN PV */
+-
+-/* USER CODE END PV */
+-
+-/* Private function prototypes -----------------------------------------------*/
+-void SystemClock_Config(void);
+-/* USER CODE BEGIN PFP */
+-
+-/* USER CODE END PFP */
+-
+-/* Private user code ---------------------------------------------------------*/
+-/* USER CODE BEGIN 0 */
+-
+-/* USER CODE END 0 */
+-
+-/**
+-  * @brief  The application entry point.
+-  * @retval int
+-  */
+-int main(void)
+-{
+-
+-  /* USER CODE BEGIN 1 */
+-
+-  /* USER CODE END 1 */
+-
+-  /* MCU Configuration--------------------------------------------------------*/
+-
+-  /* Reset of all peripherals, Initializes the Flash interface and the Systick. */
+-  HAL_Init();
+-
+-  /* USER CODE BEGIN Init */
+-
+-  /* USER CODE END Init */
+-
+-  /* Configure the system clock */
+-  SystemClock_Config();
+-
+-  /* USER CODE BEGIN SysInit */
+-
+-  /* USER CODE END SysInit */
+-
+-  /* Initialize all configured peripherals */
+-  MX_GPIO_Init();
+-  MX_DMA_Init();
+-  MX_ADC1_Init();
+-  MX_USB_DEVICE_Init();
+-  MX_TIM12_Init();
+-  MX_SPI1_Init();
+-  MX_SPI2_Init();
+-  MX_TIM3_Init();
+-  MX_USART1_UART_Init();
+-  MX_USART2_UART_Init();
+-  MX_USART3_UART_Init();
+-  MX_UART7_Init();
+-  MX_USART10_UART_Init();
+-  MX_FDCAN1_Init();
+-  MX_FDCAN2_Init();
+-  MX_FDCAN3_Init();
+-  MX_TIM1_Init();
+-  MX_TIM2_Init();
+-  MX_OCTOSPI2_Init();
+-  MX_UART5_Init();
+-  MX_UART8_Init();
+-  MX_UART9_Init();
+-  /* USER CODE BEGIN 2 */
+-
+-  /* USER CODE END 2 */
+-
+-  /* Infinite loop */
+-  /* USER CODE BEGIN WHILE */
+-  while (1)
+-  {
+-    /* USER CODE END WHILE */
+-
+-    /* USER CODE BEGIN 3 */
+-  }
+-  /* USER CODE END 3 */
+-}
++#include "platform_clock_startup.h"
+
+ /**
+   * @brief System Clock Configuration
+@@ -139,15 +30,22 @@
+   RCC_OscInitTypeDef RCC_OscInitStruct = {0};
+   RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
+
++  // 为整次时钟配置设置固定总期限。
++  PlatformClockStartupBegin();
++
+   /** Supply configuration update enable
+   */
+-  HAL_PWREx_ConfigSupply(PWR_LDO_SUPPLY);
++  // 供电配置失败时不再切换电压。
++  if (HAL_PWREx_ConfigSupply(PWR_LDO_SUPPLY) != HAL_OK)
++    PlatformClockStartupFail(PLATFORM_CLOCK_FAILURE_SUPPLY);
+
+   /** Configure the main internal regulator output voltage
+   */
+   __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE0);
+
+-  while(!__HAL_PWR_GET_FLAG(PWR_FLAG_VOSRDY)) {}
++  // VOS 计时和查询次数均有上限。
++  if (!PlatformClockStartupWaitVos())
++    PlatformClockStartupFail(PLATFORM_CLOCK_FAILURE_VOS);
+
+   /** Initializes the RCC Oscillators according to the specified parameters
+   * in the RCC_OscInitTypeDef structure.
+@@ -168,10 +66,9 @@
+   RCC_OscInitStruct.PLL.PLLRGE = RCC_PLL1VCIRANGE_3;
+   RCC_OscInitStruct.PLL.PLLVCOSEL = RCC_PLL1VCOWIDE;
+   RCC_OscInitStruct.PLL.PLLFRACN = 0;
++  // 振荡器或 PLL 配置失败时记录具体阶段。
+   if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
+-  {
+-    Error_Handler();
+-  }
++    PlatformClockStartupFail(PLATFORM_CLOCK_FAILURE_OSCILLATOR);
+
+   /** Initializes the CPU, AHB and APB buses clocks
+   */
+@@ -186,10 +83,12 @@
+   RCC_ClkInitStruct.APB2CLKDivider = RCC_APB2_DIV2;
+   RCC_ClkInitStruct.APB4CLKDivider = RCC_APB4_DIV2;
+
++  // 主时钟或分频切换失败时不进入外设启动。
+   if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_3) != HAL_OK)
+-  {
+-    Error_Handler();
+-  }
++    PlatformClockStartupFail(PLATFORM_CLOCK_FAILURE_SWITCH);
++  // 验证 HAL 原始时基仍在前进，且总期限未超时。
++  if (!PlatformClockStartupFinish())
++    PlatformClockStartupFail(PLATFORM_CLOCK_FAILURE_DEADLINE);
+   HAL_RCC_MCOConfig(RCC_MCO1, RCC_MCO1SOURCE_HSI, RCC_MCODIV_1);
+ }
+
+@@ -210,8 +109,7 @@
+   /* USER CODE BEGIN Callback 0 */
+
+   /* USER CODE END Callback 0 */
+-  if (htim->Instance == TIM23)
+-  {
++  if (htim->Instance == TIM23) {
+     HAL_IncTick();
+   }
+   /* USER CODE BEGIN Callback 1 */
+@@ -219,21 +117,7 @@
+   /* USER CODE END Callback 1 */
+ }
+
+-/**
+-  * @brief  This function is executed in case of error occurrence.
+-  * @retval None
+-  */
+-void Error_Handler(void)
+-{
+-  /* USER CODE BEGIN Error_Handler_Debug */
+-  /* User can add his own implementation to report the HAL error return state */
+-  __disable_irq();
+-  while (1)
+-  {
+-  }
+-  /* USER CODE END Error_Handler_Debug */
+-}
+-#ifdef USE_FULL_ASSERT
++#ifdef  USE_FULL_ASSERT
+ /**
+   * @brief  Reports the name of the source file and the source line number
+   *         where the assert_param error has occurred.
+--- a/Core/Src/octospi.c
++++ b/Core/Src/octospi.c
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -37,7 +37,18 @@
+   OSPIM_CfgTypeDef sOspiManagerCfg = {0};
+
+   /* USER CODE BEGIN OCTOSPI2_Init 1 */
+-
++    /*在某些场合，例如用作下载算法时，需要手动清零句柄等参数，否则会工作不正常*/
++    uint32_t i;
++    char *p;
++
++    /* 此处参考了安富莱的代码，大家可以去学习安富莱的教程，非常专业 */
++    p = (char *)&hospi2;
++    for (i = 0; i < sizeof(hospi2); i++)
++    {
++        *p++ = 0;
++    }
++    hospi2.Instance  = OCTOSPI1;
++   HAL_OSPI_DeInit(&hospi2);           // 复位OSPI
+   /* USER CODE END OCTOSPI2_Init 1 */
+   hospi2.Instance = OCTOSPI2;
+   hospi2.Init.FifoThreshold = 8;
+--- a/Core/Src/spi.c
++++ b/Core/Src/spi.c
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -19,8 +19,13 @@
+ /* USER CODE END Header */
+ /* Includes ------------------------------------------------------------------*/
+ #include "spi.h"
++#include <stddef.h>
+
+ /* USER CODE BEGIN 0 */
++static uint8_t spi1_clock_prepared; // 标记本次受检查启动已准备 SPI1 时钟。
++static uint8_t spi1_pins_prepared; // 记录 MSP 已取得的 SPI1 引脚和时钟。
++static uint8_t spi2_clock_prepared; // 标记本次受检查启动已准备 SPI2 时钟。
++static uint8_t spi2_pins_prepared; // 记录 MSP 已取得的 SPI2 引脚和时钟。
+
+ /* USER CODE END 0 */
+
+@@ -30,6 +35,21 @@
+ /* SPI1 init function */
+ void MX_SPI1_Init(void)
+ {
++  if (!MX_SPI1_InitChecked()) Error_Handler(); // 保留 CubeMX 兼容入口的致命失败行为。
++}
++
++uint8_t MX_SPI1_InitChecked(void)
++{
++  RCC_PeriphCLKInitTypeDef spi1_clock = {0}; // 在 HAL 配置寄存器前检查时钟设置。
++  spi1_clock.PeriphClockSelection = RCC_PERIPHCLK_SPI1; // 指定 LCD 使用的 SPI1。
++  spi1_clock.Spi123ClockSelection = RCC_SPI123CLKSOURCE_PLL; // 沿用 CubeMX 的 PLL 来源。
++  if (HAL_RCCEx_PeriphCLKConfig(&spi1_clock) != HAL_OK)
++  {
++    if (spi1_pins_prepared != 0u) HAL_SPI_MspDeInit(&hspi1); // 若此前已取得资源则释放。
++    hspi1.Instance = NULL; // 不让上层把失败句柄当作可用总线。
++    return 0u; // 时钟失败时不调用 HAL_SPI_Init。
++  }
++  spi1_clock_prepared = 1u; // MSP 回调复用刚刚确认的时钟配置。
+
+   /* USER CODE BEGIN SPI1_Init 0 */
+
+@@ -45,6 +65,15 @@
+   hspi1.Init.CLKPolarity = SPI_POLARITY_HIGH;
+   hspi1.Init.CLKPhase = SPI_PHASE_2EDGE;
+   hspi1.Init.NSS = SPI_NSS_SOFT;
++  /* MC02-0046: ST7789V2 samples MOSI on rising SCL; with idle-high SCL,
++     use Mode 3 (second edge), launching MOSI on falling edges.
++     CLKPhase is also recorded in Basic_Framework_MC02.ioc.
++     !! 手工改动(2026-09-26, LCD-08): CubeMX 重新生成会覆盖这里 !!
++     SPI1 的时钟源是 PLL1Q = 120MHz(main.c 没配 PeriphClkInit, 用的是默认),
++     所以分频 8 → 15MHz, 分频 4 → **30MHz**。LCD(ST7789V2) 在 30MHz 下的写周期
++     余量足够, 把刷新一帧的 SPI 传输时间砍掉一半。
++     若实测出现花屏/错位, 把它改回 SPI_BAUDRATEPRESCALER_8 即可
++     (LCD 那边的"按内容变化重绘"优化不受影响)。 */
+   hspi1.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_4;
+   hspi1.Init.FirstBit = SPI_FIRSTBIT_MSB;
+   hspi1.Init.TIMode = SPI_TIMODE_DISABLE;
+@@ -58,20 +87,41 @@
+   hspi1.Init.MasterSSIdleness = SPI_MASTER_SS_IDLENESS_00CYCLE;
+   hspi1.Init.MasterInterDataIdleness = SPI_MASTER_INTERDATA_IDLENESS_00CYCLE;
+   hspi1.Init.MasterReceiverAutoSusp = SPI_MASTER_RX_AUTOSUSP_DISABLE;
++  /* Keep idle SCK driven while HAL closes/reopens SPI after GPIO CS is selected. */
+   hspi1.Init.MasterKeepIOState = SPI_MASTER_KEEP_IO_STATE_ENABLE;
+   hspi1.Init.IOSwap = SPI_IO_SWAP_DISABLE;
+   if (HAL_SPI_Init(&hspi1) != HAL_OK)
+   {
+-    Error_Handler();
+-  }
++    if (spi1_pins_prepared != 0u) HAL_SPI_MspDeInit(&hspi1); // 只释放本次已取得的资源。
++    spi1_clock_prepared = 0u; // 不让下次初始化误用旧状态。
++    hspi1.Instance = NULL; // 失败后不能再通过 LCD 就绪检查。
++    return 0u;
++  }
++  spi1_clock_prepared = 0u; // HAL 初始化结束后不保留本次标记。
+   /* USER CODE BEGIN SPI1_Init 2 */
+
+   /* USER CODE END SPI1_Init 2 */
+
++  return 1u; // 将实际初始化结果交给启动协调流程。
+ }
+ /* SPI2 init function */
+ void MX_SPI2_Init(void)
+ {
++  if (!MX_SPI2_InitChecked()) Error_Handler(); // 保留原入口的致命失败行为。
++}
++
++uint8_t MX_SPI2_InitChecked(void)
++{
++  RCC_PeriphCLKInitTypeDef spi2_clock = {0}; // 在访问 SPI2 寄存器前检查时钟。
++  spi2_clock.PeriphClockSelection = RCC_PERIPHCLK_SPI2; // 指定板载 IMU 使用的 SPI2。
++  spi2_clock.Spi123ClockSelection = RCC_SPI123CLKSOURCE_PLL; // 保持 CubeMX 的 PLL 来源。
++  if (HAL_RCCEx_PeriphCLKConfig(&spi2_clock) != HAL_OK)
++  {
++    if (spi2_pins_prepared != 0u) HAL_SPI_MspDeInit(&hspi2); // 释放本控制器之前取得的资源。
++    hspi2.Instance = NULL; // 无效句柄不能用于 IMU 注册。
++    return 0u; // 时钟失败时不访问 SPI2 控制器。
++  }
++  spi2_clock_prepared = 1u; // MSP 回调使用本次已确认的时钟配置。
+
+   /* USER CODE BEGIN SPI2_Init 0 */
+
+@@ -104,12 +154,17 @@
+   hspi2.Init.IOSwap = SPI_IO_SWAP_DISABLE;
+   if (HAL_SPI_Init(&hspi2) != HAL_OK)
+   {
+-    Error_Handler();
+-  }
++    if (spi2_pins_prepared != 0u) HAL_SPI_MspDeInit(&hspi2); // 只释放 SPI2 的资源。
++    spi2_clock_prepared = 0u; // 不让后续操作误用本次时钟状态。
++    hspi2.Instance = NULL; // 初始化失败不能作为已就绪设备。
++    return 0u;
++  }
++  spi2_clock_prepared = 0u; // 结束本次检查，后续独立调用仍检查时钟。
+   /* USER CODE BEGIN SPI2_Init 2 */
+
+   /* USER CODE END SPI2_Init 2 */
+
++  return 1u; // 向启动计划报告 SPI2 已准备。
+ }
+
+ void HAL_SPI_MspInit(SPI_HandleTypeDef* spiHandle)
+@@ -127,7 +182,7 @@
+   */
+     PeriphClkInitStruct.PeriphClockSelection = RCC_PERIPHCLK_SPI1;
+     PeriphClkInitStruct.Spi123ClockSelection = RCC_SPI123CLKSOURCE_PLL;
+-    if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
++    if (spi1_clock_prepared == 0u && HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
+     {
+       Error_Handler();
+     }
+@@ -154,6 +209,7 @@
+     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+     GPIO_InitStruct.Alternate = GPIO_AF5_SPI1;
+     HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
++    spi1_pins_prepared = 1u; // 之后失败时允许只释放 SPI1 取得的资源。
+
+   /* USER CODE BEGIN SPI1_MspInit 1 */
+
+@@ -169,7 +225,7 @@
+   */
+     PeriphClkInitStruct.PeriphClockSelection = RCC_PERIPHCLK_SPI2;
+     PeriphClkInitStruct.Spi123ClockSelection = RCC_SPI123CLKSOURCE_PLL;
+-    if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
++    if (spi2_clock_prepared == 0u && HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
+     {
+       Error_Handler();
+     }
+@@ -197,6 +253,7 @@
+     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+     GPIO_InitStruct.Alternate = GPIO_AF5_SPI2;
+     HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
++    spi2_pins_prepared = 1u; // 标记 SPI2 引脚已经完成配置。
+
+   /* USER CODE BEGIN SPI2_MspInit 1 */
+
+@@ -222,6 +279,7 @@
+     HAL_GPIO_DeInit(GPIOD, GPIO_PIN_7);
+
+     HAL_GPIO_DeInit(GPIOB, GPIO_PIN_3);
++    spi1_pins_prepared = 0u; // 资源释放后避免重复退出。
+
+   /* USER CODE BEGIN SPI1_MspDeInit 1 */
+
+@@ -243,6 +301,7 @@
+     HAL_GPIO_DeInit(GPIOC, GPIO_PIN_1|GPIO_PIN_2);
+
+     HAL_GPIO_DeInit(GPIOB, GPIO_PIN_13);
++    spi2_pins_prepared = 0u; // 清除已释放的 SPI2 资源标记。
+
+   /* USER CODE BEGIN SPI2_MspDeInit 1 */
+
+--- a/Core/Src/stm32h7xx_hal_msp.c
++++ b/Core/Src/stm32h7xx_hal_msp.c
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -17,8 +17,10 @@
+   ******************************************************************************
+   */
+ /* USER CODE END Header */
++
+ /* Includes ------------------------------------------------------------------*/
+ #include "main.h"
++
+ /* USER CODE BEGIN Includes */
+
+ /* USER CODE END Includes */
+@@ -61,7 +63,6 @@
+   */
+ void HAL_MspInit(void)
+ {
+-
+   /* USER CODE BEGIN MspInit 0 */
+
+   /* USER CODE END MspInit 0 */
+--- a/Core/Src/stm32h7xx_hal_timebase_tim.c
++++ b/Core/Src/stm32h7xx_hal_timebase_tim.c
+@@ -6,7 +6,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -20,12 +20,28 @@
+ /* Includes ------------------------------------------------------------------*/
+ #include "stm32h7xx_hal.h"
+ #include "stm32h7xx_hal_tim.h"
++#include "bsp_hal_tick.h"
+
+ /* Private typedef -----------------------------------------------------------*/
+ /* Private define ------------------------------------------------------------*/
+ /* Private macro -------------------------------------------------------------*/
+ /* Private variables ---------------------------------------------------------*/
+ TIM_HandleTypeDef        htim23;
++static volatile uint8_t hal_tick_running;
++static volatile uint8_t hal_tick_suspend_pending;
++static volatile uint16_t hal_tick_blocking_wait_leases;
++
++static uint32_t HAL_TickEnterCritical(void)
++{
++  uint32_t previous_primask = __get_PRIMASK();
++  __disable_irq();
++  return previous_primask;
++}
++
++static void HAL_TickExitCritical(uint32_t previous_primask)
++{
++  __set_PRIMASK(previous_primask);
++}
+ /* Private function prototypes -----------------------------------------------*/
+ /* Private functions ---------------------------------------------------------*/
+
+@@ -42,17 +58,17 @@
+ {
+   RCC_ClkInitTypeDef    clkconfig;
+   uint32_t              uwTimclock;
++
+   uint32_t              uwPrescalerValue;
+   uint32_t              pFLatency;
++/*Configure the TIM23 IRQ priority */
++  if (TickPriority < (1UL << __NVIC_PRIO_BITS))
++  {
++  HAL_NVIC_SetPriority(TIM23_IRQn, TickPriority ,0U);
+
+-  /*Configure the TIM23 IRQ priority */
+-  if (TickPriority < (1UL << __NVIC_PRIO_BITS))
+-   {
+-     HAL_NVIC_SetPriority(TIM23_IRQn, TickPriority ,0);
+-
+-     /* Enable the TIM23 global Interrupt */
+-     HAL_NVIC_EnableIRQ(TIM23_IRQn);
+-     uwTickPrio = TickPriority;
++  /* Enable the TIM23 global Interrupt */
++  HAL_NVIC_EnableIRQ(TIM23_IRQn);
++    uwTickPrio = TickPriority;
+     }
+   else
+   {
+@@ -75,11 +91,12 @@
+   htim23.Instance = TIM23;
+
+   /* Initialize TIMx peripheral as follow:
+-   * Period = [(TIM23CLK/1000) - 1]. to have a (1/1000) s time base.
+-   * Prescaler = (uwTimclock/1000000 - 1) to have a 1MHz counter clock.
+-   * ClockDivision = 0
+-   * Counter direction = Up
+-   */
++
++  + Period = [(TIM23CLK/1000) - 1]. to have a (1/1000) s time base.
++  + Prescaler = (uwTimclock/1000000 - 1) to have a 1MHz counter clock.
++  + ClockDivision = 0
++  + Counter direction = Up
++  */
+   htim23.Init.Period = (1000000U / 1000U) - 1U;
+   htim23.Init.Prescaler = uwPrescalerValue;
+   htim23.Init.ClockDivision = 0;
+@@ -87,9 +104,16 @@
+
+   if(HAL_TIM_Base_Init(&htim23) == HAL_OK)
+   {
+-
+     /* Start the TIM time Base generation in interrupt mode */
+-    return HAL_TIM_Base_Start_IT(&htim23);
++    uint32_t previous_primask = HAL_TickEnterCritical();
++    HAL_StatusTypeDef status = HAL_TIM_Base_Start_IT(&htim23);
++    if (status == HAL_OK)
++    {
++      hal_tick_running = 1u;
++      hal_tick_suspend_pending = 0u;
++    }
++    HAL_TickExitCritical(previous_primask);
++    return status;
+   }
+
+   /* Return function status */
+@@ -104,8 +128,19 @@
+   */
+ void HAL_SuspendTick(void)
+ {
+-  /* Disable TIM23 update Interrupt */
+-  __HAL_TIM_DISABLE_IT(&htim23, TIM_IT_UPDATE);
++  uint32_t previous_primask = HAL_TickEnterCritical();
++  if (hal_tick_blocking_wait_leases != 0u)
++  {
++    /* Apply suspension after HAL blocking transfers that rely on this tick. */
++    hal_tick_suspend_pending = 1u;
++  }
++  else
++  {
++    hal_tick_suspend_pending = 0u;
++    hal_tick_running = 0u;
++    __HAL_TIM_DISABLE_IT(&htim23, TIM_IT_UPDATE);
++  }
++  HAL_TickExitCritical(previous_primask);
+ }
+
+ /**
+@@ -116,6 +151,37 @@
+   */
+ void HAL_ResumeTick(void)
+ {
+-  /* Enable TIM23 Update interrupt */
++  uint32_t previous_primask = HAL_TickEnterCritical();
++  hal_tick_suspend_pending = 0u;
++  hal_tick_running = 1u;
+   __HAL_TIM_ENABLE_IT(&htim23, TIM_IT_UPDATE);
++  HAL_TickExitCritical(previous_primask);
+ }
++
++uint8_t BSP_HALTickTryAcquireBlockingWait(void)
++{
++  uint32_t previous_primask = HAL_TickEnterCritical();
++  uint8_t acquired = (uint8_t)(hal_tick_running != 0u &&
++                               hal_tick_suspend_pending == 0u &&
++                               hal_tick_blocking_wait_leases != UINT16_MAX);
++  if (acquired)
++    hal_tick_blocking_wait_leases++;
++  HAL_TickExitCritical(previous_primask);
++  return acquired;
++}
++
++void BSP_HALTickReleaseBlockingWait(void)
++{
++  uint32_t previous_primask = HAL_TickEnterCritical();
++  if (hal_tick_blocking_wait_leases != 0u)
++  {
++    hal_tick_blocking_wait_leases--;
++    if (hal_tick_blocking_wait_leases == 0u && hal_tick_suspend_pending != 0u)
++    {
++      hal_tick_suspend_pending = 0u;
++      hal_tick_running = 0u;
++      __HAL_TIM_DISABLE_IT(&htim23, TIM_IT_UPDATE);
++    }
++  }
++  HAL_TickExitCritical(previous_primask);
++}
+--- a/Core/Src/stm32h7xx_it.c
++++ b/Core/Src/stm32h7xx_it.c
+@@ -6,7 +6,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -22,8 +22,32 @@
+ #include "stm32h7xx_it.h"
+ /* Private includes ----------------------------------------------------------*/
+ /* USER CODE BEGIN Includes */
++#include "bsp_crash.h"
++#include "bsp_safety.h"
+ /* USER CODE END Includes */
+
++/* Cortex-M exception entry. The naked wrappers capture the original stack pointer and
++   EXC_RETURN, call the direct register output shutdown, then enter CrashLogHandlerC
++   to validate and record the frame. Keep this block hand-maintained across CubeMX refreshes. */
++#define CRASH_HANDLER_BODY(type_val)                    \
++    __asm volatile(                                     \
++        "tst lr, #4            \n"                    \
++        "ite eq                \n"                    \
++        "mrseq r0, msp         \n"                    \
++        "mrsne r0, psp         \n"                    \
++        "mov r2, lr            \n"                    \
++        "movs r1, %c0          \n"                    \
++        "mov r4, r0            \n"                    \
++        "mov r5, r1            \n"                    \
++        "mov r6, r2            \n"                    \
++        "bl BSP_SafetyLatchOutputsOff \n"              \
++        "mov r0, r4            \n"                    \
++        "mov r1, r5            \n"                    \
++        "mov r2, r6            \n"                    \
++        "b CrashLogHandlerC    \n"                    \
++        :: "i"(type_val) : "r0", "r1", "r2", "r3",  \
++                             "r4", "r5", "r6", "r12",  \
++                             "lr", "cc", "memory")
+ /* Private typedef -----------------------------------------------------------*/
+ /* USER CODE BEGIN TD */
+
+@@ -60,6 +84,9 @@
+ extern FDCAN_HandleTypeDef hfdcan1;
+ extern FDCAN_HandleTypeDef hfdcan2;
+ extern FDCAN_HandleTypeDef hfdcan3;
++extern DMA_HandleTypeDef hdma_i2c2_rx;
++extern DMA_HandleTypeDef hdma_i2c2_tx;
++extern I2C_HandleTypeDef hi2c2;
+ extern DMA_HandleTypeDef hdma_uart5_rx;
+ extern DMA_HandleTypeDef hdma_uart8_tx;
+ extern DMA_HandleTypeDef hdma_uart8_rx;
+@@ -75,6 +102,8 @@
+ extern DMA_HandleTypeDef hdma_usart10_tx;
+ extern UART_HandleTypeDef huart5;
+ extern UART_HandleTypeDef huart7;
++extern UART_HandleTypeDef huart8;
++extern UART_HandleTypeDef huart9;
+ extern UART_HandleTypeDef huart1;
+ extern UART_HandleTypeDef huart2;
+ extern UART_HandleTypeDef huart3;
+@@ -91,76 +120,51 @@
+ /**
+   * @brief This function handles Non maskable interrupt.
+   */
+-void NMI_Handler(void)
++__attribute__((naked)) void NMI_Handler(void)
+ {
+   /* USER CODE BEGIN NonMaskableInt_IRQn 0 */
+-
++  CRASH_HANDLER_BODY(CRASH_TYPE_NMI);
+   /* USER CODE END NonMaskableInt_IRQn 0 */
+-  /* USER CODE BEGIN NonMaskableInt_IRQn 1 */
+-   while (1)
+-  {
+-  }
+-  /* USER CODE END NonMaskableInt_IRQn 1 */
+ }
+
+ /**
+   * @brief This function handles Hard fault interrupt.
+   */
+-void HardFault_Handler(void)
++__attribute__((naked)) void HardFault_Handler(void)
+ {
+   /* USER CODE BEGIN HardFault_IRQn 0 */
+-
++  CRASH_HANDLER_BODY(CRASH_TYPE_HARDFAULT);
+   /* USER CODE END HardFault_IRQn 0 */
+-  while (1)
+-  {
+-    /* USER CODE BEGIN W1_HardFault_IRQn 0 */
+-    /* USER CODE END W1_HardFault_IRQn 0 */
+-  }
+ }
+
+ /**
+   * @brief This function handles Memory management fault.
+   */
+-void MemManage_Handler(void)
++__attribute__((naked)) void MemManage_Handler(void)
+ {
+   /* USER CODE BEGIN MemoryManagement_IRQn 0 */
+-
++  CRASH_HANDLER_BODY(CRASH_TYPE_MEMMANAGE);
+   /* USER CODE END MemoryManagement_IRQn 0 */
+-  while (1)
+-  {
+-    /* USER CODE BEGIN W1_MemoryManagement_IRQn 0 */
+-    /* USER CODE END W1_MemoryManagement_IRQn 0 */
+-  }
+ }
+
+ /**
+   * @brief This function handles Pre-fetch fault, memory access fault.
+   */
+-void BusFault_Handler(void)
++__attribute__((naked)) void BusFault_Handler(void)
+ {
+   /* USER CODE BEGIN BusFault_IRQn 0 */
+-
++  CRASH_HANDLER_BODY(CRASH_TYPE_BUSFAULT);
+   /* USER CODE END BusFault_IRQn 0 */
+-  while (1)
+-  {
+-    /* USER CODE BEGIN W1_BusFault_IRQn 0 */
+-    /* USER CODE END W1_BusFault_IRQn 0 */
+-  }
+ }
+
+ /**
+   * @brief This function handles Undefined instruction or illegal state.
+   */
+-void UsageFault_Handler(void)
++__attribute__((naked)) void UsageFault_Handler(void)
+ {
+   /* USER CODE BEGIN UsageFault_IRQn 0 */
+-
++  CRASH_HANDLER_BODY(CRASH_TYPE_USAGEFAULT);
+   /* USER CODE END UsageFault_IRQn 0 */
+-  while (1)
+-  {
+-    /* USER CODE BEGIN W1_UsageFault_IRQn 0 */
+-    /* USER CODE END W1_UsageFault_IRQn 0 */
+-  }
+ }
+
+ /**
+@@ -191,6 +195,7 @@
+   /* USER CODE BEGIN DMA1_Stream0_IRQn 0 */
+
+   /* USER CODE END DMA1_Stream0_IRQn 0 */
++  HAL_DMA_IRQHandler(&hdma_adc1);
+   /* USER CODE BEGIN DMA1_Stream0_IRQn 1 */
+
+   /* USER CODE END DMA1_Stream0_IRQn 1 */
+@@ -204,12 +209,41 @@
+   /* USER CODE BEGIN DMA1_Stream1_IRQn 0 */
+
+   /* USER CODE END DMA1_Stream1_IRQn 0 */
++  HAL_DMA_IRQHandler(&hdma_usart3_tx);
+   /* USER CODE BEGIN DMA1_Stream1_IRQn 1 */
+
+   /* USER CODE END DMA1_Stream1_IRQn 1 */
+ }
+
+ /**
++  * @brief This function handles DMA1 stream2 global interrupt.
++  */
++void DMA1_Stream2_IRQHandler(void)
++{
++  /* USER CODE BEGIN DMA1_Stream2_IRQn 0 */
++
++  /* USER CODE END DMA1_Stream2_IRQn 0 */
++  HAL_DMA_IRQHandler(&hdma_i2c2_rx);
++  /* USER CODE BEGIN DMA1_Stream2_IRQn 1 */
++
++  /* USER CODE END DMA1_Stream2_IRQn 1 */
++}
++
++/**
++  * @brief This function handles DMA1 stream3 global interrupt.
++  */
++void DMA1_Stream3_IRQHandler(void)
++{
++  /* USER CODE BEGIN DMA1_Stream3_IRQn 0 */
++
++  /* USER CODE END DMA1_Stream3_IRQn 0 */
++  HAL_DMA_IRQHandler(&hdma_i2c2_tx);
++  /* USER CODE BEGIN DMA1_Stream3_IRQn 1 */
++
++  /* USER CODE END DMA1_Stream3_IRQn 1 */
++}
++
++/**
+   * @brief This function handles DMA1 stream4 global interrupt.
+   */
+ void DMA1_Stream4_IRQHandler(void)
+@@ -217,6 +251,7 @@
+   /* USER CODE BEGIN DMA1_Stream4_IRQn 0 */
+
+   /* USER CODE END DMA1_Stream4_IRQn 0 */
++  HAL_DMA_IRQHandler(&hdma_uart9_rx);
+   /* USER CODE BEGIN DMA1_Stream4_IRQn 1 */
+
+   /* USER CODE END DMA1_Stream4_IRQn 1 */
+@@ -230,6 +265,7 @@
+   /* USER CODE BEGIN DMA1_Stream5_IRQn 0 */
+
+   /* USER CODE END DMA1_Stream5_IRQn 0 */
++  HAL_DMA_IRQHandler(&hdma_uart9_tx);
+   /* USER CODE BEGIN DMA1_Stream5_IRQn 1 */
+
+   /* USER CODE END DMA1_Stream5_IRQn 1 */
+@@ -243,6 +279,7 @@
+   /* USER CODE BEGIN DMA1_Stream6_IRQn 0 */
+
+   /* USER CODE END DMA1_Stream6_IRQn 0 */
++  HAL_DMA_IRQHandler(&hdma_usart3_rx);
+   /* USER CODE BEGIN DMA1_Stream6_IRQn 1 */
+
+   /* USER CODE END DMA1_Stream6_IRQn 1 */
+@@ -305,6 +342,20 @@
+ }
+
+ /**
++  * @brief This function handles I2C2 event interrupt.
++  */
++void I2C2_EV_IRQHandler(void)
++{
++  /* USER CODE BEGIN I2C2_EV_IRQn 0 */
++
++  /* USER CODE END I2C2_EV_IRQn 0 */
++  HAL_I2C_EV_IRQHandler(&hi2c2);
++  /* USER CODE BEGIN I2C2_EV_IRQn 1 */
++
++  /* USER CODE END I2C2_EV_IRQn 1 */
++}
++
++/**
+   * @brief This function handles USART1 global interrupt.
+   */
+ void USART1_IRQHandler(void)
+@@ -354,6 +405,7 @@
+   /* USER CODE BEGIN DMA1_Stream7_IRQn 0 */
+
+   /* USER CODE END DMA1_Stream7_IRQn 0 */
++  HAL_DMA_IRQHandler(&hdma_uart5_rx);
+   /* USER CODE BEGIN DMA1_Stream7_IRQn 1 */
+
+   /* USER CODE END DMA1_Stream7_IRQn 1 */
+@@ -381,6 +433,7 @@
+   /* USER CODE BEGIN DMA2_Stream0_IRQn 0 */
+
+   /* USER CODE END DMA2_Stream0_IRQn 0 */
++  HAL_DMA_IRQHandler(&hdma_usart2_rx);
+   /* USER CODE BEGIN DMA2_Stream0_IRQn 1 */
+
+   /* USER CODE END DMA2_Stream0_IRQn 1 */
+@@ -394,6 +447,7 @@
+   /* USER CODE BEGIN DMA2_Stream1_IRQn 0 */
+
+   /* USER CODE END DMA2_Stream1_IRQn 0 */
++  HAL_DMA_IRQHandler(&hdma_usart2_tx);
+   /* USER CODE BEGIN DMA2_Stream1_IRQn 1 */
+
+   /* USER CODE END DMA2_Stream1_IRQn 1 */
+@@ -407,6 +461,7 @@
+   /* USER CODE BEGIN DMA2_Stream2_IRQn 0 */
+
+   /* USER CODE END DMA2_Stream2_IRQn 0 */
++  HAL_DMA_IRQHandler(&hdma_usart1_tx);
+   /* USER CODE BEGIN DMA2_Stream2_IRQn 1 */
+
+   /* USER CODE END DMA2_Stream2_IRQn 1 */
+@@ -420,6 +475,7 @@
+   /* USER CODE BEGIN DMA2_Stream3_IRQn 0 */
+
+   /* USER CODE END DMA2_Stream3_IRQn 0 */
++  HAL_DMA_IRQHandler(&hdma_usart1_rx);
+   /* USER CODE BEGIN DMA2_Stream3_IRQn 1 */
+
+   /* USER CODE END DMA2_Stream3_IRQn 1 */
+@@ -433,6 +489,7 @@
+   /* USER CODE BEGIN DMA2_Stream4_IRQn 0 */
+
+   /* USER CODE END DMA2_Stream4_IRQn 0 */
++  HAL_DMA_IRQHandler(&hdma_usart10_rx);
+   /* USER CODE BEGIN DMA2_Stream4_IRQn 1 */
+
+   /* USER CODE END DMA2_Stream4_IRQn 1 */
+@@ -446,6 +503,7 @@
+   /* USER CODE BEGIN DMA2_Stream5_IRQn 0 */
+
+   /* USER CODE END DMA2_Stream5_IRQn 0 */
++  HAL_DMA_IRQHandler(&hdma_usart10_tx);
+   /* USER CODE BEGIN DMA2_Stream5_IRQn 1 */
+
+   /* USER CODE END DMA2_Stream5_IRQn 1 */
+@@ -459,6 +517,7 @@
+   /* USER CODE BEGIN DMA2_Stream6_IRQn 0 */
+
+   /* USER CODE END DMA2_Stream6_IRQn 0 */
++  HAL_DMA_IRQHandler(&hdma_uart8_tx);
+   /* USER CODE BEGIN DMA2_Stream6_IRQn 1 */
+
+   /* USER CODE END DMA2_Stream6_IRQn 1 */
+@@ -472,19 +531,21 @@
+   /* USER CODE BEGIN DMA2_Stream7_IRQn 0 */
+
+   /* USER CODE END DMA2_Stream7_IRQn 0 */
++  HAL_DMA_IRQHandler(&hdma_uart8_rx);
+   /* USER CODE BEGIN DMA2_Stream7_IRQn 1 */
+
+   /* USER CODE END DMA2_Stream7_IRQn 1 */
+ }
+
+ /**
+-  * @brief This function handles USB OTG HS global interrupt.
++  * @brief This function handles USB On The Go HS global interrupt.
+   */
+ void OTG_HS_IRQHandler(void)
+ {
+   /* USER CODE BEGIN OTG_HS_IRQn 0 */
+
+   /* USER CODE END OTG_HS_IRQn 0 */
++  HAL_PCD_IRQHandler(&hpcd_USB_OTG_HS);
+   /* USER CODE BEGIN OTG_HS_IRQn 1 */
+
+   /* USER CODE END OTG_HS_IRQn 1 */
+@@ -554,6 +615,7 @@
+   /* USER CODE BEGIN TIM23_IRQn 0 */
+
+   /* USER CODE END TIM23_IRQn 0 */
++  HAL_TIM_IRQHandler(&htim23);
+   /* USER CODE BEGIN TIM23_IRQn 1 */
+
+   /* USER CODE END TIM23_IRQn 1 */
+@@ -561,4 +623,28 @@
+
+ /* USER CODE BEGIN 1 */
+
++/**
++  * @brief This function handles I2C2 error interrupt.
++  */
++void I2C2_ER_IRQHandler(void)
++{
++  HAL_I2C_ER_IRQHandler(&hi2c2);
++}
++
++/**
++  * @brief This function handles UART8 global interrupt.
++  */
++void UART8_IRQHandler(void)
++{
++  HAL_UART_IRQHandler(&huart8);
++}
++
++/**
++  * @brief This function handles UART9 global interrupt.
++  */
++void UART9_IRQHandler(void)
++{
++  HAL_UART_IRQHandler(&huart9);
++}
++
+ /* USER CODE END 1 */
+--- a/Core/Src/tim.c
++++ b/Core/Src/tim.c
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -19,6 +19,7 @@
+ /* USER CODE END Header */
+ /* Includes ------------------------------------------------------------------*/
+ #include "tim.h"
++#include <stddef.h>
+
+ /* USER CODE BEGIN 0 */
+
+@@ -149,6 +150,11 @@
+ /* TIM3 init function */
+ void MX_TIM3_Init(void)
+ {
++  if (!MX_TIM3_InitChecked()) Error_Handler(); // 兼容旧入口的失败处理。
++}
++
++uint8_t MX_TIM3_InitChecked(void)
++{
+
+   /* USER CODE BEGIN TIM3_Init 0 */
+
+@@ -168,13 +174,13 @@
+   htim3.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_ENABLE;
+   if (HAL_TIM_PWM_Init(&htim3) != HAL_OK)
+   {
+-    Error_Handler();
++    goto tim3_failed; // HAL 初始化失败不能配置输出引脚。
+   }
+   sMasterConfig.MasterOutputTrigger = TIM_TRGO_RESET;
+   sMasterConfig.MasterSlaveMode = TIM_MASTERSLAVEMODE_DISABLE;
+   if (HAL_TIMEx_MasterConfigSynchronization(&htim3, &sMasterConfig) != HAL_OK)
+   {
+-    Error_Handler();
++    goto tim3_failed; // 主模式失败时撤销定时器资源。
+   }
+   sConfigOC.OCMode = TIM_OCMODE_PWM1;
+   sConfigOC.Pulse = 0;
+@@ -182,16 +188,25 @@
+   sConfigOC.OCFastMode = TIM_OCFAST_DISABLE;
+   if (HAL_TIM_PWM_ConfigChannel(&htim3, &sConfigOC, TIM_CHANNEL_4) != HAL_OK)
+   {
+-    Error_Handler();
++    goto tim3_failed; // 通道未准备完成时不能切换加热引脚。
+   }
+   /* USER CODE BEGIN TIM3_Init 2 */
+
+   /* USER CODE END TIM3_Init 2 */
+   HAL_TIM_MspPostInit(&htim3);
+-
++  return 1u; // 控制器和通道都已准备。
++tim3_failed:
++  HAL_TIM_PWM_MspDeInit(&htim3); // 输出引脚尚未切换，只释放定时器时钟。
++  htim3.Instance = NULL; // 禁止温控注册使用失败句柄。
++  return 0u;
+ }
+ /* TIM12 init function */
+ void MX_TIM12_Init(void)
++{
++  if (!MX_TIM12_InitChecked()) Error_Handler(); // 兼容旧入口的失败处理。
++}
++
++uint8_t MX_TIM12_InitChecked(void)
+ {
+
+   /* USER CODE BEGIN TIM12_Init 0 */
+@@ -212,13 +227,13 @@
+   htim12.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
+   if (HAL_TIM_PWM_Init(&htim12) != HAL_OK)
+   {
+-    Error_Handler();
++    goto tim12_failed; // 未完成初始化时不启用蜂鸣器引脚。
+   }
+   sMasterConfig.MasterOutputTrigger = TIM_TRGO_RESET;
+   sMasterConfig.MasterSlaveMode = TIM_MASTERSLAVEMODE_DISABLE;
+   if (HAL_TIMEx_MasterConfigSynchronization(&htim12, &sMasterConfig) != HAL_OK)
+   {
+-    Error_Handler();
++    goto tim12_failed; // 主模式失败时撤销定时器资源。
+   }
+   sConfigOC.OCMode = TIM_OCMODE_PWM1;
+   sConfigOC.Pulse = 0;
+@@ -226,13 +241,17 @@
+   sConfigOC.OCFastMode = TIM_OCFAST_DISABLE;
+   if (HAL_TIM_PWM_ConfigChannel(&htim12, &sConfigOC, TIM_CHANNEL_2) != HAL_OK)
+   {
+-    Error_Handler();
++    goto tim12_failed; // 通道失败时不能切换输出引脚。
+   }
+   /* USER CODE BEGIN TIM12_Init 2 */
+
+   /* USER CODE END TIM12_Init 2 */
+   HAL_TIM_MspPostInit(&htim12);
+-
++  return 1u; // 可以交给蜂鸣器模块注册。
++tim12_failed:
++  HAL_TIM_PWM_MspDeInit(&htim12); // 引脚尚未切换，仅释放定时器时钟。
++  htim12.Instance = NULL; // PWM 注册会拒绝失败的句柄。
++  return 0u;
+ }
+
+ void HAL_TIM_PWM_MspInit(TIM_HandleTypeDef* tim_pwmHandle)
+@@ -333,7 +352,18 @@
+   else if(timHandle->Instance==TIM3)
+   {
+   /* USER CODE BEGIN TIM3_MspPostInit 0 */
+-
++    /* A disabled heater must stay actively driven low, including re-init.
++       Do not hand PB1 back to a disabled timer's alternate function. */
++#if !defined(MC02_HEATER_ENABLED) || !MC02_HEATER_ENABLED
++    __HAL_RCC_GPIOB_CLK_ENABLE();
++    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_1, GPIO_PIN_RESET);
++    GPIO_InitStruct.Pin = GPIO_PIN_1;
++    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
++    GPIO_InitStruct.Pull = GPIO_NOPULL;
++    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
++    HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
++    return;
++#endif
+   /* USER CODE END TIM3_MspPostInit 0 */
+
+     __HAL_RCC_GPIOB_CLK_ENABLE();
+--- a/Core/Src/usart.c
++++ b/Core/Src/usart.c
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -21,7 +21,41 @@
+ #include "usart.h"
+
+ /* USER CODE BEGIN 0 */
+-
++#include "platform_uart_irq_stm32.h" // 串口和 DMA 中断由板级映射统一启停。
++#include <stddef.h>
++
++static uint8_t uart_checked_attempt; // 仅启动协调器的受检查入口使用非致命失败。
++static uint8_t uart_msp_failed; // MSP 时钟或 DMA 初始化失败时置位。
++static uint8_t uart_msp_acquired; // 时钟成功后，本次尝试需要在失败时释放资源。
++static UART_HandleTypeDef *uart_prepared; // HAL 重入 MSP 时跳过已经准备的资源。
++
++// 启动阶段串行调用；先运行可检查的板级准备，再允许 HAL 配置寄存器。
++static uint8_t UartPrepareChecked(UART_HandleTypeDef *handle)
++{
++  if (handle == NULL || handle->gState != HAL_UART_STATE_RESET) return 0u; // 不能覆盖已使用的设备。
++  uart_msp_failed = 0u; // 本次独立记录时钟和 DMA 结果。
++  uart_msp_acquired = 0u; // 尚未取得任何板级资源。
++  uart_checked_attempt = 1u; // MSP 错误交回调用者而不触发致命处理。
++  HAL_UART_MspInit(handle); // 先准备引脚、时钟、DMA 和中断。
++  uart_checked_attempt = 0u; // 结束本次受检查调用。
++  if (uart_msp_failed)
++  {
++    if (uart_msp_acquired) HAL_UART_MspDeInit(handle); // 只清理已取得的本串口资源。
++    return 0u; // 资源失败时不进入 HAL 寄存器配置。
++  }
++  uart_prepared = handle; // HAL 内部第二次调用 MSP 时不重复分配。
++  return 1u;
++}
++
++// 配置完成或失败时都清除临时标记；失败后释放该串口并使句柄不可用。
++static uint8_t UartFinishChecked(UART_HandleTypeDef *handle, uint8_t success)
++{
++  uart_prepared = NULL; // 后续串口不得复用本次准备状态。
++  if (success) return 1u; // HAL 及 FIFO 均成功时保留本串口资源。
++  (void)HAL_UART_DeInit(handle); // HAL 会先关闭设备，再调用 MSP 释放资源。
++  handle->Instance = NULL; // 失败句柄不能被上层当成可用设备。
++  return 0u;
++}
+ /* USER CODE END 0 */
+
+ UART_HandleTypeDef huart5;
+@@ -49,6 +83,12 @@
+ /* UART5 init function */
+ void MX_UART5_Init(void)
+ {
++  if (!MX_UART5_InitChecked()) Error_Handler(); // 旧入口保持致命失败行为。
++}
++
++uint8_t MX_UART5_InitChecked(void)
++{
++  if (huart5.gState != HAL_UART_STATE_RESET) return 0u; // 不修改已使用的串口。
+
+   /* USER CODE BEGIN UART5_Init 0 */
+
+@@ -68,30 +108,41 @@
+   huart5.Init.OneBitSampling = UART_ONE_BIT_SAMPLE_DISABLE;
+   huart5.Init.ClockPrescaler = UART_PRESCALER_DIV1;
+   huart5.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
++  if (!UartPrepareChecked(&huart5))
++  {
++    huart5.Instance = NULL; // 时钟或 DMA 失败时不访问串口寄存器。
++    return 0u;
++  }
+   if (HAL_UART_Init(&huart5) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart5, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_SetTxFifoThreshold(&huart5, UART_TXFIFO_THRESHOLD_1_8) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart5, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_SetRxFifoThreshold(&huart5, UART_RXFIFO_THRESHOLD_1_8) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart5, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_DisableFifoMode(&huart5) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart5, 0u); // 配置失败后释放本串口资源。
+   }
+   /* USER CODE BEGIN UART5_Init 2 */
+
+   /* USER CODE END UART5_Init 2 */
+-
++  return UartFinishChecked(&huart5, 1u); // 将实际结果交给启动协调器。
+ }
+ /* UART7 init function */
+ void MX_UART7_Init(void)
+ {
++  if (!MX_UART7_InitChecked()) Error_Handler(); // 旧入口保持致命失败行为。
++}
++
++uint8_t MX_UART7_InitChecked(void)
++{
++  if (huart7.gState != HAL_UART_STATE_RESET) return 0u; // 不修改已使用的串口。
+
+   /* USER CODE BEGIN UART7_Init 0 */
+
+@@ -111,30 +162,41 @@
+   huart7.Init.OneBitSampling = UART_ONE_BIT_SAMPLE_DISABLE;
+   huart7.Init.ClockPrescaler = UART_PRESCALER_DIV1;
+   huart7.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
++  if (!UartPrepareChecked(&huart7))
++  {
++    huart7.Instance = NULL; // 时钟或 DMA 失败时不访问串口寄存器。
++    return 0u;
++  }
+   if (HAL_UART_Init(&huart7) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart7, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_SetTxFifoThreshold(&huart7, UART_TXFIFO_THRESHOLD_1_8) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart7, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_SetRxFifoThreshold(&huart7, UART_RXFIFO_THRESHOLD_1_8) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart7, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_DisableFifoMode(&huart7) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart7, 0u); // 配置失败后释放本串口资源。
+   }
+   /* USER CODE BEGIN UART7_Init 2 */
+
+   /* USER CODE END UART7_Init 2 */
+-
++  return UartFinishChecked(&huart7, 1u); // 将实际结果交给启动协调器。
+ }
+ /* UART8 init function */
+ void MX_UART8_Init(void)
+ {
++  if (!MX_UART8_InitChecked()) Error_Handler(); // 旧入口保持致命失败行为。
++}
++
++uint8_t MX_UART8_InitChecked(void)
++{
++  if (huart8.gState != HAL_UART_STATE_RESET) return 0u; // 不修改已使用的串口。
+
+   /* USER CODE BEGIN UART8_Init 0 */
+
+@@ -154,30 +216,41 @@
+   huart8.Init.OneBitSampling = UART_ONE_BIT_SAMPLE_DISABLE;
+   huart8.Init.ClockPrescaler = UART_PRESCALER_DIV1;
+   huart8.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
++  if (!UartPrepareChecked(&huart8))
++  {
++    huart8.Instance = NULL; // 时钟或 DMA 失败时不访问串口寄存器。
++    return 0u;
++  }
+   if (HAL_UART_Init(&huart8) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart8, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_SetTxFifoThreshold(&huart8, UART_TXFIFO_THRESHOLD_1_8) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart8, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_SetRxFifoThreshold(&huart8, UART_RXFIFO_THRESHOLD_1_8) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart8, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_DisableFifoMode(&huart8) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart8, 0u); // 配置失败后释放本串口资源。
+   }
+   /* USER CODE BEGIN UART8_Init 2 */
+
+   /* USER CODE END UART8_Init 2 */
+-
++  return UartFinishChecked(&huart8, 1u); // 将实际结果交给启动协调器。
+ }
+ /* UART9 init function */
+ void MX_UART9_Init(void)
+ {
++  if (!MX_UART9_InitChecked()) Error_Handler(); // 旧入口保持致命失败行为。
++}
++
++uint8_t MX_UART9_InitChecked(void)
++{
++  if (huart9.gState != HAL_UART_STATE_RESET) return 0u; // 不修改已使用的串口。
+
+   /* USER CODE BEGIN UART9_Init 0 */
+
+@@ -197,31 +270,42 @@
+   huart9.Init.OneBitSampling = UART_ONE_BIT_SAMPLE_DISABLE;
+   huart9.Init.ClockPrescaler = UART_PRESCALER_DIV1;
+   huart9.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
++  if (!UartPrepareChecked(&huart9))
++  {
++    huart9.Instance = NULL; // 时钟或 DMA 失败时不访问串口寄存器。
++    return 0u;
++  }
+   if (HAL_UART_Init(&huart9) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart9, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_SetTxFifoThreshold(&huart9, UART_TXFIFO_THRESHOLD_1_8) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart9, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_SetRxFifoThreshold(&huart9, UART_RXFIFO_THRESHOLD_1_8) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart9, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_DisableFifoMode(&huart9) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart9, 0u); // 配置失败后释放本串口资源。
+   }
+   /* USER CODE BEGIN UART9_Init 2 */
+
+   /* USER CODE END UART9_Init 2 */
+-
++  return UartFinishChecked(&huart9, 1u); // 将实际结果交给启动协调器。
+ }
+ /* USART1 init function */
+
+ void MX_USART1_UART_Init(void)
+ {
++  if (!MX_USART1_UART_InitChecked()) Error_Handler(); // 旧入口保持致命失败行为。
++}
++
++uint8_t MX_USART1_UART_InitChecked(void)
++{
++  if (huart1.gState != HAL_UART_STATE_RESET) return 0u; // 不修改已使用的串口。
+
+   /* USER CODE BEGIN USART1_Init 0 */
+
+@@ -231,7 +315,7 @@
+
+   /* USER CODE END USART1_Init 1 */
+   huart1.Instance = USART1;
+-  huart1.Init.BaudRate = 921600;
++  huart1.Init.BaudRate = 115200;
+   huart1.Init.WordLength = UART_WORDLENGTH_8B;
+   huart1.Init.StopBits = UART_STOPBITS_1;
+   huart1.Init.Parity = UART_PARITY_NONE;
+@@ -241,31 +325,42 @@
+   huart1.Init.OneBitSampling = UART_ONE_BIT_SAMPLE_DISABLE;
+   huart1.Init.ClockPrescaler = UART_PRESCALER_DIV1;
+   huart1.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
++  if (!UartPrepareChecked(&huart1))
++  {
++    huart1.Instance = NULL; // 时钟或 DMA 失败时不访问串口寄存器。
++    return 0u;
++  }
+   if (HAL_UART_Init(&huart1) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart1, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_SetTxFifoThreshold(&huart1, UART_TXFIFO_THRESHOLD_1_8) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart1, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_SetRxFifoThreshold(&huart1, UART_RXFIFO_THRESHOLD_1_8) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart1, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_DisableFifoMode(&huart1) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart1, 0u); // 配置失败后释放本串口资源。
+   }
+   /* USER CODE BEGIN USART1_Init 2 */
+
+   /* USER CODE END USART1_Init 2 */
+-
++  return UartFinishChecked(&huart1, 1u); // 将实际结果交给启动协调器。
+ }
+ /* USART2 init function */
+
+ void MX_USART2_UART_Init(void)
+ {
++  if (!MX_USART2_UART_InitChecked()) Error_Handler(); // 旧入口保持致命失败行为。
++}
++
++uint8_t MX_USART2_UART_InitChecked(void)
++{
++  if (huart2.gState != HAL_UART_STATE_RESET) return 0u; // 不修改已使用的串口。
+
+   /* USER CODE BEGIN USART2_Init 0 */
+
+@@ -285,31 +380,42 @@
+   huart2.Init.OneBitSampling = UART_ONE_BIT_SAMPLE_DISABLE;
+   huart2.Init.ClockPrescaler = UART_PRESCALER_DIV1;
+   huart2.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
++  if (!UartPrepareChecked(&huart2))
++  {
++    huart2.Instance = NULL; // 时钟或 DMA 失败时不访问串口寄存器。
++    return 0u;
++  }
+   if (HAL_RS485Ex_Init(&huart2, UART_DE_POLARITY_HIGH, 0, 0) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart2, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_SetTxFifoThreshold(&huart2, UART_TXFIFO_THRESHOLD_1_8) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart2, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_SetRxFifoThreshold(&huart2, UART_RXFIFO_THRESHOLD_1_8) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart2, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_DisableFifoMode(&huart2) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart2, 0u); // 配置失败后释放本串口资源。
+   }
+   /* USER CODE BEGIN USART2_Init 2 */
+
+   /* USER CODE END USART2_Init 2 */
+-
++  return UartFinishChecked(&huart2, 1u); // 将实际结果交给启动协调器。
+ }
+ /* USART3 init function */
+
+ void MX_USART3_UART_Init(void)
+ {
++  if (!MX_USART3_UART_InitChecked()) Error_Handler(); // 旧入口保持致命失败行为。
++}
++
++uint8_t MX_USART3_UART_InitChecked(void)
++{
++  if (huart3.gState != HAL_UART_STATE_RESET) return 0u; // 不修改已使用的串口。
+
+   /* USER CODE BEGIN USART3_Init 0 */
+
+@@ -329,31 +435,42 @@
+   huart3.Init.OneBitSampling = UART_ONE_BIT_SAMPLE_DISABLE;
+   huart3.Init.ClockPrescaler = UART_PRESCALER_DIV1;
+   huart3.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
++  if (!UartPrepareChecked(&huart3))
++  {
++    huart3.Instance = NULL; // 时钟或 DMA 失败时不访问串口寄存器。
++    return 0u;
++  }
+   if (HAL_RS485Ex_Init(&huart3, UART_DE_POLARITY_HIGH, 0, 0) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart3, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_SetTxFifoThreshold(&huart3, UART_TXFIFO_THRESHOLD_1_8) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart3, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_SetRxFifoThreshold(&huart3, UART_RXFIFO_THRESHOLD_1_8) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart3, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_DisableFifoMode(&huart3) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart3, 0u); // 配置失败后释放本串口资源。
+   }
+   /* USER CODE BEGIN USART3_Init 2 */
+
+   /* USER CODE END USART3_Init 2 */
+-
++  return UartFinishChecked(&huart3, 1u); // 将实际结果交给启动协调器。
+ }
+ /* USART10 init function */
+
+ void MX_USART10_UART_Init(void)
+ {
++  if (!MX_USART10_UART_InitChecked()) Error_Handler(); // 旧入口保持致命失败行为。
++}
++
++uint8_t MX_USART10_UART_InitChecked(void)
++{
++  if (huart10.gState != HAL_UART_STATE_RESET) return 0u; // 不修改已使用的串口。
+
+   /* USER CODE BEGIN USART10_Init 0 */
+
+@@ -373,31 +490,37 @@
+   huart10.Init.OneBitSampling = UART_ONE_BIT_SAMPLE_DISABLE;
+   huart10.Init.ClockPrescaler = UART_PRESCALER_DIV1;
+   huart10.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
++  if (!UartPrepareChecked(&huart10))
++  {
++    huart10.Instance = NULL; // 时钟或 DMA 失败时不访问串口寄存器。
++    return 0u;
++  }
+   if (HAL_UART_Init(&huart10) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart10, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_SetTxFifoThreshold(&huart10, UART_TXFIFO_THRESHOLD_1_8) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart10, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_SetRxFifoThreshold(&huart10, UART_RXFIFO_THRESHOLD_1_8) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart10, 0u); // 配置失败后释放本串口资源。
+   }
+   if (HAL_UARTEx_DisableFifoMode(&huart10) != HAL_OK)
+   {
+-    Error_Handler();
++    return UartFinishChecked(&huart10, 0u); // 配置失败后释放本串口资源。
+   }
+   /* USER CODE BEGIN USART10_Init 2 */
+
+   /* USER CODE END USART10_Init 2 */
+-
++  return UartFinishChecked(&huart10, 1u); // 将实际结果交给启动协调器。
+ }
+
+ void HAL_UART_MspInit(UART_HandleTypeDef* uartHandle)
+ {
+
++  if (uart_prepared == uartHandle) return; // HAL 再次进入时不重复准备资源。
+   GPIO_InitTypeDef GPIO_InitStruct = {0};
+   RCC_PeriphCLKInitTypeDef PeriphClkInitStruct = {0};
+   if(uartHandle->Instance==UART5)
+@@ -412,8 +535,10 @@
+     PeriphClkInitStruct.Usart234578ClockSelection = RCC_USART234578CLKSOURCE_D2PCLK1;
+     if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++    if (uart_checked_attempt) uart_msp_acquired = 1u; // 后续失败需要释放本串口资源。
+
+     /* UART5 clock enable */
+     __HAL_RCC_UART5_CLK_ENABLE();
+@@ -450,18 +575,18 @@
+     hdma_uart5_rx.Init.Mode = DMA_NORMAL;
+     hdma_uart5_rx.Init.Priority = DMA_PRIORITY_VERY_HIGH;
+     hdma_uart5_rx.Init.FIFOMode = DMA_FIFOMODE_DISABLE;
++    __HAL_LINKDMA(uartHandle,hdmarx,hdma_uart5_rx); // 先绑定句柄，失败时也能释放本 DMA。
+     if (HAL_DMA_Init(&hdma_uart5_rx) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
+-
+-    __HAL_LINKDMA(uartHandle,hdmarx,hdma_uart5_rx);
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++
+
+     /* UART5 interrupt Init */
+     HAL_NVIC_SetPriority(UART5_IRQn, 5, 0);
+-    HAL_NVIC_EnableIRQ(UART5_IRQn);
+   /* USER CODE BEGIN UART5_MspInit 1 */
+-
++    (void)PlatformUartInterruptEnable(PLATFORM_UART_5); // DMA 就绪后启用本串口的中断。
+   /* USER CODE END UART5_MspInit 1 */
+   }
+   else if(uartHandle->Instance==UART7)
+@@ -476,8 +601,10 @@
+     PeriphClkInitStruct.Usart234578ClockSelection = RCC_USART234578CLKSOURCE_D2PCLK1;
+     if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++    if (uart_checked_attempt) uart_msp_acquired = 1u; // 后续失败需要释放本串口资源。
+
+     /* UART7 clock enable */
+     __HAL_RCC_UART7_CLK_ENABLE();
+@@ -496,9 +623,8 @@
+
+     /* UART7 interrupt Init */
+     HAL_NVIC_SetPriority(UART7_IRQn, 5, 0);
+-    HAL_NVIC_EnableIRQ(UART7_IRQn);
+   /* USER CODE BEGIN UART7_MspInit 1 */
+-
++    (void)PlatformUartInterruptEnable(PLATFORM_UART_7); // 只启用本串口中断。
+   /* USER CODE END UART7_MspInit 1 */
+   }
+   else if(uartHandle->Instance==UART8)
+@@ -513,8 +639,10 @@
+     PeriphClkInitStruct.Usart234578ClockSelection = RCC_USART234578CLKSOURCE_D2PCLK1;
+     if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++    if (uart_checked_attempt) uart_msp_acquired = 1u; // 后续失败需要释放本串口资源。
+
+     /* UART8 clock enable */
+     __HAL_RCC_UART8_CLK_ENABLE();
+@@ -543,12 +671,13 @@
+     hdma_uart8_tx.Init.Mode = DMA_NORMAL;
+     hdma_uart8_tx.Init.Priority = DMA_PRIORITY_LOW;
+     hdma_uart8_tx.Init.FIFOMode = DMA_FIFOMODE_DISABLE;
++    __HAL_LINKDMA(uartHandle,hdmatx,hdma_uart8_tx); // 先绑定句柄，失败时也能释放本 DMA。
+     if (HAL_DMA_Init(&hdma_uart8_tx) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
+-
+-    __HAL_LINKDMA(uartHandle,hdmatx,hdma_uart8_tx);
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++
+
+     /* UART8_RX Init */
+     hdma_uart8_rx.Instance = DMA2_Stream7;
+@@ -561,14 +690,18 @@
+     hdma_uart8_rx.Init.Mode = DMA_NORMAL;
+     hdma_uart8_rx.Init.Priority = DMA_PRIORITY_LOW;
+     hdma_uart8_rx.Init.FIFOMode = DMA_FIFOMODE_DISABLE;
++    __HAL_LINKDMA(uartHandle,hdmarx,hdma_uart8_rx); // 先绑定句柄，失败时也能释放本 DMA。
+     if (HAL_DMA_Init(&hdma_uart8_rx) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
+-
+-    __HAL_LINKDMA(uartHandle,hdmarx,hdma_uart8_rx);
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++
+
+   /* USER CODE BEGIN UART8_MspInit 1 */
++
++    HAL_NVIC_SetPriority(UART8_IRQn, 5, 0);
++    (void)PlatformUartInterruptEnable(PLATFORM_UART_8); // DMA 就绪后启用对应中断。
+
+   /* USER CODE END UART8_MspInit 1 */
+   }
+@@ -584,8 +717,10 @@
+     PeriphClkInitStruct.Usart16ClockSelection = RCC_USART16910CLKSOURCE_D2PCLK2;
+     if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++    if (uart_checked_attempt) uart_msp_acquired = 1u; // 后续失败需要释放本串口资源。
+
+     /* UART9 clock enable */
+     __HAL_RCC_UART9_CLK_ENABLE();
+@@ -614,12 +749,13 @@
+     hdma_uart9_rx.Init.Mode = DMA_NORMAL;
+     hdma_uart9_rx.Init.Priority = DMA_PRIORITY_HIGH;
+     hdma_uart9_rx.Init.FIFOMode = DMA_FIFOMODE_DISABLE;
++    __HAL_LINKDMA(uartHandle,hdmarx,hdma_uart9_rx); // 先绑定句柄，失败时也能释放本 DMA。
+     if (HAL_DMA_Init(&hdma_uart9_rx) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
+-
+-    __HAL_LINKDMA(uartHandle,hdmarx,hdma_uart9_rx);
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++
+
+     /* UART9_TX Init */
+     hdma_uart9_tx.Instance = DMA1_Stream5;
+@@ -632,14 +768,18 @@
+     hdma_uart9_tx.Init.Mode = DMA_NORMAL;
+     hdma_uart9_tx.Init.Priority = DMA_PRIORITY_HIGH;
+     hdma_uart9_tx.Init.FIFOMode = DMA_FIFOMODE_DISABLE;
++    __HAL_LINKDMA(uartHandle,hdmatx,hdma_uart9_tx); // 先绑定句柄，失败时也能释放本 DMA。
+     if (HAL_DMA_Init(&hdma_uart9_tx) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
+-
+-    __HAL_LINKDMA(uartHandle,hdmatx,hdma_uart9_tx);
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++
+
+   /* USER CODE BEGIN UART9_MspInit 1 */
++
++    HAL_NVIC_SetPriority(UART9_IRQn, 5, 0);
++    (void)PlatformUartInterruptEnable(PLATFORM_UART_9); // DMA 就绪后启用对应中断。
+
+   /* USER CODE END UART9_MspInit 1 */
+   }
+@@ -655,8 +795,10 @@
+     PeriphClkInitStruct.Usart16ClockSelection = RCC_USART16910CLKSOURCE_D2PCLK2;
+     if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++    if (uart_checked_attempt) uart_msp_acquired = 1u; // 后续失败需要释放本串口资源。
+
+     /* USART1 clock enable */
+     __HAL_RCC_USART1_CLK_ENABLE();
+@@ -685,12 +827,13 @@
+     hdma_usart1_tx.Init.Mode = DMA_NORMAL;
+     hdma_usart1_tx.Init.Priority = DMA_PRIORITY_LOW;
+     hdma_usart1_tx.Init.FIFOMode = DMA_FIFOMODE_DISABLE;
++    __HAL_LINKDMA(uartHandle,hdmatx,hdma_usart1_tx); // 先绑定句柄，失败时也能释放本 DMA。
+     if (HAL_DMA_Init(&hdma_usart1_tx) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
+-
+-    __HAL_LINKDMA(uartHandle,hdmatx,hdma_usart1_tx);
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++
+
+     /* USART1_RX Init */
+     hdma_usart1_rx.Instance = DMA2_Stream3;
+@@ -703,18 +846,18 @@
+     hdma_usart1_rx.Init.Mode = DMA_NORMAL;
+     hdma_usart1_rx.Init.Priority = DMA_PRIORITY_LOW;
+     hdma_usart1_rx.Init.FIFOMode = DMA_FIFOMODE_DISABLE;
++    __HAL_LINKDMA(uartHandle,hdmarx,hdma_usart1_rx); // 先绑定句柄，失败时也能释放本 DMA。
+     if (HAL_DMA_Init(&hdma_usart1_rx) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
+-
+-    __HAL_LINKDMA(uartHandle,hdmarx,hdma_usart1_rx);
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++
+
+     /* USART1 interrupt Init */
+     HAL_NVIC_SetPriority(USART1_IRQn, 5, 0);
+-    HAL_NVIC_EnableIRQ(USART1_IRQn);
+   /* USER CODE BEGIN USART1_MspInit 1 */
+-
++    (void)PlatformUartInterruptEnable(PLATFORM_UART_1); // DMA 就绪后启用对应中断。
+   /* USER CODE END USART1_MspInit 1 */
+   }
+   else if(uartHandle->Instance==USART2)
+@@ -729,8 +872,10 @@
+     PeriphClkInitStruct.Usart234578ClockSelection = RCC_USART234578CLKSOURCE_D2PCLK1;
+     if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++    if (uart_checked_attempt) uart_msp_acquired = 1u; // 后续失败需要释放本串口资源。
+
+     /* USART2 clock enable */
+     __HAL_RCC_USART2_CLK_ENABLE();
+@@ -760,12 +905,13 @@
+     hdma_usart2_rx.Init.Mode = DMA_NORMAL;
+     hdma_usart2_rx.Init.Priority = DMA_PRIORITY_LOW;
+     hdma_usart2_rx.Init.FIFOMode = DMA_FIFOMODE_DISABLE;
++    __HAL_LINKDMA(uartHandle,hdmarx,hdma_usart2_rx); // 先绑定句柄，失败时也能释放本 DMA。
+     if (HAL_DMA_Init(&hdma_usart2_rx) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
+-
+-    __HAL_LINKDMA(uartHandle,hdmarx,hdma_usart2_rx);
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++
+
+     /* USART2_TX Init */
+     hdma_usart2_tx.Instance = DMA2_Stream1;
+@@ -778,18 +924,18 @@
+     hdma_usart2_tx.Init.Mode = DMA_NORMAL;
+     hdma_usart2_tx.Init.Priority = DMA_PRIORITY_LOW;
+     hdma_usart2_tx.Init.FIFOMode = DMA_FIFOMODE_DISABLE;
++    __HAL_LINKDMA(uartHandle,hdmatx,hdma_usart2_tx); // 先绑定句柄，失败时也能释放本 DMA。
+     if (HAL_DMA_Init(&hdma_usart2_tx) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
+-
+-    __HAL_LINKDMA(uartHandle,hdmatx,hdma_usart2_tx);
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++
+
+     /* USART2 interrupt Init */
+     HAL_NVIC_SetPriority(USART2_IRQn, 5, 0);
+-    HAL_NVIC_EnableIRQ(USART2_IRQn);
+   /* USER CODE BEGIN USART2_MspInit 1 */
+-
++    (void)PlatformUartInterruptEnable(PLATFORM_UART_2); // DMA 就绪后启用对应中断。
+   /* USER CODE END USART2_MspInit 1 */
+   }
+   else if(uartHandle->Instance==USART3)
+@@ -804,8 +950,10 @@
+     PeriphClkInitStruct.Usart234578ClockSelection = RCC_USART234578CLKSOURCE_D2PCLK1;
+     if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++    if (uart_checked_attempt) uart_msp_acquired = 1u; // 后续失败需要释放本串口资源。
+
+     /* USART3 clock enable */
+     __HAL_RCC_USART3_CLK_ENABLE();
+@@ -843,12 +991,13 @@
+     hdma_usart3_rx.Init.Mode = DMA_NORMAL;
+     hdma_usart3_rx.Init.Priority = DMA_PRIORITY_LOW;
+     hdma_usart3_rx.Init.FIFOMode = DMA_FIFOMODE_DISABLE;
++    __HAL_LINKDMA(uartHandle,hdmarx,hdma_usart3_rx); // 先绑定句柄，失败时也能释放本 DMA。
+     if (HAL_DMA_Init(&hdma_usart3_rx) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
+-
+-    __HAL_LINKDMA(uartHandle,hdmarx,hdma_usart3_rx);
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++
+
+     /* USART3_TX Init */
+     hdma_usart3_tx.Instance = DMA1_Stream1;
+@@ -861,18 +1010,18 @@
+     hdma_usart3_tx.Init.Mode = DMA_NORMAL;
+     hdma_usart3_tx.Init.Priority = DMA_PRIORITY_LOW;
+     hdma_usart3_tx.Init.FIFOMode = DMA_FIFOMODE_DISABLE;
++    __HAL_LINKDMA(uartHandle,hdmatx,hdma_usart3_tx); // 先绑定句柄，失败时也能释放本 DMA。
+     if (HAL_DMA_Init(&hdma_usart3_tx) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
+-
+-    __HAL_LINKDMA(uartHandle,hdmatx,hdma_usart3_tx);
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++
+
+     /* USART3 interrupt Init */
+     HAL_NVIC_SetPriority(USART3_IRQn, 5, 0);
+-    HAL_NVIC_EnableIRQ(USART3_IRQn);
+   /* USER CODE BEGIN USART3_MspInit 1 */
+-
++    (void)PlatformUartInterruptEnable(PLATFORM_UART_3); // DMA 就绪后启用对应中断。
+   /* USER CODE END USART3_MspInit 1 */
+   }
+   else if(uartHandle->Instance==USART10)
+@@ -887,8 +1036,10 @@
+     PeriphClkInitStruct.Usart16ClockSelection = RCC_USART16910CLKSOURCE_D2PCLK2;
+     if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++    if (uart_checked_attempt) uart_msp_acquired = 1u; // 后续失败需要释放本串口资源。
+
+     /* USART10 clock enable */
+     __HAL_RCC_USART10_CLK_ENABLE();
+@@ -924,12 +1075,13 @@
+     hdma_usart10_rx.Init.Mode = DMA_NORMAL;
+     hdma_usart10_rx.Init.Priority = DMA_PRIORITY_LOW;
+     hdma_usart10_rx.Init.FIFOMode = DMA_FIFOMODE_DISABLE;
++    __HAL_LINKDMA(uartHandle,hdmarx,hdma_usart10_rx); // 先绑定句柄，失败时也能释放本 DMA。
+     if (HAL_DMA_Init(&hdma_usart10_rx) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
+-
+-    __HAL_LINKDMA(uartHandle,hdmarx,hdma_usart10_rx);
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++
+
+     /* USART10_TX Init */
+     hdma_usart10_tx.Instance = DMA2_Stream5;
+@@ -942,18 +1094,18 @@
+     hdma_usart10_tx.Init.Mode = DMA_NORMAL;
+     hdma_usart10_tx.Init.Priority = DMA_PRIORITY_LOW;
+     hdma_usart10_tx.Init.FIFOMode = DMA_FIFOMODE_DISABLE;
++    __HAL_LINKDMA(uartHandle,hdmatx,hdma_usart10_tx); // 先绑定句柄，失败时也能释放本 DMA。
+     if (HAL_DMA_Init(&hdma_usart10_tx) != HAL_OK)
+     {
+-      Error_Handler();
+-    }
+-
+-    __HAL_LINKDMA(uartHandle,hdmatx,hdma_usart10_tx);
++      if (uart_checked_attempt) { uart_msp_failed = 1u; return; } // 受检查入口直接报告资源失败。
++      Error_Handler(); // 旧入口沿用致命处理。
++    }
++
+
+     /* USART10 interrupt Init */
+     HAL_NVIC_SetPriority(USART10_IRQn, 5, 0);
+-    HAL_NVIC_EnableIRQ(USART10_IRQn);
+   /* USER CODE BEGIN USART10_MspInit 1 */
+-
++    (void)PlatformUartInterruptEnable(PLATFORM_UART_10); // DMA 就绪后启用对应中断。
+   /* USER CODE END USART10_MspInit 1 */
+   }
+ }
+@@ -964,7 +1116,7 @@
+   if(uartHandle->Instance==UART5)
+   {
+   /* USER CODE BEGIN UART5_MspDeInit 0 */
+-
++    (void)PlatformUartInterruptDisable(PLATFORM_UART_5); // 先停用本串口及 DMA 中断。
+   /* USER CODE END UART5_MspDeInit 0 */
+     /* Peripheral clock disable */
+     __HAL_RCC_UART5_CLK_DISABLE();
+@@ -989,7 +1141,7 @@
+   else if(uartHandle->Instance==UART7)
+   {
+   /* USER CODE BEGIN UART7_MspDeInit 0 */
+-
++    (void)PlatformUartInterruptDisable(PLATFORM_UART_7); // 先停用本串口中断。
+   /* USER CODE END UART7_MspDeInit 0 */
+     /* Peripheral clock disable */
+     __HAL_RCC_UART7_CLK_DISABLE();
+@@ -1009,7 +1161,8 @@
+   else if(uartHandle->Instance==UART8)
+   {
+   /* USER CODE BEGIN UART8_MspDeInit 0 */
+-
++    // 先停止并清除 UART 中断，再释放 DMA 和外设资源。
++    (void)PlatformUartInterruptDisable(PLATFORM_UART_8); // 同时停用该串口的 DMA 中断。
+   /* USER CODE END UART8_MspDeInit 0 */
+     /* Peripheral clock disable */
+     __HAL_RCC_UART8_CLK_DISABLE();
+@@ -1030,7 +1183,8 @@
+   else if(uartHandle->Instance==UART9)
+   {
+   /* USER CODE BEGIN UART9_MspDeInit 0 */
+-
++    // 先停止并清除 UART 中断，再释放 DMA 和外设资源。
++    (void)PlatformUartInterruptDisable(PLATFORM_UART_9); // 同时停用该串口的 DMA 中断。
+   /* USER CODE END UART9_MspDeInit 0 */
+     /* Peripheral clock disable */
+     __HAL_RCC_UART9_CLK_DISABLE();
+@@ -1051,7 +1205,7 @@
+   else if(uartHandle->Instance==USART1)
+   {
+   /* USER CODE BEGIN USART1_MspDeInit 0 */
+-
++    (void)PlatformUartInterruptDisable(PLATFORM_UART_1); // 先停用本串口及 DMA 中断。
+   /* USER CODE END USART1_MspDeInit 0 */
+     /* Peripheral clock disable */
+     __HAL_RCC_USART1_CLK_DISABLE();
+@@ -1075,7 +1229,7 @@
+   else if(uartHandle->Instance==USART2)
+   {
+   /* USER CODE BEGIN USART2_MspDeInit 0 */
+-
++    (void)PlatformUartInterruptDisable(PLATFORM_UART_2); // 先停用本串口及 DMA 中断。
+   /* USER CODE END USART2_MspDeInit 0 */
+     /* Peripheral clock disable */
+     __HAL_RCC_USART2_CLK_DISABLE();
+@@ -1100,7 +1254,7 @@
+   else if(uartHandle->Instance==USART3)
+   {
+   /* USER CODE BEGIN USART3_MspDeInit 0 */
+-
++    (void)PlatformUartInterruptDisable(PLATFORM_UART_3); // 先停用本串口及 DMA 中断。
+   /* USER CODE END USART3_MspDeInit 0 */
+     /* Peripheral clock disable */
+     __HAL_RCC_USART3_CLK_DISABLE();
+@@ -1127,7 +1281,7 @@
+   else if(uartHandle->Instance==USART10)
+   {
+   /* USER CODE BEGIN USART10_MspDeInit 0 */
+-
++    (void)PlatformUartInterruptDisable(PLATFORM_UART_10); // 先停用本串口及 DMA 中断。
+   /* USER CODE END USART10_MspDeInit 0 */
+     /* Peripheral clock disable */
+     __HAL_RCC_USART10_CLK_DISABLE();
+@@ -1151,5 +1305,4 @@
+ }
+
+ /* USER CODE BEGIN 1 */
+-
+ /* USER CODE END 1 */
+--- a/USB_DEVICE/App/usb_device.c
++++ b/USB_DEVICE/App/usb_device.c
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -27,7 +27,7 @@
+ #include "usbd_cdc_if.h"
+
+ /* USER CODE BEGIN Includes */
+-
++#include "usb_transport.h"
+ /* USER CODE END Includes */
+
+ /* USER CODE BEGIN PV */
+@@ -64,29 +64,13 @@
+ void MX_USB_DEVICE_Init(void)
+ {
+   /* USER CODE BEGIN USB_DEVICE_Init_PreTreatment */
+-
++  // 启动协调者先登记已选业务回调；未选视觉业务时登记无回调配置。
++  // 所有实际启动／重建统一由defaultTask内的USBTransportProcess执行。
++  (void)USBTransportInit(NULL);
+   /* USER CODE END USB_DEVICE_Init_PreTreatment */
+
+-  /* Init Device Library, add supported class and start the library. */
+-  if (USBD_Init(&hUsbDeviceHS, &HS_Desc, DEVICE_HS) != USBD_OK)
+-  {
+-    Error_Handler();
+-  }
+-  if (USBD_RegisterClass(&hUsbDeviceHS, &USBD_CDC) != USBD_OK)
+-  {
+-    Error_Handler();
+-  }
+-  if (USBD_CDC_RegisterInterface(&hUsbDeviceHS, &USBD_Interface_fops_HS) != USBD_OK)
+-  {
+-    Error_Handler();
+-  }
+-  if (USBD_Start(&hUsbDeviceHS) != USBD_OK)
+-  {
+-    Error_Handler();
+-  }
+-
+   /* USER CODE BEGIN USB_DEVICE_Init_PostTreatment */
+-  HAL_PWREx_EnableUSBVoltageDetector();
++  // 电压检测、时钟、IRQ及外设启动由可返回结果的USB后端执行。
+
+   /* USER CODE END USB_DEVICE_Init_PostTreatment */
+ }
+--- a/USB_DEVICE/App/usbd_cdc_if.c
++++ b/USB_DEVICE/App/usbd_cdc_if.c
+@@ -7,7 +7,7 @@
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -20,9 +20,11 @@
+
+ /* Includes ------------------------------------------------------------------*/
+ #include "usbd_cdc_if.h"
++#include <string.h>
+
+ /* USER CODE BEGIN INCLUDE */
+-
++#include "usb_transport_port_stm32.h" // 中断只登记数据，任务执行解析和完成通知。
++#include "usb_diagnostic.h"
+ /* USER CODE END INCLUDE */
+
+ /* Private typedef -----------------------------------------------------------*/
+@@ -31,6 +33,7 @@
+
+ /* USER CODE BEGIN PV */
+ /* Private variables ---------------------------------------------------------*/
++
+
+ /* USER CODE END PV */
+
+@@ -157,6 +160,7 @@
+   /* Set Application Buffers */
+   USBD_CDC_SetTxBuffer(&hUsbDeviceHS, UserTxBufferHS, 0);
+   USBD_CDC_SetRxBuffer(&hUsbDeviceHS, UserRxBufferHS);
++  USBPortOnConfigured();
+   return (USBD_OK);
+   /* USER CODE END 8 */
+ }
+@@ -169,6 +173,7 @@
+ static int8_t CDC_DeInit_HS(void)
+ {
+   /* USER CODE BEGIN 9 */
++  USBPortOnLifecycle(USB_LINK_DECONFIGURED);
+   return (USBD_OK);
+   /* USER CODE END 9 */
+ }
+@@ -183,6 +188,9 @@
+ static int8_t CDC_Control_HS(uint8_t cmd, uint8_t* pbuf, uint16_t length)
+ {
+   /* USER CODE BEGIN 10 */
++  // 当前CDC不使用物理串口参数，也不以DTR或波特率授予业务许可。
++  (void)pbuf;
++  (void)length;
+   switch(cmd)
+   {
+   case CDC_SEND_ENCAPSULATED_COMMAND:
+@@ -264,32 +272,19 @@
+ static int8_t CDC_Receive_HS(uint8_t* Buf, uint32_t *Len)
+ {
+   /* USER CODE BEGIN 11 */
++  // 先检查指针和完整长度，再入队；重新武装后端点数组可能立即被下一包覆盖。
++  if (Buf == NULL || Len == NULL) return USBD_FAIL;
++  USBTransportOnReceive(Buf, (size_t)*Len);
+   USBD_CDC_SetRxBuffer(&hUsbDeviceHS, &Buf[0]);
+-  USBD_CDC_ReceivePacket(&hUsbDeviceHS);
+-  return (USBD_OK);
++  uint8_t result = USBD_CDC_ReceivePacket(&hUsbDeviceHS);
++  if (result != USBD_OK) USBPortOnLifecycle(USB_LINK_TRANSFER_ERROR);
++  return (int8_t)result;
+   /* USER CODE END 11 */
+ }
+
+-/**
+-  * @brief  Data to send over USB IN endpoint are sent over CDC interface
+-  *         through this function.
+-  * @param  Buf: Buffer of data to be sent
+-  * @param  Len: Number of data to be sent (in bytes)
+-  * @retval Result of the operation: USBD_OK if all operations are OK else USBD_FAIL or USBD_BUSY
+-  */
+-uint8_t CDC_Transmit_HS(uint8_t* Buf, uint16_t Len)
+-{
+-  uint8_t result = USBD_OK;
+-  /* USER CODE BEGIN 12 */
+-  USBD_CDC_HandleTypeDef *hcdc = (USBD_CDC_HandleTypeDef*)hUsbDeviceHS.pClassData;
+-  if (hcdc->TxState != 0){
+-    return USBD_BUSY;
+-  }
+-  USBD_CDC_SetTxBuffer(&hUsbDeviceHS, Buf, Len);
+-  result = USBD_CDC_TransmitPacket(&hUsbDeviceHS);
+-  /* USER CODE END 12 */
+-  return result;
+-}
++/* USER CODE BEGIN 12 */
++// 发送只由USBPortSubmit提交，禁止其他入口绕过唯一持久数组和完成登记。
++/* USER CODE END 12 */
+
+ /**
+   * @brief  CDC_TransmitCplt_HS
+@@ -308,14 +303,20 @@
+   uint8_t result = USBD_OK;
+   /* USER CODE BEGIN 14 */
+   UNUSED(Buf);
++  UNUSED(epnum);
+   UNUSED(Len);
+-  UNUSED(epnum);
++#if MC02_BENCH_USB_DIAGNOSTICS
++  if (!USBTransportDiagnosticSuppressCompletion()) USBTransportOnTxComplete();
++#else
++  USBTransportOnTxComplete();
++#endif
+   /* USER CODE END 14 */
+   return result;
+ }
+
+ /* USER CODE BEGIN PRIVATE_FUNCTIONS_IMPLEMENTATION */
+
++
+ /* USER CODE END PRIVATE_FUNCTIONS_IMPLEMENTATION */
+
+ /**
+--- a/USB_DEVICE/Target/usbd_conf.c
++++ b/USB_DEVICE/Target/usbd_conf.c
+@@ -1,13 +1,13 @@
+ /* USER CODE BEGIN Header */
+ /**
+   ******************************************************************************
+-  * @file           : usbd_conf.c
++  * @file           : Target/usbd_conf.c
+   * @version        : v1.0_Cube
+   * @brief          : This file implements the board support package for the USB device library
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file
+@@ -26,7 +26,7 @@
+ #include "usbd_cdc.h"
+
+ /* USER CODE BEGIN Includes */
+-
++#include "usb_transport_port_stm32.h"
+ /* USER CODE END Includes */
+
+ /* Private typedef -----------------------------------------------------------*/
+@@ -74,12 +74,8 @@
+
+   /** Initializes the peripherals clock
+   */
+-    PeriphClkInitStruct.PeriphClockSelection = RCC_PERIPHCLK_USB;
+-    PeriphClkInitStruct.UsbClockSelection = RCC_USBCLKSOURCE_HSI48;
+-    if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
+-    {
+-      Error_Handler();
+-    }
++    // 时钟配置已移到可返回失败的USBD_LL_Init，避免void MSP入口进入整板异常。
++    (void)PeriphClkInitStruct;
+
+   /** Enable USB Voltage detector
+   */
+@@ -197,13 +193,15 @@
+   }
+   else
+   {
+-    Error_Handler();
++    USBPortOnLifecycle(USB_LINK_TRANSFER_ERROR);
++    return;
+   }
+     /* Set Speed. */
+   USBD_LL_SetSpeed((USBD_HandleTypeDef*)hpcd->pData, speed);
+
+   /* Reset Device. */
+   USBD_LL_Reset((USBD_HandleTypeDef*)hpcd->pData);
++  USBPortOnLifecycle(USB_LINK_RESET);
+ }
+
+ /**
+@@ -220,6 +218,7 @@
+ {
+   /* Inform USB library that core enters in suspend Mode. */
+   USBD_LL_Suspend((USBD_HandleTypeDef*)hpcd->pData);
++  USBPortOnLifecycle(USB_LINK_SUSPENDED);
+   __HAL_PCD_GATE_PHYCLOCK(hpcd);
+   /* Enter in STOP mode. */
+   /* USER CODE BEGIN 2 */
+@@ -247,6 +246,7 @@
+
+   /* USER CODE END 3 */
+   USBD_LL_Resume((USBD_HandleTypeDef*)hpcd->pData);
++  USBPortOnLifecycle(USB_LINK_RESUMED);
+ }
+
+ /**
+@@ -305,6 +305,7 @@
+ #endif /* USE_HAL_PCD_REGISTER_CALLBACKS */
+ {
+   USBD_LL_DevDisconnected((USBD_HandleTypeDef*)hpcd->pData);
++  USBPortOnLifecycle(USB_LINK_DISCONNECTED);
+ }
+
+ /*******************************************************************************
+@@ -320,6 +321,11 @@
+ {
+   /* Init USB Ip. */
+   if (pdev->id == DEVICE_HS) {
++  // 可失败的时钟准备先返回结果，再进入无返回值的HAL MSP初始化。
++  RCC_PeriphCLKInitTypeDef clocks = {0};
++  clocks.PeriphClockSelection = RCC_PERIPHCLK_USB;
++  clocks.UsbClockSelection = RCC_USBCLKSOURCE_HSI48;
++  if (HAL_RCCEx_PeriphCLKConfig(&clocks) != HAL_OK) return USBD_FAIL;
+   /* Link the driver to the stack. */
+   hpcd_USB_OTG_HS.pData = pdev;
+   pdev->pData = &hpcd_USB_OTG_HS;
+@@ -337,7 +343,7 @@
+   hpcd_USB_OTG_HS.Init.use_external_vbus = DISABLE;
+   if (HAL_PCD_Init(&hpcd_USB_OTG_HS) != HAL_OK)
+   {
+-    Error_Handler( );
++    return USBD_FAIL;
+   }
+
+ #if (USE_HAL_PCD_REGISTER_CALLBACKS == 1U)
+--- a/USB_DEVICE/App/usbd_desc.c
++++ b/USB_DEVICE/App/usbd_desc.c
+@@ -1,13 +1,13 @@
+ /* USER CODE BEGIN Header */
+ /**
+   ******************************************************************************
+-  * @file           : usbd_desc.c
++  * @file           : App/usbd_desc.c
+   * @version        : v1.0_Cube
+   * @brief          : This file implements the USB device descriptors.
+   ******************************************************************************
+   * @attention
+   *
+-  * Copyright (c) 2026 STMicroelectronics.
++  * Copyright (c) 2024 STMicroelectronics.
+   * All rights reserved.
+   *
+   * This software is licensed under terms that can be found in the LICENSE file

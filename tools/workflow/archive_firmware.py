@@ -36,7 +36,6 @@ CONFIG_KEYS = (
 DIAGNOSTIC_KEYS = (
     "MC02_BENCH_RC_DIAGNOSTICS",
     "MC02_BENCH_REFEREE_DIAGNOSTICS",
-    "MC02_BENCH_LCD_DIAGNOSTICS",
     "MC02_BENCH_USB_DIAGNOSTICS",
     "MC02_BENCH_CRASH_DIAGNOSTICS",
     "MC02_LOG_TEST",
@@ -300,7 +299,7 @@ def create_archive(root: Path, preset_name: str, build_dir: Path, output_dir: Pa
         toolchain_relative = toolchain_path.relative_to(root).as_posix()
     except ValueError as error:
         raise ArchiveError("工具链文件不在仓库内，不能生成可复核归档") from error
-    if toolchain_relative != "cmake/arm-none-eabi-toolchain.cmake":
+    if toolchain_relative != "framework/build/arm-none-eabi-toolchain.cmake":
         raise ArchiveError("构建没有使用仓库锁定的 ARM 工具链文件")
     if not toolchain_path.is_file():
         raise ArchiveError(f"工具链文件不存在：{toolchain_path}")

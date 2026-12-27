@@ -1,6 +1,6 @@
 # MC02-0177 框架分支检查记录
 
-范围见[四分支布局](../../specs/four-branch-layout.md)，任务状态只在[TODO](../../../../.Doc/TODO.md)维护。本文件记录本机main配置隔离和测试，分支归档与远程事务由同一任务继续补充。
+范围见[四分支布局](https://github.com/la-defense/mc-02_framework/blob/e7341fe814d1bf74ff67df2013c0b08b1018af00/docs/workflow/specs/four-branch-layout.md)，任务状态只在[TODO](../../../../.Doc/TODO.md)维护。本文件记录本机main配置隔离和测试，分支归档与远程事务由同一任务继续补充。
 
 main从 `7c79bc01` 的框架源码建立；哨兵活动配置移入测试fixture，参数未改。根CMake读取版本化产品文件，未配置时拒绝生成固件；主机测试仍通过独立工程运行。本轮不连接硬件、不烧录。
 

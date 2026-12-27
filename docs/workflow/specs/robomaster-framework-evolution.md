@@ -1,5 +1,7 @@
 # RoboMaster 通用框架演进范围
 
+> **2026-12-27 更新**：下文的板载 LCD、运行中手动标定与旧预设仅供历史追溯。FW-0002 已移除这些入口；合并时不能恢复它们。裁判客户端 UI 不是板载屏幕。
+
 依据：用户于2026-10-15～16对前139项主题的选择、第140–218项及B2–B9、S1–S8的逐批批准，并确认本次只登记TODO与配套文档、不改代码。本文只保存范围、设计约定、依赖与验收依据；各项状态只在 [TODO](../../../.Doc/TODO.md) 维护。逐文件用途与讨论记录见[文件讨论记录](../maps/framework-file-discussion-20261015.md)。
 
 ## 用户批准的范围与编号映射
@@ -115,7 +117,7 @@ RLS 先验证数学、初始化、重置和数值失败，再接入有真实功�
 
 ## R29：safety、RGB 与蜂鸣器联动
 
-相关实现入口：[robot_safety.h](../../../modules/safety/robot_safety.h)、[robot_alarm.h](../../../modules/alarm/robot_alarm.h)、[robot_alarm_policy.c](../../../modules/alarm/robot_alarm_policy.c)、[sentinel_config.c](../../../tests/fixtures/sentinel_robot/sentinel_config.c)、[led.h](../../../modules/alarm/led.h)、[buzzer.h](../../../modules/alarm/buzzer.h)、[ws2812.h](../../../bsp/ws2812/ws2812.h)。
+相关实现入口：[robot_safety.h](../../../framework/runtime/safety/robot_safety.h)、[robot_alarm.h](../../../framework/modules/alarm/robot_alarm.h)、[robot_alarm_policy.c](../../../framework/modules/alarm/robot_alarm_policy.c)、[sentinel_config.c](../../../tests/fixtures/sentinel_robot/sentinel_config.c)、[led.h](../../../framework/modules/alarm/led.h)、[buzzer.h](../../../framework/modules/alarm/buzzer.h)、[ws2812.h](../../../framework/platform/mc02/bsp/ws2812/ws2812.h)。
 
 安全管理拥有故障和运行许可；告警模块读取一致快照，选择输出模式，不反向清除故障或改变使能。车型声明故障／状态的 RGB 颜色、闪烁频率或节奏、蜂鸣器节拍／音调及告警优先级，频率和时间单位明确。不同故障通过颜色与节奏组合可区分，表覆盖当前配置启用的故障，未知故障有明确兜底。
 
@@ -167,7 +169,7 @@ H723启动先建立关断、复位诊断、时基和看门狗条件，再按IRQ�
 
 OS适配支持小于1ms的启动配置周期：平台定时触发仅记录／唤醒，控制计算在任务中；启动校验真实分辨率、可用资源、执行预算和任务时限，不以静默取整掩盖能力不足。周期启动后固定；只读任务统计适配既有来源，不新增R11耗时分布平台。标准输出与交互式标准输入不接入固件；`_write`／`fputc`对有效正长度请求返回失败，`_read`返回不支持，诊断统一通过类型化事件和独立诊断能力推进。newlib和FreeRTOS堆的边界／预算分别检查。
 
-BUILD-02已将CMake设为唯一固件入口并删除根Makefile及其编辑器任务。根目录Ninja预设按bench_safe／诊断配置和robot single／chassis／gimbal角色选择；`cmake/mc02_firmware_sources.cmake`显式登记当前选用的平台、BSP、公共依赖与应用源码，未登记模块保留在仓库但不自动编入。修改清单后已有构建目录重新生成；回归将编译数据库、头目录、Ninja链接输入与干净配置比较，再由ELF检查最终角色隔离。VSCode保留Windows窗口并通过参数数组调用WSL构建，launch和Ozone公共入口指向匹配ELF，个人安装路径／探针序列号不写入公共配置。Core／RTOS／USB／启动链接布局的CubeMX重新生成保护仍采用人工核对流程，新增自动化后置。
+BUILD-02已将CMake设为唯一固件入口并删除根Makefile及其编辑器任务。根目录Ninja预设按bench_safe／诊断配置和robot single／chassis／gimbal角色选择；`framework/build/mc02_firmware_sources.cmake`显式登记当前选用的平台、BSP、公共依赖与应用源码，未登记模块保留在仓库但不自动编入。修改清单后已有构建目录重新生成；回归将编译数据库、头目录、Ninja链接输入与干净配置比较，再由ELF检查最终角色隔离。VSCode保留Windows窗口并通过参数数组调用WSL构建，launch和Ozone公共入口指向匹配ELF，个人安装路径／探针序列号不写入公共配置。Core／RTOS／USB／启动链接布局的CubeMX重新生成保护仍采用人工核对流程，新增自动化后置。
 
 系统库锁定并核对现用基线：HAL1.11.1、FreeRTOS10.3.1、RTT7.58c，CMSIS／USB按实际文件来源／指纹记录，整体升级另行安排，必要补丁单独说明并保留许可。选RTOS port需核对内核修订、FPU和中断约束，不凭ARM_CM4F目录名判错。日志适配器整条检查RTT上行空余空间，不调用可能等待的输出路径；当前启用DCache时停用RTT后端并保留RAM历史。本轮主机和固件构建不验证RTT查看器显示、板上输出耗时或物理吞吐。
 
@@ -228,7 +230,7 @@ WSL为唯一主机测试基线，并运行ARM固件构建；不再执行Windows�
 
 0100已将性能查询合入probe_snapshot_live，保留白名单、有限读取、运行状态验证及匹配ELF／布局；旧probe_snapshot.py和rtt_dump.py已退役，日志改由OpenOCD原生RTT接收客户端读取，不新增统计平台。证据见[MC02-0100任务记录](../tickets/MC02-0100.md)。0101将vision_sim修为禁火、单位明确、发送有时限的SP／新版协议最小测试帧工具，保留DT7诊断身份／租约和两帧全松开规则，不给live虚构180秒时限。0102只维护已核对USB-CAN私有监听格式，不新增主动CAN能力；字模工具明确字体与输出路径，先验证再交付整组，避免半成品。
 
-现有profile和增量检查跟随平台／车型选源码，保留bench隔离、非法配置和真实生产符号检查；已有CMake自动回归继续维护，新CubeMX自动检查后置。README聚焦当前架构、支持范围和入口，上游F407／Makefile长教程留来源移历史；计划能力不得写成当前已实现。术语与架构边界同步相应说明，真正的C接口／HAL／OS隔离取舍在后续接入时记录ADR，不为每个细节泛建ADR或修改技能流程。
+现有profile和增量检查跟随平台／车型选源码，保留bench隔离、非法配置和真实生产符号检查；CMake 增量回归与 [CubeMX 实际生成](../../../framework/platform/mc02/regeneration/README.md)分别验证。README聚焦当前架构、支持范围和入口，上游F407／Makefile长教程留来源移历史；计划能力不得写成当前已实现。术语与架构边界同步相应说明，真正的C接口／HAL／OS隔离取舍在后续接入时记录ADR，不为每个细节泛建ADR或修改技能流程。
 
 0103成功构建提供CI可下载包，本地同格式，包含ELF／HEX／BIN／map、构建标识／车型／平台／配置、工具链和校验依据；匹配旧崩溃记录解析，不用当前ELF解释旧地址。CI保留现有主机、禁热固件及负向检查，不加入自动硬件操作，不改变默认本地提交交付。
 

@@ -6,7 +6,7 @@ import struct
 import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/diagnostics"))
 
 import chassis_motion_query as motion
 

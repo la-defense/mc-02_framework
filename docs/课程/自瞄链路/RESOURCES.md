@@ -2,7 +2,7 @@
 
 ## Knowledge
 
-- [MC-02 SP 协议收发实现](../../../modules/master_machine/master_process.c)
+- [MC-02 SP 协议收发实现](../../../application/vision/master_process.c)
   本机协议帧长度、CRC、接收计数和离线回调的实际实现；用于解释课程示例和核对协议行为。
 - [学习笔记 16：USB CDC 虚拟串口通信](../../学习笔记/16-USB-CDC虚拟串口通信.md)
   本工程 CDC 端点、接收重装、忙状态和发送缓冲约定；用于 CDC 课程及安全审查。

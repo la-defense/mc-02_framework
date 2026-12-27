@@ -10,7 +10,7 @@
 
 ![旧版 D 的第 332 至 337 行和同时间窗内的 192 拍力矩参考](pitch-audit.png)
 
-即使连续读取一组内存，也可能读到不同控制拍的数据。[姿态发布函数](../../../../modules/imu/ins_task.c)在同一次发布中把 `INS.Gyro[X]` 分别写到 `gyro_rad_s[0]` 和 `attitude.Gyro[0]`。核对三个 ELF 的结构布局后，以 `pitch_rad` 为起点，逐行比较 `raw.imu[1]` 和 `raw.imu[4]`。D 的首段 311 行里，**271 行（87.1%）两份 X 轴角速度不同**。这说明读回的一行不能保证来自同一份姿态。它既不说明控制器内部读错，也不是 IMU 丢包率；两值偶然相同也不能证明同拍。
+即使连续读取一组内存，也可能读到不同控制拍的数据。[姿态发布函数](../../../../framework/modules/imu/ins_task.c)在同一次发布中把 `INS.Gyro[X]` 分别写到 `gyro_rad_s[0]` 和 `attitude.Gyro[0]`。核对三个 ELF 的结构布局后，以 `pitch_rad` 为起点，逐行比较 `raw.imu[1]` 和 `raw.imu[4]`。D 的首段 311 行里，**271 行（87.1%）两份 X 轴角速度不同**。这说明读回的一行不能保证来自同一份姿态。它既不说明控制器内部读错，也不是 IMU 丢包率；两值偶然相同也不能证明同拍。
 
 用相同 MCU 时间戳做交叉检查，不插值：6 个目标中有 2 个与板内目标不同，4 个能对上的 IMU 时间戳对应的角度都不同，另 2 个时刻板内无样本。6 个力矩参考按各自的参考时间比较全部相符。样本只来自这 382 ms，不能把比例推广到全程。[对照表](overlap.csv)中空白表示无可比值，后三列的 1 表示不同、0 表示相符。力矩均为 DM 协议量，未标定成 N·m。
 
@@ -26,18 +26,18 @@
 
 ## 从指令到实际换向，能看见哪几步
 
-正常运行时，[遥控接收](../../../../bsp/usart/bsp_usart.c)、[USB 端口](../../../../bsp/usb/usb_transport_port_stm32.c)、[平台毫秒时钟](../../../../bsp/os/platform_sync_freertos.c)和 [CAN 入队](../../../../bsp/can/bsp_can.c)都用 `HAL_GetTick()`。因此各事件可沿用同一 MCU 毫秒时钟。**能共用时钟，不等于已有同一次换向的记录。** UART 回调和 USB 末块入队给出软件可见的收齐时刻，不是引脚上的最后一位到达时刻。毫秒计数分辨率为 1 ms，相同毫秒值不代表同时发生。只在同一次启动内用 32 位无符号差处理回绕，不跨复位拼接。
+正常运行时，[遥控接收](../../../../framework/platform/mc02/bsp/usart/bsp_usart.c)、[USB 端口](../../../../framework/platform/mc02/bsp/usb/usb_transport_port_stm32.c)、[平台毫秒时钟](../../../../framework/platform/mc02/bsp/os/platform_sync_freertos.c)和 [CAN 入队](../../../../framework/platform/mc02/bsp/can/bsp_can.c)都用 `HAL_GetTick()`。因此各事件可沿用同一 MCU 毫秒时钟。**能共用时钟，不等于已有同一次换向的记录。** UART 回调和 USB 末块入队给出软件可见的收齐时刻，不是引脚上的最后一位到达时刻。毫秒计数分辨率为 1 ms，相同毫秒值不代表同时发生。只在同一次启动内用 32 位无符号差处理回绕，不跨复位拼接。
 
 | 观察点 | 现有行为 | 能否从归档恢复 |
 |---|---|---|
-| T0，遥控有效帧收齐 | [DBUS 接收](../../../../modules/remote/remote_control.c)只接受独立 18 字节块，沿用 UART 接收事件时刻，给通过检查的样本分配 `radio_sequence`。[综合命令](../../../../application/cmd/commissioning_integrated_cmd.c)取 `rocker_l1`，经[手动规划](../../../../application/cmd/commissioning_vehicle_plan.c)产生角度目标。 | 不能。旧记录没有配对的杆量、序号和接收时间。需要姿态时，`MotionLease` 选遥控和姿态中更早的来源时间，不能从云台消息倒推收帧时刻。 |
-| T0，上位机有效帧收齐 | [USB 收块](../../../../bsp/usb/usb_transport.c)时记本机时间。[SP 拼帧](../../../../modules/master_machine/vision_protocol.c)通过 CRC 后交付的是**首字节所在块**的时间；[接收状态](../../../../modules/master_machine/master_process.c)据此写 `last_rx_ms`。 | 不能。分块时首末两块可能跨毫秒，一块多帧也可能共用同一时间。必须区分首块、末块与校验完成；末块时间只供计时，不能改写原有过期检查。 |
-| 目标生成和发布 | [整车周期](../../../../application/robot.c)内先更新反馈，再处理命令、云台和底盘。上位机请求按角度处理，首拍可先采用当前姿态。消息带有[发布时刻与话题序号](../../../../modules/message_center/message_center.c)，`GimbalTask` 读取时没有取回这份时间信息。 | 不能。目标生成、发布、采用没有逐拍关联。发布成功不表示目标已换向。 |
-| T1，实际采用的目标持续反向 | [云台](../../../../application/gimbal/gimbal.c)先在三轴计算开始处取 `now_ms`，再将 pitch 换成抬头为正、限幅，送入 [pitch 控制器](../../../../application/gimbal/gimbal_pitch.c)。板内保存 `target_rad` 与该拍 `now_ms`。 | 可看板内每拍目标，不是精确到函数入口的采用时间。旧窗口目标从未反向；[滤波后的目标速度](../../../../application/gimbal/gimbal_smc.c)也不能替代原始杆量或请求。 |
-| T2，IMU 观察到同次持续反向 | [BMI088](../../../../modules/BMI088/bmi088.c)成功取得数据后记录毫秒时间及序号。姿态发布沿用此时间；短窗有 `sample_ms`、物理角度、角速度和滤后速度，没有 IMU 序号。 | 可看送进控制器的样本，不能从当前短窗配出一次 T1→T2。样本时间不是姿态发布时刻或探针到达时间，也不等于机械运动发生的精确时刻。 |
-| 力矩参考和电调反馈 | 板内有配平前的滑模输出和配平、限幅后的参考；记录点早于 `DMMotorSetRef`。[DM 反馈](../../../../modules/motor/DMmotor/dmmotor.c)另带 CAN 接收时间。 | 参考不能当成已发送、已执行或实测力矩。旧慢轮询有反馈，板内短窗没有对应的反馈序号和反馈值。 |
+| T0，遥控有效帧收齐 | [DBUS 接收](../../../../framework/modules/remote/remote_control.c)只接受独立 18 字节块，沿用 UART 接收事件时刻，给通过检查的样本分配 `radio_sequence`。[综合命令](../../../../application/cmd/vehicle/commissioning_integrated_cmd.c)取 `rocker_l1`，经[手动规划](../../../../application/cmd/vehicle/commissioning_vehicle_plan.c)产生角度目标。 | 不能。旧记录没有配对的杆量、序号和接收时间。需要姿态时，`MotionLease` 选遥控和姿态中更早的来源时间，不能从云台消息倒推收帧时刻。 |
+| T0，上位机有效帧收齐 | [USB 收块](../../../../framework/runtime/usb/usb_transport.c)时记本机时间。[SP 拼帧](../../../../framework/modules/communication/vision/vision_protocol.c)通过 CRC 后交付的是**首字节所在块**的时间；[接收状态](../../../../application/vision/master_process.c)据此写 `last_rx_ms`。 | 不能。分块时首末两块可能跨毫秒，一块多帧也可能共用同一时间。必须区分首块、末块与校验完成；末块时间只供计时，不能改写原有过期检查。 |
+| 目标生成和发布 | [整车周期](../../../../application/robot.c)内先更新反馈，再处理命令、云台和底盘。上位机请求按角度处理，首拍可先采用当前姿态。消息带有[发布时刻与话题序号](../../../../framework/runtime/messaging/message_center.c)，`GimbalTask` 读取时没有取回这份时间信息。 | 不能。目标生成、发布、采用没有逐拍关联。发布成功不表示目标已换向。 |
+| T1，实际采用的目标持续反向 | [云台](../../../../application/gimbal/gimbal.c)先在三轴计算开始处取 `now_ms`，再将 pitch 换成抬头为正、限幅，送入 [pitch 控制器](../../../../application/gimbal/gimbal_pitch.c)。板内保存 `target_rad` 与该拍 `now_ms`。 | 可看板内每拍目标，不是精确到函数入口的采用时间。旧窗口目标从未反向；[滤波后的目标速度](../../../../framework/modules/control/gimbal_smc.c)也不能替代原始杆量或请求。 |
+| T2，IMU 观察到同次持续反向 | [BMI088](../../../../framework/modules/sensors/bmi088/bmi088.c)成功取得数据后记录毫秒时间及序号。姿态发布沿用此时间；短窗有 `sample_ms`、物理角度、角速度和滤后速度，没有 IMU 序号。 | 可看送进控制器的样本，不能从当前短窗配出一次 T1→T2。样本时间不是姿态发布时刻或探针到达时间，也不等于机械运动发生的精确时刻。 |
+| 力矩参考和电调反馈 | 板内有配平前的滑模输出和配平、限幅后的参考；记录点早于 `DMMotorSetRef`。[DM 反馈](../../../../framework/platform/mc02/bsp/motor/dm/dmmotor.c)另带 CAN 接收时间。 | 参考不能当成已发送、已执行或实测力矩。旧慢轮询有反馈，板内短窗没有对应的反馈序号和反馈值。 |
 
-[SP 主机用例](../../../../tests/host/vision_sp_stream_test.c)把 29 字节帧在全部 28 个分割点拆开：首块时间 0 ms、末块 20 ms、处理 50 ms，交付时间仍为 0 ms。若用这个值替代收齐时刻，例中会多算 20 ms。**这是测试输入，不能说实车多了 20 ms。** [遥控用例](../../../../tests/host/remote_control_test.c)核对同一帧多次读取时接收时间和样本号不变。
+[SP 主机用例](../../../../tests/host/framework/communication/vision_sp_stream_test.c)把 29 字节帧在全部 28 个分割点拆开：首块时间 0 ms、末块 20 ms、处理 50 ms，交付时间仍为 0 ms。若用这个值替代收齐时刻，例中会多算 20 ms。**这是测试输入，不能说实车多了 20 ms。** [遥控用例](../../../../tests/host/framework/communication/remote_control_test.c)核对同一帧多次读取时接收时间和样本号不变。
 
 ## 覆盖范围、漏样和开销
 
@@ -54,9 +54,9 @@ D 的 567～576 行是操作者确认的小陀螺切档，577 行参考时间为
 
 现在按滤后目标速度触发，绝对值达到 0.02 rad/s 后开始计时；低于该值持续 50 ms，或从首次达到起满 1000 ms 就冻结。失能或故障也能冻结非空记录。冻结后不会因下一次使能自动重录。1000 ms 是触发条件，环满仍覆盖最老的拍，不代表保留了 1 秒波形。
 
-- **时间预算。** [任务表](../../../../application/robot_monitor_plan.c)和 ELF 一致，姿态名义周期 1 ms，[整车控制所在的电机任务](../../../../application/robot_task.c)名义周期及预算均为 2 ms。每行 32 字节，若每拍写一次，仅行数据约 16,000 B/s，另有表头与触发处理。这是内存写入量，不是 CPU 占用率或探针吞吐。
-- **容量。** ELF 中 pitch 环为 36 + 192 × 32 = 6,180 B。按[链接脚本](../../../../STM32H723VGTx_FLASH.ld)，DTCM 的 `.imu_trace` 已用 53,696 / 65,536 B，另有 `.log_workspace` 14,720 B，两段合计上限 114,688 B。当前先碰到单段上限，余 11,840 B。即使全部给原格式、保持 32 字节对齐，也最多 562 行，首尾 1.122 s；增加字段还会缩短。普通 RAM 清单余 6,288 B 是另一区域，不能相加或当作实测栈余量。
-- **现有诊断。** 姿态异常环按异常或许可变化触发，两个槽各 96 点，部分微秒字段用 DWT；DM 模式环记模式事件。两者都没有逐拍有效请求。DWT 微秒数与 HAL 毫秒数未证明共用起点，不能直接相减。[阶段耗时计数](../../../../bsp/dwt/bsp_dwt.h)有最近值、峰值、累计值和次数，但现有归档没有记录开关前后的对照，无法量化记录本身增加的耗时、调度抖动或探针影响。
+- **时间预算。** [任务表](../../../../framework/runtime/tasks/robot_monitor_plan.c)和 ELF 一致，姿态名义周期 1 ms，[整车控制所在的电机任务](../../../../framework/runtime/tasks/robot_task.c)名义周期及预算均为 2 ms。每行 32 字节，若每拍写一次，仅行数据约 16,000 B/s，另有表头与触发处理。这是内存写入量，不是 CPU 占用率或探针吞吐。
+- **容量。** ELF 中 pitch 环为 36 + 192 × 32 = 6,180 B。按[链接脚本](../../../../framework/platform/mc02/linker/STM32H723VGTx_FLASH.ld)，DTCM 的 `.imu_trace` 已用 53,696 / 65,536 B，另有 `.log_workspace` 14,720 B，两段合计上限 114,688 B。当前先碰到单段上限，余 11,840 B。即使全部给原格式、保持 32 字节对齐，也最多 562 行，首尾 1.122 s；增加字段还会缩短。普通 RAM 清单余 6,288 B 是另一区域，不能相加或当作实测栈余量。
+- **现有诊断。** 姿态异常环按异常或许可变化触发，两个槽各 96 点，部分微秒字段用 DWT；DM 模式环记模式事件。两者都没有逐拍有效请求。DWT 微秒数与 HAL 毫秒数未证明共用起点，不能直接相减。[阶段耗时计数](../../../../framework/platform/mc02/bsp/dwt/bsp_dwt.h)有最近值、峰值、累计值和次数，但现有归档没有记录开关前后的对照，无法量化记录本身增加的耗时、调度抖动或探针影响。
 
 ## 六组基线前还缺什么
 

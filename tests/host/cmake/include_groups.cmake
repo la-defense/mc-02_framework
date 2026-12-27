@@ -1,0 +1,101 @@
+# 旧头文件按责任拆开后，每组只授予原来需要它的测试；替身仍使用 BEFORE。
+set(MC02_TEST_BSP_BOARD_INCLUDES
+    ../../framework/platform/api
+    ../../framework/platform/mc02/bsp/bindings
+    ../../framework/platform/mc02/bsp/startup)
+set(MC02_TEST_BSP_OS_INCLUDES
+    ../../framework/platform/api
+    ../../framework/runtime/startup)
+set(MC02_TEST_BSP_LOG_INCLUDES
+    ../../framework/platform/mc02/bsp/diagnostics
+    ../../framework/runtime/log)
+set(MC02_TEST_BSP_USART_INCLUDES
+    ../../framework/platform/api
+    ../../framework/platform/mc02/bsp/usart)
+set(MC02_TEST_BSP_DWT_INCLUDES
+    ../../framework/platform/api
+    ../../framework/platform/mc02/bsp/dwt)
+set(MC02_TEST_BSP_CRASH_INCLUDES
+    ../../framework/platform/mc02/bsp/crash
+    ../../framework/runtime/diagnostics)
+set(MC02_TEST_BSP_RESET_RECOVERY_INCLUDES
+    ../../framework/platform/mc02/bsp/reset_recovery
+    ../../framework/runtime/recovery)
+set(MC02_TEST_BSP_USB_INCLUDES
+    ../../framework/platform/api/usb
+    ../../framework/platform/mc02/bsp/diagnostics
+    ../../framework/platform/mc02/bsp/usb
+    ../../framework/runtime/usb)
+set(MC02_TEST_BSP_CAN_INCLUDES
+    ../../framework/platform/api
+    ../../framework/platform/mc02/bsp/can)
+set(MC02_TEST_BSP_INCLUDES
+    ../../framework/platform/mc02/bsp/os
+    ../../framework/platform/mc02/bsp/startup)
+set(MC02_TEST_BSP_SPI_INCLUDES
+    ../../framework/platform/api
+    ../../framework/platform/mc02/bsp/spi)
+
+# 旧头文件按责任拆开后，每组只授予原来需要它的测试；替身仍使用 BEFORE。
+set(MC02_TEST_MODULES_ALGORITHM_INCLUDES
+    ../../framework/modules/algorithm
+    ../../framework/common/checksum)
+set(MC02_TEST_MODULES_REMOTE_INCLUDES
+    ../../application/diagnostics/bench
+    ../../framework/modules/remote)
+set(MC02_TEST_MODULES_IMU_INCLUDES
+    ../../framework/modules/imu
+    ../../framework/modules/imu/ports)
+set(MC02_TEST_MODULES_MOTOR_INCLUDES
+    ../../framework/modules/motor
+    ../../framework/runtime/tasks)
+set(MC02_TEST_MODULES_REFEREE_INCLUDES
+    ../../application/diagnostics/bench
+    ../../framework/modules/communication/referee)
+set(MC02_TEST_MODULES_CAN_COMM_INCLUDES
+    ../../framework/modules/communication/can
+    ../../framework/modules/communication/legacy)
+set(MC02_TEST_MODULES_MESSAGE_CENTER_INCLUDES
+    ../../framework/common/time
+    ../../framework/runtime/messaging)
+set(MC02_TEST_MODULES_MASTER_MACHINE_INCLUDES
+    ../../application/diagnostics/vision
+    ../../application/navigation
+    ../../application/vision
+    ../../framework/modules/communication/vision)
+
+# 旧头文件按责任拆开后，每组只授予原来需要它的测试；替身仍使用 BEFORE。
+set(MC02_TEST_APPLICATION_CMD_INCLUDES
+    ../../application/cmd
+    ../../application/cmd/commissioning
+    ../../application/cmd/vehicle)
+set(MC02_TEST_APPLICATION_INCLUDES
+    ../../application
+    ../../application/topics
+    ../../framework/build
+    ../../framework/contracts
+    ../../framework/runtime/can
+    ../../framework/runtime/composition
+    ../../framework/runtime/health
+    ../../framework/runtime/startup
+    ../../framework/runtime/supervision
+    ../../framework/runtime/tasks)
+set(MC02_TEST_APPLICATION_CONFIG_INCLUDES
+    ../../application/gimbal
+    ../../framework/build
+    ../../framework/contracts
+    ../../framework/runtime/composition)
+set(MC02_TEST_APPLICATION_TOPICS_INCLUDES
+    ../../application/diagnostics
+    ../../application/topics
+    ../../framework/contracts
+    ../../framework/runtime/can)
+set(MC02_TEST_APPLICATION_CHASSIS_INCLUDES
+    ../../application/chassis
+    ../../application/diagnostics
+    ../../framework/modules/kinematics
+    ../../framework/modules/kinematics/unsupported
+    ../../framework/platform/api)
+set(MC02_TEST_APPLICATION_GIMBAL_INCLUDES
+    ../../application/gimbal
+    ../../framework/modules/control)

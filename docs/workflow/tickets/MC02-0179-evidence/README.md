@@ -1,6 +1,6 @@
 # MC02-0179：bug 修复分支规则
 
-现行流程见 [issue-tracker.md](../../../agents/issue-tracker.md) 第 3 步：修复 bug 直接在四条长期分支中的对应分支提交，不新建 `fix/*` 或临时分支。通用修复先进入 `main`；兵种专用修复进入对应兵种分支。分支归属和同步细节仍以[四分支布局](../../specs/four-branch-layout.md)为准。
+现行流程见 [issue-tracker.md](../../../agents/issue-tracker.md) 第 3 步：修复 bug 直接在四条长期分支中的对应分支提交，不新建 `fix/*` 或临时分支。通用修复先进入 `main`；兵种专用修复进入对应兵种分支。分支归属和同步细节仍以[四分支布局](https://github.com/la-defense/mc-02_framework/blob/e7341fe814d1bf74ff67df2013c0b08b1018af00/docs/workflow/specs/four-branch-layout.md)为准。
 
 教学说明同步到[第 21 篇学习笔记](../../../学习笔记/21-从TODO到可重复验证的工程闭环.md)及[索引](../../../学习笔记/README.md)。本次只修改文档和 TODO，不修改固件或板上状态。
 

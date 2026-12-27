@@ -10,7 +10,7 @@ Which task takes which skill, and whether the model may invoke it, is routing: t
 | setup-matt-pocock-skills | Reads the committed local tracker and domain configuration without asking already-settled setup questions. |
 | to-spec / to-tickets | Large features and cross-module changes get specs and dependency-ordered TODO items; simple changes use TODO acceptance directly. Related changes share a branch. |
 | triage / wayfinder | Uses TODO states and docs/workflow notes instead of GitHub issue labels, .scratch, or .out-of-scope. |
-| implement / implement-spec | Follow docs/agents/issue-tracker.md: shared branches, one validation phase, mandatory teaching material with every change, local commit, and brief delivery/retro. No automatic review, push, or PR. |
+| implement / implement-spec | Follow docs/agents/issue-tracker.md: shared branches, one validation phase, mandatory teaching material with every change, local commit, and brief delivery/retro. Apply the push permissions in `docs/agents/issue-tracker.md`; do not start a review or PR automatically. |
 | code-review / pr | User-invoked only; removed from the default workflow and from implementation/router handoffs. |
 | tdd | Optional method inside the shared validation phase; behavior tests at agreed production interfaces, with existing tests used for simple refactoring. |
 | teach | On-demand lessons in docs/课程/自瞄链路; teaching documents are mandatory for every change even when teach is not invoked. |

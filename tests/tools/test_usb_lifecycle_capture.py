@@ -11,7 +11,7 @@ from types import ModuleType, SimpleNamespace
 import unittest
 from unittest import mock
 
-TOOL = Path(__file__).resolve().parents[2] / "tools" / "usb_lifecycle_capture.py"
+TOOL = Path(__file__).resolve().parents[2] / "tools/diagnostics/usb_lifecycle_capture.py"
 SPEC = importlib.util.spec_from_file_location("usb_lifecycle_capture", TOOL)
 capture = importlib.util.module_from_spec(SPEC)
 assert SPEC.loader is not None

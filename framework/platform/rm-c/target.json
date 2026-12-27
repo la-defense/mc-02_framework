@@ -1,0 +1,9 @@
+{
+  "board": "rm-c",
+  "part": "STM32F407IG",
+  "device": "STM32F407xx",
+  "cpu": "cortex-m4",
+  "fpu": "fpv4-sp-d16",
+  "abi": "hard",
+  "dsp": "ARM_MATH_CM4"
+}

@@ -108,7 +108,7 @@ __weak unsigned long getRunTimeCounterValue(void)
 |---|---|---|
 | 计时回调是空实现 | 所有任务占用率恒为 0 | 工程模板里 `getRunTimeCounterValue()` 是 `return 0` 的弱符号。本工程的 **CORE-05** 就是这样：宏开了、数据全是 0。修法：接 DWT |
 | 计数器回绕 | 隔几十秒读两次，算出的增量是错的 | 32bit 周期计数器 480MHz 下 **8.94s 就回绕**；把它除以 1000 变成"约 2µs 单位"后，累计值 8950s 才回绕，跨分钟比较才安全 |
-| 任务顺序会变 | 某次测量某个任务突然占 99% | `uxTaskGetSystemState()` 返回的任务顺序不保证稳定；**必须按任务名配对**再求差，不能按下标。本工程工具 `tools/probe_snapshot_live.py --performance` 为此专门修过一次 |
+| 任务顺序会变 | 某次测量某个任务突然占 99% | `uxTaskGetSystemState()` 返回的任务顺序不保证稳定；**必须按任务名配对**再求差，不能按下标。本工程工具 `tools/boards/mc02/probe_snapshot_live.py --performance` 为此专门修过一次 |
 
 ### 3.3 一个重要细节：中断时间算在谁头上
 
@@ -262,7 +262,7 @@ FreeRTOS 允许注册 `vApplicationIdleHook()`，在 IDLE 里做后台工作（�
 | 每 5s 的汇总行 | RTT 里的 `[cpu] …`（用 `VSCode任务“RTT receive only (OpenOCD native)”` 抓） |
 | 优化前后对比 | `py -3 tools\probe_snapshot_live.py --performance --duration 30 --elf build\wsl\bench-debug\Basic_Framework_MC02_bench_safe.elf` |
 | 分段耗时 | `motor_prof_*` / `dji_prof_*` / `ins_prof_*` / `can_prof_*` / `lcd_prof_*` 这些探针变量 |
-| 相关历史与数据 | `docs/代码审查报告_MC-02.md` 的“CPU 饱和排查”章节 |
+| 相关历史与数据 | `docs/history/reviews/代码审查报告_MC-02.md` 的“CPU 饱和排查”章节 |
 
 ## 9. R25-12：报告栈余量和最大观测值
 
@@ -276,6 +276,6 @@ R25-12 的 `bench_safe` 固件关闭加热、UI和执行器；通过生产 CAN �
 
 ## MC02-0100：把观测窗口和证据一起保存
 
-当前运行态性能入口是 `tools/probe_snapshot_live.py --performance`。默认观测30秒、每秒读取一次，写入独立会话目录中的 `raw.jsonl` 和 `summary.txt`。开始读取任务与计时字段前，工具先核对 ELF Build ID、固件 RAM 身份记录及布局；旧固件缺少身份时会停止，不猜测字段地址。
+当前运行态性能入口是 `tools/boards/mc02/probe_snapshot_live.py --performance`。默认观测30秒、每秒读取一次，写入独立会话目录中的 `raw.jsonl` 和 `summary.txt`。开始读取任务与计时字段前，工具先核对 ELF Build ID、固件 RAM 身份记录及布局；旧固件缺少身份时会停止，不猜测字段地址。
 
 任务按名称配对，窗口至少需要两份不同发布编号。FreeRTOS 运行计数会回绕，工具按32位增量解释，但结果只是本次场景观测；DWT最大值不是形式化 WCET，任务运行计数比例也不是精确 CPU 百分比。详细限制和固定字段见 [MC02-0100任务记录](../workflow/tickets/MC02-0100.md)。

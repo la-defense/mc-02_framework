@@ -15,9 +15,9 @@
 #include "chassis_motion.h"
 #include "platform_analog.h"
 #include "platform_sync.h"
-#include "robot_def.h"
+#include "robot_messages.h"
 #include "config.h"
-#include "config/build_selection.h"
+#include "build_selection.h"
 #include "dji_motor.h"
 #if MC02_FEATURE_SUPERCAP
 #include "chassis_supercap_legacy.h"

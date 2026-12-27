@@ -15,7 +15,7 @@
   <p>桥接需定义帧边界、图像格式、时间戳、队列上限和断连行为。队列满时丢帧或阻塞必须是明确选择；串口桥也要保持原始 SP 帧字节流，不能在中间偷偷转换字段。</p>
   <pre><code>Windows MVS 取帧 → 有界帧桥 → WSL recognizer
 MC-02 COM → 原始 SP 串口桥 → WSL serial client</code></pre>
-  <p>USB/IP 步骤以 <a href="https://learn.microsoft.com/en-us/windows/wsl/connect-usb">Microsoft 官方说明</a>为准；本机桥接命令记录在 <a href="../../../../docs/本机WSL自瞄联调部署记录.md">WSL 部署记录</a>。</p>
+  <p>USB/IP 步骤以 <a href="https://learn.microsoft.com/en-us/windows/wsl/connect-usb">Microsoft 官方说明</a>为准；本机桥接命令记录在 <a href="../../../../docs/history/environment/本机WSL自瞄联调部署记录.md">WSL 部署记录</a>。</p>
   <h2>试着回忆</h2>
   <ol><li>设备附加到 WSL 后，Windows MVS 还能同时打开它吗？</li><li>桥接队列不限制长度，会怎样影响延迟和内存？</li></ol>
   <details><summary>核对答案</summary><p>不能；附加期间设备交给 WSL 使用。无界队列可能积累旧帧，让延迟与内存占用持续增长。</p></details>

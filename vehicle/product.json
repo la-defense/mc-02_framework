@@ -1,0 +1,10 @@
+{
+  "schema_version": 2,
+  "branch": "sentry-导航分支",
+  "kind": "vehicle",
+  "product": "sentinel",
+  "role": "single",
+  "board": "mc02",
+  "configured": true,
+  "firmware_preset": "commission-navigation-rel"
+}

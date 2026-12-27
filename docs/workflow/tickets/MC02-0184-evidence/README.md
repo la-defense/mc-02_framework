@@ -10,7 +10,7 @@ WSL Ubuntu 22.04，CMake 3.22.1，arm-none-eabi-gcc 10.3.1。构建目录可自�
 |---|---|
 | `python3 tools/workflow/verify.py --fast` | TODO 和文档链接检查通过；工具测试共 246 项，跳过 5 项，无失败。 |
 | `python3 tools/workflow/verify.py --host` | Debug 和 Release 各 946/946 通过。包含真实导航命令入口的人工授权、非零方向、共同期限、掉线及切档检查，另测大 yaw 跨零、90° 和反馈过期。 |
-| [上位机双向测试](../../../学习笔记/20-SP固定帧与CRC校验.md) | 使用外部包的原始 C++ 代码，ASan、UBSan 下通过。遍历 48 个拆分点和 49 个单字节损坏位置，另测错误长度、类型、NaN、超限、拼包、缺块、重连、计时回绕、忙时丢帧。上位机从一次 40 B 上行中分别读出两组实际测试值。 |
+| [上位机双向测试](../../../学习笔记/39-独立USB导航与桥接互验.md) | 使用外部包的原始 C++ 代码，ASan、UBSan 下通过。遍历 48 个拆分点和 49 个单字节损坏位置，另测错误长度、类型、NaN、超限、拼包、缺块、重连、计时回绕、忙时丢帧。上位机从一次 40 B 上行中分别读出两组实际测试值。 |
 | `python3 tools/workflow/verify.py --firmware --presets bench-rel` | 裸板构建、源码隔离和生产配置拒绝检查通过。 |
 | `python3 tools/workflow/presets.py --check-cmake` | 原预设清单通过。 |
 | 导航版和原 `commission-integrated-vision-rel` | 分别通过 ARM 链接及 `check_firmware_profile.py`。导航版必须有 USB 初始化、收发及大 yaw 读口，不能有 SP 视觉和发射入口。 |

@@ -8,11 +8,26 @@
 
 **==标为黄色高亮的代表紧急程度高。==**
 
-## LCD 模块无限期暂停
+## 五线框架整理
+
+[设计与依赖](../docs/workflow/specs/framework-layout.md) · [职责与合入](../docs/workflow/specs/branch-layout.md)
+
+- [x] **FW-0001** [enhancement] 统一五条线的职责、编号与产品校验，验收见[五线记录](../docs/workflow/tickets/FW-0001-evidence/README.md)。
+- [x] **FW-0002** [enhancement] 保留通用监测、双 SPI 隔离与启动标定，退出面板及手动标定入口。见[回归对照](../docs/workflow/tickets/FW-0002-evidence/README.md)。
+- [x] **FW-0003** [enhancement] 隔离手写启动和外设生成。两线各两次干净恢复并核查历史与新 ELF，见[生成对照](../docs/workflow/tickets/FW-0003-evidence/README.md)。
+- [x] **FW-0004** [enhancement] 把应用和车型并列，分开提供方与校验，按编译命令核实实际入口和配置。见[配置核查](../docs/workflow/tickets/FW-0004-evidence/README.md)。
+- [x] **FW-0005** [enhancement] 隔离两种板型的公共编译和 MC-02 生成区，核对实际对象、依赖和四份新目录生成结果。见[验收记录](../docs/workflow/tickets/FW-0005-evidence/README.md)。
+- [x] **FW-0006** [enhancement] 核对五份分支快照、测试名单与产品来源，拆分工具和测试入口，保留历史交付及可恢复原件。见[五线复核](../docs/workflow/tickets/FW-0006-evidence/README.md)。
+
+## 板载 LCD 决定
+
+2026-12-27：此前冻结阻碍框架迁移，允许移除板载 LCD 并处理相关依赖。取消运行中手动标定入口，不新增替代入口；保留开机标定、通用统计与共享硬件。原 LCD 专项不续跑，历史未验收部分不标为通过。以下为旧决定。
+
+### 2026-11-22 的暂停范围（历史）
 
 2026-11-22 用户决定：暂停所有板载 LCD 相关工作，仅在用户明确恢复后继续。范围包括驱动、绘图与刷新、页面与冻结、故障和标定界面、LCD 按键、字模、性能优化、LCD 专项测试及板上验收。该决定也适用于其他任务中的 LCD 部分、后续提出的 LCD 工作和自动续跑。
 
-LCD 专项保持未完成，原验收条件和历史记录保留。混合任务可推进与 LCD 无关且能独立交付的部分；若某项验收需要 LCD，等待恢复后再验收该部分。
+当时要求 LCD 专项保持未完成，原验收条件和历史记录保留。混合任务可推进与 LCD 无关且能独立交付的部分；若某项验收需要 LCD，等待恢复后再验收该部分。
 
 ## 哨兵近期软件交付
 
@@ -28,7 +43,7 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 - [x] **MC02-0178** [enhancement] 烧录 sentry 最新综合候选并核对失能启动。已匹配旧 Build ID、在本机归档旧 ELF/map 和有效参数备份；OpenOCD 一次写入、verify、reset 退出0，擦除止于0x0805FFFF且未触及参数区。复位后新 Build ID 与清单一致，三个只读样本为 SAFE、故障0、功能许可0、云台和发射参考0；未发视觉命令、未执行运动或带弹测试。证据见[烧录记录](../docs/workflow/tickets/MC02-0178-evidence/README.md)；MC02-0176 现场联动验收仍未完成。
 
-- [x] **MC02-0177** [enhancement] 收敛本地和 GitHub 为 main、sentry、infantry-gimbal、infantry-chassis 四条长期分支。已将旧版本保存为32个远程归档标签；3个脏工作树28文件完成本机备份和额外副本恢复校验。main无活动车型，两步兵分支明确未配置并拒绝固件；sentry保留最新源码与带清单候选ELF/BIN。四分支fast通过，框架Debug/Release各944项通过，哨兵ARM和profile检查通过；未烧录或验收带弹。规则见[规格](../docs/workflow/specs/four-branch-layout.md)，记录见[证据](../docs/workflow/tickets/MC02-0177-evidence/README.md)与[迁移记录](../docs/workflow/tickets/MC02-0177-evidence/repository-migration.md)。
+- [x] **MC02-0177** [enhancement] 收敛本地和 GitHub 为 main、sentry、infantry-gimbal、infantry-chassis 四条长期分支。已将旧版本保存为32个远程归档标签；3个脏工作树28文件完成本机备份和额外副本恢复校验。main无活动车型，两步兵分支明确未配置并拒绝固件；sentry保留最新源码与带清单候选ELF/BIN。四分支fast通过，框架Debug/Release各944项通过，哨兵ARM和profile检查通过；未烧录或验收带弹。规则见[规格](../docs/workflow/specs/branch-layout.md)，记录见[证据](../docs/workflow/tickets/MC02-0177-evidence/README.md)与[迁移记录](../docs/workflow/tickets/MC02-0177-evidence/repository-migration.md)。
 
 - [ ] **MC02-0176** [enhancement] [ready-for-human] 建立整车、三轴滑模、USB/SP 自瞄和发射机构的独立综合调试固件。验收：保持原九档与双下准备；新鲜合法 `mode=1/2` 只在云台运动档接管，1 启动摩擦轮、2 在双轮稳定后空仓拨弹，`mode=0`／断线回遥控；失能、反馈和来源过期撤销输出；主机、ARM、ELF 检查通过。上板先验禁火、失能与通信，再由现场人员分阶段确认无弹运动和空仓发射；正式带弹、热量及持续负载另待验收。本机候选版见[规格](../docs/workflow/specs/commissioning-integrated-vision.md)与[证据](../docs/workflow/tickets/MC02-0176-evidence/README.md)。
 
@@ -185,7 +200,7 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 - [x] **MC02-0068** [enhancement] [ready-for-agent] 统一崩溃布局、构建身份与现场解析（R15）。验收：可读内存边界由链接布局提供并验证一致性；解析报告失败原因和实际长度。记录整固件构建标识、车型／配置版本并归档匹配 ELF／map，用原产物解析旧现场；异常读取有界，关联 LOG-06，保留已完成重入和 RAM 记录保护。 详见[范围规格](../docs/workflow/specs/robomaster-framework-evolution.md)。 追加 S6：CI 可下载和本地同格式包由0103提供，VSCode／OpenOCD／可选 Ozone 匹配构建产物，个人会话／路径／探针配置分离。
 - [x] **MC02-0069** [enhancement] 扩展启用任务监控、完成进度与有界等待（R16）。验收完成：周期／事件任务、核心／辅助、期限与启动宽限、开始／完成／等待原因和总期限均由生产接口覆盖；事件空闲不误报，重复续期不掩盖卡死，来源离线与任务推进分开。核心超期先关断再等待有限复位，辅助按依赖降级；恢复额度清零按当前期限检查全部核心任务，不沿用 Daemon 最近一次健康快照。WSL Debug／Release 全量 CTest 各404/404，复位恢复与任务期限专项 ASan／UBSan 4/4；bench_safe、rcdiag、robot-single 的 Debug／RelWithDebInfo 六种 ARM 固件构建及增量复核通过。MC02-0067 的硬件关断、看门狗窗口和 AXI SRAM/ECC 实测仍开放，未以主机测试代替板级验收。详见[范围规格](../docs/workflow/specs/robomaster-framework-evolution.md)、[任务记录](../docs/workflow/tickets/MC02-0069.md)和[恢复策略记录](../docs/workflow/tickets/MC02-0067.md)。
 - [x] **MC02-0070** [enhancement] [ready-for-agent] 统一类型话题、最新快照与事件 FIFO（R17）。验收完成：固定目录启动校验类型、大小和发布／订阅关系；话题容量、期限、溢出规则，以及来源／接收／发布时间区分由生产接口测试覆盖。快照读取不消费、不续期；事件FIFO按序丢弃过期队头。跨任务访问由短临界区保护，并通过真实线程一致性测试。远端原始时钟不与本机时钟直接比较，映射时钟通过显式时钟域交付；CAN桥接和对时仍由0092／0093跟踪。消息统计API已提供，诊断导出和队列余量扩展仍由MC02-0012跟踪；仓库级并发审计仍由R25-14跟踪。V2业务只有连续快照、没有操作事件字段，因此FIFO由独立契约测试覆盖。WSL Debug／Release各359/359、专项ASan／UBSan 6/6通过；见[任务记录](../docs/workflow/tickets/MC02-0070-0089.md)及[学习笔记20](../docs/学习笔记/20-SP固定帧与CRC校验.md)。
-- [x] **MC02-0071** [enhancement] [ready-for-agent] 统一任务事件与来源在线／有效／恢复验证（R17）。验收完成：来源期限按HAL毫秒时差检查，分开通信在线和关键数据有效；状态变化只入每来源有界队列，由绑定任务或独立事件任务消费，溢出、过期和任务创建失败均可查询。WSL Debug／Release全量各413/413，专项ASan／UBSan 11/11；bench_safe、rcdiag、robot-single六种ARM禁热固件和ELF源码隔离通过；CMake增量检查10阶段通过。来源接收回绕、消费者路由及实例注销边界有生产测试。未连接USB-only开发板，未据软件验证声称实物通信或设备恢复通过。见[任务记录](../docs/workflow/tickets/MC02-0071.md)、[学习笔记22](../docs/学习笔记/22-失联安全与有界等待.md)和[Daemon说明](../modules/daemon/daemon.md)。
+- [x] **MC02-0071** [enhancement] [ready-for-agent] 统一任务事件与来源在线／有效／恢复验证（R17）。验收完成：来源期限按HAL毫秒时差检查，分开通信在线和关键数据有效；状态变化只入每来源有界队列，由绑定任务或独立事件任务消费，溢出、过期和任务创建失败均可查询。WSL Debug／Release全量各413/413，专项ASan／UBSan 11/11；bench_safe、rcdiag、robot-single六种ARM禁热固件和ELF源码隔离通过；CMake增量检查10阶段通过。来源接收回绕、消费者路由及实例注销边界有生产测试。未连接USB-only开发板，未据软件验证声称实物通信或设备恢复通过。见[任务记录](../docs/workflow/tickets/MC02-0071.md)、[学习笔记22](../docs/学习笔记/22-失联安全与有界等待.md)和[Daemon说明](../framework/runtime/monitoring/daemon.md)。
 - [x] **MC02-0072** [enhancement] [ready-for-agent] 统一电机输出轴单位与可信反馈快照、DJI 多圈可信度。验收完成：角度／速度闭环参考、反馈及 PID 输入统一输出轴 rad／rad/s，按减速比／方向换算；外部信号使用带单位、参考、时间、序号和有效性的只读快照；DJI 首帧建基准、可信度丢失后拒绝多圈控制并需显式重建。默认逐帧滤波保留速度 alpha=0.85、电流 alpha=0.9。WSL Debug／Release 各354/354、ASan／UBSan相关51/51、十种ARM禁热构建及ELF隔离通过。仅USB供电且无电机，未做硬件整定；见[任务记录](../docs/workflow/tickets/MC02-0072.md)和[学习笔记23](../docs/学习笔记/23-Ozone辅助PID调参.md#电机参考值和反馈量要按驱动分别看mc02-0123)。
 - [ ] **MC02-0073** [enhancement] [needs-info] 扩展 DM／HT 控制模式并共用 MIT 编解码（R19）。验收：参数化共用位打包／量化／数值校验，保留型号范围、格式、物理量与特殊命令。DM 注册失能、显式使能、写零独立标定，支持完整 MIT／位置＋速度／速度；HT 支持 MCU 闭环与完整 MIT，同一环唯一计算者。确认型号／固件及电流或力矩量纲后验证，关联 MOTOR-02、MOTOR-03。详见[范围规格](../docs/workflow/specs/robomaster-framework-evolution.md)。配套资料电流／力矩表述有冲突，须匹配真实型号／固件，不能据截图默认前馈量纲。本轮仅完成 DM 直接力矩编码与失能初始化部分；MIT 模式和物理量纲待确认，任务继续开放，见 [MOTOR-03 记录](../docs/workflow/tickets/MOTOR-03.md)。
 - [ ] **MC02-0074** [enhancement] [needs-info] 实现 LK 协议模式、原生闭环与设备参数管理（R20）。验收：配置选择单电机或每总线多电机组，同一电机不混用；MCU 电流目标或驱动器速度／位置闭环唯一归属。设备参数只读核对及失能维护写入，临时／保存结果分开且读回验证；明确型号／固件／编码器量程后验证，复用 MOTOR-01、MOTOR-04、MOTOR-05、MC02-0018。 详见[范围规格](../docs/workflow/specs/robomaster-framework-evolution.md)。 附带 V2.3 文档／截图仅作核对依据，实际型号／固件、编码器和电流量程确认后使用。
@@ -233,7 +248,7 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 
 ## 2026-10-04：TB47S／6S 裸板供电安全审查
 
-证据与测试边界见 [6S 上电安全审查](../docs/6S上电安全审查_2026-10-04.md)，规格见 [供电审查规格](../docs/workflow/specs/6s-power-on-safety-audit.md)。当前没有外部可控限流，不进行电池直连验收。以下软件缺口并不意味着此次已经发生起火、回灌或硬件损坏；硬件条件仍需验证。
+证据与测试边界见 [6S 上电安全审查](../docs/history/reviews/6S上电安全审查_2026-10-04.md)，规格见 [供电审查规格](../docs/workflow/specs/6s-power-on-safety-audit.md)。当前没有外部可控限流，不进行电池直连验收。以下软件缺口并不意味着此次已经发生起火、回灌或硬件损坏；硬件条件仍需验证。
 
 - [x] **MC02-0033** [enhancement] 完成 TB47S、LCD、USB、调试器接线范围下的整工程供电安全审查。验收：报告包含源码基线、官方硬件依据、跨模块证据、阻断条件和验证边界，问题纳入本 TODO，学习资料更新并提交 Git。验证：现有 SP 协议与控制主机 CTest 1/1 通过；本次不改运行固件，不上电、烧录或停核。
   交付追踪：[审查提交 4fb5f48](https://github.com/la-defense/mc-02_framework/commit/4fb5f48)、[中文提交约定 f2e005d](https://github.com/la-defense/mc-02_framework/commit/f2e005d)、[供电审查 PR #2](https://github.com/la-defense/mc-02_framework/pull/2)。2026-10-05 已提交差异的 Standards／Spec 两轴复核均为 0 项发现；PR 基于 `workflow/adopt-engineering-learning`，依赖工作流 PR #1，尚未合并。安全结论和修复验收仍分别见报告及下列任务。
@@ -247,11 +262,11 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 - [x] **MC02-0041** [enhancement] 完善裸板配置并验收初始化后的引脚与通信隔离。验收：软件回归、禁热固件构建及全部裸板检查通过，LCD 刷新与电机隔离获得人工确认。软件提交 `88ea0e5` 修复禁热 TIM3 初始化将 PB1 切回复用模式的缺口；主机 Debug/Release 各 59/59、工具 17/17、四种禁热固件构建与 ELF 隔离检查均通过。2026-10-09 裸板烧录 verify 与参数逐字节保留通过；60.306 秒收到 12060 个 CRC 正确且四元数有限的状态帧，IMU READY/有效递增、加热 duty=0、无新增复位迹象；五阶段 PB1 推挽低锁存、TIM3 CCR4/CC4E/CEN=0，PC13/14/15 输出低；准确发送 1000 帧中性指令，RX 增量 1000、CRC 错误不增长、停发后全部旧帧及时间清零。用户最终确认电流已回落至约 0.09A 并稳定，C.V 正常亮，LCD 正常刷新且电机全部为 0；软件与本轮裸板验收均通过，任务关闭。曾短时升至 0.115A 的原因未确定，不作为物理精度或温升验收结论。证据及 ELF 哈希见 [MC02-0041 票据](../docs/workflow/tickets/MC02-0041.md)。模拟应用需求由 **MC02-0026** 跟踪，PB1 波形、VIN 精度、温升及主供切换仍由 **LCD-09** 物理验收跟踪。
   - [x] **MC02-0042** [bug] BMI088 启动失败时 INS_Init 在高优先级任务中无限自旋，导致 daemon 失去调度并触发 IWDG 复位。验收完成：生产主机 CTest Debug／Release 各 18/18，bench_safe Debug／RelWithDebInfo 构建通过；USB 裸板烧录校验成功并连续运行 10 分钟，60/60 个被动 SWD 样本的任务监控计数递增、IWDG 标志为 0；加热占空比、TIM3 CCR4／通道使能为 0，PB1 及 PC13/14/15 输出锁存为低，IMU／标定状态无效；COM14 收到 1,015 个 CRC 正确的 43 字节状态帧，坏 CRC 为 0；下行发送 1,000 个 `mode=0` 全零中性帧后 RX 增至 1,000、CRC 保持 0，停发后旧命令按离线超时清零。BMI088 加速度计仍未响应，传感器正常初始化及自瞄另行验收；未接电池，未测量物理电平或输入电压。提交：`2c6abb4`；PR：[MC02-0042 #6](https://github.com/la-defense/mc-02_framework/pull/6)。详见[MC02-0042 票据](../docs/workflow/tickets/MC02-0042.md)。
   - [x] **MC02-0045** [bug] BMI088 加速度计软复位后立即读取 ID，缺少首次 dummy read；初始化寄存器写入未检查 HAL 状态。验收完成：生产 BMI088Register() 路径覆盖复位后 dummy read、两侧 ID、probe/复位/dummy 读写的 HAL_ERROR/BUSY/TIMEOUT 有界重试、失败样本不发布及 --imu 只读快照；bench_safe 与 robot 的 Debug/RelWithDebInfo 构建、主机 Debug/Release 回归通过，代码提交 `ab8fd5f5144eb442a5231adeff38543cbb88e84b`。板上四次 MCU 启动、一次 USB 与主输入均断开的冷启动及 601 秒连续运行均通过，参数区烧录前后逐字节一致。2026-10-08 受控姿态验收通过：静置／倾斜保持／放回各 5 秒、各 1,000 帧，重力方向相对基线变化 `21.154°`，放回误差 `0.253°`；全程 12,775 个 CRC 正确的 43 字节帧，四元数全部有限，范数 `0.998310–0.998318`。前后快照均为 READY、ID `0x1e/0x0f`、样本有效且递增、heater duty=0；IWDG 标志和 CRC 错误计数均为 0。本轮仅被动接收，未烧录、停核或复位；供电轨、SPI 波形及角度精度未测，不代替 LCD-09 的物理供电验收。关联 MC02-0042、HIL-10；细节与证据见 [票据](../docs/workflow/tickets/MC02-0045.md)，教学见[学习笔记 24](../docs/学习笔记/24-嵌入式固件问题定位.md)。
-- [ ] **LCD-09** [enhancement] [needs-triage] TB47S／6S 主输入、LCD、USB、板向调试器供电的联合受控上电验收，沿用历史 LCD-09 编号。验收：先核对实物板修订、XT30 输入极性、电池实测电压、调试器供电针序及实际固件 SHA；取得适合板卡的外部能量限制后记录各轨电压、输入电流、元件温升、加热 PWM 低电平和 USB 并供切换；仅裸板且禁止开火，不用现有 halt 快照工具。官方依据见 [硬件核验](../docs/硬件定位/MC02-6S供电依据.md)。 无限期暂停，等待用户明确恢复。
+- [ ] **LCD-09** [enhancement] [needs-triage] TB47S／6S 主输入、LCD、USB、板向调试器供电的联合受控上电验收，沿用历史 LCD-09 编号。验收：先核对实物板修订、XT30 输入极性、电池实测电压、调试器供电针序及实际固件 SHA；取得适合板卡的外部能量限制后记录各轨电压、输入电流、元件温升、加热 PWM 低电平和 USB 并供切换；仅裸板且禁止开火，不用现有 halt 快照工具。官方依据见 [硬件核验](../docs/hardware/mc02/MC02-6S供电依据.md)。 无限期暂停，等待用户明确恢复。
 
 ## 2026-09-30 复审新增待办
 
-详细证据、影响和验收方法见 [工程复审_2026-09-30](../docs/工程复审_2026-09-30.md)。以下编号只记录本轮新发现；既有问题继续在 [代码审查报告第 16 节](../docs/代码审查报告_MC-02.md#16-任务状态迁移说明) 跟踪。
+详细证据、影响和验收方法见 [工程复审_2026-09-30](../docs/history/reviews/工程复审_2026-09-30.md)。以下编号只记录本轮新发现；既有问题继续在 [代码审查报告第 16 节](../docs/history/reviews/代码审查报告_MC-02.md#16-任务状态迁移说明) 跟踪。
 
 ### P1：上车前关闭
 
@@ -280,7 +295,7 @@ LCD 专项保持未完成，原验收条件和历史记录保留。混合任务�
 - [x] **R25-12** [enhancement] 复核静态缓冲、各任务栈余量和已测场景最大耗时，并检查是否需要拆分电机协议解析；合并旧 CORE-10。两个32KiB W25Qxx测试缓冲当前由链接器回收，未计入RAM。验收完成：WSL Debug/Release各291/291、探针工具30/30、CAN/DJI ASan/UBSan 2/2；10种ARM禁热配置及ELF隔离通过。bench_safe裸板连续被动观察65.245秒，10/10任务表未截断，最小历史剩余栈为defaultTask 48/128 word（192B）；各指定任务最大主体耗时及调用数已记录。13,047个43字节SP状态帧CRC全部正确、视觉模式均为0、四元数有限、加热关闭、急停锁存且未请求使能、无看门狗复位迹象。烧录后参数区逐字节保留。详见 [R25-12票据](../docs/workflow/tickets/R25-12.md)；测量值是本场景最大观测值，不是WCET或通用栈安全阈值。
 - [x] **R25-13** [enhancement] 修复 Release 主机回归检查并清理本轮项目告警。已将机械角度、发射切换、底盘运动学测试和遥控/注册/消息新鲜度等回归纳入 CTest；全量 Debug 与 Release 各 102/102，含检查器负向控制；Python 工具 40/40，课程练习 4/4。修复 `DWT_ProbeDone` volatile 类型、LCD 字模层级（字节对照不变）、有界文本复制、未使用变量及 EKF 快速反平方根严格别名/主机越界读取；主机 Flash 地址转换显式使用 `uintptr_t`。Windows bench_safe/robot Debug/RelWithDebInfo 4 种构建无项目告警，WSL 三配置六种禁热固件构建与 ELF/非法配置检查通过；Windows/WSL Ninja CMake 自动更新回归通过，TODO 与练习检查通过。按用户选择取消远端 CI 验收，不烧录；详细命令与日志见 [R25-13 票据](../docs/workflow/tickets/R25-13.md)。关联 MC02-0053；教学见学习笔记 01、21。
 - [x] **MC02-0053** [bug] 修复 `NDEBUG` 移除标准 `assert` 导致 Release 回归假通过，以及检查表达式中的副作用调用随断言被删除。主机测试统一使用始终执行的 `TEST_CHECK`，注册、快照、队列和初始化接口先调用再检查；正向/负向控制验证检查器行为，故障注入同时拦截 `malloc`/`calloc`。全量 Debug/Release 各 102/102，通过。见 [MC02-0053 票据](../docs/workflow/tickets/MC02-0053.md) 与 [R25-13 票据](../docs/workflow/tickets/R25-13.md)。
-  2026-10-04 供电审查补充验收范围：CI 还需使用生产逻辑验证 MC02-0034～0040 的加热关断、BMI088 成功／新鲜度、ADC 停更、CALIB／Flash 入口、异常出口和锁存恢复；课程模拟与现有 SP 主机测试不能代替这些回归。证据见 [6S 审查](../docs/6S上电安全审查_2026-10-04.md)。
+  2026-10-04 供电审查补充验收范围：CI 还需使用生产逻辑验证 MC02-0034～0040 的加热关断、BMI088 成功／新鲜度、ADC 停更、CALIB／Flash 入口、异常出口和锁存恢复；课程模拟与现有 SP 主机测试不能代替这些回归。证据见 [6S 审查](../docs/history/reviews/6S上电安全审查_2026-10-04.md)。
 - [x] **R25-14** [bug] 审核跨任务共享的命令、传感器状态和消息中心队列，按生产者/消费者选择临界区、队列或双缓冲。已记录共享数据清单及同步策略；Safety、遥控器／Daemon、消息中心事件FIFO及DWT时间轴通过真实 pthread 并发测试，WSL Debug／Release 全量各365/365、ASan／UBSan并发专项4/4；bench、rcdiag及三种robot角色 Debug／RelWithDebInfo 共10种ARM禁热固件构建通过。本轮仅主机和固件编译验证，不连接硬件；遗留指针及诊断字段限制已记录。见 [R25-14票据](../docs/workflow/tickets/R25-14.md) 与 [学习笔记14](../docs/学习笔记/14-原子操作与临界区入门.md)。
 - [ ] **MC02-0032** [enhancement] [ready-for-human] 修复 CMake 源文件和头文件目录 glob 在已有 Ninja 构建目录中漏检变化的问题。验收：Windows/WSL 增量回归、主机 Debug/Release、六种禁热固件及 ELF 检查通过；GitHub Actions 在新提交上通过后关闭。本机证据见 [MC02-0032 票据](../docs/workflow/tickets/MC02-0032.md)，远端 CI 尚未触发。
 - [ ] **MC02-0051** [bug] [needs-triage] 审查 R25-10 未覆盖的可选/未启用驱动初始化路径：IIC、GPIO 中断型 BMI088、TFmini、IST8310、LED、Servo、LK/HT/DM/XM 电机、PowerManager 与 RLS。验收：逐项确认当前是否进入任一固件配置；实际启用项补参数、容量、分配、底层启动和组合回滚检查及主机故障注入；确认未使用项后记录移除或未来启用前置条件。关联 R25-10。本轮实际选中项按对应任务推进；IST8310、TFminiPlus、OLED、HC05 等仅保留未验证和启用前置条件，暂缓主题不因审查而恢复。本轮 MOTOR-03 已覆盖 DM 注册回退和任务创建回收；DM 尚未接入平台源码清单及任务派发，车型选用时明确拒绝，启用前需完成平台适配及相关验证，关联 MC02-0073。其余可选驱动仍待逐项审查，见 [实施记录](../docs/workflow/tickets/MOTOR-03.md)。
@@ -539,7 +554,7 @@ Unicom
 
 2026-10-04 对 **HIL-10** 的补充证据：旧 `tools/probe_snapshot.py` 明确使用 `halt`，且探针进程无超时／恢复兜底；它不能作为不停车观察工具。
 
-2026-10-05 软件补充：新增 `tools/probe_snapshot_live.py` 和 `tools/openocd_running_inspection.cfg`，由 `gdb-attach`／`gdb-detach` 空处理器及关闭 GDB memory map 支持运行态 RAM 读取；GDB 只发起 extended-remote 与只读表达式，无 halt/reset/resume/写寄存器命令。样本数、间隔及单次 GDB 进程均设上限；快照包含 `uwTick`、视觉模式与 RX/TX/CRC 计数、IWDG 复位标志。IWDG 标志从 0 新置为 1 或 tick 回退时报告目标复位；视觉计数回退而没有复位证据时报告原因未明，不擅自断言计数器被清零。Python 主机回归覆盖命令、超时和计数变化分类。此工具尚未接探针实测；OpenOCD 的不停车内存检查还要求目标支持运行态后台内存访问。历史 USB I/O 错误与 RX／TX 清零原因仍需原始日志，不能认定已复现。关联 **MC02-0034** 和 [6S 审查](../docs/6S上电安全审查_2026-10-04.md)。
+2026-10-05 软件补充：新增 `tools/probe_snapshot_live.py` 和 `tools/openocd_running_inspection.cfg`，由 `gdb-attach`／`gdb-detach` 空处理器及关闭 GDB memory map 支持运行态 RAM 读取；GDB 只发起 extended-remote 与只读表达式，无 halt/reset/resume/写寄存器命令。样本数、间隔及单次 GDB 进程均设上限；快照包含 `uwTick`、视觉模式与 RX/TX/CRC 计数、IWDG 复位标志。IWDG 标志从 0 新置为 1 或 tick 回退时报告目标复位；视觉计数回退而没有复位证据时报告原因未明，不擅自断言计数器被清零。Python 主机回归覆盖命令、超时和计数变化分类。此工具尚未接探针实测；OpenOCD 的不停车内存检查还要求目标支持运行态后台内存访问。历史 USB I/O 错误与 RX／TX 清零原因仍需原始日志，不能认定已复现。关联 **MC02-0034** 和 [6S 审查](../docs/history/reviews/6S上电安全审查_2026-10-04.md)。
 
 规格：[工程与教学工作流](../docs/workflow/specs/engineering-learning-workflow.md)。
 
