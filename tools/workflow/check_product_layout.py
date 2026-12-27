@@ -17,9 +17,13 @@ import re
 import subprocess
 from pathlib import Path
 
+from branch_policy import TARGETS, canonical
+
 PRODUCTS = {
     "main": ("framework", "none"),
-    "sentry": ("vehicle", "single"),
+    "sentry": ("vehicle", "single"),  # 历史固件仍用旧名。
+    "sentry-vision": ("vehicle", "single"),
+    "sentry-导航分支": ("vehicle", "single"),
     "infantry-gimbal": ("vehicle", "gimbal"),
     "infantry-chassis": ("vehicle", "chassis"),
 }
@@ -65,7 +69,7 @@ def check(root: Path, *, skip_git: bool = False) -> list[str]:
 
     branch = product.get("branch")
     if not isinstance(branch, str) or branch not in PRODUCTS:
-        errors.append("branch 必须是 main、sentry、infantry-gimbal 或 infantry-chassis")
+        errors.append("branch 必须是 " + "、".join(PRODUCTS))
     else:
         kind, role = PRODUCTS[branch]
         if product.get("kind") != kind:
@@ -83,13 +87,18 @@ def check(root: Path, *, skip_git: bool = False) -> list[str]:
     elif configured is True and (not isinstance(preset, str) or not preset.strip()):
         errors.append("已配置产品必须填写非空 firmware_preset")
 
+    if isinstance(branch, str) and configured is True:
+        target = TARGETS.get(canonical(branch))
+        if not target or target.preset != preset:
+            errors.append("已配置的产品与其交付预设不匹配")
+
     sentinel = root / "application/config/sentinel_robot"
     if branch == "main":
         if configured is not False:
             errors.append("main 必须保持 configured=false")
         if sentinel.exists() or sentinel.is_symlink():
             errors.append("main 不得保留活动目录 application/config/sentinel_robot")
-    if branch == "sentry" and configured is True:
+    if branch in ("sentry", "sentry-vision", "sentry-导航分支") and configured is True:
         for name in SENTINEL_FILES:
             path = sentinel / name
             try:
@@ -165,8 +174,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="待检查仓库根目录")
     parser.add_argument("--skip-git", action="store_true", help="仅测试样本跳过提交祖先关系检查")
+    parser.add_argument("--branch", help="推送事件给出的实际目标分支")
     args = parser.parse_args()
     errors = check(args.root, skip_git=args.skip_git)
+    if not errors and args.branch:
+        declared = _read_object(args.root / "repository/product.json")["branch"]
+        if canonical(declared) != args.branch:
+            errors.append(f"产品声明 {declared} 与推送目标 {args.branch} 不符")
     for error in errors:
         print(f"ERROR: {error}")
     if errors:

@@ -8,15 +8,30 @@
 
 **==标为黄色高亮的代表紧急程度高。==**
 
-## LCD 模块无限期暂停
+## 五线框架整理
+
+[设计与依赖](../docs/workflow/specs/framework-layout.md) · [职责与合入](../docs/workflow/specs/branch-layout.md)
+
+- [x] **FW-0001** [enhancement] 统一五条线的职责、编号与产品校验，验收见[五线记录](../docs/workflow/tickets/FW-0001-evidence/README.md)。
+- [ ] **FW-0002** [enhancement] [ready-for-agent] 拆出通用监测，移除板载 LCD 及手动标定入口。验收：保留开机标定、保护、双 SPI 和历史解码，台架无需屏幕。依赖 FW-0001。
+- [ ] **FW-0003** [enhancement] [needs-info] 解决生成覆盖。验收：连续两次干净生成无需手工补代码，关键行为和固件检查通过。依赖 FW-0002。
+- [ ] **FW-0004** [enhancement] [ready-for-agent] 分开应用、车型配置及运行层。验收：入口与实际构建一致，主线不带活动车型。依赖 FW-0001。
+- [ ] **FW-0005** [enhancement] [needs-info] 隔离平台并编译同一组通用代码。验收：核对两种目标对象和头文件来源，重复验证新路径生成。依赖 FW-0003、FW-0004。
+- [ ] **FW-0006** [enhancement] [needs-info] 核对五线迁移。验收：源码、测试、文档、工具及历史交付逐支核对，列明剩余限制与恢复办法。依赖 FW-0005。
+
+## 板载 LCD 决定
+
+2026-12-27：此前冻结阻碍框架迁移，允许移除板载 LCD 并处理相关依赖。取消运行中手动标定入口，不新增替代入口；保留开机标定、通用统计与共享硬件。原 LCD 专项不续跑，历史未验收部分不标为通过。以下为旧决定。
+
+### 2026-11-22 的暂停范围（历史）
 
 2026-11-22 用户决定：暂停所有板载 LCD 相关工作，仅在用户明确恢复后继续。范围包括驱动、绘图与刷新、页面与冻结、故障和标定界面、LCD 按键、字模、性能优化、LCD 专项测试及板上验收。该决定也适用于其他任务中的 LCD 部分、后续提出的 LCD 工作和自动续跑。
 
-LCD 专项保持未完成，原验收条件和历史记录保留。混合任务可推进与 LCD 无关且能独立交付的部分；若某项验收需要 LCD，等待恢复后再验收该部分。
+当时要求 LCD 专项保持未完成，原验收条件和历史记录保留。混合任务可推进与 LCD 无关且能独立交付的部分；若某项验收需要 LCD，等待恢复后再验收该部分。
 
 ## 哨兵近期软件交付
 
-- [x] **MC02-0177** [enhancement] 收敛本地和 GitHub 为 main、sentry、infantry-gimbal、infantry-chassis 四条长期分支。已将旧版本保存为32个远程归档标签；3个脏工作树28文件完成本机备份和额外副本恢复校验。main无活动车型，两步兵分支明确未配置并拒绝固件；sentry保留最新源码与带清单候选ELF/BIN。四分支fast通过，框架Debug/Release各944项通过，哨兵ARM和profile检查通过；未烧录或验收带弹。规则见[规格](../docs/workflow/specs/four-branch-layout.md)，记录见[证据](../docs/workflow/tickets/MC02-0177-evidence/README.md)与[迁移记录](../docs/workflow/tickets/MC02-0177-evidence/repository-migration.md)。
+- [x] **MC02-0177** [enhancement] 收敛本地和 GitHub 为 main、sentry、infantry-gimbal、infantry-chassis 四条长期分支。已将旧版本保存为32个远程归档标签；3个脏工作树28文件完成本机备份和额外副本恢复校验。main无活动车型，两步兵分支明确未配置并拒绝固件；sentry保留最新源码与带清单候选ELF/BIN。四分支fast通过，框架Debug/Release各944项通过，哨兵ARM和profile检查通过；未烧录或验收带弹。规则见[规格](../docs/workflow/specs/branch-layout.md)，记录见[证据](../docs/workflow/tickets/MC02-0177-evidence/README.md)与[迁移记录](../docs/workflow/tickets/MC02-0177-evidence/repository-migration.md)。
 
 - [ ] **MC02-0176** [enhancement] [ready-for-human] 建立整车、三轴滑模、USB/SP 自瞄和发射机构的独立综合调试固件。验收：保持原九档与双下准备；新鲜合法 `mode=1/2` 只在云台运动档接管，1 启动摩擦轮、2 在双轮稳定后空仓拨弹，`mode=0`／断线回遥控；失能、反馈和来源过期撤销输出；主机、ARM、ELF 检查通过。上板先验禁火、失能与通信，再由现场人员分阶段确认无弹运动和空仓发射；正式带弹、热量及持续负载另待验收。本机候选版见[规格](../docs/workflow/specs/commissioning-integrated-vision.md)与[证据](../docs/workflow/tickets/MC02-0176-evidence/README.md)。
 

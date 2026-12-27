@@ -11,7 +11,7 @@ if(MC02_PRODUCT_ERROR)
     message(FATAL_ERROR "repository/product.json must contain the configured boolean")
 endif()
 if(NOT MC02_PRODUCT_CONFIGURED)
-    message(FATAL_ERROR "MC02 product is unconfigured: no firmware is available on this branch. Use tests/host for framework tests, or select a configured product branch; see docs/workflow/specs/four-branch-layout.md")
+    message(FATAL_ERROR "MC02 product is unconfigured: no firmware is available on this branch. Use tests/host for framework tests, or select a configured product branch; see docs/workflow/specs/branch-layout.md")
 endif()
 
 # 固件只通过本目录的 ARM 工具链和显式源码清单构建；主机测试使用 tests/host 工程。

@@ -10,7 +10,7 @@ metadata:
     url: "https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md"
 ---
 
-This is a user-invoked standalone tool. The default project workflow in `docs/agents/issue-tracker.md` ends with a local commit and delivery; it has no automatic push or PR stage. Use this template only when the user explicitly requests a PR body:
+This is a user-invoked standalone tool. Apply the push permissions in `docs/agents/issue-tracker.md`; do not start a review or PR automatically. Use this template only for an explicit PR request:
 
 ```markdown
 ## Summary

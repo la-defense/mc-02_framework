@@ -1,4 +1,4 @@
-> 历史说明：下文保留分支整理前的README。旧分支名与构建命令不代表main当前入口；当前规则见[四分支布局](workflow/specs/four-branch-layout.md)。
+> 历史说明：下文保留分支整理前的README。旧分支名与构建命令不代表main当前入口；当前规则见[五线分支布局](workflow/specs/branch-layout.md)。
 
 # basic_framework for DM-MC02
 

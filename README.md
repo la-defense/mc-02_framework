@@ -20,7 +20,7 @@ python3 tools/workflow/verify.py --host
 
 运行 `cmake --preset framework-unconfigured` 应在工具链初始化前报告产品未配置。main不能直接运行旧的 `bench-*` 或 `robot-*` 固件预设；需要固件时使用已配置的兵种分支。
 
-- [四分支布局与版本管理规则](docs/workflow/specs/four-branch-layout.md)
+- [五线分支布局与版本管理规则](docs/workflow/specs/branch-layout.md)
 - [任务清单](.Doc/TODO.md) · [文档导航](docs/README.md) · [学习笔记](docs/学习笔记/README.md)
 - [框架移植与上游历史说明](docs/README-legacy.md)（保留原README正文、来源及许可说明）
 

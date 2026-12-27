@@ -1,11 +1,18 @@
 # 主机行为回归入口：CMake 配置后构建，再用 CTest 执行；硬件操作不在此处运行。
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.21)
 project(mc02_host_tests C)
-# 兵种分支检查活动配置；main只使用历史测试材料，不把它选入固件。
-set(MC02_HOST_SENTINEL_CONFIG_DIR "${CMAKE_CURRENT_LIST_DIR}/../../application/config/sentinel_robot")
-if(NOT EXISTS "${MC02_HOST_SENTINEL_CONFIG_DIR}/sentinel_chassis_config.c")
+# 已配置分支必须使用活动源码，不能因移动目录丢失数据而误用旧夹具。
+file(READ "${CMAKE_CURRENT_LIST_DIR}/../../repository/product.json" product)
+string(JSON configured GET "${product}" configured)
+if(configured)
+    set(MC02_HOST_SENTINEL_CONFIG_DIR "${CMAKE_CURRENT_LIST_DIR}/../../application/config/sentinel_robot")
+else()
     set(MC02_HOST_SENTINEL_CONFIG_DIR "${CMAKE_CURRENT_LIST_DIR}/../fixtures/sentinel_robot")
 endif()
+if(NOT EXISTS "${MC02_HOST_SENTINEL_CONFIG_DIR}/sentinel_chassis_config.c")
+    message(FATAL_ERROR "Missing expected host configuration: ${MC02_HOST_SENTINEL_CONFIG_DIR}")
+endif()
+message(STATUS "Host configuration: ${MC02_HOST_SENTINEL_CONFIG_DIR}")
 include(../../cmake/mc02_ccache.cmake)
 mc02_enable_ccache()
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
