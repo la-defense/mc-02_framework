@@ -5,7 +5,7 @@ description: Break an agreed large-feature specification into dependency-ordered
 
 # To Tickets
 
-Read `docs/agents/issue-tracker.md`, the spec, the target repository TODO, `GLOSSARY.md`, and related ADRs. Use this flow for large features or cross-module changes; simple fixes use TODO acceptance directly. Split work into independently verifiable slices. Related changes share a branch; cross-repository work gets one linked TODO item in each repository.
+Read `docs/agents/issue-tracker.md`, the spec, the target repository TODO, `GLOSSARY.md`, and related ADRs. Use this flow for large features or cross-module changes; simple fixes use TODO acceptance directly. Split work into independently verifiable slices. Assign MC-02 tickets by branch ownership before numbering them. Cross-repository work gets one linked TODO item in each repository.
 
 ## Process
 
