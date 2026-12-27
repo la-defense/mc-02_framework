@@ -6,7 +6,7 @@
 > 3. 为什么要有 A/B 两份？坏了一份怎么自动回退？
 > 4. 为什么最终选了 TLV + CRC32 + 序号，而不是直接 `struct` 写进去？
 >
-> 对应代码：`bsp/param/bsp_param.c`、`bsp/param/bsp_param.h`、`STM32H723VGTx_FLASH.ld`。
+> 对应代码：`framework/platform/mc02/bsp/param/bsp_param.c`、`framework/platform/mc02/bsp/param/bsp_param.h`、`framework/platform/mc02/linker/STM32H723VGTx_FLASH.ld`。
 > 看门狗那部分与本目录《07-看门狗与复位系统入门》互为补充。
 
 ---
@@ -77,7 +77,7 @@ Flash 的物理特性决定了：
 Cortex-M7 有数据缓存（D-Cache）。如果开了 D-Cache，CPU 读的是**缓存里的旧内容**，
 而你刚写进 Flash 的新内容还在缓存之外 → 回读校验会读到"旧数据"，误判失败。
 
-本工程目前没有显式打开 D-Cache（`Core/Src/main.c` 里没有 `SCB_EnableDCache()`），
+本工程目前没有显式打开 D-Cache（`framework/platform/mc02/startup/board_entry.c` 里没有 `SCB_EnableDCache()`），
 但代码里仍然老老实实加了 `SCB_InvalidateDCache_by_Addr()`：
 将来谁开了 Cache 也不会踩坑。这是一个很便宜的"防御式编程"。
 
@@ -212,9 +212,9 @@ BMI088 可已使用新标定，而 Flash 保存失败后重启仍会读到旧记
 
 拼出的 `raw` 大于1023时，减2048还原带负号的数值。将它乘0.125，再加23，得到摄氏温度。因此 `signed_raw` 为负时，表示温度低于23°C。
 
-[`BMI088DecodeTemperature`](../../modules/BMI088/bmi088_temperature.h) 只做换算，不单独返回错误状态；读取是否成功、温度是否可用由调用方检查。采样入口已经完成换算，在线标定保存 `raw_data.temperature` 时直接使用，避免再次乘0.125并加23。
+[`BMI088DecodeTemperature`](../../framework/modules/sensors/bmi088/bmi088_temperature.h) 只做换算，不单独返回错误状态；读取是否成功、温度是否可用由调用方检查。采样入口已经完成换算，在线标定保存 `raw_data.temperature` 时直接使用，避免再次乘0.125并加23。
 
-现有 [温度换算回归](../../tests/host/bmi088_temperature_test.c) 检查原始码 `0、1023、1024、2047` 及 `-40°C`／`85°C` 对应读数；[标定回归](../../tests/host/bmi088_calibration_temperature_test.c) 经 `BMI088Register` 运行采样和参数提交流程，确认实例、显示用温度和保存的标定信息都保留 `22.875°C`。本次注释核对同时参考仓库内 `bmi088-datasheet.pdf` 第28页，不改变换算步骤。
+现有 [温度换算回归](../../tests/host/framework/devices/bmi088_temperature_test.c) 检查原始码 `0、1023、1024、2047` 及 `-40°C`／`85°C` 对应读数；[标定回归](../../tests/host/framework/devices/bmi088_calibration_temperature_test.c) 经 `BMI088Register` 运行采样和参数提交流程，确认实例、显示用温度和保存的标定信息都保留 `22.875°C`。本次注释核对同时参考仓库内 `bmi088-datasheet.pdf` 第28页，不改变换算步骤。
 
 ---
 
@@ -234,11 +234,11 @@ HAL 的阻塞 SPI 超时依赖 `HAL_GetTick()` 推进。只检查 PRIMASK 等中
 
 #### 4.6.1 读懂字段和使用前检查（MC02-0118）
 
-[bmi088_data.h](../../modules/BMI088/bmi088_data.h) 中，`gyro[3]` 和 `acc[3]` 都按传感器 x/y/z 轴排列，单位分别是 rad/s（弧度每秒）和 m/s²；加速度包含重力的影响。安装方向的修正在 INS 中进行。`temperature` 以摄氏度计，`timestamp_ms` 是完整数据准备好时 `HAL_GetTick()` 的毫秒计数。
+[bmi088_data.h](../../framework/modules/sensors/bmi088/bmi088_data.h) 中，`gyro[3]` 和 `acc[3]` 都按传感器 x/y/z 轴排列，单位分别是 rad/s（弧度每秒）和 m/s²；加速度包含重力的影响。安装方向的修正在 INS 中进行。`temperature` 以摄氏度计，`timestamp_ms` 是完整数据准备好时 `HAL_GetTick()` 的毫秒计数。
 
 `BMI088SampleIsFresh()` 要求指针非空、`valid` 和 `sequence` 均非0，并且当前计数减去 `timestamp_ms` 不大于5ms；等于5ms仍允许。满足这些条件返回1，其余返回0，数据内容保持原样。无符号相减能处理毫秒计数超过最大值后从0继续的情况。此函数不比较上次序号，也不检查运动数值或温度范围；加热器另外检查序号、时间顺序和温度。
 
-现有 [采样回归](../../tests/host/bmi088_sample_status_test.c) 检查完整采样、读取失败后保留输出及毫秒计数从0继续后的时间检查；[加热器回归](../../tests/host/imu_heater_sample_test.c) 和 [故障恢复回归](../../tests/host/imu_heater_fault_recovery_test.c) 检查旧数据处理及5ms、6ms的使用条件。本次注释整理复用这些检查，不改变数据结构或计算。
+现有 [采样回归](../../tests/host/framework/devices/bmi088_sample_status_test.c) 检查完整采样、读取失败后保留输出及毫秒计数从0继续后的时间检查；[加热器回归](../../tests/host/framework/devices/imu_heater_sample_test.c) 和 [故障恢复回归](../../tests/host/framework/devices/imu_heater_fault_recovery_test.c) 检查旧数据处理及5ms、6ms的使用条件。本次注释整理复用这些检查，不改变数据结构或计算。
 
 
 #### 4.6.2 BMI088 完整采样与静止标定（MC02-0123）
@@ -369,7 +369,7 @@ memmove(...);   /* 把后面的条目往前挪 */
 
 ### 7.3 接口失败后，哪些数据还在（MC02-0117）
 
-阅读 [bsp_param.h](../../bsp/param/bsp_param.h) 和 [bsp_param.c](../../bsp/param/bsp_param.c) 时，先区分 RAM 参数、Flash 记录和函数返回值：
+阅读 [bsp_param.h](../../framework/platform/mc02/bsp/param/bsp_param.h) 和 [bsp_param.c](../../framework/platform/mc02/bsp/param/bsp_param.c) 时，先区分 RAM 参数、Flash 记录和函数返回值：
 
 | 接口与条件 | 当前代码的处理 |
 |---|---|
@@ -386,17 +386,17 @@ memmove(...);   /* 把后面的条目往前挪 */
 
 `ParamCommit()` 没有根据 `s_dirty` 跳过保存，每次获准调用都会擦写。`param_commit_count` 只看写入及回读结果；`param_commit_fail` 统计开始被拒绝、写入或回读失败，不统计仅结束回调失败的情况，因此两个计数不能直接当作函数返回1和0的次数。
 
-主机回归 [param_operation_test.c](../../tests/host/param_operation_test.c) 直接编译参数实现，覆盖事务失败不覆盖输出、v1旧记录兼容、较新语义损坏记录回退、容量失败保留整组、提交失败保留活动记录，以及维护回调和 IWDG 时限。BMI088 生产回归还验证标定数据经过参数组接口保存。测试使用模拟 Flash，不会对实板擦写。
+主机回归 [param_operation_test.c](../../tests/host/platform/param_operation_test.c) 直接编译参数实现，覆盖事务失败不覆盖输出、v1旧记录兼容、较新语义损坏记录回退、容量失败保留整组、提交失败保留活动记录，以及维护回调和 IWDG 时限。BMI088 生产回归还验证标定数据经过参数组接口保存。测试使用模拟 Flash，不会对实板擦写。
 
 ---
 
 ### 7.4 H723 分区驱动与统一维护准入（MC02-0063）
 
-旧的 F1/F4 地址表和逐字写入接口已从活动头文件移除。当前 [bsp_flash.h](../../bsp/flash/bsp_flash.h) 只提供 H723 的分区接口：`BSPFlashRead()`、`BSPFlashErase()`、`BSPFlashProgram()`。调用者用分区枚举加字节偏移，不再传任意物理地址；布局从 [链接脚本](../../STM32H723VGTx_FLASH.ld) 的符号读取，驱动还会核对应用区与两个参数区的边界是否正好对应 H723 的 1MiB Flash。
+旧的 F1/F4 地址表和逐字写入接口已从活动头文件移除。当前 [bsp_flash.h](../../framework/platform/mc02/bsp/flash/bsp_flash.h) 只提供 H723 的分区接口：`BSPFlashRead()`、`BSPFlashErase()`、`BSPFlashProgram()`。调用者用分区枚举加字节偏移，不再传任意物理地址；布局从 [链接脚本](../../framework/platform/mc02/linker/STM32H723VGTx_FLASH.ld) 的符号读取，驱动还会核对应用区与两个参数区的边界是否正好对应 H723 的 1MiB Flash。
 
 应用区只读。参数 A、B 各为一个128KiB扇区；擦除偏移和长度必须按128KiB对齐，编程偏移、RAM源地址和长度必须按32字节对齐，且源数据不能直接取自 Flash。失败会返回参数、分区、范围、对齐、只读、授权、超时以及 HAL 错误／忙／超时等状态，查询布局失败时不会改写输出。写入已完成的前缀不会自动回滚，所以 `bsp_param` 仍先写非活动区，再回读并比较后才切换活动区。
 
-写入令牌的完整结构只在 [bsp_flash_internal.h](../../bsp/flash/bsp_flash_internal.h) 中声明。`bsp_param` 先调用由 RobotInit 注册的 MC02-0036 准入回调；回调完成关热与任务状态检查后，才打开令牌。计时起点在准入回调前取得，因此关热检查、擦除、编程及回读共用从起点起最多8秒的期限。任务级回调之前先拒绝 ISR；保护回调缺失、拒绝、上下文错误或期限到达时不进入后续擦写。每次 HAL 操作后都会重新锁住 Flash。
+写入令牌的完整结构只在 [bsp_flash_internal.h](../../framework/platform/mc02/bsp/flash/bsp_flash_internal.h) 中声明。`bsp_param` 先调用由 RobotInit 注册的 MC02-0036 准入回调；回调完成关热与任务状态检查后，才打开令牌。计时起点在准入回调前取得，因此关热检查、擦除、编程及回读共用从起点起最多8秒的期限。任务级回调之前先拒绝 ISR；保护回调缺失、拒绝、上下文错误或期限到达时不进入后续擦写。每次 HAL 操作后都会重新锁住 Flash。
 
 `ParamReset()` 按顺序擦除 A、B 两个分区。若第二个区失败，第一个区可能已经擦除，但 RAM 参数、活动区和序号仍保留；只有两次擦除及维护收尾均成功才清空 RAM。它不会让两次擦除各自重新获得8秒期限。
 

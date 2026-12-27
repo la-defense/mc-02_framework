@@ -6,16 +6,16 @@
 
 ## 角速度和角加速度接在哪里
 
-MC02-0207 收到了四个导数，但[命令任务](../../../../application/cmd/commissioning_integrated_cmd.c)按模式筛选，只有 1 能把导数交给云台。MC02-0212 保留原模式编号和计数，选中 1、2 后走同一个运动分支。两种编号互换不重置轨迹；若提交前收帧已变，本拍撤销，下一拍重新取完整帧。
+MC02-0207 收到了四个导数，但[命令任务](../../../../application/cmd/vehicle/commissioning_integrated_cmd.c)按模式筛选，只有 1 能把导数交给云台。MC02-0212 保留原模式编号和计数，选中 1、2 后走同一个运动分支。两种编号互换不重置轨迹；若提交前收帧已变，本拍撤销，下一拍重新取完整帧。
 
-- [转换](../../../../modules/master_machine/vision_control.c)检查六个有限值、目标行程和原始接收时间，统一换算角度单位。`mode=0`、失联和命令过期交回有效遥控档，不保留旧导数。
-- [云台任务](../../../../application/gimbal/gimbal.c)取出同帧参考。小 yaw 使用扣除大轴世界角速度后的速度，大 yaw 仍负责追中。pitch 的角、速度和加速度沿用同一方向约定。[滑模函数](../../../../application/gimbal/gimbal_smc.c)用参考速度形成速度误差，限幅后的加速度进入等效控制项。本次未调增益、配平、力矩或行程。
+- [转换](../../../../application/vision/vision_control.c)检查六个有限值、目标行程和原始接收时间，统一换算角度单位。`mode=0`、失联和命令过期交回有效遥控档，不保留旧导数。
+- [云台任务](../../../../application/gimbal/gimbal.c)取出同帧参考。小 yaw 使用扣除大轴世界角速度后的速度，大 yaw 仍负责追中。pitch 的角、速度和加速度沿用同一方向约定。[滑模函数](../../../../framework/modules/control/gimbal_smc.c)用参考速度形成速度误差，限幅后的加速度进入等效控制项。本次未调增益、配平、力矩或行程。
 - 导数最多保留 20 ms，合法角度最多保留 50 ms。切源首拍、越界回程不使用外部导数；仍在角度限速中的轴不使用终点导数。另一轴独立判断。快速大幅跳变仍可能有一段只跟踪规划角，不能据此认定丢帧。
-- [构建](../../../../cmake/mc02_firmware_sources.cmake)移除机构驱动，[控制策略](../../../../modules/safety/robot_control_policy.c)只认底盘和云台。测试分别在选择和最终提交时注入异常机构许可，两次均撤销运动。
+- [构建](../../../../framework/build/mc02_firmware_sources.cmake)移除机构驱动，[控制策略](../../../../framework/runtime/safety/robot_control_policy.c)只认底盘和云台。测试分别在选择和最终提交时注入异常机构许可，两次均撤销运动。
 
 ## 实际驱动接口的主机对照
 
-[命令侧](../../../../tests/host/commissioning_integrated_cmd_test.c)从解码后的内存样本起步，用[测试管道](../../../../tests/host/check_tracking_chain.cmake)把发布的云台话题字段交给[订阅侧](../../../../tests/host/gimbal_three_axis_test.c)。生产命令和云台任务参与计算，消息中心、反馈和电机用替身。每组目标角、实测角和基座转速固定为零，控制器从同样的初始状态起步。下表为第二拍驱动参考，两列单位不同。
+[命令侧](../../../../tests/host/application/commissioning/commissioning_integrated_cmd_test.c)从解码后的内存样本起步，用[测试管道](../../../../tests/host/application/vision/check_tracking_chain.cmake)把发布的云台话题字段交给[订阅侧](../../../../tests/host/application/gimbal/gimbal_three_axis_test.c)。生产命令和云台任务参与计算，消息中心、反馈和电机用替身。每组目标角、实测角和基座转速固定为零，控制器从同样的初始状态起步。下表为第二拍驱动参考，两列单位不同。
 
 | 本组唯一非零字段（IMU 正方向） | 模式 1：小 yaw / pitch | 模式 2：小 yaw / pitch |
 | --- | ---: | ---: |

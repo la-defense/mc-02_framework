@@ -1,24 +1,25 @@
 # VSCode+Ozone开发STM32的方法
 
-> **适用说明：**本指南源自 2023 年上游 basic_framework，包含 STM32F4 和旧工具链的设置示例；当前工程主控为 STM32H723。这里的概念和 Ozone 操作可作参考，当前构建只使用 CMake；构建、烧录目标、调试器配置和硬件安全要求以根目录 README、`.vscode/`、CMake 预设及 `.Doc/TODO.md` 为准。不要直接照搬 F4 的引脚、链接脚本或下载命令。
+> **适用说明：**本指南源自 2023 年上游 basic_framework，包含 STM32F4 和旧工具链的设置示例；MC-02 使用 STM32H723，步兵云台的大疆 C 板使用 STM32F407IG。这里的概念和 Ozone 操作可作参考，当前构建只使用 CMake；构建、烧录目标、调试器配置和硬件安全要求以根目录 README、`.vscode/`、CMake 预设及 `.Doc/TODO.md` 为准。不要直接照搬 F4 的引脚、链接脚本或下载命令。
 
-## 当前 MC-02 H723 构建方式
+## 当前入口与板型
 
-保留 Windows VSCode 窗口时，任务通过参数数组调用 `wsl.exe`，在 WSL 中运行 CMake 和 ARM GCC。默认任务构建加热关闭的 `bench_safe` Debug：
+打开工作区先看 [产品声明](../../vehicle/product.json)。默认构建入口是软件验证，不会下载或连接调试器。
 
-```sh
-cmake --preset bench-debug
-cmake --build --preset bench-debug
-python3 tools/workflow/archive_firmware.py --preset bench-debug
-```
+- 主线、步兵底盘、步兵云台：默认运行主机 Debug 和 Release 检查。另有 MC-02 和大疆 C 板[跨板对象检查](../../tests/portable/README.md)。没有下载或启动配置。
+- 两条哨兵线：默认运行 `python3 tools/workflow/verify_product.py`，直接读取本线的预设，不用台架镜像代替整车产物。
+- 需要裸板调试时，单独选择带 **MC-02 台架** 的任务。只要写着“烧录”，就会更改板上内容；默认验证和编译不做这一步。调试窗口中的连接项也不是软件验收的一部分。
 
-正式角色预设为 `robot-single-*`、`robot-chassis-*` 和 `robot-gimbal-*`，后缀 `debug` 表示 Debug，`rel` 表示 RelWithDebInfo。预设固定使用 Ninja，并把产物放在 `build/wsl/<预设名>/`，例如 `build/wsl/robot-chassis-debug/Basic_Framework_MC02_chassis_robot.elf`。VSCode 的默认下载任务只使用 `bench-debug` 产物；选择其他角色调试时，应同步选择匹配的 ELF 和硬件配置。
+在 Windows 编辑、WSL 编译时，任务使用 `wsl.exe --cd <仓库> --exec …`，主机和固件的缓存都在根目录 `build/`。
+第一次从旧目录切换时请使用独立构建目录或先在新工作树验证，勿把旧 CMake 缓存、旧 ELF 当作当前产物。
+[MC-02 调试文件](../../framework/platform/mc02/debug/) 包含 SVD、Ozone 及 OpenOCD 配置，个人 `*.jdebug.user` 不纳入版本库。
 
-归档工具读取已完成的预设构建，在 `build/firmware-archives/` 输出包含 ELF、HEX、BIN、map、构建身份和 SHA-256 校验表的 ZIP。Windows VSCode 通过任务 `archive bench-debug firmware (WSL)` 调用同一工具；CI 也执行该脚本，再上传相同目录结构的归档。Ozone 公共入口当前打开 `bench-debug` ELF；若调试其他预设，应从对应归档中取出 ELF，并同时加载同包的 map，不能沿用 bench 符号文件。打包只整理本机产物，不会烧录或复位开发板。
+新增固件文件必须登记到[显式清单](../../framework/build/mc02_firmware_sources.cmake)。已配置分支的台架产物
+用 `python3 tools/workflow/archive_firmware.py --preset bench-debug` 在本地 `build/firmware-archives/` 归档；
+这不会更新分支中登记的历史交付，也不改变产品身份。
 
-源码由 `cmake/mc02_firmware_sources.cmake` 显式登记。新增固件 `.c` 文件必须加入对应清单；未登记文件不会自动编入。`MC02_BOARD_ROLE` 选择唯一板角色，`MC02_VISION_TRANSPORT` 选择 USB VCP 或备用 UART，不能通过额外编译宏覆盖预设。
-
-旧版 Makefile 章节从下一节开始保留作历史阅读，不能用于当前 H723 工程。
+以下为上游历史教程，示例设备、启动任务、工具绝对路径和下载命令均不代表本线已启用的配置。请以工作区的
+[任务](../../.vscode/tasks.json)和[调试项](../../.vscode/launch.json)为准。
 
 <center><b><font face="楷体">neozng1@hnu.edu.cn</font></b></center>
 
@@ -83,7 +84,7 @@ C语言代码由固定的词汇（关键字）按照固定的格式（语法）�
 
 对于单个.c文件，从C语言开始到单片机可识别的.bin文件，一般要经历以下几步：
 
-![img](../../.assets/v2-2797ea99d0d38eb9996993bb0ad77ab2_720w.webp)
+![img](assets/v2-2797ea99d0d38eb9996993bb0ad77ab2_720w.webp)
 
 首先是编译**预处理**Preprocessing，这一步会展开宏并删除注释，将多余的空格去除。预处理之后会生成.i文件。
 
@@ -99,7 +100,7 @@ C语言代码由固定的词汇（关键字）按照固定的格式（语法）�
 
 ### C语言内存模型
 
-<img src="../../.assets/image-20221112160213066.png" alt="image-20221112160213066" style="zoom:80%;" />
+<img src="assets/image-20221112160213066.png" alt="image-20221112160213066" style="zoom:80%;" />
 
 以上是C语言常见的内存模型，即C语言的代码块以及运行时使用的内存（包括函数、变量等）的组织方式。
 
@@ -129,7 +130,7 @@ RTOS创建任务的时候也会为每个任务分配一定的栈空间，它会�
 
 ### Debug外设工作原理
 
-![image-20221112145717063](../../.assets/image-20221112145717063.png)
+![image-20221112145717063](assets/image-20221112145717063.png)
 
 DBG支持模块（红框标注部分，也可以看作一个外设）通过一条专用的AHB-AP总线和调试接口相连（Jtag或swd），并且有与**数据**和**外设**总线直接相连的桥接器。它还同时连接了中断嵌套管理器（因此同样可以捕获中断并进行debug）和ITM、DWT、FPB这些调试支持模块。因此DBG可以直接获取内存或片上外设内的数据而不需要占用CPU的资源，并将这些数据通过专用外设总线发送给调试器，进而在上位机中读取。
 
@@ -143,7 +144,7 @@ ITM是instrument trace macrocell指令追踪宏单元的缩写，它用于提供
 
 ### GDB调试MCU原理
 
-![image-20221117121323757](../../.assets/image-20221117121323757.png)
+![image-20221117121323757](assets/image-20221117121323757.png)
 
 不论使用MDK（KEIL）还是VSCode还是Ozone，实际上背后的流程相同。首先GDB会建立TCP/IP端口并提供接口，调试服务器（Server）作为硬件调试器和GDB软件的桥梁，将硬件调试器的相关功能（也就是DBG外设支持的那些功能）映射到GDB的接口上（通过连接到GDB建立的端口）。之后启动调试，将可执行文件下载到目标MCU上，然后从main开始执行
 
@@ -203,7 +204,7 @@ VSCodeUserSetup-x64-1.73.1.exe  # VSCode安装包
 >
 >  **VSCode上线了一款新的插件：**
 >
-> ![image-20221201134906999](../../.assets/image-20221201134906999.png)
+> ![image-20221201134906999](assets/image-20221201134906999.png)
 >
 > 支持一键配置Arm GNU工具链、MinGW64（make工具）和OpenOCD！可以尝试使用这个插件替代下面的配置流程。并且，此插件还提供了一键下载、一键调试的支持，只需要选择合适的下载器配置即可，全部都是图形化界面的操作！
 >
@@ -221,15 +222,15 @@ VSCodeUserSetup-x64-1.73.1.exe  # VSCode安装包
   - **Cortex-Debug**，**Cortex-Debug: Device Support Pack - STM32F4**：提供调试支持。cortex debug还会自动帮助你安装一些调试相关的插件，包括RTOS支持和内存查看等。
   - **IntelliCode**，**Makfile Tools**：提供代码高亮支持。喜欢clang的同学可以使用clangd。
 
-  ![image-20221112172157533](../../.assets/image-20221112172157533.png)
+  ![image-20221112172157533](assets/image-20221112172157533.png)
 
-  ![image-20221112172208749](../../.assets/image-20221112172208749.png)
+  ![image-20221112172208749](assets/image-20221112172208749.png)
 
-  ![image-20221112172221756](../../.assets/image-20221112172221756.png)
+  ![image-20221112172221756](assets/image-20221112172221756.png)
 
-  ![image-20221112172239386](../../.assets/image-20221112172239386.png)
+  ![image-20221112172239386](assets/image-20221112172239386.png)
 
-  ![image-20221112172254809](../../.assets/image-20221112172254809.png)
+  ![image-20221112172254809](assets/image-20221112172254809.png)
 
   > MinGW、Arm GNU toolchain和OpenOCD也可以通过**MSYS2**使用pacman包管理器（和apt/yum类似）直接安装，这种方法一步到位，**==这是更推荐使用的方式==**，请参看[附录5](##附录5：利用MSYS2安装依赖环境)。
   >
@@ -237,17 +238,17 @@ VSCodeUserSetup-x64-1.73.1.exe  # VSCode安装包
 
 - 安装MinGW，等待界面如下：（will be deprecated soon，请注意这种方法将会在主分支发布正式版的时候删除）
 
-  ![image-20221112172051589](../../.assets/image-20221112172051589.png)
+  ![image-20221112172051589](assets/image-20221112172051589.png)
 
   安装好后，打开MinGW后将所有的支持包勾选，然后安装：
 
-  ![image-20221112172348408](../../.assets/image-20221112172348408.png)
+  ![image-20221112172348408](assets/image-20221112172348408.png)
 
-  ![image-20221112172420037](../../.assets/image-20221112172420037.png)
+  ![image-20221112172420037](assets/image-20221112172420037.png)
 
   安装完以后，将MinGW的bin文件夹添加到环境变量中的path下，按下菜单键搜索**编辑系统环境变量**打开之后：
 
-  ![image-20221112172716320](../../.assets/image-20221112172716320.png)
+  ![image-20221112172716320](assets/image-20221112172716320.png)
 
   图片看不清请打开原图。验证安装：
 
@@ -259,7 +260,7 @@ VSCodeUserSetup-x64-1.73.1.exe  # VSCode安装包
 
 - 配置gcc-arm-none-eabi环境变量，**把压缩包解压以后放在某个地方**，然后同上，将工具链的bin添加到PATH：（will be deprecated soon，请注意这种方法将会在主分支发布正式版的时候删除）
 
-  ![image-20221112172858593](../../.assets/image-20221112172858593.png)
+  ![image-20221112172858593](assets/image-20221112172858593.png)
 
   <center>安装路径可能不一样，这里要使用你自己的路径而不是直接抄</center>
 
@@ -277,11 +278,11 @@ VSCodeUserSetup-x64-1.73.1.exe  # VSCode安装包
 
   在project manager标签页工具链选择makefile
 
-  ![image-20221112173534670](../../.assets/image-20221112173534670.png)
+  ![image-20221112173534670](assets/image-20221112173534670.png)
 
   生成的目录结构如下：
 
-  ![image-20221112174211802](../../.assets/image-20221112174211802.png)
+  ![image-20221112174211802](assets/image-20221112174211802.png)
 
   Makefile就是我们要使用的构建规则文件。
 
@@ -311,7 +312,7 @@ VSCode常用快捷键包括：
 
 为了提供完整的代码高亮支持，需要配置Makefile tools插件的make程序路径，`ctrl+,`打开设置，搜索make path找到设置并填写：
 
-![image-20221113152513343](../../.assets/image-20221113152513343.png)
+![image-20221113152513343](assets/image-20221113152513343.png)
 
 > mingw32-make就是下面介绍的make工具（配合makefile替代手动调用gcc）。这里之所以只要输入mingw32-make而不用完整路径，是因为我们将mingw的bin文件夹加入环境变量了，因此系统会在PATH下自动寻找对应项
 
@@ -337,7 +338,7 @@ mingw32-make -j24 # -j参数表示参与编译的线程数,一般使用-j12
 >
 > 我对make的编译命令进行了静默处理，只输出error和warning以及最后的生成文件信息。如果想要解除静默（就是下面所说的“你可以看到大致如下的输出”），需要修改Makefile。**本仓库下的makefile中已经用注释标明。**
 
-![image-20221112191712534](../../.assets/image-20221112191712534.png)
+![image-20221112191712534](assets/image-20221112191712534.png)
 
 就会开始编译了。你可以看到大致如下的输出：
 
@@ -384,7 +385,7 @@ arm-none-eabi-objcopy -O binary -S build/basic_framework.elf build/basic_framewo
 
 这样，你就可以点击VSCode工具栏上方的Terminal->Run task选择你刚刚配置的任务开始编译了。**更方便的方法是使用快捷键：`ctrl+shift+B`。** 之后要配置下载任务和调试任务等，也可以利用这种方法，新建一个xxx_task，实现一键下载、一键调试等。
 
-![image-20221112192133103](../../.assets/image-20221112192133103.png)
+![image-20221112192133103](assets/image-20221112192133103.png)
 
 > 还没配置任务的时候，需要在Terminal标签页中选择Configure Tasks... 创建一个新的.json文件。
 >
@@ -394,13 +395,13 @@ arm-none-eabi-objcopy -O binary -S build/basic_framework.elf build/basic_framewo
 
 Makefile的大部分内容在CubeMX初始化的时候就会帮你生成。如果新增了.c的源文件，你需要在`C_SOURCES`中新增：
 
-![image-20221112192509718](../../.assets/image-20221112192509718.png)
+![image-20221112192509718](assets/image-20221112192509718.png)
 
 换行需要在行尾加反斜杠\\
 
 如果新增了头文件，在`C_INCLUDES`中新增头文件所在的文件夹：
 
-![image-20221112192610543](../../.assets/image-20221112192610543.png)
+![image-20221112192610543](assets/image-20221112192610543.png)
 
 换行需要在行尾加反斜杠\\
 
@@ -433,9 +434,9 @@ VSCode `ctrl+,`进入设置，通过`搜索`找到cortex-debug插件的设置。
 
 > 如果你使用附录5中的方法安装，前两个的路径都在Msys2/mingw64/bin下。
 
-***其他配置需要的文件已经全部在basic_framework中提供***，包括`openocd.cfg  STM32F407.svd  .vscode/launch.json`。
+***其他配置需要的文件已经全部在basic_framework中提供***，包括`framework/platform/mc02/debug/openocd/openocd.cfg  STM32F407.svd  .vscode/launch.json`。
 
-![image-20221115215531879](../../.assets/image-20221115215531879.png)
+![image-20221115215531879](assets/image-20221115215531879.png)
 
 <center>主要需要配置这三个路径，第四个gdbPath可以选配</center>
 
@@ -445,7 +446,7 @@ VSCode `ctrl+,`进入设置，通过`搜索`找到cortex-debug插件的设置。
 
 然后选择run and debug标签页，在选项中选择你配置好的选项，开始调试。**或者使用快捷键：`F5`。**
 
-![image-20221112180103750](../../.assets/image-20221112180103750.png)
+![image-20221112180103750](assets/image-20221112180103750.png)
 
 我们的仓库中默认提供了两种下载器的支持，dap-link（无线调试器属于这一种）和j-link（包括小的j-link OB和黑色大盒子jlink）。
 
@@ -453,13 +454,13 @@ VSCode `ctrl+,`进入设置，通过`搜索`找到cortex-debug插件的设置。
 
 开始调试后，显示的界面如下：
 
-![](../../.assets/vscodedebug.png)
+![](assets/vscodedebug.png)
 
 1. 变量查看窗口，包括当前调用栈（当前作用域或代码块）内的局部变量、当前文件的静态变量和全局变量。register选项卡可以查看cpu内核的寄存器数值。
 
 2. 变量watch窗口。右键单击要查看的变量，选择watch加入查看。
 
-   ![image-20221113131044191](../../.assets/image-20221113131044191.png)
+   ![image-20221113131044191](assets/image-20221113131044191.png)
 
    还支持直接运行到指针所选处（Run to Cursor）以及直接跳转到指针处执行（Jump to Cursor）。添加行内断点（若一个表达式由多个表达式组成）也是很方便的功能，可以帮助进一步定位bug。
 
@@ -467,7 +468,7 @@ VSCode `ctrl+,`进入设置，通过`搜索`找到cortex-debug插件的设置。
 
    VSCode提供的一个最大的便利就是，你可以将鼠标悬停在需要查看的变量上，**不需要添加到watch就能观察变量值。**如果是指针还可以自动解析，获取解引用后的值。结构体也支持直接展开。
 
-   ![image-20221113133624273](../../.assets/image-20221113133624273.png)
+   ![image-20221113133624273](assets/image-20221113133624273.png)
 
    > **现在Cortex-Debug插件也已经支持live watch（变量动态监视）**，最高可设置的刷新频率为4Hz，足堪大用，我们可以宣告KEIL的时代已经落幕！但是更复杂，更高频率的变量观测以及可视化功能还是需要通过ozone完成。
 
@@ -501,7 +502,7 @@ VSCode `ctrl+,`进入设置，通过`搜索`找到cortex-debug插件的设置。
 
 当前 `.vscode/tasks.json` 提供独立任务“RTT receive only (OpenOCD native)”。它从匹配 ELF 的 `_SEGGER_RTT` 符号取得控制块地址，启动 OpenOCD 原生 RTT 服务，客户端只接收字节；不依赖 J-Link Viewer，也不直接读写 RTT 环形缓冲。使用前关闭其他占用同一 DAPLink 的调试会话。
 
-任务、DWT、CAN、LCD 的性能快照使用 `tools/probe_snapshot_live.py --performance`。默认窗口30秒，开始读取业务字段前核对板上 Build ID、身份记录和 RAM 布局；失败时保存部分 JSONL 并以非零状态退出。构建身份匹配不等于整片 Flash 校验。详细参数见 [MC02-0100任务记录](../workflow/tickets/MC02-0100.md)。
+任务、DWT、CAN、LCD 的性能快照使用 `tools/boards/mc02/probe_snapshot_live.py --performance`。默认窗口30秒，开始读取业务字段前核对板上 Build ID、身份记录和 RAM 布局；失败时保存部分 JSONL 并以非零状态退出。构建身份匹配不等于整片 Flash 校验。详细参数见 [MC02-0100任务记录](../workflow/tickets/MC02-0100.md)。
 
 下面的旧 RTT Viewer 说明、Makefile 和 F4 命令仅供历史阅读，当前 H723 工作流以本节、根目录 README、CMake 预设及 `.vscode/` 活动配置为准。
 
@@ -549,13 +550,13 @@ VSCode `ctrl+,`进入设置，通过`搜索`找到cortex-debug插件的设置。
 
 1. 安装Ozone
 
-   ![image-20221116150122397](../../.assets/image-20221116150122397.png)
+   ![image-20221116150122397](assets/image-20221116150122397.png)
 
    这一步注意选择install a new instance（安装一个新的实例）。后续一路确认即可。
 
 2. 安装jlink
 
-   ![image-20221116193340770](../../.assets/image-20221116193340770.png)
+   ![image-20221116193340770](assets/image-20221116193340770.png)
 
    这一步注意不要勾选update dll in other application，否则jlink会把ozone里面老的驱动和启动项替代掉。choose destination和ozone一样，选择install a new instance。如果安装了老的相同版本的jlink，请先卸载（版本相同不用管，直接新装一个）。
 
@@ -569,19 +570,19 @@ VSCode `ctrl+,`进入设置，通过`搜索`找到cortex-debug插件的设置。
 
 安装好两个软件之后，打开ozone后会显示一个new project wizard，如果没有打开，在工具栏的File-> New -> New project wizard。
 
-![image-20221113133904084](../../.assets/image-20221113133904084.png)
+![image-20221113133904084](assets/image-20221113133904084.png)
 
 选择M4内核，为了能够查看外设寄存器的值还需要svd文件。所有mcu的svd都在图中的文件夹里提供，当然你也可以使用我们仓库根目录下的文件。
 
-![image-20221116150901418](../../.assets/image-20221116150901418.png)
+![image-20221116150901418](assets/image-20221116150901418.png)
 
 接口选择swd，接口速度不需要太高，如果调试的时候需要观察大量的变量并且使用日志功能，可以调高这个值。如果连接了jlikn，上面的窗口中会显示。如果链接了dap-link，比如无线调试器，会出现Unknown CMSIS-dap。选择你要使用的调试器，然后继续。
 
-![image-20221113134252407](../../.assets/image-20221113134252407.png)
+![image-20221113134252407](assets/image-20221113134252407.png)
 
 选择构建之后生成的.elf文件（在项目文件夹下的build中）。这是调试器专用的文件格式，对其内容感兴趣可以自行搜索细节。此外ozone还支持.bin .hex .axf（最后一个是amr-cc，也就是keil的工具链会生成的）等格式。
 
-![image-20221113134605331](../../.assets/image-20221113134605331.png)
+![image-20221113134605331](assets/image-20221113134605331.png)
 
 这页不要动。如果希望保存jlink的调试日志，最后一个选项选择一个文件或者新建一个日志文件。
 
@@ -599,7 +600,7 @@ Project.SetOSPlugin(“plugin_name”)
 
 支持的插件在Ozone的安装目录下的`Plugins/OS`目录：
 
-![image-20221119174445067](../../.assets/image-20221119174445067.png)
+![image-20221119174445067](assets/image-20221119174445067.png)
 
 我们的项目是F4的板子，内核时Cortex-M4（CM4），因此选用`FreeRTOSPlugin_CM4.js`（输入的时候js后缀不用输）。 ozone默认输入的命令似乎有误，需要手动修改（这好像和ozone的版本有关，请留意）
 
@@ -607,7 +608,7 @@ Project.SetOSPlugin(“plugin_name”)
 
 下图的配置是笔者常用的layout。每个窗口是否显示、放在什么位置等都是可以自己定义的。通过工具栏的view选项卡可以自行选择需要展示的窗口。
 
-![](../../.assets/ozone.png)
+![](assets/ozone.png)
 
 1. 调试控制：和vscode类似
 
@@ -615,11 +616,11 @@ Project.SetOSPlugin(“plugin_name”)
 
    如果不需要可视化查看变量变化的趋势，但是想不暂停查看变量的值，请右键点击变量，选择一个合适的refresh rate：
 
-   ![image-20221119173731119](../../.assets/image-20221119173731119.png)
+   ![image-20221119173731119](assets/image-20221119173731119.png)
 
    如果是一个结构体，你可以为整个结构体都进行刷新率的配置，不需要手动一个个修改。**或直接右键点击窗口**，将refresh打勾：
 
-   ![image-20221119173918340](../../.assets/image-20221119173918340.png)
+   ![image-20221119173918340](assets/image-20221119173918340.png)
 
 3. 断点和运行追踪管理
 
@@ -664,7 +665,7 @@ Project.SetOSPlugin(“plugin_name”)
 
   - 如果当前文件没有你要的变量，你想查看项目中的其他文件夹，在view-> source files中可以打开该项目所有的源文件，双击可以打开源文件。
 
-    ![image-20221113142448939](../../.assets/image-20221113142448939.png)
+    ![image-20221113142448939](assets/image-20221113142448939.png)
 
 - **日志打印**
 
@@ -712,7 +713,7 @@ CPU选项卡可以查看CPU的寄存器。
 
 在网盘上下载`daplink_register_license.rar`，解压出来之后打开。**请关闭杀毒软件。**
 
-![image-20221116152032104](../../.assets/image-20221116152032104.png)
+![image-20221116152032104](assets/image-20221116152032104.png)
 
 根据Ozone打开时提示的daplink的序列号，将其输入注册机，电机generate，就会生成5个license。
 
@@ -720,7 +721,7 @@ windows菜单搜索J-link license manager，点击添加license，将注册机�
 
 ## 附录2：旧 RTT Viewer 流程（历史）
 
-以下说明记录的是上游 J-Link／RTT Viewer 工作流，不适用于当前 MC-02 H723 配置。当前使用方式见前文[MC-02运行态观测](#mc-02运行态观测)：VSCode 任务通过 OpenOCD 原生 RTT 服务只接收日志；性能数据使用 `tools/probe_snapshot_live.py`，先核对匹配 ELF 和固件身份。
+以下说明记录的是上游 J-Link／RTT Viewer 工作流，不适用于当前 MC-02 H723 配置。当前使用方式见前文[MC-02运行态观测](#mc-02运行态观测)：VSCode 任务通过 OpenOCD 原生 RTT 服务只接收日志；性能数据使用 `tools/boards/mc02/probe_snapshot_live.py`，先核对匹配 ELF 和固件身份。
 
 当前日志接口是固定目录类型化事件，见 [学习笔记18](../学习笔记/18-一条日志的旅程.md)；旧 `PrintLog()` 和旧格式化接口已退役。
 
@@ -987,7 +988,7 @@ download_jlink:
 
 安装包已经上传到了网盘的`EC/VSCode+Ozone环境配置/msys2-x86_64-20221028.exe`下，你也可以在msys2的官网直接下载，如果没有ladder速度可能会稍慢，镜像站的下载速度会快许多。安装之后，打开MSYS2 MSYS软件，他是一个类shell的界面，实际上它提供了包括mingw64、ucrt64、clang64等多种不同编译环境在内的一组类linux开发工具合集：
 
-![image-20221119222946103](../../.assets/image-20221119222946103.png)
+![image-20221119222946103](assets/image-20221119222946103.png)
 
 输入以下命令然后一路回车即可：
 
@@ -996,7 +997,7 @@ pacman -S mingw-w64-x86_64-toolchain mingw-w64-x86_64-arm-none-eabi-toolchain mi
 # 需要注意ctrl+V不是黏贴快捷键,而是Ins+Shift.或者右键点击空白处选择黏贴也可以.
 ```
 
-![image-20221119223148604](../../.assets/image-20221119223148604.png)
+![image-20221119223148604](assets/image-20221119223148604.png)
 
 <center>比如上面这样，会让你选择，直接敲回车即可，等待安装</center>
 
@@ -1029,7 +1030,7 @@ pacman -S mingw-w64-x86_64-toolchain mingw-w64-x86_64-arm-none-eabi-toolchain mi
 
 修改好之后，便可以在vscode中使用了：
 
-![image-20230723132711865](../../.assets/image-20230723132711865.png)
+![image-20230723132711865](assets/image-20230723132711865.png)
 
 linux下熟悉的ls/mkdir/find/ld/cat等命令和工具也一应俱全了。
 
@@ -1070,3 +1071,7 @@ linux下熟悉的ls/mkdir/find/ld/cat等命令和工具也一应俱全了。
    ```
 
    如果杀毒软件提示恶意修改，请放行。这会关闭Administator账户。
+
+### 工具路径截图补遗
+
+[旧环境的 Cortex-Debug 路径示例](assets/cortex-debug-tool-paths.png)仅演示字段名。图中的盘符不是当前配置，请根据本机安装位置填写。

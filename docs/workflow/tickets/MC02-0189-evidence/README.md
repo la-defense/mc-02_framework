@@ -14,7 +14,7 @@
 R_gimbal2imubody: [0, 1, 0, -1, 0, 0, 0, 0, 1]
 ```
 
-- 下位机：[姿态上行](../../../../modules/imu/ins_task.c)保留原四元数；[四元数转欧拉角](../../../../modules/algorithm/QuaternionEKF.c)的 pitch 对应绕 X 旋转。[哨兵配置](../../../../application/config/sentinel_robot/sentinel_config.c)和[云台反馈](../../../../application/gimbal/gimbal.c)将负向 pitch 记作抬头。
+- 下位机：[姿态上行](../../../../framework/modules/imu/ins_task.c)保留原四元数；[四元数转欧拉角](../../../../framework/modules/algorithm/QuaternionEKF.c)的 pitch 对应绕 X 旋转。[哨兵配置](../../../../vehicle/sentinel_robot/sentinel_config.c)和[云台反馈](../../../../application/gimbal/gimbal.c)将负向 pitch 记作抬头。
 - 上位机：附件 `gimbal.cpp:193–194` 按 w、x、y、z 构造四元数，`72–85` 插值后归一化。`solver.cpp:48–52` 已用 `Gᵀ R(q) G` 换基。原单位阵保留了绕 X 的旋转，解算器将它看作绕前向轴的横滚。新矩阵把这一旋转换到云台 Y 轴，保留绕 Z 的纯偏航。无需改串口解包、反转俯仰符号或在 MCU 再换轴。
 - 本次没有改相机内外参、角度偏置、串口、控制器、配平或发射参数。只适用于这套安装方向。使用相同配置的其他解算或标定入口也会读到此项，本次只验证姿态换算。
 

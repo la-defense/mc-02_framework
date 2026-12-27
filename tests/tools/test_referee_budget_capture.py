@@ -9,7 +9,8 @@ import tempfile
 import unittest
 from types import SimpleNamespace
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/boards/mc02"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/diagnostics"))
 import referee_budget_capture as capture
 import probe_snapshot_live as probe
 

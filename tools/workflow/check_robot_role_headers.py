@@ -34,7 +34,8 @@ def main() -> None:
         check_portable_includes(entry, root, entry["file"])
     arguments = shlex.split(portable[0]["command"])
     replaced_defines = (
-        "MC02_PROFILE_BENCH_SAFE",  # 由测试改为机器人配置。
+        "MC02_PROFILE_",  # 测试角色不能同时带着联测、视觉、导航或台架宏。
+        "MC02_MONITOR_CONFIGURED_CAPACITY",  # 正式产物的容量不适用于全功能测试副本。
         "MC02_HEATER_ENABLED",  # 随温控测试选择重新指定。
         "MC02_ENABLE_REFEREE_UI",  # 随板角色重新指定。
         "MC02_VISION_PROTOCOL_",  # 随命令行协议选择重新指定。
@@ -65,11 +66,11 @@ def main() -> None:
         index += 1
 
     # 从框架清单找与源码同名的公开头；无同名源码的头不属于本工具的覆盖范围。
-    cmake = (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    cmake = (root / "framework/build/mc02_targets.cmake").read_text(encoding="utf-8")
     match = re.search(r"set\(MC02_PORTABLE_FRAMEWORK_SOURCES(.*?)foreach\(source IN LISTS MC02_OPTIONAL_PORTABLE_SOURCES\)", cmake, re.S)
     if not match:
         raise SystemExit("未找到框架源码清单")
-    sources = re.findall(r"(?m)^\s*((?:application|modules)/[A-Za-z0-9_/]+\.c)", match.group(1))
+    sources = re.findall(r"(?m)^\s*((?:application|framework)/[A-Za-z0-9_/]+\.c)", match.group(1))
     if args.sources:
         files = sorted({root / source for source in sources if (root / source).is_file()})
     else:
@@ -79,13 +80,19 @@ def main() -> None:
         raise SystemExit("未找到框架源码或对应头文件")
     config = (build / "generated/mc02_build_config.h").read_text(encoding="utf-8")
     # 测试副本启用可选功能，以检查条件编译声明；它不作为生产配置或参数确认。
-    config = re.sub(r"(#define MC02_(?:FEATURE|SELECTED_DRIVER)_[A-Z_]+) 0\b", r"\1 1", config)
+    config = re.sub(r"(#define MC02_(?:FEATURE|SELECTED_DRIVER)_(?!LCD\b|RUNTIME_STATS\b)[A-Z_]+) 0\b", r"\1 1", config)
+    # 这里只检查启用三套机构的临时翻译单元。生产目标仍由 CMake 按实际任务计算。
+    required = ("CHASSIS", "GIMBAL", "SHOOTER")
+    if not all(f"#define MC02_FEATURE_{name} 1" in config for name in required):
+        raise SystemExit("测试配置未覆盖全部机构，拒绝借用产品任务容量")
+    flags.append(f"-DMC02_MONITOR_CONFIGURED_CAPACITY={5 + len(required)}")
     flags.append("-DMC02_VISION_PROTOCOL_" + args.protocol.upper() + "=1")  # 替换构建数据库的协议宏。
     flags.append("-DVISION_USE_" + ("VCP" if args.transport == "usb" else "UART"))  # 只启用一种传输。
     roles = ("ONE_BOARD",) if args.protocol == "v2" else ("ONE_BOARD", "CHASSIS_BOARD", "GIMBAL_BOARD")
     with tempfile.TemporaryDirectory(prefix="mc02-header-config-") as directory:
         checked = 0
         checked_headers = 0
+        rejected_bench = 0
         for heater in (0, 1):
             # 功能选择与底层温控宏保持一致，分别检查两种分支。
             for role in roles:
@@ -117,6 +124,14 @@ def main() -> None:
                     # 只包含当前源码，避免前一次编译的声明影响结果。
                     result = subprocess.run(command, input=f'#include "{source_file}"\n',
                                             text=True, capture_output=True)
+                    if args.sources and source_file.name == "vision_smc_observer.c":
+                        # 该文件要求专用无执行器的台架宏。机器人组合必须恰好因这条保护失败。
+                        errors = [line for line in result.stderr.splitlines() if "error:" in line]
+                        if (result.returncode == 0 or len(errors) != 1 or
+                                "SP SMC observer requires the dedicated non-actuating bench profile" not in errors[0]):
+                            raise SystemExit(f"裸板观察器隔离不符合预期：{result.stderr}")
+                        rejected_bench += 1
+                        continue
                     if result.returncode:
                         # 保留角色、温控选择和编译器诊断，便于定位失败。
                         raise SystemExit(f"{role} heater={heater}: {source_file.relative_to(root)}\n{result.stderr}")
@@ -134,7 +149,7 @@ def main() -> None:
                             if candidate.is_relative_to(build):
                                 continue  # 实际构建的生成头不属于此测试副本。
                             relative = candidate.relative_to(root)  # 使用仓库相对路径判断所属目录。
-                            if relative.parts[0] in ("Core", "Drivers", "Middlewares", "USB_DEVICE"):
+                            if relative.is_relative_to("framework/platform/mc02/cubemx"):
                                 # 业务实际包含了厂商或系统层头时立即报告。
                                 raise SystemExit(f"框架源码包含厂商头：{relative}")
                             dependencies.add(candidate)  # 后面为每份头生成独立翻译单元。
@@ -160,6 +175,10 @@ def main() -> None:
                     checked_headers += 1  # 只有独立编译成功才计数。
     print(f"PASS: {len(files)} 份框架{'源码' if args.sources else '同名头'}，"
           f"{len(roles)}种测试角色和2种温控选择共 {checked} 次 C11 语法检查通过")
+    if args.sources:
+        if rejected_bench != len(roles) * 2:
+            raise SystemExit("未完整覆盖裸板专用观察器的拒绝路径")
+        print(f"PASS: {rejected_bench} 次机器人配置均明确拒绝裸板观察器")
     if args.dependencies:
         print(f"PASS: 各组合实际依赖的工程头共 {checked_headers} 次独立 C11 检查通过")
 

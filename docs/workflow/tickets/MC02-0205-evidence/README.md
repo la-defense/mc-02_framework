@@ -6,11 +6,11 @@
 
 ## 为什么原来报“缺少近期同版完整失能记录”
 
-[双下开关逻辑](../../../../application/cmd/integrated_rc_mode.c)收到约 1 秒连续的新帧后，保留 READY 资格，仍不选运动或发射。[命令任务](../../../../application/cmd/commissioning_integrated_cmd.c)在首次准备时发出使能请求，各机构许可单独计算。[记录程序](../../../../application/robot.c)把这个请求记为 `SP_ENABLE`。因此 `enabled=1` 可以和 `functions=0` 同时成立。
+[双下开关逻辑](../../../../application/cmd/vehicle/integrated_rc_mode.c)收到约 1 秒连续的新帧后，保留 READY 资格，仍不选运动或发射。[命令任务](../../../../application/cmd/vehicle/commissioning_integrated_cmd.c)在首次准备时发出使能请求，各机构许可单独计算。[记录程序](../../../../application/robot.c)把这个请求记为 `SP_ENABLE`。因此 `enabled=1` 可以和 `functions=0` 同时成立。
 
 原先 `previous_idle` 用同一条消息报告记录类型不符、版本不同或记录过期。用上次文件复现时，拒绝的记录是 `standby_ok`，严格检查却要求 `idle_ok`。新工具会明确说明双下已准备，未满足全程 SAFE。正常双下达到 READY 后，等待更久也不会变成未准备。
 
-[采集器](../../../../tools/sentry_pitch_capture.py)新增 `--unloaded`，允许双下从 SAFE 进入 READY 一次，也接受从首行就已准备的情况。若取得资格后又丢失、档位变化、出现许可、更新参考、收到输入或姿态超出 ±8°，检查失败。它和 `--standby` 都不能代替 `--idle`；`--passive-after` 在打开探针之前仍核对原来的严格记录，首秒要求不变。已保存的记录不会被改写。
+[采集器](../../../../tools/sentry_vision/sentry_pitch_capture.py)新增 `--unloaded`，允许双下从 SAFE 进入 READY 一次，也接受从首行就已准备的情况。若取得资格后又丢失、档位变化、出现许可、更新参考、收到输入或姿态超出 ±8°，检查失败。它和 `--standby` 都不能代替 `--idle`；`--passive-after` 在打开探针之前仍核对原来的严格记录，首秒要求不变。已保存的记录不会被改写。
 
 ## 三份实录和一个模拟用例
 
@@ -27,7 +27,7 @@ python tools/sentry_pitch_capture.py --check-unloaded build/sentry-pitch/2026122
 | 下垂中止的 `20261220T120308-490056Z` | 返回 1，仍因 pitch 离开水平附近而失败。 |
 | 主机模拟，非实测 | 用真实 `IntegratedRcModeStep` 处理 20 ms 一次的双下输入，其余字段和探针由测试替身提供。虚拟时间 120 秒，前 50 行 SAFE，1,000 ms 起 5,951 行 READY。返回 `unloaded_ok`，严格前置拒绝。 |
 
-[回归测试](../../../../tests/tools/test_sentry_pitch_capture.py)覆盖单行异常、三类许可、非零力矩、故障、遥控切档、混用检查、摘要篡改和缩写误选探针。Windows 和 WSL 分别运行 `python -m unittest discover -s tests/tools -p "test_sentry_pitch*.py" -v`，同一组 42 项均通过。WSL 直接编译运行[开关单元测试](../../../../tests/host/integrated_rc_mode_test.c)，退出 0；产品清单检查通过。未改固件源代码和产物。
+[回归测试](../../../../tests/tools/sentry_vision/test_sentry_pitch_capture.py)覆盖单行异常、三类许可、非零力矩、故障、遥控切档、混用检查、摘要篡改和缩写误选探针。Windows 和 WSL 分别运行 `python -m unittest discover -s tests/tools -p "test_sentry_pitch*.py" -v`，同一组 42 项均通过。WSL 直接编译运行[开关单元测试](../../../../tests/host/application/commissioning/integrated_rc_mode_test.c)，退出 0；产品清单检查通过。未改固件源代码和产物。
 
 在 WSL 运行 `python3 tools/workflow/verify.py --no-wsl --fast --build-root /home/mc02/build/mc02-0205-unload/verify --parallel 4`，TODO 和文档检查通过。268 份文档共 3,391 条链接，无缺失，17 条提醒。工具测试共 290 项，286 项通过、4 项跳过。不能把跳过项计为通过。
 

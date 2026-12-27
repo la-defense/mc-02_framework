@@ -2,7 +2,7 @@
 
 本文说明 MC-02 的 USB 接收、发送和重新连接。先认识主机、端点和 CDC，再读生产接口。MC02-0062 的实施与验收依据集中在[任务记录](../workflow/tickets/MC02-0062.md)；文中介绍代码规则，不能据此认定板上验收已经完成。
 
-主要入口：[usb_transport.h](../../bsp/usb/usb_transport.h)、[传输核心](../../bsp/usb/usb_transport.c)、[H723后端](../../bsp/usb/usb_transport_port_stm32.c)、[CDC回调](../../USB_DEVICE/App/usbd_cdc_if.c)和[SP解析](../../modules/master_machine/vision_protocol.c)。调用方先初始化，再由普通任务推进；中断不运行协议解析或用户完成回调。
+主要入口：[usb_transport.h](../../framework/runtime/usb/usb_transport.h)、[传输核心](../../framework/runtime/usb/usb_transport.c)、[H723后端](../../framework/platform/mc02/bsp/usb/usb_transport_port_stm32.c)、[CDC回调](../../framework/platform/mc02/cubemx/USB_DEVICE/App/usbd_cdc_if.c)和[SP解析](../../framework/modules/communication/vision/vision_protocol.c)。调用方先初始化，再由普通任务推进；中断不运行协议解析或用户完成回调。
 
 ## 1. USB 和物理串口的本质区别
 
@@ -86,7 +86,7 @@ USB 暂停、复位、取消配置和重新连接会让旧连接代号失效。�
 **MC02-0185 后的当前策略**：上述 100 ms 发送超时和三次自动重建已暂时取消。已经 `USB_ACCEPTED` 的帧在真实完成回调前一直持有发送数组；主机不读时 `tx_buffer_held=1`、后续 `USBTransportSubmit()` 返回 `USB_BUSY`，`timeouts` 和 `restart_attempts` 不再增长，也不会自动 `USBPortStop()/USBPortStart()`。主机后来读取时，延迟的完成回调仍按 `USB_TX_COMPLETE` 结算，下一帧才能提交。链路真实 reset、deconfigured 或 disconnected 时仍由 USB 回调使旧代号失效，并按主机重新配置恢复；主机一直不读时只能重新枚举或复位。50 ms 视觉命令期限和其他安全期限不随之改变。详见 [MC02-0185 证据](../workflow/tickets/MC02-0185-evidence/README.md)。
 
 
-裸板采集入口为 [`tools/usb_lifecycle_capture.py`](../../tools/usb_lifecycle_capture.py)。它先调用只读快照工具核对板上身份与所选 ELF 的 Build ID，再打开指定 CDC 端口；身份或布局校验失败时不会发送。采集过程中仅发送 mode=0 的六浮点零值帧，并保存原始字节、解析后的状态和主机侧错误。主机侧时间不代表线端时序，也不代替烧录前整片 Flash 备份及参数区回读。
+裸板采集入口为 [`tools/diagnostics/usb_lifecycle_capture.py`](../../tools/diagnostics/usb_lifecycle_capture.py)。它先调用只读快照工具核对板上身份与所选 ELF 的 Build ID，再打开指定 CDC 端口；身份或布局校验失败时不会发送。采集过程中仅发送 mode=0 的六浮点零值帧，并保存原始字节、解析后的状态和主机侧错误。主机侧时间不代表线端时序，也不代替烧录前整片 Flash 备份及参数区回读。
 
 Windows串口采集要保留一个短时读请求。零超时读取会立即返回；这次MC02-0062回归中，零超时工具写入成功却没有收到状态字节。将读取超时设为20ms后，主机能持续请求IN端点并收到状态帧。若固件重建让COM句柄失效，工具在10秒内按USB序列号重新打开同一块板；失败的写操作只记错误，不把可能只发出一部分的帧再次提交。
 

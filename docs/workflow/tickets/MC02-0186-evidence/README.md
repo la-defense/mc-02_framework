@@ -8,9 +8,9 @@
 
 ## 怎么区分发送请求、板内目标和回传姿态
 
-- 橙色是上位机打印的 TX 请求。按[车型配置](../../../../application/config/sentinel_robot/sentinel_config.c)的 `pitch_sign=-1`，TX 和 RX 的 pitch 都按 `−rad × 180/π` 换成抬头为正。打印的度数和换算值核对过。TX 的模式 0 表示不使用视觉目标，打印的零不参与角差计算。
-- MCU 实际采用的目标**没有记录在这份文件中**。[整车命令](../../../../application/cmd/commissioning_integrated_cmd.c)还检查遥控档位、姿态、收帧时刻和角度范围；切换控制来源时清掉旧参考，新接管时从当时的姿态起步。同源连续控制时，`StepToward` 按最高 75°/s 推进 pitch 参考。这段代码没有把 TX 的速度、加速度直接叠加到力矩。
-- 绿色是上位机记录的 RX 回传角。按[上行填充逻辑](../../../../modules/imu/ins_task.c)，本版 RX 模式 1 对应 READY，不表示视觉已经接管，更不表示发射机构执行了 TX 请求。灰色是 RX 模式 0。两个方向的[模式含义不同](../../../../modules/master_machine/vision_protocol.h)。
+- 橙色是上位机打印的 TX 请求。按[车型配置](../../../../vehicle/sentinel_robot/sentinel_config.c)的 `pitch_sign=-1`，TX 和 RX 的 pitch 都按 `−rad × 180/π` 换成抬头为正。打印的度数和换算值核对过。TX 的模式 0 表示不使用视觉目标，打印的零不参与角差计算。
+- MCU 实际采用的目标**没有记录在这份文件中**。[整车命令](../../../../application/cmd/vehicle/commissioning_integrated_cmd.c)还检查遥控档位、姿态、收帧时刻和角度范围；切换控制来源时清掉旧参考，新接管时从当时的姿态起步。同源连续控制时，`StepToward` 按最高 75°/s 推进 pitch 参考。这段代码没有把 TX 的速度、加速度直接叠加到力矩。
+- 绿色是上位机记录的 RX 回传角。按[上行填充逻辑](../../../../framework/modules/imu/ins_task.c)，本版 RX 模式 1 对应 READY，不表示视觉已经接管，更不表示发射机构执行了 TX 请求。灰色是 RX 模式 0。两个方向的[模式含义不同](../../../../framework/modules/communication/vision/vision_protocol.h)。
 
 原件 `1.txt` 共 1040 行，SHA-256 `100dab97d22916d64ee4e994fdd180374ff4036bd3a3ae1b25b733d3bc66619f`。第 75 行有读线程退出记录，第 76 行显示随后启动的是 `auto_aim_debug_mpc`，参数文件名为 `configs/sentry.yaml`。第 77 行提示串口重开。没有对方的程序版本和配置内容，不能按本机 `standard_mpc` 来解释两段。
 
@@ -19,7 +19,7 @@
 | 21:09:49.322–21:09:53.127 | 33（1 / 0 / 32） | 38（38 / 0） |
 | 21:10:25.489–21:11:17.460 | 420（151 / 9 / 260） | 506（83 / 423） |
 
-只用第二段分析往返。TX 和 RX 打印间隔中位数分别为 113 和 104 ms。文件没有逐帧序号、完整报文、CRC、MCU 时标、视觉接管标志或同步力矩。**打印间隔不能当作串口帧间隔**，不能据此断定超过 [50 ms 的有效期](../../../../modules/master_machine/vision_control.h)，也不能据此计算收帧至动作的延迟或跟随误差。
+只用第二段分析往返。TX 和 RX 打印间隔中位数分别为 113 和 104 ms。文件没有逐帧序号、完整报文、CRC、MCU 时标、视觉接管标志或同步力矩。**打印间隔不能当作串口帧间隔**，不能据此断定超过 [50 ms 的有效期](../../../../application/vision/vision_control.h)，也不能据此计算收帧至动作的延迟或跟随误差。
 
 ## 在什么条件下仍会往返
 
@@ -46,11 +46,11 @@
 | 21:11:01.706 | 2 | +0.254097 | −14.56° |
 | 21:11:01.810 | 2 | −0.409629 | +23.47° |
 
-两次打印相隔 **104 ms**，目标相差 **38.03°**。按同一来源连续推进的 75°/s 换算，104 ms 对应 7.80° 的参考变化，不能把这 38.03° 说成电机转角。邻近两条 RX（01.705 和 01.811）分别为 +3.27°、−0.49°，不是这两条命令的回执。第二段另有 5 条目标高于 +25°、4 条低于 −35°。按[视觉目标检查](../../../../modules/master_machine/vision_control.c)，超范围时不采用该目标，并非把它改成边界角继续执行；实际拒绝和切源次数未知。
+两次打印相隔 **104 ms**，目标相差 **38.03°**。按同一来源连续推进的 75°/s 换算，104 ms 对应 7.80° 的参考变化，不能把这 38.03° 说成电机转角。邻近两条 RX（01.705 和 01.811）分别为 +3.27°、−0.49°，不是这两条命令的回执。第二段另有 5 条目标高于 +25°、4 条低于 −35°。按[视觉目标检查](../../../../application/vision/vision_control.c)，超范围时不采用该目标，并非把它改成边界角继续执行；实际拒绝和切源次数未知。
 
 ## 回传的速度字段和控制环取轴不同
 
-[控制环 DrivePitch](../../../../application/gimbal/gimbal.c) 取 `pitch_sign × gyro_rad_s[X]`；[INS_Task](../../../../modules/imu/ins_task.c) 却把 `INS.Gyro[Y]` 作为 `pitch_vel` 传给 [VisionUpdateTx](../../../../modules/master_machine/master_process.c)。本机用匹配 ELF 的调试类型和反汇编核实了两处取数，X 与 Y 不是同一列。
+[控制环 DrivePitch](../../../../application/gimbal/gimbal.c) 取 `pitch_sign × gyro_rad_s[X]`；[INS_Task](../../../../framework/modules/imu/ins_task.c) 却把 `INS.Gyro[Y]` 作为 `pitch_vel` 传给 [VisionUpdateTx](../../../../application/vision/master_process.c)。本机用匹配 ELF 的调试类型和反汇编核实了两处取数，X 与 Y 不是同一列。
 
 例如 21:10:31.353–49.764，去掉窗口首尾两条，对其余每条 RX，用相邻前后两次回传的角度差除以时间差，绝对值中位数 27.41°/s；同样位置的 `pitch_vel` 换算后绝对值中位数仅 2.08°/s。前者是约 0.2 秒的平均变化率，后者是瞬时字段，不能直接相减当作速度误差。**能确认的是字段不一致，不能确认另一台主机在控制中使用了这个字段。**
 
@@ -58,7 +58,7 @@
 
 读回的 Build ID `9a8013f5854a91241d637d03303d1c06f3d857c9` 与[固件清单](../../../../firmware/latest/manifest.json)一致，源代码 `dd5b00b90ca40e1fdda02fc93263186e001e9fd5`。配平 1.2、力矩上限 3.6、滑模增益 0.2。两次检查在开机后 641050 和 642493 ms，遥控左下／右中，云台与发射参考为零，`ready` 和 `enable_requested` 仍为 1。输出为零不等于上锁。
 
-两次 `vision_rx_count=3470`、`vision_crc_error_count=0`、`vision_last_rx_ms=0`。[接收逻辑](../../../../modules/master_machine/master_process.c)把符合接收条件的帧计入累计数；USB 连接状态变化可清掉最近时间而保留计数。不能用累计数认定 3470 次接管、无丢帧或无超时。
+两次 `vision_rx_count=3470`、`vision_crc_error_count=0`、`vision_last_rx_ms=0`。[接收逻辑](../../../../application/vision/master_process.c)把符合接收条件的帧计入累计数；USB 连接状态变化可清掉最近时间而保留计数。不能用累计数认定 3470 次接管、无丢帧或无超时。
 
 [冻结记录](../../../../application/gimbal/gimbal_pitch.c)为 192 点，状态 2、原因 3，首末 180770–181152 ms，间隔 2 ms。最后一点比首次状态检查早 459.898 秒。用户确认第一次是手动上抬，之后才接入视觉。板内目标升了 8.14°，实际升了 5.56°，没有目标下调；最终力矩参考范围 1.154～2.036（DM 协议量）。这不是电机测得的力矩，更不是视觉故障时的力矩。
 

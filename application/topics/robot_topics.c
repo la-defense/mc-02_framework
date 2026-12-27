@@ -5,7 +5,7 @@
 #include "robot_topics.h"
 
 #include "message_center.h"
-#include "../robot_def.h"
+#include "robot_messages.h"
 #if !defined(MC02_PROFILE_COMMISSIONING_CHASSIS) && !defined(MC02_PROFILE_COMMISSIONING_LOADER)
 #include "vision_protocol_v2.h"
 #include "vision_imu_sample.h"

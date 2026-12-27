@@ -6,7 +6,7 @@
 
 ## 为什么没有接入 DAPLink
 
-Windows 设备列表里有 `Horco CMSIS-DAP v2`，状态 OK。这只能证明系统枚举到探针。按[现场手册](../../../development/哨兵实车上车调试.md)先用 [previous_idle](../../../../tools/sentry_pitch_capture.py) 检查本机已有的三份记录。两份是双下 READY、无许可的 `standby_ok`，另一份在 pitch 下垂时中止。符合严格前置条件的记录为 0，检查期间连接次数为 0。
+Windows 设备列表里有 `Horco CMSIS-DAP v2`，状态 OK。这只能证明系统枚举到探针。按[现场手册](../../../development/哨兵实车上车调试.md)先用 [previous_idle](../../../../tools/sentry_vision/sentry_pitch_capture.py) 检查本机已有的三份记录。两份是双下 READY、无许可的 `standby_ok`，另一份在 pitch 下垂时中止。符合严格前置条件的记录为 0，检查期间连接次数为 0。
 
 双下约 1 秒后取得 READY，仍可保持软件卸力。延长上位机时间并不能满足连续 120 秒 SAFE、未准备的要求。没有修改采集器、固件或许可条件，没有开探针、相机或控制串口。没有请现场上电或移动目标。[上一次待命记录](../MC02-0205-evidence/README.md)不能和这次空闲测试配成一条曲线。
 

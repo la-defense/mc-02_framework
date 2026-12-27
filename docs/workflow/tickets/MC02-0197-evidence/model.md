@@ -12,9 +12,9 @@
 
 按[归档清单](../../../../firmware/latest/manifest.json)的 MC02-0187 综合版核对。下列代码路径供定位，行号对应 `e882b499`。
 
-- [配置](../../../../application/config/sentinel_robot/sentinel_config.c) 13–23、409–440：启用滑模，常值配平 `gravity_offset=1.2`，角度项 `gravity_gain=0`。不是完全没做补偿；当前是在所有角度给同一个支撑量。数值是 DM 协议量，未标定为 N·m。
+- [配置](../../../../vehicle/sentinel_robot/sentinel_config.c) 13–23、409–440：启用滑模，常值配平 `gravity_offset=1.2`，角度项 `gravity_gain=0`。不是完全没做补偿；当前是在所有角度给同一个支撑量。数值是 DM 协议量，未标定为 N·m。
 - [俯仰输出](../../../../application/gimbal/gimbal_pitch.c) 167–194、217–245：未使能、反馈过期或首次建状态时返回零。正常控制时，滑模输出加 `gravity_gain × sin(实测角) + gravity_offset`，最后限幅。**失能后没有主动支撑**。若要求卸力后也不撞限位，应单独评估机械配平、缓冲和独立防坠，不能绕过零输出。关于重力负载需要独立机械防护的原则，参看 [Beckhoff 安装说明](https://infosys.beckhoff.com/content/1033/aa3100_ba/9789036171.html)；它不是本机的安全认证。
-- [滑模运算](../../../../application/gimbal/gimbal_smc.c) 36–55 和[参数](../../../../application/gimbal/gimbal_pitch.c) 121–127：跟随位置与速度，使用目标角差分、滤波和输出变化率限制。没有会一直积累静差的积分项。备用 PID 的增益不参与这条路径。
+- [滑模运算](../../../../framework/modules/control/gimbal_smc.c) 36–55 和[参数](../../../../application/gimbal/gimbal_pitch.c) 121–127：跟随位置与速度，使用目标角差分、滤波和输出变化率限制。没有会一直积累静差的积分项。备用 PID 的增益不参与这条路径。
 
 把上抬记为正，令 `e = 目标角 − 实测角`。在目标不再变、角速度为零、滤波已稳定且不触发限幅时，按当前代码可化简为：
 

@@ -9,7 +9,7 @@
 - 本机备份：`D:/RoboMasterRelated/repository-backups/mc02-20261219-021239/`，包括整理前全部引用 bundle、带 WIP 标签的 bundle、工作树清单、二进制补丁、原始文件及 SHA256、当时综合候选 ELF/BIN。
 - 三个脏工作树分别有 15、12、1 个文件。改动存入本机 `archive/20261219-021239/wip/worktree-0`、`worktree-1`、`worktree-4`，不混入 sentry，也未发布这些 WIP 标签。
 - `restore-wip.py` 在额外 clone 中逐组恢复并校验全部 28 个原始文件 SHA256。首轮仅用 Git 恢复发现换行转换导致字节差异；最终脚本在还原 Git 改动后覆盖备份的原始文件，三组均通过。恢复命令例如 `python restore-wip.py 0 D:/temporary-mc02-recovery`，目标必须尚不存在。
-- 32 个已提交历史版本标签已推送并通过 `git ls-remote --tags` 逐个核对 SHA。原分支与标签对应关系见 [归档清单](../../../../repository/archive-20261219.json)。旧 GitHub Release 和本机忽略的 build 日志、固件均未删除。
+- 32 个已提交历史版本标签已推送并通过 `git ls-remote --tags` 逐个核对 SHA。原分支与标签对应关系见 [归档清单](../../../history/repository/archive-20261219.json)。旧 GitHub Release 和本机忽略的 build 日志、固件均未删除。
 - 历史工作树保留原 HEAD 并 detached。WSL 的 scratch-remote 路径虽被 Windows 标为 prunable，实为有文件的工作树，本轮未执行 prune。
 
 ## 已完成检查

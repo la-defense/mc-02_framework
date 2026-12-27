@@ -10,7 +10,7 @@
       "name": "arm-base",
       "hidden": true,
       "generator": "Ninja",
-      "toolchainFile": "${sourceDir}/cmake/arm-none-eabi-toolchain.cmake",
+      "toolchainFile": "${sourceDir}/framework/build/arm-none-eabi-toolchain.cmake",
       "binaryDir": "${sourceDir}/build/wsl/${presetName}",
       "cacheVariables": {
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
@@ -19,7 +19,6 @@
         "MC02_BENCH_SMC_OBSERVER": "OFF",
         "MC02_BENCH_RC_DIAGNOSTICS": "OFF",
         "MC02_BENCH_REFEREE_DIAGNOSTICS": "OFF",
-        "MC02_BENCH_LCD_DIAGNOSTICS": "OFF",
         "MC02_BENCH_USB_DIAGNOSTICS": "OFF",
         "MC02_LOG_COMPILED_MAX_LEVEL": "VERBOSE",
         "MC02_LOG_TEST": "OFF"
@@ -30,8 +29,7 @@
       "displayName": "SP 滑模试算：只收不发，无执行器",
       "inherits": "protocol-observer-rel",
       "cacheVariables": {
-        "MC02_BENCH_SMC_OBSERVER": "ON",
-        "MC02_ENABLE_LCD": "OFF"
+        "MC02_BENCH_SMC_OBSERVER": "ON"
       }
     },
     {
@@ -78,18 +76,6 @@
       }
     },
     {
-      "name": "lcdtest-debug",
-      "displayName": "MC-02 bench_safe LCD diagnostic",
-      "inherits": "arm-base",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
-        "MC02_PROFILE": "bench_safe",
-        "MC02_BOARD_ROLE": "single",
-        "MC02_VISION_TRANSPORT": "usb",
-        "MC02_BENCH_LCD_DIAGNOSTICS": "ON"
-      }
-    },
-    {
       "name": "usbtest-debug",
       "displayName": "MC-02 bench_safe USB limited recovery diagnostic",
       "inherits": "arm-base",
@@ -129,8 +115,7 @@
       "inherits": "rcdiag-debug",
       "cacheVariables": {
         "MC02_PROFILE": "commissioning",
-        "MC02_COMMISSIONING_TARGET": "observe",
-        "MC02_ENABLE_LCD": "OFF"
+        "MC02_COMMISSIONING_TARGET": "observe"
       }
     },
     {
@@ -142,8 +127,7 @@
         "MC02_PROFILE": "commissioning",
         "MC02_COMMISSIONING_TARGET": "gimbal",
         "MC02_BOARD_ROLE": "single",
-        "MC02_VISION_TRANSPORT": "usb",
-        "MC02_ENABLE_LCD": "OFF"
+        "MC02_VISION_TRANSPORT": "usb"
       }
     },
     {
@@ -171,8 +155,7 @@
         "MC02_PROFILE": "commissioning",
         "MC02_COMMISSIONING_TARGET": "chassis",
         "MC02_BOARD_ROLE": "single",
-        "MC02_VISION_TRANSPORT": "usb",
-        "MC02_ENABLE_LCD": "OFF"
+        "MC02_VISION_TRANSPORT": "usb"
       }
     },
     {
@@ -352,7 +335,6 @@
     {"name": "bench-debug", "configurePreset": "bench-debug", "jobs": 4},
     {"name": "bench-rel", "configurePreset": "bench-rel", "jobs": 4},
     {"name": "crashdiag-debug", "configurePreset": "crashdiag-debug", "jobs": 4},
-    {"name": "lcdtest-debug", "configurePreset": "lcdtest-debug", "jobs": 4},
     {"name": "usbtest-debug", "configurePreset": "usbtest-debug", "jobs": 4},
     {"name": "identdiag-debug", "configurePreset": "identdiag-debug", "jobs": 4},
     {"name": "rcdiag-debug", "configurePreset": "rcdiag-debug", "jobs": 4},

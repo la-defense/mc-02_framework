@@ -2,123 +2,174 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "configure bench-debug (WSL)",
+            "label": "验证本车产品：commission-integrated-vision-rel (WSL)",
             "type": "process",
             "command": "wsl.exe",
-            "args": ["--cd", "${workspaceFolder}", "--exec", "cmake", "--preset", "bench-debug"],
+            "args": [
+                "--cd",
+                "${workspaceFolder}",
+                "--exec",
+                "python3",
+                "tools/workflow/verify_product.py",
+                "--parallel",
+                "3"
+            ],
+            "problemMatcher": "$gcc",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            }
+        },
+        {
+            "label": "主机检查：Debug + Release (WSL)",
+            "type": "process",
+            "command": "wsl.exe",
+            "args": [
+                "--cd",
+                "${workspaceFolder}",
+                "--exec",
+                "python3",
+                "tools/workflow/verify.py",
+                "--host",
+                "--parallel",
+                "3"
+            ],
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "跨板检查：MC-02 + 大疆 C 板，仅生成对象 (WSL)",
+            "type": "process",
+            "command": "wsl.exe",
+            "args": [
+                "--cd",
+                "${workspaceFolder}",
+                "--exec",
+                "python3",
+                "tests/portable/check_targets.py"
+            ],
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "MC-02 台架：配置 bench-debug (WSL)",
+            "type": "process",
+            "command": "wsl.exe",
+            "args": [
+                "--cd",
+                "${workspaceFolder}",
+                "--exec",
+                "cmake",
+                "--preset",
+                "bench-debug"
+            ],
             "problemMatcher": []
         },
         {
-            "label": "build task",
+            "label": "MC-02 台架：编译 bench-debug (WSL)",
             "type": "process",
             "command": "wsl.exe",
-            "args": ["--cd", "${workspaceFolder}", "--exec", "cmake", "--build", "--preset", "bench-debug"],
-            "dependsOn": "configure bench-debug (WSL)",
+            "args": [
+                "--cd",
+                "${workspaceFolder}",
+                "--exec",
+                "cmake",
+                "--build",
+                "--preset",
+                "bench-debug"
+            ],
+            "dependsOn": "MC-02 台架：配置 bench-debug (WSL)",
             "dependsOrder": "sequence",
-            "problemMatcher": [],
-            "group": {"kind": "build", "isDefault": true}
+            "problemMatcher": []
         },
         {
-            "label": "archive bench-debug firmware (WSL)",
+            "label": "MC-02 台架：归档 bench-debug (WSL)",
             "type": "process",
             "command": "wsl.exe",
-            "args": ["--cd", "${workspaceFolder}", "--exec", "python3", "tools/workflow/archive_firmware.py", "--preset", "bench-debug"],
-            "dependsOn": "build task",
+            "args": [
+                "--cd",
+                "${workspaceFolder}",
+                "--exec",
+                "python3",
+                "tools/workflow/archive_firmware.py",
+                "--preset",
+                "bench-debug"
+            ],
+            "dependsOn": "MC-02 台架：编译 bench-debug (WSL)",
             "dependsOrder": "sequence",
             "problemMatcher": []
         },
         {
-            "label": "configure robot single Debug (WSL)",
-            "type": "process",
-            "command": "wsl.exe",
-            "args": ["--cd", "${workspaceFolder}", "--exec", "cmake", "--preset", "robot-single-debug"],
-            "problemMatcher": []
-        },
-        {
-            "label": "build robot single Debug (WSL)",
-            "type": "process",
-            "command": "wsl.exe",
-            "args": ["--cd", "${workspaceFolder}", "--exec", "cmake", "--build", "--preset", "robot-single-debug"],
-            "dependsOn": "configure robot single Debug (WSL)",
-            "dependsOrder": "sequence",
-            "problemMatcher": []
-        },
-        {
-            "label": "configure robot chassis Debug (WSL)",
-            "type": "process",
-            "command": "wsl.exe",
-            "args": ["--cd", "${workspaceFolder}", "--exec", "cmake", "--preset", "robot-chassis-debug"],
-            "problemMatcher": []
-        },
-        {
-            "label": "build robot chassis Debug (WSL)",
-            "type": "process",
-            "command": "wsl.exe",
-            "args": ["--cd", "${workspaceFolder}", "--exec", "cmake", "--build", "--preset", "robot-chassis-debug"],
-            "dependsOn": "configure robot chassis Debug (WSL)",
-            "dependsOrder": "sequence",
-            "problemMatcher": []
-        },
-        {
-            "label": "configure robot gimbal Debug (WSL)",
-            "type": "process",
-            "command": "wsl.exe",
-            "args": ["--cd", "${workspaceFolder}", "--exec", "cmake", "--preset", "robot-gimbal-debug"],
-            "problemMatcher": []
-        },
-        {
-            "label": "build robot gimbal Debug (WSL)",
-            "type": "process",
-            "command": "wsl.exe",
-            "args": ["--cd", "${workspaceFolder}", "--exec", "cmake", "--build", "--preset", "robot-gimbal-debug"],
-            "dependsOn": "configure robot gimbal Debug (WSL)",
-            "dependsOrder": "sequence",
-            "problemMatcher": []
-        },
-        {
-            "label": "download dap",
+            "label": "MC-02 台架：烧录 bench-debug · DAP",
             "type": "shell",
             "command": "${config:cortex-debug.openocdPath}",
-            "args": ["-f", "openocd_dap.cfg", "-c", "program build/wsl/bench-debug/Basic_Framework_MC02_bench_safe.elf verify reset exit"],
-            "options": {"cwd": "${workspaceFolder}"},
-            "dependsOn": "build task",
+            "args": [
+                "-f",
+                "framework/platform/mc02/debug/openocd/openocd_dap.cfg",
+                "-c",
+                "program build/wsl/bench-debug/Basic_Framework_MC02_bench_safe.elf verify reset exit"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "MC-02 台架：编译 bench-debug (WSL)",
             "problemMatcher": []
         },
         {
-            "label": "download jlink",
+            "label": "MC-02 台架：烧录 bench-debug · J-Link",
             "type": "shell",
             "command": "${config:cortex-debug.openocdPath}",
-            "args": ["-f", "openocd_jlink.cfg", "-c", "program build/wsl/bench-debug/Basic_Framework_MC02_bench_safe.elf verify reset exit"],
-            "options": {"cwd": "${workspaceFolder}"},
-            "dependsOn": "build task",
+            "args": [
+                "-f",
+                "framework/platform/mc02/debug/openocd/openocd_jlink.cfg",
+                "-c",
+                "program build/wsl/bench-debug/Basic_Framework_MC02_bench_safe.elf verify reset exit"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "MC-02 台架：编译 bench-debug (WSL)",
             "problemMatcher": []
         },
         {
-            "label": "wait after flash",
+            "label": "MC-02 台架：烧录后等待",
             "type": "process",
             "command": "powershell.exe",
-            "args": ["-NoProfile", "-Command", "Start-Sleep -Seconds 3"],
+            "args": [
+                "-NoProfile",
+                "-Command",
+                "Start-Sleep -Seconds 3"
+            ],
             "problemMatcher": []
         },
         {
-            "label": "flash and startup wait",
-            "dependsOn": ["download dap", "wait after flash"],
+            "label": "MC-02 台架：烧录 bench-debug 并等待启动",
+            "dependsOn": [
+                "MC-02 台架：烧录 bench-debug · DAP",
+                "MC-02 台架：烧录后等待"
+            ],
             "dependsOrder": "sequence",
             "problemMatcher": []
         },
         {
-            "label": "RTT receive only (OpenOCD native)",
+            "label": "MC-02 台架：只接收 RTT 日志 (OpenOCD)",
             "type": "process",
             "command": "py",
             "args": [
                 "-3",
-                "${workspaceFolder}/tools/rtt_monitor.py",
-                "--openocd", "${config:cortex-debug.openocdPath}",
-                "--elf", "${workspaceFolder}/build/wsl/bench-debug/Basic_Framework_MC02_bench_safe.elf",
-                "--seconds", "60"
+                "${workspaceFolder}/tools/diagnostics/rtt_monitor.py",
+                "--openocd",
+                "${config:cortex-debug.openocdPath}",
+                "--elf",
+                "${workspaceFolder}/build/wsl/bench-debug/Basic_Framework_MC02_bench_safe.elf",
+                "--seconds",
+                "60"
             ],
-            "options": {"cwd": "${workspaceFolder}"},
-            "presentation": {"reveal": "always", "panel": "dedicated"},
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated"
+            },
             "problemMatcher": []
         }
     ]

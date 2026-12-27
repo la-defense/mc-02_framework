@@ -25,6 +25,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from branch_policy import PREFIX, canonical
+
 ITEM = re.compile(
     r"^\s*- \[(?P<done>[ xX])\] \*\*(?P<id>[A-Z][A-Z0-9-]+)\*\* "
     r"\[(?P<category>bug|enhancement)\]"
@@ -133,6 +135,27 @@ def parse(path: Path) -> Report:
     return report
 
 
+def check_ownership(report: Report, path: Path) -> None:
+    """既有编号只查重；在真实仓库内校验新号，允许业务线合入主线的 FW 任务。"""
+    declaration = path.resolve().parents[1] / "vehicle/product.json"
+    if not declaration.is_file():
+        return  # 独立的 TODO 样例仍然可以只检查行格式。
+    try:
+        product = json.loads(declaration.read_text(encoding="utf-8"))
+        branch = canonical(product["branch"])
+        prefix = PREFIX[branch]
+        legacy = set(Path(__file__).with_name("legacy_ids.txt").read_text(encoding="utf-8").split())
+    except (KeyError, TypeError, ValueError, OSError) as error:
+        report.errors.append(f"无法核对任务归属：{error}")
+        return
+    for item in report.items:
+        if item.task_id in legacy:
+            continue
+        match = re.fullmatch(r"([A-Z]+)-([0-9]{4})", item.task_id)
+        if not match or match[1] not in {prefix, "FW"} or match[2] == "0000":
+            report.errors.append(f"{path}:{item.line}: {item.task_id} 不符合 {branch} 的责任前缀和四位编号")
+
+
 def validate(report: Report, path: Path, max_body: int) -> None:
     """检查未完成条目的状态、验收条件、正文长度和证据位置。"""
     for item in report.open_items:
@@ -187,6 +210,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"读取 TODO 失败：{error}", file=sys.stderr)
         return 1
     validate(report, path, args.max_body)
+    check_ownership(report, path)
 
     summary = report.summary()
     if args.json:

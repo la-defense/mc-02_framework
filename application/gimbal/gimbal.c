@@ -4,7 +4,7 @@
 */
 #include "gimbal.h"
 #include "gimbal_smc.h"
-#include "robot_def.h"
+#include "robot_messages.h"
 #include "config.h"
 #include "dji_motor.h"
 #include "dmmotor.h"

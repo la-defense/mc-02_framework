@@ -1,5 +1,7 @@
 # 云台模式与输入
 
+[本分支实际入口](../../README.md) · [应用导航](../README.md)。下文描述模块用法，是否启用看本次构建选择。
+
 ## 初始化
 
 `GimbalInit()` 按车型配置登记云台电机和云台命令／反馈话题，并取得 INS 姿态数据对象。它在 RTOS 启动前由整车初始化调用；成功后才由 `RobotTask()` 周期调用 `GimbalTask()`。电机初始化会先设为停止，注册本身不会使能电机。
@@ -42,4 +44,4 @@ pitch 的钳位只在三轴构型生效：低于下限送到下限，高于上�
 
 ## 验证边界
 
-状态转换回归直接调用生产 `GimbalTask()`，检查电机接口调用、反馈来源、度到弧度换算、三轴登记与回滚、pitch 钳位和非有限目标。它不连接电机，也不验证实际转向、CAN 发送或机械运动。三轴回归见 `tests/host/gimbal_three_axis_test.c`，模式与单板代际回归见 `tests/host/gimbal_mode_test.c`。详见 [APP-09 记录](../../docs/workflow/tickets/APP-09.md)、[MC02-0058](../../.Doc/TODO.md) 和 [学习笔记 23](../../docs/学习笔记/23-Ozone辅助PID调参.md#云台模式的实际行为app-09)。
+状态转换回归直接调用生产 `GimbalTask()`，检查电机接口调用、反馈来源、度到弧度换算、三轴登记与回滚、pitch 钳位和非有限目标。它不连接电机，也不验证实际转向、CAN 发送或机械运动。三轴回归见 `tests/host/application/gimbal/gimbal_three_axis_test.c`，模式与单板代际回归见 `tests/host/application/gimbal/gimbal_mode_test.c`。详见 [APP-09 记录](../../docs/workflow/tickets/APP-09.md)、[MC02-0058](../../.Doc/TODO.md) 和 [学习笔记 23](../../docs/学习笔记/23-Ozone辅助PID调参.md#云台模式的实际行为app-09)。

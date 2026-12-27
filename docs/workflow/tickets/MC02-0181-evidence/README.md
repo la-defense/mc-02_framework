@@ -74,10 +74,10 @@ C 轮第 463 行，参考时间 17.614 s，`pitch_last_torque` 读到 0，前后
 
 ## 本机复核
 
-仅修改[哨兵配置](../../../../application/config/sentinel_robot/sentinel_config.c)中综合视觉预设的常值配平。手动和视觉共用 pitch 控制器，增益 0.2、正弦增益 0、总力矩上限 3.6、遥控 −35°～+25°、视觉 −25°～+10° 均不变。未改两根 yaw 轴、切源或发射逻辑。
+仅修改[哨兵配置](../../../../vehicle/sentinel_robot/sentinel_config.c)中综合视觉预设的常值配平。手动和视觉共用 pitch 控制器，增益 0.2、正弦增益 0、总力矩上限 3.6、遥控 −35°～+25°、视觉 −25°～+10° 均不变。未改两根 yaw 轴、切源或发射逻辑。
 
 - `build/MC02-0181-gravity/MC02-0181-offline.zip`，SHA-256 `fbee625cde343f353b09351417f84011c9cbdc6a958503b6e693a9d45219fcb4`。在额外副本解压，按顺序执行 `python -X utf8 raw_check.py`、`extract.py`、`compare.py`、`plot.py`，均退出 0，CSV、JSON 和三张图与原输出逐字节一致。初次画图时命令记录覆盖了同名比较结果，已将数值改存 `summary-fit.json` 后重跑。
-- [遥控 pitch 回归](../../../../tests/host/commissioning_integrated_cmd_test.c)：原版两个定向用例通过；先改测试，旧配置在水平配平 1.2 断言处失败，CTest 退出 8。改完配置后两项通过，水平零误差输出 1.2000，目标 +25°、反馈固定 0° 时输出 3.3998，原版分别为 1.8000、3.6000。检查首拍不出力、反馈过期和失能归零。主机极端反向输入下滑模先限幅再加配平，输出范围从 −1.8～+3.6 变为 −2.4～+3.6，不能仅凭上限未改就假定下放动作不变。
+- [遥控 pitch 回归](../../../../tests/host/application/commissioning/commissioning_integrated_cmd_test.c)：原版两个定向用例通过；先改测试，旧配置在水平配平 1.2 断言处失败，CTest 退出 8。改完配置后两项通过，水平零误差输出 1.2000，目标 +25°、反馈固定 0° 时输出 3.3998，原版分别为 1.8000、3.6000。检查首拍不出力、反馈过期和失能归零。主机极端反向输入下滑模先限幅再加配平，输出范围从 −1.8～+3.6 变为 −2.4～+3.6，不能仅凭上限未改就假定下放动作不变。
 - WSL 中 `b=/home/mc02/build/mc02-0181`，`python3 build/MC02-0181-gravity/replay.py "$b/host-debug"` 用实际控制器在固定反馈角、零速度下重算 17 段（含 P1）。旧版与实测参考中位数最大绝对差 0.00712 以内；在相同输入下候选均少 0.600。首轮脚本把 A3、B3 超过 +25° 的反馈当成合法目标，断言失败；改为核对目标限幅后通过，没有改变固件行程。另用旧整车、仅云台视觉、无调试宏分别编译配置文件，关闭调试符号后新旧对象逐字节相同。
 - `python3 tools/workflow/verify.py --no-wsl --host --build-root "$b" --parallel 6`：Debug、Release 各 946/946。`--firmware --presets bench-debug --build-root "$b" --parallel 5`：裸板配置、隔离检查和正式构建拒绝检查通过。两个命令退出 0。
 - `python3 tools/workflow/verify.py --no-wsl --fast --build-root "$b" --parallel 4`：TODO 和文档链接检查通过；工具测试共 246 项，跳过 4 项，退出 0。

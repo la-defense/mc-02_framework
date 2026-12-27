@@ -75,7 +75,7 @@ LK 仍分别选择 `angle_feedback_source` 和 `speed_feedback_source`，速度�
 
 ## PID 调用间隔、死区和输出（MC02-0015、BSPMISC-02）
 
-[controller.h](../../modules/algorithm/controller.h) 要求 `measure` 和 `ref` 使用同一单位；实际输出单位由增益和被控对象决定。现在由调用模块测量真实间隔，再以秒传给 `PIDCalculate()`。算法不再读取 DWT，也不会把过小间隔改成10微秒。`DtMin_s`、`DtMax_s`、`Output_LPF_RC` 和 `Derivative_LPF_RC` 都以秒表示。
+[controller.h](../../framework/modules/algorithm/controller.h) 要求 `measure` 和 `ref` 使用同一单位；实际输出单位由增益和被控对象决定。现在由调用模块测量真实间隔，再以秒传给 `PIDCalculate()`。算法不再读取 DWT，也不会把过小间隔改成10微秒。`DtMin_s`、`DtMax_s`、`Output_LPF_RC` 和 `Derivative_LPF_RC` 都以秒表示。
 
 误差绝对值不大于 `DeadBand` 时，输出、本次积分增量和累计积分都清零。打开堵转检查后，`ERRORCount` 按调用次数累计，参考值接近0或输出很小时不计数；误差比例连续超过95%，计数大于500后标记堵转。这个数字表示调用次数，换算成时间要结合 PID 实际调用频率。
 
@@ -87,13 +87,13 @@ LK 仍分别选择 `angle_feedback_source` 和 `speed_feedback_source`，速度�
 
 `GIMBAL_GYRO_MODE` 和 `GIMBAL_FREE_MODE` 当前执行相同动作：使能 yaw、pitch 电机，把角度环和速度环的反馈来源设为 `OTHER_FEED`，并将命令中的度换成弧度后设置参考值。外部角度反馈来自 INS 的 yaw 总角度和 pitch 角度，速度反馈分别使用 Z 轴和 X 轴陀螺仪；数据单位为 rad、rad/s，反馈允许年龄为5 ms。`FREE` 目前没有独立的底盘跟随行为，不能按名称推断它改用编码器。
 
-零力和未知模式都会调用 `DJIMotorStop()` 并把两路参考设为零。停止接口设置软件标志，后续电机发送周期据此清零对应发送槽；任务返回不能证明 CAN 已完成发送或电机机械运动已经停止。生产状态转换由 [gimbal_mode_test.c](../../tests/host/gimbal_mode_test.c) 检查，模式说明见 [gimbal.md](../../application/gimbal/gimbal.md) 与 [APP-09 记录](../workflow/tickets/APP-09.md)。本机测试不验证真实电机响应、方向或物理停止时间。
+零力和未知模式都会调用 `DJIMotorStop()` 并把两路参考设为零。停止接口设置软件标志，后续电机发送周期据此清零对应发送槽；任务返回不能证明 CAN 已完成发送或电机机械运动已经停止。生产状态转换由 [gimbal_mode_test.c](../../tests/host/application/gimbal/gimbal_mode_test.c) 检查，模式说明见 [gimbal.md](../../application/gimbal/gimbal.md) 与 [APP-09 记录](../workflow/tickets/APP-09.md)。本机测试不验证真实电机响应、方向或物理停止时间。
 
 ### 时间由谁测量
 
-电机使用 [motor_pid.c](../../modules/motor/motor_pid.c) 保存每个电机的控制调用时刻；驱动读取现有微秒时基，一轮串级计算只取一次 dt。反馈接收的间隔仍单独保存，不能拿它代替控制任务的调用间隔。电机当前允许10微秒到50毫秒，两端都允许。
+电机使用 [motor_pid.c](../../framework/modules/motor/motor_pid.c) 保存每个电机的控制调用时刻；驱动读取现有微秒时基，一轮串级计算只取一次 dt。反馈接收的间隔仍单独保存，不能拿它代替控制任务的调用间隔。电机当前允许10微秒到50毫秒，两端都允许。
 
-温控在 [imu_heater.c](../../modules/imu/imu_heater.c) 中用现有毫秒计数测量间隔，允许大于0且不超过20毫秒；其计时精度仍是1毫秒。首轮只记录时刻，输出保持0；得到下一次允许范围内的间隔后才计算。关闭或恢复温控时重新建立起点，不能把标定或 Flash 操作期间的长时间拿来累计积分。
+温控在 [imu_heater.c](../../framework/modules/imu/imu_heater.c) 中用现有毫秒计数测量间隔，允许大于0且不超过20毫秒；其计时精度仍是1毫秒。首轮只记录时刻，输出保持0；得到下一次允许范围内的间隔后才计算。关闭或恢复温控时重新建立起点，不能把标定或 Flash 操作期间的长时间拿来累计积分。
 
 换算秒数采用除法。例如20毫秒除以1000后与配置中的0.02秒比较，避免乘以单精度0.001时引入额外舍入，误把允许的上限当成超时。
 
@@ -124,7 +124,7 @@ if (status != PID_OK)
 
 原积分限幅函数中的两个 `static float` 由所有 PID 实例共用。如果另一个任务在计算中途进入该函数，临时值可能被覆盖。现在每次调用使用自己的局部变量，积分、微分和堵转计数也只保存在对应实例中。
 
-[PID 回归](../../tests/host/pid_test.c) 用手算数值、不同 dt、非法输入及不同实例交错调用检查行为；Linux 额外运行两个线程，比较它们与分别运行时的结果。[电机回归](../../tests/host/motor_pid_integration_test.c) 运行生产 DJI 驱动，检查串级环共用 dt、首轮零输出、初始化拒绝和计算失败后的 CAN 字节。温控回归每毫秒提供新样本来检查五分钟边界，不用一次超长 dt 跳过持续加热。
+[PID 回归](../../tests/host/framework/algorithms/pid_test.c) 用手算数值、不同 dt、非法输入及不同实例交错调用检查行为；Linux 额外运行两个线程，比较它们与分别运行时的结果。[电机回归](../../tests/host/framework/motor/motor_pid_integration_test.c) 运行生产 DJI 驱动，检查串级环共用 dt、首轮零输出、初始化拒绝和计算失败后的 CAN 字节。温控回归每毫秒提供新样本来检查五分钟边界，不用一次超长 dt 跳过持续加热。
 
 验证命令、工具限制及裸板证据见 [MC02-0015 记录](../workflow/tickets/MC02-0015.md)。禁热裸板只能检查启动、通信和输出关闭，不能据此判断真实闭环响应或加热性能。
 
@@ -169,7 +169,7 @@ DJI 电机自身的速度、电流和位置反馈也有使用期限。控制循�
 
 有效期只能判断数据有多旧。比如反馈在 2 ms 到达，4 ms 根据它计算了目标，5 ms 滤波报告无效，10 ms 又恢复。到了 10 ms，2 ms 的样本仍在 20 ms 期限内，但用旧样本算出的目标已经跨过一次失效。DJI 驱动随目标入队保存间断代次，发送时比较当前代次。两者不一致就只清零这台电机在共享帧中的两个字节。
 
-发送前还检查闭环实际使用的速度、电流和多圈位置，以及电机当前是否已经停止。编码器重新置零也推进间断代次。接收任务先计算滤波值，再在临界区内一起交付测量值、有效标志、原始时间和代次，避免其他任务把新读数和旧时刻配在一起。见 [DJI 驱动](../../modules/motor/DJImotor/dji_motor.c)和[主机测试](../../tests/host/motor_feedback_filter_test.c)。
+发送前还检查闭环实际使用的速度、电流和多圈位置，以及电机当前是否已经停止。编码器重新置零也推进间断代次。接收任务先计算滤波值，再在临界区内一起交付测量值、有效标志、原始时间和代次，避免其他任务把新读数和旧时刻配在一起。见 [DJI 驱动](../../framework/modules/motor/dji/dji_motor.c)和[主机测试](../../tests/host/framework/motor/motor_feedback_filter_test.c)。
 
 这一步处理尚未交给硬件的旧队列，中断后的新命令接管仍需整车许可。验证范围见 [MC02-0056 证据](../workflow/tickets/MC02-0056-evidence/README.md)。
 
@@ -179,10 +179,10 @@ DJI 电机自身的速度、电流和位置反馈也有使用期限。控制循�
 
 单板底盘命令也有自己的期限。比如底盘在 20 ms 算出轮速，方向反馈使原命令只能用到 22 ms，这个目标进入电机任务后仍只能用到 22 ms。电机如果在 23 ms 收到新反馈，旧目标依然作废。`DJIMotorSetChassisRefUntil` 传递底盘确定的截止点，电机把它与闭环所用反馈和前馈的期限一起比较。CAN 队列沿用生成电流目标时最早的截止点。[底盘计算](../../application/chassis/chassis.c)和[回归记录](../workflow/tickets/MC02-0047-evidence/README.md)
 
-有些轮速还依赖大 yaw 反馈。底盘用 `DJIMotorSetChassisRefUntilWithSource` 把方向序号跟轮速一起交给电机。电机在闭环计算前复核原序号，组帧时也给每个槽位留一份序号。即使命令仍在期限内，方向一旦撤销，CAN 软件队列在把帧交给 HAL 前会清零相应的两个字节。若新参考替换队列失败，旧帧仍用原来的序号检查。同一帧中无需方向反馈的槽位继续按各自的许可和期限处理。[DJI 驱动](../../modules/motor/DJImotor/dji_motor.c) · [队列回归](../workflow/tickets/MC02-0047-evidence/README.md)
+有些轮速还依赖大 yaw 反馈。底盘用 `DJIMotorSetChassisRefUntilWithSource` 把方向序号跟轮速一起交给电机。电机在闭环计算前复核原序号，组帧时也给每个槽位留一份序号。即使命令仍在期限内，方向一旦撤销，CAN 软件队列在把帧交给 HAL 前会清零相应的两个字节。若新参考替换队列失败，旧帧仍用原来的序号检查。同一帧中无需方向反馈的槽位继续按各自的许可和期限处理。[DJI 驱动](../../framework/modules/motor/dji/dji_motor.c) · [队列回归](../workflow/tickets/MC02-0047-evidence/README.md)
 
 ### 轮位停止后怎样撤销排队目标
 
 同一帧可带四个轮位的目标。假设左前轮停止后马上重新启用，而 CAN 队列仍保留停止前算出的帧。只看当前运行标记会放行旧的左前轮目标。单板驱动为每个底盘轮位保存停止代次，每次停止递增，并要求新的有效参考。电机计算保存当时的代次，发送前把它与该轮的当前代次比较。两者不同时，该轮对应的两个字节保持为零。同帧其他轮位照常逐项检查。
 
-如果队列拒绝替换旧帧，旧帧的代次也要保留。这样即使驱动已经收到新参考，旧帧也不能以新参考的名义发送。[DJI 驱动](../../modules/motor/DJImotor/dji_motor.c)和[主机回归记录](../workflow/tickets/MC02-0047-evidence/README.md)
+如果队列拒绝替换旧帧，旧帧的代次也要保留。这样即使驱动已经收到新参考，旧帧也不能以新参考的名义发送。[DJI 驱动](../../framework/modules/motor/dji/dji_motor.c)和[主机回归记录](../workflow/tickets/MC02-0047-evidence/README.md)

@@ -6,7 +6,7 @@
 
 - 烧录前为 MC02-0200，Build ID `3a910842ead4c9868d8b6c77ce9d562f3c294e27`。本次使用 [MC02-0201](../MC02-0201-evidence/README.md) 已验证的 `commission-integrated-vision-rel`，源码 `e4d19eaace56da4394d7509a1f50b6ad59bf274d`，新 ID `2c232bde153051258f2afaa524c302f796dbbcb4`。主机 Debug、Release 各 943 项通过，沿用该轮构建结果。本轮本机比对 ELF、BIN、map 和源码散列，复查 ELF 装载段、初始向量与独立 objcopy 输出。
 - 仅主控供电、执行器和发射机构物理断电、双下回中、上位机停发。用户确认未标定、写参或另刷。保存旧 ELF、BIN、map、清单和有效的 262,144 字节参数副本，没有重读或写参数区。
-- 第一次只读身份正确，但运行 5,640,103 ms 时 `state=5`、`fault_flags=0x08`、CAN1 与 CAN2 各两次故障通知。工具退出 1 并关闭探针，未烧录。与上一轮 11:06:25 UTC 的同版零事件读数相比，主控时钟推进 3,126.125 秒。用户说明未动供电、接线或遥控。[安全故障位](../../../../modules/safety/robot_safety.h)与[事件计数](../../../../application/robot_can_runtime.c)不能确定物理原因：[CAN 服务](../../../../bsp/can/bsp_can.c)中总线关闭、控制器停在初始化状态或隔离总线都可能通知观察者。
+- 第一次只读身份正确，但运行 5,640,103 ms 时 `state=5`、`fault_flags=0x08`、CAN1 与 CAN2 各两次故障通知。工具退出 1 并关闭探针，未烧录。与上一轮 11:06:25 UTC 的同版零事件读数相比，主控时钟推进 3,126.125 秒。用户说明未动供电、接线或遥控。[安全故障位](../../../../framework/runtime/safety/robot_safety.h)与[事件计数](../../../../framework/runtime/can/robot_can_runtime.c)不能确定物理原因：[CAN 服务](../../../../framework/platform/mc02/bsp/can/bsp_can.c)中总线关闭、控制器停在初始化状态或隔离总线都可能通知观察者。
 - 现场检查并单独重启主控后，三次只读均为零故障、零许可、双下回中。第一次本机日志文件重名检查在打开探针前中止，改用独立日志目录；未绕过任何预检。新旧版分别从 ELF 离线解析 49 项，`pitch_output` 的地址有变化。
 - 12:00:44～12:00:54 UTC，仅一次 CMSIS-DAP、SWD 100 kHz、`program … verify reset exit`，OpenOCD 退出 0，含 `Programming Finished`、`Verified OK` 和 `Resetting Target`。额外擦除 `0x0804AC40..0x0805FFFF`，参数区起点 `0x080C0000`。复位后 7,019、7,658、8,327 ms 读回新版身份，零故障，双下 READY，无运动许可和输出。第 406 行姿态为 −43.81°。
 

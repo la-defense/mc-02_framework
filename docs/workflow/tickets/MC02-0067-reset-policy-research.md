@@ -54,9 +54,9 @@
 
 ## 与实现对应的位置
 
-- [恢复策略头文件](../../../bsp/reset_recovery/reset_recovery_policy.h)：故障类型、最多三次和30秒常量。
-- [恢复策略实现](../../../bsp/reset_recovery/reset_recovery_policy.c)：启动计数、第四次锁定及稳定清额度。
-- [恢复记录保存层](../../../bsp/reset_recovery/bsp_reset_recovery.c)：RCC标志读取、NOLOAD双槽和CRC。
-- [任务监控](../../../modules/task_monitor/task_monitor.c)：核心任务故障先记录再关断，并提供按当前时间检查健康的入口。
-- [崩溃处理](../../../bsp/crash/bsp_crash.c)与[致命错误入口](../../../bsp/safety/bsp_safety_error.c)：CPU异常、断言、栈溢出和致命处理原因。
+- [恢复策略头文件](../../../framework/runtime/recovery/reset_recovery_policy.h)：故障类型、最多三次和30秒常量。
+- [恢复策略实现](../../../framework/runtime/recovery/reset_recovery_policy.c)：启动计数、第四次锁定及稳定清额度。
+- [恢复记录保存层](../../../framework/platform/mc02/bsp/reset_recovery/bsp_reset_recovery.c)：RCC标志读取、NOLOAD双槽和CRC。
+- [任务监控](../../../framework/runtime/monitoring/task_monitor.c)：核心任务故障先记录再关断，并提供按当前时间检查健康的入口。
+- [崩溃处理](../../../framework/platform/mc02/bsp/crash/bsp_crash.c)与[致命错误入口](../../../framework/platform/mc02/bsp/safety/bsp_safety_error.c)：CPU异常、断言、栈溢出和致命处理原因。
 - [MC02-0069任务记录](./MC02-0069.md)：本机生产接口、测试和固件构建证据；不包括板级输出与复位时序验证。

@@ -42,7 +42,7 @@ Flash 按 `text + data`、静态 RAM 按 `data + bss` 统计。基线与本轮�
 | rcdiag Debug | 176776 B | 176776 B | 0 B | 107484 B | 107484 B | 0 B |
 | rcdiag RelWithDebInfo | 174376 B | 174376 B | 0 B | 107436 B | 107436 B | 0 B |
 
-主机回归在 [LK 注册与路由测试](../../../tests/host/lk_motor_registration_test.c) 和 [生产 BSP CAN 集成测试](../../../tests/host/lk_motor_bsp_can_test.c) 中；测试只替换必要的 CAN／HAL、时间和日志入口，不连接电机。固件基线与本轮尺寸构建、CMake 增量日志保存在本机 WSL 的 `build/lk-registration-*` 目录。
+主机回归在 [LK 注册与路由测试](../../../tests/host/framework/motor/lk_motor_registration_test.c) 和 [生产 BSP CAN 集成测试](../../../tests/host/framework/motor/lk_motor_bsp_can_test.c) 中；测试只替换必要的 CAN／HAL、时间和日志入口，不连接电机。固件基线与本轮尺寸构建、CMake 增量日志保存在本机 WSL 的 `build/lk-registration-*` 目录。
 
 ## 遗留边界
 
@@ -50,4 +50,4 @@ Flash 按 `text + data`、静态 RAM 按 `data + bss` 统计。基线与本轮�
 - 成功登记的实例没有运行期注销接口，注册必须在接收派发、Daemon 与控制任务启动前串行完成。
 - MOTOR-01 仍记录的角度环／速度环路径问题没有改变；新增零输出保护只处理非有限值和无法编码为有符号16位的数值结果。
 
-教学入口：[学习笔记03：LK 电机注册与跨总线组帧](../../学习笔记/03-非阻塞通信与CAN收发技术细节.md#12-lk-电机注册与跨总线组帧motor-0405)、[LK 电机模块说明](../../../modules/motor/LKmotor/LK_motor.md)。
+教学入口：[学习笔记03：LK 电机注册与跨总线组帧](../../学习笔记/03-非阻塞通信与CAN收发技术细节.md#12-lk-电机注册与跨总线组帧motor-0405)、[LK 电机模块说明](../../../framework/modules/motor/lk/LK_motor.md)。

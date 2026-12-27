@@ -1,5 +1,7 @@
 # 17 LCD 刷新的性能账：为什么"少画"比"画得快"更有效（写给零基础）
 
+> FW-0002：以下是历史测量方法，不再提供板载显示、长按重标定或绘图自测。当前台架统计由独立任务采集；裁判端 UI 不受影响。
+
 > 本篇回答的问题：
 > 1. 刷屏到底花多少时间？怎么从 SPI 频率算出"一帧能画多少像素"？
 > 2. 为什么"每帧耗时 58ms"和"CPU 占用 15.3%"是两个完全不同的数？
@@ -7,7 +9,7 @@
 > 4. "内容没变就不重绘"听起来简单，坑在哪？
 > 5. 帧缓冲、局部刷新、脏矩形这些词是什么意思，本工程为什么不用？
 >
-> 对应代码：`modules/lcd/lcd_ui.c` 的值区缓存、`Core/Src/spi.c` 的分频。
+> 对应代码：`modules/lcd/lcd_ui.c` 的值区缓存、`framework/platform/mc02/cubemx/Core/Src/spi.c` 的分频。
 > 本次实测：`lcdtask` 占用 **15.3% → 1.0%**，IDLE 余量 **52.2% → 66.2%**。
 
 ---
@@ -225,7 +227,7 @@ void LCD_UI_DrawStatic(uint8_t page)
 
 ## 8. 有界 LCD 绘图与刷新结果（MC02-0097）
 
-当前 LCD 只保留界面实际使用的初始化、清屏、矩形、ASCII、中文字形和数值接口；旧逐点、线段、圆、图片及另一套汉字入口已从活动 API 移除。主要入口集中在 [lcd.h](../../modules/lcd/lcd.h)、[lcd_buf.h](../../modules/lcd/lcd_buf.h) 和 [lcd_ui.h](../../modules/lcd/lcd_ui.h)，实现分别位于 `lcd.c`、`lcd_buf.c` 和 `lcd_ui.c`。
+当前 LCD 只保留界面实际使用的初始化、清屏、矩形、ASCII、中文字形和数值接口；旧逐点、线段、圆、图片及另一套汉字入口已从活动 API 移除。主要入口集中在 [lcd.h](https://github.com/la-defense/mc-02_framework/blob/e7341fe814d1bf74ff67df2013c0b08b1018af00/modules/lcd/lcd.h)、[lcd_buf.h](https://github.com/la-defense/mc-02_framework/blob/e7341fe814d1bf74ff67df2013c0b08b1018af00/modules/lcd/lcd_buf.h) 和 [lcd_ui.h](https://github.com/la-defense/mc-02_framework/blob/e7341fe814d1bf74ff67df2013c0b08b1018af00/modules/lcd/lcd_ui.h)，实现分别位于 `lcd.c`、`lcd_buf.c` 和 `lcd_ui.c`。
 
 面板默认横屏，绘图区为 **252×212** 像素，坐标从左上角开始。矩形的末端像素也会绘制；越界或起点大于终点时，整块请求拒绝，不自动裁剪。绘图共用一条最多280像素的静态行缓冲：先生成一行 RGB565 像素，再同步发送并复用缓冲，因此只允许 LCD 显示任务串行调用。
 
@@ -247,7 +249,7 @@ SPI 错误或期限到达会抬高片选、关背光、使界面和行缓存失�
 
 ### 8.2 OLED 的页缓冲和坐标（MC02-0123）
 
-[oled.h](../../modules/oled/oled.h) 把128×64屏幕的缓冲区按128列、8页保存，每页对应8行像素。`OLED_draw_point()` 使用像素坐标 x=0～127、y=0～63；`OLED_set_pos()` 的第二个参数却是页号0～7。字符接口使用行0～4、列0～20，每个字符占6×12像素，读代码时不要把这三套坐标混在一起。
+[oled.h](../../framework/modules/display/oled/oled.h) 把128×64屏幕的缓冲区按128列、8页保存，每页对应8行像素。`OLED_draw_point()` 使用像素坐标 x=0～127、y=0～63；`OLED_set_pos()` 的第二个参数却是页号0～7。字符接口使用行0～4、列0～20，每个字符占6×12像素，读代码时不要把这三套坐标混在一起。
 
 绘图入口只改 RAM 缓冲区，调用 `OLED_refresh_gram()` 后才按8页、每页128列发送整屏。水平线、竖线和斜线分别沿对应方向循环写入像素。`oled_write_byte()` 没有返回 I2C 状态，因此绘图调用方也无法从返回值知道面板是否接受了数据。
 

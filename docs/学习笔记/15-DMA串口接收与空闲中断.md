@@ -8,7 +8,7 @@
 > 5. ORE / NE / FE / PE 是什么？为什么串口出错后必须 Abort？
 > 6. 为什么"阻塞版 Abort"不能放在中断里？
 >
-> 对应代码：`bsp/usart/bsp_usart.c`。并发模型部分见《12》，互斥保护见《14》。
+> 对应代码：`framework/platform/mc02/bsp/usart/bsp_usart.c`。并发模型部分见《12》，互斥保护见《14》。
 
 ---
 

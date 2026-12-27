@@ -1,6 +1,6 @@
 # MC02-0187 | 将哨兵上报的 pitch_vel 改为 IMU X 轴
 
-2026-12-19。按用户要求，只有[有效姿态的速度取数](../../../../modules/imu/ins_task.c)从 `INS.Gyro[Y]` 改为 `INS.Gyro[X]`。沿用 IMU 符号和 rad/s，偏航速度仍来自 Z 轴。控制环、下行解析、发射逻辑、USB 时序和参数均未改。此次校正上行字段，不把[视觉接入后往返](../MC02-0186-evidence/README.md)判为已修复。
+2026-12-19。按用户要求，只有[有效姿态的速度取数](../../../../framework/modules/imu/ins_task.c)从 `INS.Gyro[Y]` 改为 `INS.Gyro[X]`。沿用 IMU 符号和 rad/s，偏航速度仍来自 Z 轴。控制环、下行解析、发射逻辑、USB 时序和参数均未改。此次校正上行字段，不把[视觉接入后往返](../MC02-0186-evidence/README.md)判为已修复。
 
 ## 新旧固件对照
 
@@ -15,7 +15,7 @@
 
 ## 离线验证
 
-1. [测试](../../../../tests/host/ins_filter_test.c)通过生产 `INS_Task`，只替换传感器输入和状态发送出口。原有两个姿态后端的有效性测试都通过；加上三轴不同值的检查后，原代码两项都在 X 轴检查处失败，CTest 退出 8。只改取轴行，两项通过。依次检查了 X 轴负值、正值，Z 轴不变，以及采样无效时两路速度清零。
+1. [测试](../../../../tests/host/framework/devices/ins_filter_test.c)通过生产 `INS_Task`，只替换传感器输入和状态发送出口。原有两个姿态后端的有效性测试都通过；加上三轴不同值的检查后，原代码两项都在 X 轴检查处失败，CTest 退出 8。只改取轴行，两项通过。依次检查了 X 轴负值、正值，Z 轴不变，以及采样无效时两路速度清零。
 2. Ubuntu 22.04 WSL，构建目录 `r=/home/mc02/build/mc02-0187`。运行 `cmake --preset commission-integrated-vision-rel -B "$r/arm" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`、`cmake --build "$r/arm" --parallel 4`，再执行 `python3 tools/workflow/check_firmware_profile.py --profile commissioning --commissioning-target integrated_vision --role single --vision-transport usb --ui-disabled --build-dir "$r/arm" --nm arm-none-eabi-nm "$r/arm/Basic_Framework_MC02_commissioning_integrated_vision.elf"`，全部退出 0。RAM 用量仍为 124752 / 131072 字节，未测任务栈余量。
 3. 逐个检查 ELF 中有文件内容的加载段，与 BIN 以及独立 `objcopy -O binary` 输出一致。Flash 内容结束于 `0x0804A2A8`（不含），按 128 KiB 扇区计算预计擦除到 `0x08060000`（不含），早于参数区 `0x080C0000`。
 4. WSL 运行 `python3 tools/workflow/verify.py --no-wsl --host --build-root "$r" --parallel 4`，Debug 和 Release 各 939/939 通过。运行 `python3 tools/workflow/check_product_layout.py --root .` 和 `python3 tools/workflow/verify.py --no-wsl --fast --build-root "$r" --parallel 4`，布局、TODO、链接和工具检查通过；链接缺失 0、既有提醒 17；工具 248 项中 244 通过、4 跳过。
@@ -26,9 +26,9 @@
 
 ## 烧录前为什么停过一次
 
-2026-12-19 13:56:02 UTC，DAPLink 读到旧版身份，`tick_ms=2927505`、`vision_rx_count=3470`、`state=5`、`fault_flags=0x08`。遥控左下／右中，输出参考为零。`0x08` 是 [ROBOT_FAULT_CAN_BUSOFF](../../../../modules/safety/robot_safety.h)，不指明哪条总线，也不能仅凭它认定接线有问题。读数成功，预检脚本因故障位退出 1，随即关闭只读会话，没有烧录或复位。
+2026-12-19 13:56:02 UTC，DAPLink 读到旧版身份，`tick_ms=2927505`、`vision_rx_count=3470`、`state=5`、`fault_flags=0x08`。遥控左下／右中，输出参考为零。`0x08` 是 [ROBOT_FAULT_CAN_BUSOFF](../../../../framework/runtime/safety/robot_safety.h)，不指明哪条总线，也不能仅凭它认定接线有问题。读数成功，预检脚本因故障位退出 1，随即关闭只读会话，没有烧录或复位。
 
-用户说明当时只有 USB 供电，整车未上电，随后确认已在整车断电的情况下单独重新给主控上电。遥控保持失能，发射机构断电，两台上位机停发。新会话仍用旧版 ELF 校验身份，保留所有预检项，另核对[核心 CAN 故障记录](../../../../application/robot_can_runtime.c)。连续 3 次 `core_can_buses=3`、`fault_can_buses=0`，总事件计数和各总线事件计数都为 0。首次故障的具体原因未确认，未写 RAM 清故障。
+用户说明当时只有 USB 供电，整车未上电，随后确认已在整车断电的情况下单独重新给主控上电。遥控保持失能，发射机构断电，两台上位机停发。新会话仍用旧版 ELF 校验身份，保留所有预检项，另核对[核心 CAN 故障记录](../../../../framework/runtime/can/robot_can_runtime.c)。连续 3 次 `core_can_buses=3`、`fault_can_buses=0`，总事件计数和各总线事件计数都为 0。首次故障的具体原因未确认，未写 RAM 清故障。
 
 ## 烧录和复位后核验
 

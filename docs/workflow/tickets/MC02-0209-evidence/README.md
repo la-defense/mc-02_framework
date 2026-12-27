@@ -1,6 +1,6 @@
 # MC02-0209｜先保存探针已经返回的整块数据
 
-2026-12-20 · [记录对照和 SHA-256](verification.json) · [采集器](../../../../tools/sentry_pitch_capture.py) · [回归测试](../../../../tests/tools/test_sentry_pitch_journal.py) · [第 33 篇学习笔记](../../../学习笔记/33-受限整车联测与统一人工来源.md)
+2026-12-20 · [记录对照和 SHA-256](verification.json) · [采集器](../../../../tools/sentry_vision/sentry_pitch_capture.py) · [回归测试](../../../../tests/tools/sentry_vision/test_sentry_pitch_journal.py) · [第 33 篇学习笔记](../../../学习笔记/33-受限整车联测与统一人工来源.md)
 
 这次改的是电脑端记录顺序。没有连接 DAPLink、相机或串口，没有发送控制帧，也没有改动或烧录固件。以下都是内存探针测试和历史文件回放。
 

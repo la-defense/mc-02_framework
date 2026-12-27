@@ -8,11 +8,11 @@ MC02-0184 烧录后的复位只读显示：没有上位机读 CDC 时，自动�
 
 ## 改动
 
-- [usb_transport.c](../../../../bsp/usb/usb_transport.c)：移除 `USB_TX_TIMEOUT_MS` 的时间判定和它触发的 `recover_requested`／`recovery_cycle`／`restart_attempts` 自动停止、启动流程；`USBTransportOnTxComplete()` 仅在连接代号仍匹配时按真实完成结算，不再按提交时间判超时。`USBTransportProcess()` 只在初始 `STARTING` 时调用一次 `USBPortStart()`。
-- 删除已无用途的 60 秒稳定计时和 `USBTransportReportValidCommand()` 钩子（[master_process.c](../../../../modules/master_machine/master_process.c) 两处调用同步移除）。`USBTransportState_t` 的原字段位置保留给诊断解码，`timeouts`、`restart_attempts` 等不再增长。
+- [usb_transport.c](../../../../framework/runtime/usb/usb_transport.c)：移除 `USB_TX_TIMEOUT_MS` 的时间判定和它触发的 `recover_requested`／`recovery_cycle`／`restart_attempts` 自动停止、启动流程；`USBTransportOnTxComplete()` 仅在连接代号仍匹配时按真实完成结算，不再按提交时间判超时。`USBTransportProcess()` 只在初始 `STARTING` 时调用一次 `USBPortStart()`。
+- 删除已无用途的 60 秒稳定计时和 `USBTransportReportValidCommand()` 钩子（[master_process.c](../../../../application/vision/master_process.c) 两处调用同步移除）。`USBTransportState_t` 的原字段位置保留给诊断解码，`timeouts`、`restart_attempts` 等不再增长。
 - 保留 USB 栈上报的真实链路事件：`USBTransportOnLink()` 仍使旧 generation 失效、清接收队列、取消在途发送；真实 reset、disconnect、configured、suspend/resume 后按现有回调恢复连接状态。
-- [usb_transport.h](../../../../bsp/usb/usb_transport.h) 删除超时、三次重建和 60 秒额度常量并更新说明；[vehicle_health_port_stm32.c](../../../../application/vehicle_health_port_stm32.c) 不再宣称存在自动重启额度（`usb_restart_quota_known=0`）。
-- [usb_transport_test.c](../../../../tests/host/usb_transport_test.c) 将旧 timeout／exhaustion／retry／stable 窗口用例改成 `wait-for-reader`、`late-completion`、`submit-error`、`link-reconnect`、`time-wrap` 等场景：超过原 100 ms 及更久仍不得停止或改 generation；延迟完成能按 `USB_TX_COMPLETE` 结算并允许下一帧。 [usb_backend_test.c](../../../../tests/host/usb_backend_test.c) 增加 `waiting` 场景，验证 HAL 未被停用后仍等真实完成；[vision_v2_link_test.c](../../../../tests/host/vision_v2_link_test.c) 删除已删除钩子的断言。
+- [usb_transport.h](../../../../framework/runtime/usb/usb_transport.h) 删除超时、三次重建和 60 秒额度常量并更新说明；[vehicle_health_port_stm32.c](../../../../framework/platform/mc02/bsp/adapters/vehicle_health_port_stm32.c) 不再宣称存在自动重启额度（`usb_restart_quota_known=0`）。
+- [usb_transport_test.c](../../../../tests/host/integration/usb/usb_transport_test.c) 将旧 timeout／exhaustion／retry／stable 窗口用例改成 `wait-for-reader`、`late-completion`、`submit-error`、`link-reconnect`、`time-wrap` 等场景：超过原 100 ms 及更久仍不得停止或改 generation；延迟完成能按 `USB_TX_COMPLETE` 结算并允许下一帧。 [usb_backend_test.c](../../../../tests/host/integration/usb/usb_backend_test.c) 增加 `waiting` 场景，验证 HAL 未被停用后仍等真实完成；[vision_v2_link_test.c](../../../../tests/host/integration/usb/vision_v2_link_test.c) 删除已删除钩子的断言。
 - 删除了专门验证旧“三次自动恢复”的 `production_usb_diagnostic_finite_recovery` host 目标和 `usb_diagnostic_test` 构建。`MC02_BENCH_USB_DIAGNOSTICS` 的固件诊断依赖旧恢复状态，本轮未改其源码，不能再作为有限恢复验证入口。
 - 更新一份规格与学习笔记：3 处当前规格把“100 ms 超时与三次重建仍保留”改为 MC02-0185 暂时取消；[16-USB-CDC虚拟串口通信.md](../../../学习笔记/16-USB-CDC虚拟串口通信.md) 的历史额度章节加当前状态说明，[38-USB协议观察与执行器隔离.md](../../../学习笔记/38-USB协议观察与执行器隔离.md) 和[索引](../../../学习笔记/README.md) 补上本次观察。
 

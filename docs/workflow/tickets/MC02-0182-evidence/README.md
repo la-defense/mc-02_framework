@@ -7,7 +7,7 @@
 - 删除 `commissioning_gimbal_config.h` 中仅视觉使用的 `COMMISSIONING_VISION_PITCH_MIN_DEG=-25`、`MAX_DEG=10`，不再让 `CommissioningIntegratedCmdInit()` 把车型行程与它们取交集。
 - `VisionControlLimits_s` 改用车型配置中已校验的 `gimbal_offset.pitch_min_angle` / `pitch_max_angle`，按 `pitch_sign` 换向并排序。`pitch_sign=-1` 时，物理角范围由 −25°～+10° 改为 −35°～+25°，SP/IMU 原始 pitch 范围由 −10°～+25° 改为 −25°～+35°。
 - 视觉仍经 [GimbalPitchUpdate](../../../../application/gimbal/gimbal_pitch.c) 的同一个 pitch 控制器：配平 1.2、正弦增益 0、总力矩上限 3.6、滑模 `drive_gain=0.2` 和其它 SMC 参数沿用现行配置。没有新建视觉专用参数表，也没有改 SP 帧、时间期限、切源、失能或发射逻辑。
-- 越界继续整帧拒绝并回退手动，不钳位；范围外姿态不能接管，回到范围内还要收到新帧。相关边界检查在[综合视觉命令回归](../../../../tests/host/commissioning_integrated_cmd_test.c)。
+- 越界继续整帧拒绝并回退手动，不钳位；范围外姿态不能接管，回到范围内还要收到新帧。相关边界检查在[综合视觉命令回归](../../../../tests/host/application/commissioning/commissioning_integrated_cmd_test.c)。
 
 ## 本机验证
 

@@ -45,6 +45,6 @@
   <pre><code>cmake -S tests/host -B build/host-tests -G Ninja
 cmake --build build/host-tests
 ctest --test-dir build/host-tests --output-on-failure</code></pre>
-  <p>重点测试：<a href="../../../../tests/host/bsp_safety_test.c">寄存器关断写入</a>、<a href="../../../../tests/host/bsp_crash_frame_test.c">基本/扩展帧及范围拒绝</a>、<a href="../../../../tests/host/task_monitor_shutdown_test.c">任务监控故障先关断再记日志</a>。 <a href="../../../../tests/host/fatal_error_entry_test.c">Error_Handler 关断测试</a>、<a href="../../../../tests/host/crash_guard_test.c">异常重入复位测试</a>。</p>
+  <p>重点测试：<a href="../../../../tests/host/platform/bsp_safety_test.c">寄存器关断写入</a>、<a href="../../../../tests/host/platform/bsp_crash_frame_test.c">基本/扩展帧及范围拒绝</a>、<a href="../../../../tests/host/framework/runtime/task_monitor_shutdown_test.c">任务监控故障先关断再记日志</a>。 <a href="../../../../tests/host/platform/fatal_error_entry_test.c">Error_Handler 关断测试</a>、<a href="../../../../tests/host/platform/crash_guard_test.c">异常重入复位测试</a>。</p>
   <p>主要资料：<a href="https://developer.arm.com/documentation/dui0646/latest/">Arm Cortex-M7 用户指南</a>、<a href="https://www.st.com/resource/en/reference_manual/dm00603761.pdf">ST RM0468</a>。课程入口：<a href="../lessons/0005-exception-output-shutdown.html">异常先关输出</a>。</p>
 </main></body></html>

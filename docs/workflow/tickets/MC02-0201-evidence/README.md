@@ -56,8 +56,8 @@
 
 ### 改动在哪一层
 
-- [命令选择](../../../../application/cmd/commissioning_integrated_cmd.c)把当拍实际选择的输入类型与角度放在同一条[板内命令](../../../../application/robot_def.h)里。仅有视觉缓存、调试档收到帧、或进入联动档，都不等于实际接管。
-- [云台订阅](../../../../application/gimbal/gimbal.c)先拒绝非法输入类型，再通过[俯仰入口](../../../../application/gimbal/gimbal_pitch.c)把角度和输入类型一起送到[滑模计算](../../../../application/gimbal/gimbal_smc.c)。视觉样本仍计算目标速度；只取消它的二次差分。没有等待下一帧、插值或增加缓存。
+- [命令选择](../../../../application/cmd/vehicle/commissioning_integrated_cmd.c)把当拍实际选择的输入类型与角度放在同一条[板内命令](../../../../application/topics/robot_messages.h)里。仅有视觉缓存、调试档收到帧、或进入联动档，都不等于实际接管。
+- [云台订阅](../../../../application/gimbal/gimbal.c)先拒绝非法输入类型，再通过[俯仰入口](../../../../application/gimbal/gimbal_pitch.c)把角度和输入类型一起送到[滑模计算](../../../../framework/modules/control/gimbal_smc.c)。视觉样本仍计算目标速度；只取消它的二次差分。没有等待下一帧、插值或增加缓存。
 - 遥控和双 yaw 不改变原计算方式。切换来源后的第一个有效时间步不跨来源差分，不继承旧目标速度，但保留反馈速度滤波和输出变化率的起点。反馈有效时，同一毫秒重复调用保持上次输出；失能或反馈超时清除历史，恢复首拍为零。来源字段不授予许可。
 - 未改上位机生产配置、SP 线序、配平、角度范围、力矩上限、遥控九档与发射逻辑。新字段只在 `commission-integrated-vision-rel` 对应的综合视觉构建生效。ARM 板内云台话题 33→34 字节，发布、登记和订阅须一起重新编译。其余两个受测联调预设仍为 33 字节。SPR2 记录环仍为 10,400 字节。
 
@@ -87,7 +87,7 @@
 
 ## 四、验证与复核
 
-- [发布测试](../../../../tests/host/commissioning_integrated_cmd_test.c)用生产命令任务和主机替身。修改前两组 10 ms 测试各有 400 拍反向，CTest 退出 8；修改后通过。另在[实际订阅任务](../../../../tests/host/gimbal_three_axis_test.c)和[滑模状态](../../../../tests/host/gimbal_smc_test.c)注入非法类型，发现旧逻辑在报错前仍可能请求使能，也没有拒绝已损坏的历史状态。修正后这两项测试通过。[时序测试](../../../../tests/host/gimbal_pitch_test.c)覆盖同毫秒、超时、停止与重新开始。单元测试里设置的模式仅存在于内存替身，不能作禁火联调命令。
+- [发布测试](../../../../tests/host/application/commissioning/commissioning_integrated_cmd_test.c)用生产命令任务和主机替身。修改前两组 10 ms 测试各有 400 拍反向，CTest 退出 8；修改后通过。另在[实际订阅任务](../../../../tests/host/application/gimbal/gimbal_three_axis_test.c)和[滑模状态](../../../../tests/host/application/gimbal/gimbal_smc_test.c)注入非法类型，发现旧逻辑在报错前仍可能请求使能，也没有拒绝已损坏的历史状态。修正后这两项测试通过。[时序测试](../../../../tests/host/application/gimbal/gimbal_pitch_test.c)覆盖同毫秒、超时、停止与重新开始。单元测试里设置的模式仅存在于内存替身，不能作禁火联调命令。
 - 主机 Debug、Release 各 943/943 通过。针对发布、订阅、滑模与时序的 8 项测试在 AddressSanitizer 和 UndefinedBehaviorSanitizer 下也通过。只读观察器测试早期有两次模拟失败，修正替身的退出顺序和尾行后 6/6 通过。
 - ARM 裸板通过 bench 和 rcdiag 的 Debug、RelWithDebInfo，以及 identdiag-debug 共 5 个预设；正式 robot 仍按预期拒绝 6 种配置。另外 3 个联调预设均通过链接和源码选择检查。Windows 与 WSL 产品清单检查通过。
 - `--fast` 通过。TODO 格式检查通过；264 份文档共 3,307 条链接，缺失 0 条、提醒 17 条。工具测试共 284 项，跳过 4 项，其余通过。

@@ -1,5 +1,7 @@
 # robot_cmd
 
+[本分支实际入口](../../README.md) · [应用导航](../README.md)。下文描述模块用法，是否启用看本次构建选择。
+
 <p align='right'>neozng1@hnu.edu.cn</p>
 
 ## 运行流程

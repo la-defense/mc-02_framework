@@ -3,7 +3,7 @@
 */
 #include "bsp_init.h"
 #include "platform_sync.h"
-#include "config/build_selection.h"
+#include "../framework/build/build_selection.h"
 #if MC02_FEATURE_VISION
 #include "master_process.h"
 #endif
@@ -27,9 +27,10 @@
 #include "robot_can_requirements.h"
 #include "platform_can.h"
 #include "robot_control_tasks.h"
-#include "robot_def.h"
+#include "robot_messages.h"
 #include "robot_task_create.h"
 #include "robot_monitor_plan.h"
+#include "pre_scheduler.h"
 #include "robot_safety.h"
 #include "config.h"
 #include "robot_alarm.h"
@@ -53,7 +54,7 @@ void MotorIdentTask(void);    // 周期刷新只读记录。
 #include "bsp_reset_recovery.h"
 #include "platform_feature_startup.h"
 #if defined(MC02_CONFIG_GENERATED)
-#include "config/vehicle_selection.h"
+#include "../framework/runtime/composition/vehicle_selection.h"
 #include "topics/robot_topics.h"
 #if MC02_FEATURE_REFEREE
 #include "rm_referee.h"
@@ -72,7 +73,7 @@ void MotorIdentTask(void);    // 周期刷新只读记录。
 #endif
 #endif
 #if defined(MC02_PROFILE_ROBOT) || defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
-#include "topics/robot_topics_diag.h"
+#include "diagnostics/robot_topics_diag.h"
 #endif
 #if MC02_BENCH_RC_DIAGNOSTICS
 #include "remote_bench.h"
@@ -82,11 +83,7 @@ void MotorIdentTask(void);    // 周期刷新只读记录。
 #include "referee_bench.h"
 #endif
 
-// 编译warning,提醒开发者修改机器人参数
-#ifndef ROBOT_DEF_PARAM_WARNING
-#define ROBOT_DEF_PARAM_WARNING
-#pragma message "check if you have configured the parameters in robot_def.h, IF NOT, please refer to the comments AND DO IT, otherwise the robot will have FATAL ERRORS!!!"
-#endif // !ROBOT_DEF_PARAM_WARNING
+// 更换硬件时只改 vehicle 下本车的数据。编译身份和启动检查不接受测试样本。
 
 #if defined(MC02_PROFILE_COMMISSIONING_VEHICLE)
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
@@ -94,10 +91,10 @@ void MotorIdentTask(void);    // 周期刷新只读记录。
 #else
 #include "commissioning_vehicle_cmd.h"
 #endif
-#include "chassis/chassis_motion_diag.h"
+#include "diagnostics/chassis_motion_diag.h"
 #elif defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
 #include "commissioning_chassis_cmd.h"
-#include "chassis/chassis_motion_diag.h"
+#include "diagnostics/chassis_motion_diag.h"
 #elif defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
 #include "commissioning_vision_gimbal_cmd.h"
 #elif defined(MC02_PROFILE_COMMISSIONING_GIMBAL)
@@ -135,7 +132,7 @@ static uint8_t RobotStartConfiguredModule(void *context, unsigned module)
     case ROBOT_MODULE_LOG:
         return RobotStartLogConfigured(RobotBuildGetPlan()); // RTT 失败按核心依赖决定是否继续。
     case ROBOT_MODULE_LCD:
-        return PlatformFeatureLcdReady(); // SPI1 失败时按模块重要性处理，不创建 LCD 任务。
+        return 0u; // 保留历史模块位，不能启动已移除的面板。
     case ROBOT_MODULE_IMU:
         return (uint8_t)(PlatformFeatureImuReady() && INS_ConfigureSensor(config->imu_sensor)); // SPI2 就绪后才允许注册板载 IMU。
     case ROBOT_MODULE_HEATER:
@@ -481,73 +478,8 @@ uint8_t RobotInit(void)
         goto init_failed;
     }
 #endif
-    BSP_ResetRecoveryState_t recovery_state = {0};
-    const uint8_t recovery_state_valid = BSP_ResetRecoveryGetState(&recovery_state);
-    if (recovery_state_valid == 0u || recovery_state.locked_out != 0u)
-        RobotFaultReport(ROBOT_FAULT_RESET_LOCKOUT);
-    if (recovery_state_valid != 0u && recovery_state.manual_estop_latched != 0u)
-        EstopRequest(ESTOP_REASON_MANUAL);
-#if defined(MC02_CONFIG_GENERATED)
-    const RobotModulePlan_t *task_modules = RobotBuildGetPlan(); // 监控和启动检查使用相同模块选择。
-#else
-    const RobotModulePlan_t *task_modules = NULL; // 旧配置保留默认启用组合。
-#endif
-#if MC02_TASK_MOTOR_SPLIT
-    if (RobotPrepareMotorTaskPeriods(&robot_config->motor_periods) != PLATFORM_PERIODIC_READY)
-    {
-        InitDiagnosticReportFailure(INIT_STAGE_BSP, INIT_MODULE_TASKS,
-                                    INIT_FAILURE_TASK_TIMING, INIT_RESOURCE_TASK_MOTOR);
-        goto init_failed; // 两个周期缺失或不可表示时，不启动硬件设备。
-    }
-#endif
-#if MC02_TASK_FIXED_REGULAR_PERIODS
-    static const uint16_t task_resources[ROBOT_PERIODIC_COUNT] = {
-        [ROBOT_PERIODIC_DIAGNOSTIC] = INIT_RESOURCE_TASK_ROBOT, // 整车诊断。
-        [ROBOT_PERIODIC_INS] = INIT_RESOURCE_TASK_INS, // 姿态采样。
-        [ROBOT_PERIODIC_COMM] = INIT_RESOURCE_TASK_MOTOR, // 通信派发沿用任务资源编号。
-        [ROBOT_PERIODIC_DAEMON] = INIT_RESOURCE_TASK_DAEMON, // 设备维护和监控。
-#if MC02_BENCH_TIM5_DIAGNOSTICS
-        [ROBOT_PERIODIC_TIM5_PROBE] = INIT_RESOURCE_TASK_TIM5_PROBE, // 专用定时自测。
-#endif
-    };
-    RobotPeriodicTask_t failed_period; // 预检失败时取得具体任务。
-    const PlatformPeriodicResult_t timing_status = RobotValidateTaskPeriods(task_modules, &failed_period);
-    if (timing_status != PLATFORM_PERIODIC_READY) // 时基或硬件通道不满足要求时不启动任务。
-    {
-        const InitDiagnosticReason_e reason = timing_status == PLATFORM_PERIODIC_RESOURCE
-            ? INIT_FAILURE_RESOURCE : INIT_FAILURE_TASK_TIMING; // 区分资源不可用与时间配置无效。
-        InitDiagnosticReportFailure(INIT_STAGE_BSP, INIT_MODULE_TASKS, reason, task_resources[failed_period]);
-        goto init_failed; // 沿用现有启动失能路径。
-    }
-#endif
-    RobotControlTimingFailure_t control_failure; // 保留联合预检返回的具体失败任务。
-    if (RobotConfigureTaskMonitor(task_modules, robot_config->control_tasks, &control_failure) != TASK_MONITOR_RESULT_OK)
-    {
-#if MC02_TASK_CONTROL
-        static const uint16_t control_resources[ROBOT_CONTROL_TASK_COUNT] = {
-            [ROBOT_CONTROL_TASK_CHASSIS] = INIT_RESOURCE_TASK_CHASSIS, // 底盘独立任务。
-            [ROBOT_CONTROL_TASK_GIMBAL] = INIT_RESOURCE_TASK_GIMBAL, // 云台独立任务。
-            [ROBOT_CONTROL_TASK_SHOOTER] = INIT_RESOURCE_TASK_SHOOTER, // 发射模块独立任务。
-        };
-        if ((unsigned)control_failure.task < ROBOT_CONTROL_TASK_COUNT)
-        {
-            const InitDiagnosticReason_e reason = control_failure.reason == PLATFORM_PERIODIC_RESOURCE
-                ? INIT_FAILURE_RESOURCE : INIT_FAILURE_TASK_TIMING; // 区分定时器通道不足与周期或预算无效。
-            InitDiagnosticReportFailure(INIT_STAGE_BSP, INIT_MODULE_TASKS,
-                                        reason, control_resources[control_failure.task]);
-            goto init_failed; // 不通过时不进入设备初始化。
-        }
-#endif
-        InitDiagnosticReportFailure(INIT_STAGE_BSP, INIT_MODULE_TASKS,
-                                    INIT_FAILURE_DEPENDENCY, 0u);
-        goto init_failed;
-    }
-    if (TaskMonitorDeferRuntime() != TASK_MONITOR_RESULT_OK)
-    {
-        InitDiagnosticReportFailure(INIT_STAGE_BSP, INIT_MODULE_TASKS,
-                                    INIT_FAILURE_DEPENDENCY, 0u); // 无法推迟监控时禁止启动。
-        goto init_failed; // 不让周期任务在设备准备前运行。
-    }
+    if (!RobotPrepareMonitoring(robot_config))
+        goto init_failed; // 复位或调度预检失败仍走原有统一关断路径。
     (void)VehicleHealthInit();
     (void)VehicleHealthDiagnosticInit();
 #if defined(MC02_PROFILE_COMMISSIONING_CHASSIS)

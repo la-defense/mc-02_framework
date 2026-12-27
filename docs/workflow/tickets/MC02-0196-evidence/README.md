@@ -20,9 +20,9 @@ Windows 用 `GENERIC_READ` 独占 COM14，未发握手或其他数据。短窗 6
 
 这与板载版本的处理方式相符，以下源码以 `e882b499` 为准：
 
-- [RobotTask](../../../../application/robot.c) 第 787～790 行按 5 ms 周期尝试发送。[USB 传输](../../../../bsp/usb/usb_transport.c) 第 155～181、231～242 行在前一次传输未完成时返回忙；同一连接上的旧提交可在主机开始读后才完成。[CDC](../../../../USB_DEVICE/App/usbd_cdc_if.c) 第 233～243 行没有在串口线状态变化时刷新姿态。
-- [状态结构](../../../../modules/master_machine/vision_protocol.h) 为 43 字节，不含采样时刻。视觉仓本机 `io/gimbal/gimbal.cpp:243–260` 记录的是读包头、校验完成时的主机时间。本次另用只读程序按最后一个字节到达时刻记时，没有运行这个控制入口。
-- [IMU 上行](../../../../modules/imu/ins_task.c) 第 738～741 行发出 pitch 和 Gyro[X]。图中二者都反号并从弧度制转为度制。逐块解析后，再按固定步长独立核对 5000 个包；用[四元数公式](../../../../modules/algorithm/QuaternionEKF.c)复算 pitch，两窗最大差均小于 0.00001°。这说明包内字段相符，不能证明机械零位准确或状态新鲜。
+- [RobotTask](../../../../application/robot.c) 第 787～790 行按 5 ms 周期尝试发送。[USB 传输](../../../../framework/runtime/usb/usb_transport.c) 第 155～181、231～242 行在前一次传输未完成时返回忙；同一连接上的旧提交可在主机开始读后才完成。[CDC](../../../../framework/platform/mc02/cubemx/USB_DEVICE/App/usbd_cdc_if.c) 第 233～243 行没有在串口线状态变化时刷新姿态。
+- [状态结构](../../../../framework/modules/communication/vision/vision_protocol.h) 为 43 字节，不含采样时刻。视觉仓本机 `io/gimbal/gimbal.cpp:243–260` 记录的是读包头、校验完成时的主机时间。本次另用只读程序按最后一个字节到达时刻记时，没有运行这个控制入口。
+- [IMU 上行](../../../../framework/modules/imu/ins_task.c) 第 738～741 行发出 pitch 和 Gyro[X]。图中二者都反号并从弧度制转为度制。逐块解析后，再按固定步长独立核对 5000 个包；用[四元数公式](../../../../framework/modules/algorithm/QuaternionEKF.c)复算 pitch，两窗最大差均小于 0.00001°。这说明包内字段相符，不能证明机械零位准确或状态新鲜。
 
 ![只读回传和相机分开计时](observation.png)
 
@@ -69,7 +69,7 @@ P3 没有独立宿主计时。P4 没有框，Windows 整进程耗时中位数从
 ## 如何复核
 
 - 主控：`commission-integrated-vision-rel`，固件源 `e882b499`，Build ID `7f6aeba0f6d555a24ad9e6f6d44106a593d6fc17`。仅用 `tools/sentry_pitch_capture.py --check-elf` 离线检查时报缺少 `sentry_pitch_ring`，退出 1。没有套用新版内存布局。
-- 只读预检：匹配的 MC02-0187 `status_only.py post` 在 377650 ms 读到一次身份匹配、左下右中，许可、故障、力矩、收帧数均为 0，但 `ready` 和 `enable_requested` 都为 1。[准备状态](../../../../application/cmd/integrated_rc_mode.c)与[允许执行](../../../../application/cmd/commissioning_integrated_cmd.c)分开判断。严格复位后检查退出 1，OpenOCD 已关，未重试。这一拍不代表后面的状态。此后用户单独同意只收 COM14。没有同步 DAP 波形、复位、烧录或执行器控制。
+- 只读预检：匹配的 MC02-0187 `status_only.py post` 在 377650 ms 读到一次身份匹配、左下右中，许可、故障、力矩、收帧数均为 0，但 `ready` 和 `enable_requested` 都为 1。[准备状态](../../../../application/cmd/vehicle/integrated_rc_mode.c)与[允许执行](../../../../application/cmd/vehicle/commissioning_integrated_cmd.c)分开判断。严格复位后检查退出 1，OpenOCD 已关，未重试。这一拍不代表后面的状态。此后用户单独同意只收 COM14。没有同步 DAP 波形、复位、烧录或执行器控制。
 - 视觉：`restar-25-roi` 的 `e67c4d28` 加本机已有改动。诊断程序和实验记录只在本机 `research/projects/autoaim-perf-20261218/reproduce/passive_0196/` 及所属研究目录。WSL Ubuntu 22.04，Release，OpenVINO CPU，Qt 离屏。现场另一台电脑的 `pitch_offset: -5` 是用户确认的对照；本机 YAML 仍是 5.7，本次没有执行使用该偏置的规划路径。参见[参数核对](../MC02-0195-evidence/README.md)。
 - 运行记录：命令、时间、退出状态和对应输出按同名 JSON / log 留在本机 `build/MC02-0196-passive/`。设备预检与采集索引为 `local-elf`、`idle-3`、`preflight/`、`comm-idle`、`live-check`、`live-still`、`live-still-rx`。前两次临时转交相机在枚举检查阶段退出 1，未取图；第三次成功取图，只记录了 106 张的元数据。最后一次结束时相机已恢复 Windows 共享未附加状态。负例检查 `smoke-check` 确认缺少显式参数和输入不完整分别退出 2、9。
 - 回放使用 `visual-only replay-overlay` 与 `visual-only replay-plain`。首次试跑进程退出 0，但标准错误混入第 86 行 JSON，整批未计入；分流后 `trial-*`、`confirm-*`、`cross-*` 均有 104 张，退出 0。文件名和每批判定见统计表。
