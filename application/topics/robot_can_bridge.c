@@ -5,7 +5,7 @@
 #include "robot_topics.h"
 #include "chassis_topic_codec.h"
 #include "can_topic_link.h"
-#include "../../bsp/can/platform_can.h"
+#include "../../framework/platform/api/platform_can.h"
 #include "platform_sync.h"
 #include <string.h>
 #include <limits.h>

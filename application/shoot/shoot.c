@@ -2,7 +2,7 @@
 * @brief 接收发射命令，切换摩擦轮和拨弹盘控制；单发、三发只在进入对应模式时增加目标角度。
 */
 #include "shoot.h"
-#include "robot_def.h"
+#include "robot_messages.h"
 #include "config.h"
 
 #include "dji_motor.h"

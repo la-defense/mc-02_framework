@@ -5,7 +5,7 @@
 #define ROBOT_H
 #include <stdint.h>
 
-/* Robot利用robot_def.h中的宏对不同的机器人进行了大量的兼容,同时兼容了两个开发板(云台板和底盘板)的配置 */
+/* 角色宏由 board_role.h 约束，车型编号与数据由 vehicle 提供。 */
 
 /** @brief 在启动 RTOS 前初始化基础 BSP 并准备任务监控。
 * @return 1 为准备成功，0 为失败；失败记录首次原因并关闭已知输出。

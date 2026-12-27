@@ -141,7 +141,7 @@
 ## 轮组几何、减速比与转速的联合校验（APP-10）
 
 - 修复前，全向轮和麦轮的生产配置入口都接受了会使电机轴换算溢出的有限减速比。修复后，启动时用配置的最大底盘角速度计算原地旋转，检查轮轴与电机轴换算、轮轴转速上限以及限速前的四轮转速。正常转速上限仍按原规则对四轮同比例限速。
-- 11 项相关回归通过 ASan／UBSan。两种轮组都覆盖换算溢出、正上限换算后舍入为零、极小轮径和正常限速配置。受限底盘人工命令、轮速反馈、里程计及许可撤销用例也已通过。[车型校验回归](../../../../tests/host/robot_def_chassis_config_test.c)
+- 11 项相关回归通过 ASan／UBSan。两种轮组都覆盖换算溢出、正上限换算后舍入为零、极小轮径和正常限速配置。受限底盘人工命令、轮速反馈、里程计及许可撤销用例也已通过。[车型校验回归](../../../../tests/host/vehicle/robot_def_chassis_config_test.c)
 - 隔离单板 SP、V2 和受限底盘均通过 ARM Debug 构建、源码及 ELF 检查。相比 `483dd78` 的同配置，三者 Flash 均增加 192 B，分别为 333992 B、340792 B、309780 B。主 RAM 保持 130064 B、130800 B、119920 B。
 - 首轮并行回归有四项日志格式用例超时。串行重跑 `verify.py --fast --host --firmware --presets bench-debug,rcdiag-debug --parallel 1` 后，WSL Debug 和 Release 各通过 858 项。普通禁热与遥控诊断通过 ARM 构建和 ELF 检查。真实车型的六种正式预设均按预期拒绝，受限底盘配置也报告轮组和人工输入两组确认缺项。
 - 哨兵生产配置仍待实测确认。本轮验证浮点换算与启动拒绝路径，平移和旋转组合继续在周期内检查。未连接硬件。
@@ -156,76 +156,76 @@
 ## 裁判供电区间复核的取时顺序（R25-15）
 
 - 修复前，调用方在毫秒回绕之前取时，裁判任务发布回绕后的有效缓冲帧。旧检查时刻会把新帧和供电区间错误撤销。复核时现取入锁后的本机时间，并与调用方取时比较，以较晚的时刻检查链路和两组原始期限。
-- 两项 ASan／UBSan 回归通过。真实裁判接收覆盖毫秒回绕、正常刷新后用旧取时复核、等待中越过上限期限以及连续区间编号保持。底盘回归继续覆盖供电中断后拒绝旧区间。[裁判解析回归](../../../../tests/host/referee_snapshot_test.c)
+- 两项 ASan／UBSan 回归通过。真实裁判接收覆盖毫秒回绕、正常刷新后用旧取时复核、等待中越过上限期限以及连续区间编号保持。底盘回归继续覆盖供电中断后拒绝旧区间。[裁判解析回归](../../../../tests/host/framework/communication/referee_snapshot_test.c)
 - 裁判诊断和隔离单板 V2 通过 ARM Debug 构建、源码和 ELF 检查。裁判诊断 Flash 264720 B，主 RAM 121560 B。V2 确认链接供电复核入口，Flash 341000 B、主 RAM 130832 B，均与 `85b3a03` 的同配置一致。
 - `verify.py --fast --host --firmware --presets bench-debug,rcdiag-debug --parallel 1` 通过。WSL Debug 和 Release 各通过 859 项，普通禁热和遥控诊断通过 ARM 构建与 ELF 检查，六种实际车型的正式预设按未确认条件拒绝。本轮仅验证软件期限，实际供电模型和实车响应仍待确认。
 
 ## 受限底盘经诊断串口读取速度和位姿
 
-- 底盘用同一读出时刻再次检查两组数据的原始期限与四轮连续性。主机生产底盘用例覆盖速度和位姿来源时刻不同、只读取到有效速度及单轮断流。生产日志分帧与应用编码联测核对 38 字节独立固定答案、序号、CRC、未登记、位姿缺测、两项均缺测、坏 CRC 和有负载请求。速度、里程计和诊断相关 7 项通过 ASan／UBSan。[底盘回归](../../../../tests/host/chassis_task_test.c) · [诊断回归](../../../../tests/host/log_test.c)
+- 底盘用同一读出时刻再次检查两组数据的原始期限与四轮连续性。主机生产底盘用例覆盖速度和位姿来源时刻不同、只读取到有效速度及单轮断流。生产日志分帧与应用编码联测核对 38 字节独立固定答案、序号、CRC、未登记、位姿缺测、两项均缺测、坏 CRC 和有负载请求。速度、里程计和诊断相关 7 项通过 ASan／UBSan。[底盘回归](../../../../tests/host/application/chassis/chassis_task_test.c) · [诊断回归](../../../../tests/host/framework/runtime/log_test.c)
 - 隔离受限底盘、正式单板 SP 和 V2 通过 Cortex-M7 Debug 构建、源码和 ELF 检查。只有受限底盘链接此应答的注册入口。受限底盘 Flash 为 310964 B，比 `953138a` 增加 624 B，主 RAM 119952 B。SP 和 V2 Flash 分别为 334216 B、341016 B，均比上次未包含 LCD 试改的 `f164920` 基线增加 16 B，主 RAM 分别保持 130064 B、130832 B。
 - `verify.py --fast --host --firmware --presets bench-debug,rcdiag-debug --parallel 1` 通过。WSL Debug／Release 各通过 860 项。普通禁热和遥控诊断通过 ARM 构建及 ELF 检查，Flash 分别增加 32 B 和 16 B，主 RAM 保持不变。六种实际车型的正式预设继续因核心配置未确认而拒绝构建。
 - 诊断只在请求到达时读取。实际串口时序、轮序、估速误差与反馈间隔仍待现场确认。本轮未连接硬件。哨兵本地里程计的实车配置保持关闭。[查询格式](../MC02-0144.md#usart10-只读运动反馈)
 
 ## 单板四轮目标整组提交与撤销
 
-- 本体坐标命令原先没有包住四个轮位的共同临界区。新增的主机回归让已经启用的四轮换向，检查派发任务在逐轮写入之间能否运行。用例先复现未保护的写入，再验证正常提交、右前轮拒绝后的四轮清零，以及单独调用关断入口。方向撤销、裁判供电撤销、异步轮速里程计和双板消息撤销等相关 5 项通过 ASan／UBSan。[轮组回归](../../../../tests/host/chassis_task_test.c)
+- 本体坐标命令原先没有包住四个轮位的共同临界区。新增的主机回归让已经启用的四轮换向，检查派发任务在逐轮写入之间能否运行。用例先复现未保护的写入，再验证正常提交、右前轮拒绝后的四轮清零，以及单独调用关断入口。方向撤销、裁判供电撤销、异步轮速里程计和双板消息撤销等相关 5 项通过 ASan／UBSan。[轮组回归](../../../../tests/host/application/chassis/chassis_task_test.c)
 - 隔离受限底盘、单板 SP 和 V2 通过 Cortex-M7 Debug 构建、源码和 ELF 检查。Flash 和主 RAM 均与 `b2b34a8` 的同配置一致。受限底盘反汇编确认四次停用和四次清零都位于同一临界区。未连接硬件，临界区实际耗时和实车停止表现仍待测量。
 - `verify.py --fast --host --firmware --presets bench-debug,rcdiag-debug --parallel 1` 通过，WSL Debug／Release 各通过 862 项。普通禁热和遥控诊断通过 ARM 增量构建与 ELF 检查。六种实际车型的正式预设继续按未确认条件拒绝构建。
 
 ## 电机逐轮读取时底盘提交了新参考
 
-- 主机让单板电机任务读完第一个轮位，再用底盘任务的临界区提交两个新参考，随后继续读取第二个轮位。原实现没有将这一批轮电机输出清零。修复后，电机任务在各轮读取期间发现底盘参考版本变化，会清除本轮全部底盘输出及对应 PID 历史。同帧独立测试电机仍保有其目标，下一轮可以读取两个新参考。[任务切换回归](../../../../tests/host/motor_feedback_filter_test.c)
+- 主机让单板电机任务读完第一个轮位，再用底盘任务的临界区提交两个新参考，随后继续读取第二个轮位。原实现没有将这一批轮电机输出清零。修复后，电机任务在各轮读取期间发现底盘参考版本变化，会清除本轮全部底盘输出及对应 PID 历史。同帧独立测试电机仍保有其目标，下一轮可以读取两个新参考。[任务切换回归](../../../../tests/host/framework/motor/motor_feedback_filter_test.c)
 - 隔离受限底盘、单板 SP 和 V2 通过 Cortex-M7 Debug 构建、源码和 ELF 检查。相对 `1e797ab`，三份 Flash 均增加 176 B，分别为 311188 B、334440 B、341240 B。主 RAM 保持 119952 B、130064 B、130832 B。未连接硬件，任务切换频率及实际轮组响应仍待现场测量。
 - `verify.py --fast --host --firmware --presets bench-debug,rcdiag-debug --parallel 1` 通过。WSL Debug 和 Release 各通过 864 项，底盘反馈、参考期限和同帧分功能许可相关 9 项通过 ASan／UBSan。普通禁热与遥控诊断通过 ARM 构建和 ELF 检查，六种正式预设继续按未确认条件拒绝构建。
 
 ## 底盘诊断的主机读取工具
 
 - 新增 `chassis_motion_query.py`。离线模式按请求序号校验一帧应答，在线模式向明确指定的端口发送一次无负载查询，写入与读取共用截止时刻。数据沿用 SI 单位和 MCU 原始时间，缺测组为 `null`。[使用说明](../MC02-0144.md#usart10-只读运动反馈)
-- 5 项工具回归覆盖固件固定字节样例、有效零与缺测、坏帧、错误序号、状态拒绝、超时和短写。完整 `verify.py --fast` 工具回归共 194 项，其中 1 项跳过。现有生产日志解析的底盘应答回归在 WSL Debug／Release 各通过 1 项。[主机用例](../../../../tests/tools/test_chassis_motion_query.py) · [固件编码回归](../../../../tests/host/log_test.c)
+- 5 项工具回归覆盖固件固定字节样例、有效零与缺测、坏帧、错误序号、状态拒绝、超时和短写。完整 `verify.py --fast` 工具回归共 194 项，其中 1 项跳过。现有生产日志解析的底盘应答回归在 WSL Debug／Release 各通过 1 项。[主机用例](../../../../tests/tools/test_chassis_motion_query.py) · [固件编码回归](../../../../tests/host/framework/runtime/log_test.c)
 - WSL 用虚拟终端连接实际 `pyserial` 命令行，收到一条查询，分段返回含噪声的应答，得到预期 JSON。离线模式也用固定帧核对成功输出，用状态 `7` 核对非零退出码。此次只改主机工具，未连接实际 USART10，实车串口时序和轮速误差待现场验证。
 
 ## 裁判缓冲耗尽时撤销旧授权（R25-15）
 
-- 裁判解析回归先复现新鲜的 0 J 错误取得缓冲区间编号。修复后，`0x0202` 的报文状态和原始时刻仍可读取，缓冲区间编号立即变为零。原编号在软件 CAN 发送前的检查中被拒绝。恢复正能量后分配新编号，普通供电上限、许可和独立恢复时刻保持原值。[裁判解析回归](../../../../tests/host/referee_snapshot_test.c)
-- V2 命令回归单独注入仍新鲜的 0 J 和无效缓冲编号，确认底盘输出零速度且不携带缓冲授权。裁判解析、V2 命令和底盘供电撤销各通过 1 项 ASan／UBSan。[命令回归](../../../../tests/host/robot_cmd_v2_test.c)
+- 裁判解析回归先复现新鲜的 0 J 错误取得缓冲区间编号。修复后，`0x0202` 的报文状态和原始时刻仍可读取，缓冲区间编号立即变为零。原编号在软件 CAN 发送前的检查中被拒绝。恢复正能量后分配新编号，普通供电上限、许可和独立恢复时刻保持原值。[裁判解析回归](../../../../tests/host/framework/communication/referee_snapshot_test.c)
+- V2 命令回归单独注入仍新鲜的 0 J 和无效缓冲编号，确认底盘输出零速度且不携带缓冲授权。裁判解析、V2 命令和底盘供电撤销各通过 1 项 ASan／UBSan。[命令回归](../../../../tests/host/application/robot_cmd_v2_test.c)
 - 隔离受限底盘、单板 SP 和 V2 通过 ARM Debug 构建、源码及 ELF 检查。比 `f29396b` 各增加 16 B Flash，分别为 311348 B、334600 B、341400 B。主 RAM 分别保持 119952 B、130064 B、130832 B。未连接硬件。普通供电限功率仍等待实际模型、实测数据及确认过的保守余量。
 - `verify.py --fast --host --firmware --presets bench-debug,rcdiag-debug --parallel 2` 通过。WSL Debug 和 Release 各通过 866 项。普通禁热、遥控诊断及独立运行的裁判诊断通过 ARM 构建和 ELF 检查。裁判诊断占用 Flash 264800 B、主 RAM 121560 B。六种实际车型的正式预设仍按未确认条件拒绝构建。
 
 ## 裁判功率上限下调和迟到报文（R25-15）
 
-- 原实现处理仍为正值的功率下调后，旧编号还能通过发送前复核。修复后，解析同一帧时更新普通供电的生效时刻，并给仍可用的缓冲条件分配新编号。上限上调保留当前编号。缓冲耗尽时也可单独记录普通供电的下调时刻。[裁判功率回归](../../../../tests/host/referee_snapshot_test.c)
+- 原实现处理仍为正值的功率下调后，旧编号还能通过发送前复核。修复后，解析同一帧时更新普通供电的生效时刻，并给仍可用的缓冲条件分配新编号。上限上调保留当前编号。缓冲耗尽时也可单独记录普通供电的下调时刻。[裁判功率回归](../../../../tests/host/framework/communication/referee_snapshot_test.c)
 - 生产 UART 和裁判解析回归使用较早的原始接收时间注入迟到帧，验证它既不能恢复更早的高上限或正缓冲，也不改写链路时间。裁判解析、V2 命令及底盘撤权相关 3 项通过 ASan／UBSan。
 - 隔离受限底盘、单板 SP 和 V2 通过 ARM Debug 构建、源码及 ELF 检查。相比 `b0bff5f`，各增加 128 B Flash 至 311476 B、334728 B、341528 B，主 RAM 仍为 119952 B、130064 B、130832 B。裁判诊断通过实际 ARM 链接，Flash 为 264944 B，主 RAM 为 121560 B。未连接硬件，实际功率模型与保守余量仍待确认。
 - `verify.py --fast --host --firmware --presets bench-debug,rcdiag-debug --parallel 2` 通过，WSL Debug 和 Release 各通过 866 项。普通禁热及遥控诊断通过 ARM 构建和 ELF 检查，六种正式预设仍按核心配置未确认拒绝构建。
 
 ## 配置限速内的反馈浮点范围（APP-10）
 
-- 麦轮和全向轮的主机配置均使用有限但极端的轮径。旧车型入口可以接受，运行时估速却因转回 `float` 超出范围而拒绝并清零三个分量。新增启动检查用同一模型的四轮估速系数核对开通前的数值范围。两种车型现在均拒绝无效配置，常规几何仍能被选中，运行时检查继续通过回归。[车型预检与运行时回归](../../../../tests/host/robot_def_chassis_config_test.c)
+- 麦轮和全向轮的主机配置均使用有限但极端的轮径。旧车型入口可以接受，运行时估速却因转回 `float` 超出范围而拒绝并清零三个分量。新增启动检查用同一模型的四轮估速系数核对开通前的数值范围。两种车型现在均拒绝无效配置，常规几何仍能被选中，运行时检查继续通过回归。[车型预检与运行时回归](../../../../tests/host/vehicle/robot_def_chassis_config_test.c)
 - 两种车型预检与估速、原有几何拒绝和受限底盘相关 8 项通过 ASan／UBSan。隔离受限底盘、单板 SP／V2、双板底盘和双板云台通过 ARM Debug 构建、源码与 ELF 检查。相对 `ec50240`，启用底盘的四份固件 Flash 各增加 176 B，双板云台的 Flash 保持 287856 B，五份主 RAM 均持平。未更改生产确认标记或写入实车参数。
 - `verify.py --fast --host --firmware --presets bench-debug,rcdiag-debug,commission-observe-rcdiag-debug --parallel 2` 通过。WSL Debug 和 Release 各通过 879 项，三个诊断预设通过构建和 ELF 检查，六种正式预设因核心配置未确认而按预期拒绝构建。
 
 ## 车型预检核对轮速外环与 PID（APP-10）
 
-- 麦轮和全向轮的四项主机用例先在旧车型入口复现开环与非法 PID 被接受。更新后，轮组只接受单独速度环或速度外环加电流内环。位置外环、缺少速度环、未知环组合以及启用的 PID 参数非法时均拒绝车型。速度环和电流环通过的组合继续可用，未启用环的参数可留空。受限底盘入口也验证位置外环被拒绝。[车型回归](../../../../tests/host/robot_def_chassis_config_test.c) · [受限底盘回归](../../../../tests/host/commissioning_chassis_cmd_test.c)
+- 麦轮和全向轮的四项主机用例先在旧车型入口复现开环与非法 PID 被接受。更新后，轮组只接受单独速度环或速度外环加电流内环。位置外环、缺少速度环、未知环组合以及启用的 PID 参数非法时均拒绝车型。速度环和电流环通过的组合继续可用，未启用环的参数可留空。受限底盘入口也验证位置外环被拒绝。[车型回归](../../../../tests/host/vehicle/robot_def_chassis_config_test.c) · [受限底盘回归](../../../../tests/host/application/commissioning/commissioning_chassis_cmd_test.c)
 - 21 项主机车型、轮组、PID 及 CAN 需求回归通过 ASan／UBSan。隔离受限底盘、单板 SP／V2、双板底盘与双板云台均通过 ARM Debug 构建、源码和 ELF 检查。相对 `233f3c4`，五份 Flash 分别增加 96 B、96 B、96 B、112 B、16 B，主 RAM 均持平。未写入实车参数，未测量实车 PID 表现。
 - `verify.py --fast --host --firmware --presets bench-debug,rcdiag-debug,commission-observe-rcdiag-debug --parallel 2` 通过。WSL Debug 和 Release 各通过 883 项，三个诊断预设通过构建和 ELF 检查。六种正式预设因核心配置未确认而按预期拒绝构建。
 
 ## 车型预检核对轮组计算周期（APP-10）
 
-- 麦轮、全向轮与受限底盘在旧版本均接受了 PID 时间范围与计算周期不匹配的配置。预检现已拒绝名义周期超出速度环或已启用电流环时间范围的轮组，接受等于上下限的周期。未启用的环可留空。9 项车型、受限调试与电机串级回归通过 ASan／UBSan。[车型回归](../../../../tests/host/robot_def_chassis_config_test.c) · [受限底盘回归](../../../../tests/host/commissioning_chassis_cmd_test.c)
+- 麦轮、全向轮与受限底盘在旧版本均接受了 PID 时间范围与计算周期不匹配的配置。预检现已拒绝名义周期超出速度环或已启用电流环时间范围的轮组，接受等于上下限的周期。未启用的环可留空。9 项车型、受限调试与电机串级回归通过 ASan／UBSan。[车型回归](../../../../tests/host/vehicle/robot_def_chassis_config_test.c) · [受限底盘回归](../../../../tests/host/application/commissioning/commissioning_chassis_cmd_test.c)
 - 隔离受限底盘、单板 SP／V2、双板底盘和双板云台的 ARM Debug 构建、源码和 ELF 检查通过。相比 `37165e9`，受限底盘 Flash 增加 160 B，两种单板和双板底盘各增加 144 B，双板云台持平。五份固件的主 RAM 持平。本轮未进行实车测量。
 - `verify.py --fast --host --firmware --presets bench-debug,rcdiag-debug,commission-observe-rcdiag-debug --parallel 2` 通过。WSL Debug 和 Release 各通过 885 项，三个诊断预设均通过固件构建和 ELF 检查。
 
 ## 底盘反馈与积分基准一起提交
 
-- 主机在复制最后一轮反馈时，模拟已经读过的第一轮断流后收到新样本。旧版读接口会挡住无效位姿，但内部已将这批数据当成积分起点，紧接着的有效样本不能建立第一段。现在先计算候选位姿，发布时复查四轮连续性和原始期限。拒绝后不消耗段号，随后有效样本可建立第一段。24 项底盘相关用例通过 ASan／UBSan。[断流回归](../../../../tests/host/chassis_task_test.c)
+- 主机在复制最后一轮反馈时，模拟已经读过的第一轮断流后收到新样本。旧版读接口会挡住无效位姿，但内部已将这批数据当成积分起点，紧接着的有效样本不能建立第一段。现在先计算候选位姿，发布时复查四轮连续性和原始期限。拒绝后不消耗段号，随后有效样本可建立第一段。24 项底盘相关用例通过 ASan／UBSan。[断流回归](../../../../tests/host/application/chassis/chassis_task_test.c)
 - 隔离受限底盘、单板 SP／V2、双板底盘通过 ARM Debug 构建、源码和 ELF 检查。相比 `d95f431`，Flash 分别增加 64、240、240、240 B，受限底盘主 RAM 减少 32 B，其余持平。用同一编译参数加 `-fstack-usage` 单独编译前后版本，`ChassisTask` 在单板上的函数帧由 192 B 增至 280 B，双板底盘由 208 B 增至 296 B。`PublishMotionFeedback` 由 64 B 增至 80 B。这些是编译器报告的函数帧大小，板上任务栈峰值和临界区耗时仍待验证。
 - `verify.py --fast --host --firmware --presets bench-debug,rcdiag-debug,commission-observe-rcdiag-debug --parallel 2` 通过。WSL Debug 和 Release 各通过 885 项，三个诊断预设通过 ARM 构建和 ELF 检查。正式预设按核心配置未确认拒绝构建。
 
 ## 上电前检查轮组反馈和前馈的声明（APP-10）
 
-- 麦轮和全向轮原先允许没有回调的外部速度来源，受限底盘也接受未声明来源的电流前馈。车型选择现在与 DJI 登记共用来源检查，能在启动前识别缺少回调、错误单位、错误参考系和旧反转标志。符合声明的来源仍可使用，预检调用回调的次数为零。25 项车型、受限调试及 DJI 用例通过 ASan／UBSan。[车型回归](../../../../tests/host/robot_def_chassis_config_test.c) · [受限底盘回归](../../../../tests/host/commissioning_chassis_cmd_test.c)
+- 麦轮和全向轮原先允许没有回调的外部速度来源，受限底盘也接受未声明来源的电流前馈。车型选择现在与 DJI 登记共用来源检查，能在启动前识别缺少回调、错误单位、错误参考系和旧反转标志。符合声明的来源仍可使用，预检调用回调的次数为零。25 项车型、受限调试及 DJI 用例通过 ASan／UBSan。[车型回归](../../../../tests/host/vehicle/robot_def_chassis_config_test.c) · [受限底盘回归](../../../../tests/host/application/commissioning/commissioning_chassis_cmd_test.c)
 - 隔离受限底盘、单板 SP／V2、双板底盘和双板云台通过 ARM Debug 构建、源码和 ELF 检查。新源文件在无厂商头路径的框架目标内编译。相比 `7627eeb`，受限底盘 Flash 增加 32 B，其余四份各增加 48 B，主 RAM 均持平。没有写入实际轮组参数或测量实车反馈。
 - `verify.py --fast --host --firmware --presets bench-debug,rcdiag-debug,commission-observe-rcdiag-debug --parallel 2` 通过。WSL Debug 和 Release 各通过 887 项，三个诊断预设通过 ARM 构建和 ELF 检查。正式预设因核心配置未确认而按预期拒绝构建。
 

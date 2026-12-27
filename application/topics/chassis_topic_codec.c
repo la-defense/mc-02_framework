@@ -10,6 +10,9 @@ _Static_assert(sizeof(float)==4 && FLT_RADIX==2 && FLT_MANT_DIG==24 && FLT_MAX_E
                "chassis protocol requires IEEE754 binary32");
 _Static_assert(sizeof(int)==4, "chassis command requires 32-bit int");
 
+// 协议枚举从零开始。转无符号后，负的非法枚举也会超过上限；不假设编译器选择的枚举宽度。
+_Static_assert(CHASSIS_ZERO_FORCE == 0 && COLOR_NONE == 0, "wire enums must start at zero");
+
 static void WriteU32(uint8_t *out,uint32_t value)
 {
     for (unsigned i=0u;i<4u;++i) out[i]=(uint8_t)(value>>(8u*i));
@@ -33,7 +36,7 @@ ChassisCodecStatus_t ChassisCommandEncode(const Chassis_Ctrl_Cmd_s *input,uint8_
 {
     if (input==NULL || output==NULL || capacity<CHASSIS_COMMAND_WIRE_BYTES) return CHASSIS_CODEC_ARGUMENT;
     if (!isfinite(input->vx) || !isfinite(input->vy) || !isfinite(input->wz) || !isfinite(input->offset_angle) ||
-        input->chassis_mode<CHASSIS_ZERO_FORCE || input->chassis_mode>CHASSIS_FOLLOW_GIMBAL_YAW) return CHASSIS_CODEC_VALUE;
+        (uint32_t)input->chassis_mode>CHASSIS_FOLLOW_GIMBAL_YAW) return CHASSIS_CODEC_VALUE;
     uint8_t candidate[CHASSIS_COMMAND_WIRE_BYTES];
     WriteFloat(candidate,input->vx); WriteFloat(candidate+4u,input->vy);
     WriteFloat(candidate+8u,input->wz); WriteFloat(candidate+12u,input->offset_angle);
@@ -60,7 +63,7 @@ ChassisCodecStatus_t ChassisCommandDecode(const uint8_t *input,size_t length,Cha
 ChassisCodecStatus_t ChassisFeedbackEncode(const Chassis_Upload_Data_s *input,uint8_t *output,size_t capacity)
 {
     if (input==NULL || output==NULL || capacity<CHASSIS_FEEDBACK_WIRE_BYTES) return CHASSIS_CODEC_ARGUMENT;
-    if (!ValidBullet((int)input->bullet_speed) || input->enemy_color<COLOR_NONE || input->enemy_color>COLOR_RED)
+    if (!ValidBullet((int)input->bullet_speed) || (uint32_t)input->enemy_color>COLOR_RED)
         return CHASSIS_CODEC_VALUE;
     const uint8_t candidate[3]={input->rest_heat,(uint8_t)input->bullet_speed,(uint8_t)input->enemy_color};
     memcpy(output,candidate,sizeof(candidate)); return CHASSIS_CODEC_OK;

@@ -4,7 +4,7 @@
 阶段与 CI 使用同一份预设清单和脚本：
 - todo：TODO 契约与摘要；
 - docs：Markdown 相对链接；
-- tools：`tests/tools` 下的 Python 工具回归；
+- tools：`tests/tools` 和 `tests/contracts` 下的 Python 回归；
 - host：主机 Debug／Release 的 CMake 构建和 CTest；
 - firmware：当前允许生成的裸板 ARM 预设构建与源码隔离检查；
 - archive：为已构建预设生成可校验 ZIP。
@@ -87,7 +87,7 @@ def docs_commands(options: Options) -> list[list[str]]:
 def tool_commands(options: Options) -> list[list[str]]:
     """运行 Python 工具回归。"""
     return [[sys.executable, "-m", "unittest", "discover",
-             "-s", str(options.root / "tests" / "tools"), "-p", "test_*.py"]]
+             "-s", str(options.root / "tests"), "-t", str(options.root), "-p", "test_*.py"]]
 
 
 def host_commands(options: Options) -> list[list[str]]:

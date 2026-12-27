@@ -84,3 +84,6 @@ dkms.conf
 # 兵种分支只跟踪这一份已登记源码SHA的交付固件，其余构建输出仍忽略。
 !/firmware/latest/*.elf
 !/firmware/latest/*.bin
+
+# Ozone 的断点和本机窗口布局不随源码共享。
+*.jdebug.user

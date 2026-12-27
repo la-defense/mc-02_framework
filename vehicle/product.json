@@ -1,0 +1,10 @@
+{
+  "schema_version": 2,
+  "branch": "infantry-gimbal",
+  "kind": "vehicle",
+  "product": "infantry",
+  "role": "gimbal",
+  "board": "rm-c",
+  "configured": false,
+  "firmware_preset": null
+}

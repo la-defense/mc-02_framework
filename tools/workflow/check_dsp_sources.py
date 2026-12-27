@@ -8,12 +8,12 @@ from pathlib import Path
 def main():
     """读取仓库自带清单，逐文件比较原始字节，供开发机及持续集成调用。"""
     root = Path(__file__).resolve().parents[2]
-    vendor = root / 'Middlewares/Third_Party/CMSIS-DSP-1.7.0'
+    vendor = root / 'framework/platform/mc02/cubemx/Middlewares/Third_Party/CMSIS-DSP-1.7.0'
     manifest = json.loads((vendor / 'provenance.json').read_text(encoding='utf-8'))
     if manifest['commit'] != 'a65b7c9a3e6502127fdb80eb288d8cbdf251a6f4':
         raise SystemExit('DSP来源提交不符')
     # 厂商文件检查原始字节；Core头可能由Git转换换行，清单保留其首次记录的原始指纹。
-    for base, entries in ((vendor, manifest['files']), (root, manifest['existing_core_headers'])):
+    for base, entries in ((vendor, manifest['files']), (root / 'framework/platform/mc02/cubemx', manifest['existing_core_headers'])):
         for entry in entries:
             path = base / entry['path']
             data = path.read_bytes()

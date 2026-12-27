@@ -4,7 +4,7 @@
  */
 #ifndef CHASSIS_TOPIC_CODEC_H
 #define CHASSIS_TOPIC_CODEC_H
-#include "robot_def.h"
+#include "robot_messages.h"
 #include <stddef.h>
 #include <stdint.h>
 

@@ -15,7 +15,7 @@
 - 新增`async_timeout_ms`，零使用20ms，显式值1～INT32_MAX ms；配置注册时复制，之后固定。
 - 新增`SPIProcessTimeouts()`，接入Daemon约10ms任务循环，使用HAL毫秒时钟。`elapsed >= timeout`判超时；异步期间保留HAL tick lease，防止计时被暂停。
 
-公开用法集中在[bsp_spi.h](../../../bsp/spi/bsp_spi.h)。未增加队列、运行期分配、异步采样或板级IRQ／DMA配置。CMake和旧Makefile既有清单均已包含生产源码，不需要新增源文件。
+公开用法集中在[bsp_spi.h](../../../framework/platform/mc02/bsp/spi/bsp_spi.h)。未增加队列、运行期分配、异步采样或板级IRQ／DMA配置。CMake和旧Makefile既有清单均已包含生产源码，不需要新增源文件。
 
 ## 归属、停止与回调
 
@@ -25,7 +25,7 @@
 
 停止失败时总线与异步数组保持隔离，计时lease继续保留；后续超时检查不重复停止，其他总线仍可运行。恢复需系统重新初始化。阻塞模式未启动DMA／收发中断，返回后其栈数组可以释放；失败接收字节不可使用。检查间隔、调度及HAL停止耗时不属于精确时间保证。
 
-硬件依据为仓库内[HAL SPI源码](../../../Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_spi.c)的`HAL_SPI_Abort()`、`SPI_AbortTransfer()`、`SPI_CloseTransfer()`和正常／错误回调路径。HAL通知没有事务编号；空闲、类型不符或恢复期通知被忽略，同类型任意伪造旧通知仍无法仅凭回调参数识别。安全复用依赖旧硬件停止与清理完成。
+硬件依据为仓库内[HAL SPI源码](../../../framework/platform/mc02/cubemx/Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal_spi.c)的`HAL_SPI_Abort()`、`SPI_AbortTransfer()`、`SPI_CloseTransfer()`和正常／错误回调路径。HAL通知没有事务编号；空闲、类型不符或恢复期通知被忽略，同类型任意伪造旧通知仍无法仅凭回调参数识别。安全复用依赖旧硬件停止与清理完成。
 
 ## 全部调用点核对
 
@@ -42,7 +42,7 @@
 
 ## 本机回归证据（2026-10-20）
 
-[生产接口测试](../../../tests/host/bsp_spi_status_test.c)只替换HAL、寄存器、时间和分配器，不增加生产注册表重置接口。目标私有编译定义将生产源码的malloc/free改为计数入口，测试自身仍使用真实标准库。注册失败不分配或不占槽；成功每项一个对象，正常注销分配／释放平衡；运行中分配计数不增加。
+[生产接口测试](../../../tests/host/platform/bsp_spi_status_test.c)只替换HAL、寄存器、时间和分配器，不增加生产注册表重置接口。目标私有编译定义将生产源码的malloc/free改为计数入口，测试自身仍使用真实标准库。注册失败不分配或不占槽；成功每项一个对象，正常注销分配／释放平衡；运行中分配计数不增加。
 
 | 验证 | 结果 |
 |---|---|
@@ -84,6 +84,6 @@
 
 ## 教学与边界
 
-[学习笔记03第13节](../../学习笔记/03-非阻塞通信与CAN收发技术细节.md#13-spi-超时后为什么不能立即交给下一个设备bspspi-03)说明总线、回调和数组期限；[模块说明](../../../bsp/spi/bsp_spi.md)列出状态及调用条件。
+[学习笔记03第13节](../../学习笔记/03-非阻塞通信与CAN收发技术细节.md#13-spi-超时后为什么不能立即交给下一个设备bspspi-03)说明总线、回调和数组期限；[模块说明](../../../framework/platform/mc02/bsp/spi/bsp_spi.md)列出状态及调用条件。
 
 仅本机验证；没有启用SPI IRQ／DMA、异步BMI088或连接硬件。SPI时序、DMA物理停止、缓存一致性和吞吐仍需对应硬件任务验证，BSPMISC-07及R09／R27继续保留原范围。复盘：总线空闲与数组可复用必须在确认硬件结束后一起发布，超时标志和HAL READY都不能单独代替停止确认。

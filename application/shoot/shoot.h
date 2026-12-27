@@ -1,5 +1,5 @@
 /** @file shoot.h
-* @brief 发射机构应用入口：初始化资源，周期接收控制消息，并提供 LCD 所需的电机信息。
+* @brief 发射机构应用入口：初始化资源，周期接收控制消息，并提供电机诊断数据。
  */
 #ifndef SHOOT_H
 #define SHOOT_H
@@ -16,7 +16,7 @@ typedef struct
     DJIMotorSummary_t loader; /**< 拨弹盘电机。 */
 } Shoot_Motor_Summary_t;
 
-/** @brief 复制摩擦轮和拨弹盘的当前电机信息，供 LCD 使用。
+/** @brief 复制摩擦轮和拨弹盘的当前电机信息，供诊断使用。
 * @param[out] summary 输出对象，NULL 时不处理；先清零，未注册电机项保持为 0。
  */
 void Shoot_GetMotorSummary(Shoot_Motor_Summary_t *summary);
