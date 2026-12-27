@@ -15,7 +15,7 @@
 - [x] **FW-0001** [enhancement] 统一五条线的职责、编号与产品校验，验收见[五线记录](../docs/workflow/tickets/FW-0001-evidence/README.md)。
 - [x] **FW-0002** [enhancement] 保留通用监测、双 SPI 隔离与启动标定，退出面板及手动标定入口。见[回归对照](../docs/workflow/tickets/FW-0002-evidence/README.md)。
 - [x] **FW-0003** [enhancement] 隔离手写启动和外设生成。两线各两次干净恢复并核查历史与新 ELF，见[生成对照](../docs/workflow/tickets/FW-0003-evidence/README.md)。
-- [ ] **FW-0004** [enhancement] [ready-for-agent] 分开应用、车型配置及运行层。验收：入口与实际构建一致，主线不带活动车型。依赖 FW-0001。
+- [x] **FW-0004** [enhancement] 把应用和车型并列，分开提供方与校验，按编译命令核实实际入口和配置。见[配置核查](../docs/workflow/tickets/FW-0004-evidence/README.md)。
 - [ ] **FW-0005** [enhancement] [needs-info] 隔离平台并编译同一组通用代码。验收：核对两种目标对象和头文件来源，重复验证新路径生成。依赖 FW-0003、FW-0004。
 - [ ] **FW-0006** [enhancement] [needs-info] 核对五线迁移。验收：源码、测试、文档、工具及历史交付逐支核对，列明剩余限制与恢复办法。依赖 FW-0005。
 

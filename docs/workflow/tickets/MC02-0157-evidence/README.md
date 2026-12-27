@@ -35,7 +35,7 @@
 1. [QuaternionEKF.c](../../../../modules/algorithm/QuaternionEKF.c) 的方向差距指标超过阈值、且已收敛时，返回 `KF_CORRECTION_REJECTED`，该轮不接受加速度校正。
 2. [ins_task.c](../../../../modules/imu/ins_task.c) 配置的预测期限为 20 ms、预测方差比为 2。[kalman_filter.c](../../../../modules/algorithm/kalman_filter.c) 中任一预测许可条件不满足，返回 `KF_PREDICTION_LIMIT`；本轮尚未逐次区分最先触发的是年龄还是方差条件。
 3. INS 收到无效结果后撤销控制姿态并调用 `RobotSafetySetImuValid(0u)`；云台反馈话题或安全许可随之失效。
-4. [commissioning_gimbal_cmd.c](../../../../application/cmd/commissioning_gimbal_cmd.c) 撤销命令；[gimbal.c](../../../../application/gimbal/gimbal.c) 的停止路径调用 `DMMotorDisable()`，实际提交协议退出。
+4. [commissioning_gimbal_cmd.c](../../../../application/cmd/commissioning/commissioning_gimbal_cmd.c) 撤销命令；[gimbal.c](../../../../application/gimbal/gimbal.c) 的停止路径调用 `DMMotorDisable()`，实际提交协议退出。
 5. 新的合格测量恢复姿态有效性。人工使能请求仍保留时，后续新遥控帧满足安全管理的来源恢复条件，云台再次调用 `DMMotorEnable()`。这条路径没有要求姿态连续健康一段时间才重新进入电调使能模式。
 
 因此，已确认的触发链是姿态测量拒绝、预测超限、云台许可撤销和快速恢复共同造成模式切换。当前证据不支持通过提高 DM 力矩上限或重发使能命令解决；也不能据此断定 IMU 硬件损坏、每次晃动都应保持闭环，或全部闪断都只由这一项导致。

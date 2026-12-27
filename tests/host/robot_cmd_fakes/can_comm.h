@@ -1,7 +1,7 @@
 #ifndef MC02_HOST_FAKE_CAN_COMM_H
 #define MC02_HOST_FAKE_CAN_COMM_H
 #include <stdint.h>
-#include "robot_def.h"
+#include "robot_messages.h"
 #include "message_freshness.h"
 typedef struct { uint8_t unused; } CANCommInstance;
 typedef struct {

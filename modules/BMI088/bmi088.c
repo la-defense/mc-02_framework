@@ -14,11 +14,11 @@
 #include "bsp_param.h"
 #include "robot_safety.h"
 #include "task_monitor.h"
-#include "config/build_selection.h"
+#include "build_selection.h"
 #if MC02_FEATURE_HEATER
 #include "imu_heater.h"
 #if defined(MC02_CONFIG_GENERATED)
-#include "config/vehicle_selection.h"
+#include "vehicle_selection.h"
 #endif
 #endif
 #include "../../bsp/os/platform_os.h" // 标定让出调度器的框架接口。

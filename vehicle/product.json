@@ -1,0 +1,10 @@
+{
+  "schema_version": 2,
+  "branch": "main",
+  "kind": "framework",
+  "product": "framework",
+  "role": "none",
+  "board": null,
+  "configured": false,
+  "firmware_preset": null
+}

@@ -2,7 +2,7 @@
  * @brief 使用生产依赖传播逻辑验证诊断后的 CAN 隔离分类。
  */
 #include "robot_can_guard.h"
-#include "config/vehicle_selection.h"
+#include "vehicle_selection.h"
 #include "platform_can.h"
 #include "init_diagnostic.h"
 #include "test_check.h"

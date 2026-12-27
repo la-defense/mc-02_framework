@@ -137,7 +137,7 @@ def parse(path: Path) -> Report:
 
 def check_ownership(report: Report, path: Path) -> None:
     """既有编号只查重；在真实仓库内校验新号，允许业务线合入主线的 FW 任务。"""
-    declaration = path.resolve().parents[1] / "repository/product.json"
+    declaration = path.resolve().parents[1] / "vehicle/product.json"
     if not declaration.is_file():
         return  # 独立的 TODO 样例仍然可以只检查行格式。
     try:

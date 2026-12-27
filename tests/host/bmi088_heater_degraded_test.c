@@ -2,7 +2,7 @@
  * @brief 运行生产标定流程，验证辅助温控降级不会阻止 IMU 标定。
  */
 #include "bmi088_host_fixture.h"
-#include "config/vehicle_selection.h"
+#include "vehicle_selection.h"
 #include "test_check.h"
 #include <string.h>
 

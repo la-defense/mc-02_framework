@@ -1,6 +1,7 @@
 """核对车型选择、模块映射和禁用模块的生产源码隔离。"""
 import pathlib
 import re
+import json
 import subprocess
 import tempfile
 import unittest
@@ -11,8 +12,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 class VehicleSelectionTest(unittest.TestCase):
     def test_can_diagnostics_run_before_periodic_tasks(self):
         # 一次性模式切换必须先于任务创建，诊断结束后才可能出现并发派发。
-        startup = (ROOT / "application/robot_startup.c").read_text(encoding="utf-8")
-        task = (ROOT / "application/robot_task.c").read_text(encoding="utf-8")
+        startup = (ROOT / "framework/runtime/startup/robot_startup.c").read_text(encoding="utf-8")
+        task = (ROOT / "framework/runtime/tasks/robot_task.c").read_text(encoding="utf-8")
         self.assertLess(startup.index("RobotInitializeApplications()"), startup.index("RobotRunStartupDiagnostics()"))
         self.assertLess(startup.index("RobotRunStartupDiagnostics()"), startup.index("PlatformTaskBatchBegin()"))
         diagnostic = task.split("void RobotRunStartupDiagnostics(void)", 1)[1].split("StartDAEMONTASK", 1)[0]
@@ -243,7 +244,7 @@ class VehicleSelectionTest(unittest.TestCase):
                 self.assertEqual(accepted.returncode, 0, accepted.stderr)
 
     def test_module_order_matches_cmake_and_health_mapping(self):
-        plan_header = (ROOT / "application/config/module_plan.h").read_text(encoding="utf-8")
+        plan_header = (ROOT / "framework/runtime/composition/module_plan.h").read_text(encoding="utf-8")
         enum_body = re.search(r"typedef enum\s*\{(.*?)ROBOT_MODULE_COUNT", plan_header, re.S)
         self.assertIsNotNone(enum_body)
         c_names = re.findall(r"ROBOT_MODULE_([A-Z_]+)", enum_body.group(1))
@@ -254,7 +255,7 @@ class VehicleSelectionTest(unittest.TestCase):
         cmake_names = re.findall(r"[A-Z][A-Z_]+", cmake_body.group(1))
         self.assertEqual(c_names, cmake_names)
 
-        health_port = (ROOT / "application/vehicle_health_port_stm32.c").read_text(encoding="utf-8")
+        health_port = (ROOT / "framework/platform/mc02/bsp/adapters/vehicle_health_port_stm32.c").read_text(encoding="utf-8")
         health_body = re.search(
             r"static const VehicleHealthModule_t health_module\[ROBOT_MODULE_COUNT\]\s*=\s*\{(.*?)\};",
             health_port,
@@ -273,9 +274,9 @@ class VehicleSelectionTest(unittest.TestCase):
                     source_dir = temp / "source"
                     source_dir.mkdir()
                     build_dir = temp / "build"
-                    config_dir = "application/config/sentinel_robot"
-                    if not (ROOT / config_dir / "sentinel_chassis_config.c").exists():
-                        config_dir = "tests/fixtures/sentinel_robot"  # main的历史参数只进入这个隔离测试。
+                    product = json.loads((ROOT / "vehicle/product.json").read_text(encoding="utf-8"))
+                    # 不以文件是否存在选夹具，活动配置丢失时让配置测试直接失败。
+                    config_dir = "vehicle/sentinel_robot" if product["configured"] else "tests/fixtures/sentinel_robot"
                     project = f'''cmake_minimum_required(VERSION 3.22)
 project(mc02_role_sources NONE)
 # 让生产源码清单的文件存在检查指向仓库，同时把测试构建留在临时目录。
@@ -309,10 +310,10 @@ file(WRITE "${{CMAKE_BINARY_DIR}}/selected-sources.txt" "${{MC02_SELECTED_SOURCE
         for feature, path, pattern in (
             ("VISION", "modules/imu/ins_task.c", r"\bVisionUpdate(?:Tx|IMUSample)\s*\("),
             ("VISION", "application/robot.c", r"\bVision(?:Init|Send)\s*\("),
-            ("VISION", "application/vehicle_health_port_stm32.c", r"\bVisionGetSnapshot\s*\("),
+            ("VISION", "framework/platform/mc02/bsp/adapters/vehicle_health_port_stm32.c", r"\bVisionGetSnapshot\s*\("),
             ("HEATER", "application/robot.c", r"\bIMUHeater(?:BeginLongOperation|EndLongOperation)\s*\("),
-            ("HEATER", "application/robot_task.h", r"\bIMUHeaterForceOff\s*\("),
-            ("HEATER", "application/vehicle_health_port_stm32.c", r"\bIMUHeaterGetStatus\s*\("),
+            ("HEATER", "framework/runtime/tasks/robot_task.h", r"\bIMUHeaterForceOff\s*\("),
+            ("HEATER", "framework/platform/mc02/bsp/adapters/vehicle_health_port_stm32.c", r"\bIMUHeaterGetStatus\s*\("),
             ("HEATER", "modules/imu/ins_task.c", r"\bIMUHeater(?:Init|Update|ForceOff)\s*\("),
             ("HEATER", "modules/BMI088/bmi088.c", r"\bIMUHeater(?:BeginLongOperation|EndLongOperation)\s*\("),
         ):

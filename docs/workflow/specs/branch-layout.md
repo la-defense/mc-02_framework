@@ -19,7 +19,7 @@
 
 ## 配置、验证与恢复
 
-`repository/product.json` 是唯一的产品声明。主线只保留测试样本，步兵两线不得用旧哨兵角色冒充可交付产品。未配置时根 CMake、固件及归档命令应拒绝。已配置的产品必须使用活动配置，找不到就失败。
+`vehicle/product.json` 是唯一的产品声明。主线只保留测试样本，步兵两线不得用旧哨兵角色冒充可交付产品。未配置时根 CMake、固件及归档命令应拒绝。已配置的产品必须使用活动配置，找不到就失败。
 
 `python3 tools/workflow/verify_product.py` 在已配置分支从声明选择真实产品，调用 CMake、检查实际命令源和 ELF。`verify.py --firmware` 负责台架预设，不能替代这一步。`firmware/latest/` 中的源码提交、Build ID、文件长度、SHA-256 和烧录记录仍指向历史交付，未验证新产物不得替换。
 

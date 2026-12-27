@@ -15,9 +15,9 @@ PREFIX = {"main": "FW", "infantry-chassis": "IC", "infantry-gimbal": "IG",
           "sentry-vision": "SV", "sentry-导航分支": "SN"}
 TARGETS = {
     "sentry-vision": Target("commission-integrated-vision-rel", "integrated_vision",
-                           "application/cmd/commissioning_integrated_cmd.c"),
+                           "application/cmd/vehicle/commissioning_integrated_cmd.c"),
     "sentry-导航分支": Target("commission-navigation-rel", "navigation",
-                            "application/cmd/commissioning_vehicle_cmd.c"),
+                            "application/cmd/vehicle/commissioning_vehicle_cmd.c"),
 }
 
 

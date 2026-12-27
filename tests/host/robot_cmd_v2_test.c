@@ -4,7 +4,7 @@
  */
 #include "test_check.h"
 #include "main.h"
-#include "robot_def.h"
+#include "robot_messages.h"
 #include "robot_cmd.h"
 #include "robot_safety.h"
 #include "remote_control.h"

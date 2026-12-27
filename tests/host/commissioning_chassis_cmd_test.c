@@ -9,9 +9,9 @@
 #include "robot.h"
 #include "robot_can_recovery_coordinator.h"
 #include "robot_control_feedback_runtime.h"
-#include "robot_def.h"
+#include "robot_messages.h"
 #include "robot_safety.h"
-#include "sentinel_config.h"
+#include "config.h"
 #include "std_cmd_remote.h"
 #include "test_check.h"
 #include "topics/robot_topics.h"
@@ -26,7 +26,9 @@ static uint8_t wheel_feedback_available = 1u;
 static uint8_t reject_remote_final_check;
 static Robot_Config_s vehicle; // 主机提供隔离的只读车型候选，预检仍走真实入口。
 
-const Robot_Config_s *SentinelConfigInit(void) { return &vehicle; }
+// 使用本用例的隔离候选对象，既不依赖活动接线也不省略生产校验。
+uint8_t VehicleConfigId(void) { return SENTINEL_ROBOT; }
+const Robot_Config_s *VehicleConfigLoad(void) { return &vehicle; }
 
 uint32_t HAL_GetTick(void) { return tick; }
 

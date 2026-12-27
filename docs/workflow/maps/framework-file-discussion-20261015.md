@@ -45,16 +45,16 @@ modules/        安全管理、任务监控、消息、来源监控、电机、�
 
 | 编号 | 文件 | 用途 | 讨论结论 |
 |---:|---|---|---|
-| 1 | [application/config/config.h](../../../application/config/config.h) | 机器人类型与底盘、云台、发射等配置结构 | 以车型配置组织功能、硬件与参数；编译选择车型，每个兵种维护一套当前配置。 |
-| 2 | [application/robot_def.h](../../../application/robot_def.h) | 整车模式、命令和反馈数据定义，以及历史板级与机械宏 | 统一类型、单位、参考系与配置来源，整理历史硬编码；首台哨兵采用单 MC-02 整车控制。 |
+| 1 | [application/config/config.h](../../../framework/contracts/config.h) | 机器人类型与底盘、云台、发射等配置结构 | 以车型配置组织功能、硬件与参数；编译选择车型，每个兵种维护一套当前配置。 |
+| 2 | [application/robot_def.h](../../../application/topics/robot_messages.h) | 整车模式、命令和反馈数据定义，以及历史板级与机械宏 | 统一类型、单位、参考系与配置来源，整理历史硬编码；首台哨兵采用单 MC-02 整车控制。 |
 | 3 | [application/config/sentinel_robot/sentinel_config.c](../../../tests/fixtures/sentinel_robot/sentinel_config.c) | 哨兵机械、电机与控制参数实例 | 首台为四轮全向轮、底盘→大 yaw→小 yaw→pitch；板载 IMU 在 pitch 架，大 yaw 可连续多圈。轴系可配置扩展；一套发射机构，摩擦轮数量与电机型号可配置。 |
 | 4 | [application/config/sentinel_robot/sentinel_config.h](../../../tests/fixtures/sentinel_robot/sentinel_config.h) | 哨兵配置初始化入口声明 | 每个兵种只保留一套当前配置，机械改版时更新。 |
-| 5 | [application/robot_def.c](../../../application/robot_def.c) | 按车型选择并创建整车配置 | 选择尚未实现配置的车型时构建报错，补齐后才能生成固件。 |
+| 5 | [application/robot_def.c](../../../framework/runtime/config/vehicle_validation.c) | 按车型选择并创建整车配置 | 选择尚未实现配置的车型时构建报错，补齐后才能生成固件。 |
 | 6 | [application/robot.c](../../../application/robot.c) | 整车模块初始化及运行组织 | 按车型配置组合模块并校验依赖；辅助失败允许降级，核心初始化或核心依赖失败不能继续控制。 |
 | 7 | [application/robot.h](../../../application/robot.h) | 整车对外接口 | 提供统一只读健康快照，复用已有状态来源。 |
-| 8 | [application/robot_task.h](../../../application/robot_task.h) | RTOS 任务入口和周期调度 | 底盘、云台、发射使用独立任务；周期、优先级等按车型配置，启动读取、运行固定、修改后重启。 |
-| 9 | [application/init_diagnostic.c](../../../application/init_diagnostic.c) | 初始化结果和故障诊断记录 | 保留有限 RAM 初始化事件：时间、模块、原因、严重程度，支持查询和导出。 |
-| 10 | [application/init_diagnostic.h](../../../application/init_diagnostic.h) | 初始化诊断与失败状态接口 | 核心初始化失败在当前启动锁存；修正后重启并重新完成初始化。运行故障复位另按有限恢复策略。 |
+| 8 | [application/robot_task.h](../../../framework/runtime/tasks/robot_task.h) | RTOS 任务入口和周期调度 | 底盘、云台、发射使用独立任务；周期、优先级等按车型配置，启动读取、运行固定、修改后重启。 |
+| 9 | [application/init_diagnostic.c](../../../framework/runtime/startup/init_diagnostic.c) | 初始化结果和故障诊断记录 | 保留有限 RAM 初始化事件：时间、模块、原因、严重程度，支持查询和导出。 |
+| 10 | [application/init_diagnostic.h](../../../framework/runtime/startup/init_diagnostic.h) | 初始化诊断与失败状态接口 | 核心初始化失败在当前启动锁存；修正后重启并重新完成初始化。运行故障复位另按有限恢复策略。 |
 | 11 | [application/cmd/robot_cmd.c](../../../application/cmd/robot_cmd.c) | 遥控、视觉、自主输入的命令仲裁 | 调试遥控掉线急停；正式自主允许无遥控。默认自主资格由车型配置决定，以有效裁判阶段和核心状态决定运行。视觉超时禁发射但继续自旋和本地索敌。 |
 | 12 | [application/cmd/robot_cmd.h](../../../application/cmd/robot_cmd.h) | 命令模块接口与控制来源约定 | 明确纯手动、手动＋视觉辅助、全自主三种模式；辅助模式人工决定击发，视觉只辅助瞄准。 |
 | 13 | [application/cmd/robot_cmd.md](../../../application/cmd/robot_cmd.md) | 遥控器、键鼠及命令模块接入说明 | 使能、失能和急停操作统一，其余操作按车型配置。 |
@@ -64,16 +64,16 @@ modules/        安全管理、任务监控、消息、来源监控、电机、�
 | 17 | [application/chassis/chassis_motion.h](../../../application/chassis/chassis_motion.h) | 底盘运动计算与参考系接口 | 命令明确底盘、大 yaw、枪口或场地参考系；框架统一转换，车型声明允许范围，反馈缺失或过期撤销依赖命令。 |
 | 18 | [application/chassis/chassis.md](../../../application/chassis/chassis.md) | 底盘模式和运动策略说明 | 自旋可选择带偏置的同向正弦转速；策略是否启用、幅值、周期、偏置、变化限制和移动降速均配置。 |
 | 19 | `application/chassis/balance.h`（已由底盘类型接口拆分替代） | 当时为空的平衡／轮腿底盘占位 | 预留麦轮、舵轮、全向轮、轮腿、半舵五种类型；统一接口，并按配置选择源文件进入编译。后续 MC02-0054 将类型拆分为独立接口文件。 |
-| 20 | [application/chassis/mecanum.h](../../../application/chassis/mecanum.h) | 当前为空的麦轮底盘占位 | 统一运动接口使用 m/s、rad/s 和前左上坐标；旧配置、电机单位和安装差异显式转换。 |
-| 21 | [application/chassis/steering.h](../../../application/chassis/steering.h) | 当前为空的舵轮底盘占位 | 舵轮接统一类型接口；半舵构型尚未确定，本轮只预留文件。 |
+| 20 | [application/chassis/mecanum.h](../../../framework/modules/kinematics/mecanum.h) | 当前为空的麦轮底盘占位 | 统一运动接口使用 m/s、rad/s 和前左上坐标；旧配置、电机单位和安装差异显式转换。 |
+| 21 | [application/chassis/steering.h](../../../framework/modules/kinematics/unsupported/steering.h) | 当前为空的舵轮底盘占位 | 舵轮接统一类型接口；半舵构型尚未确定，本轮只预留文件。 |
 | 22 | [application/gimbal/gimbal.c](../../../application/gimbal/gimbal.c) | 云台控制、姿态反馈和电机协同 | 三轴搜索：底盘自旋，大 yaw 补偿实际自旋并缓扫，小 yaw 左右扫、pitch 点头；锁定后持续协同回中。丢目标先局部重捕获后全局扫描；饱和时可按配置请求底盘降自旋，哨兵默认启用。 |
 | 23 | [application/gimbal/gimbal.h](../../../application/gimbal/gimbal.h) | 云台命令、反馈和状态接口 | 自动击发时机由视觉端决定；下位机检查基础使能、核心反馈和裁判约束，不额外增加云台瞄准误差开火门槛。 |
 | 24 | [application/gimbal/gimbal.md](../../../application/gimbal/gimbal.md) | 云台控制与人工操作说明 | 人工控制枪口整体 yaw、pitch；框架协调大小 yaw，让小 yaw 持续回中，结构与策略由配置声明。 |
 | 25 | [application/shoot/shoot.c](../../../application/shoot/shoot.c) | 摩擦轮与拨弹控制、机构就绪和卡弹处理 | 所有启用摩擦轮反馈有效、达到目标且稳定后才供弹；未就绪的单发／三连发拒绝并需新请求。卡弹有限反转解堵，失败停用发射，底盘和云台继续。 |
 | 26 | [application/shoot/shoot.h](../../../application/shoot/shoot.h) | 发射状态、故障与恢复接口 | 解堵失败后按配置间隔和有限次数自动试运行，正常后恢复；仍需相应许可，不能无限重试。 |
 | 27 | [application/shoot/shoot.md](../../../application/shoot/shoot.md) | 发射行为、热量与调试说明 | 保持请求射速，仅在热量余量不足或机构未就绪时暂停供弹。 |
-| 28 | [application/APP层应用编写指引.md](../../../application/APP层应用编写指引.md) | 应用模块编写和接入指南 | 本轮先支持裸板模块独立调试；主机模拟／回放作为后续扩展。 |
-| 29 | [application/application.md](../../../application/application.md) | 应用层组织及整车模式说明 | 健康状态下切换模式保持使能、平滑接管；撤销旧控制来源和击发授权，不额外要求重新使能。 |
+| 28 | [application/APP层应用编写指引.md](../../history/application/APP层应用编写指引.md) | 应用模块编写和接入指南 | 本轮先支持裸板模块独立调试；主机模拟／回放作为后续扩展。 |
+| 29 | [application/application.md](../../history/application/application.md) | 应用层组织及整车模式说明 | 健康状态下切换模式保持使能、平滑接管；撤销旧控制来源和击发授权，不额外要求重新使能。 |
 
 ### 30–56：BSP：通信、资源、计时与采样
 

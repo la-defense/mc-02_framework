@@ -2,7 +2,7 @@
 #include <string.h>
 #include <math.h>
 #include "main.h"
-#include "robot_def.h"
+#include "robot_messages.h"
 #include "robot_cmd.h"
 #include "robot_safety.h"
 #include "remote_control.h"
@@ -11,7 +11,7 @@
 #include "vision_control.h"
 #if defined(MC02_MANUAL_GENERATED_TEST)
 #include "config.h"
-#include "config/vehicle_selection.h"
+#include "vehicle_selection.h"
 static StdCmdRemoteMap_t test_manual_map; // 仅供主机使用的人工输入比例和方向。
 static Robot_Config_s test_robot_config; // 只提供命令任务读取的测试字段。
 static uint32_t test_source_generation = 1u;

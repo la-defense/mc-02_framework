@@ -37,12 +37,12 @@ MC02-0079迁移后，六个旧CRC文件的链接指向当前统一入口；原�
 |---|---|---|---|---|---|
 | 004 | [application/chassis/chassis_motion.c:38](../../../application/chassis/chassis_motion.c#L38) | 后续新增 `6896a52` | 重点 | 无文件用途和内部函数说明；失败先清零、四轮同比减速及最多四次处理舍入误差的循环均无解释。 | 说明输入检查、四轮速度共同缩小及循环退出原因。 |
 | 005 | [application/chassis/chassis_motion.h:49](../../../application/chassis/chassis_motion.h#L49) | 后续新增 `6896a52` | 重点 | 公开计算入口只有英文一句话，未说明返回值、参数条件和空指针；各组参数含义不完整。 | 用中文 Doxygen 说明几何参数、速度单位、模式和失败清零。 |
-| 010 | [application/config/config.h:134](../../../application/config/config.h#L134) | 后续移入 `19573c7` | 一般 | 配置入口无 Doxygen，未说明返回对象及调用顺序；配置字段和增量系数的单位需要结合实现才能理解。 | 说明配置获取前提、返回地址有效期及必要单位。 |
+| 010 | [application/config/config.h:134](../../../framework/contracts/config.h#L134) | 后续移入 `19573c7` | 一般 | 配置入口无 Doxygen，未说明返回对象及调用顺序；配置字段和增量系数的单位需要结合实现才能理解。 | 说明配置获取前提、返回地址有效期及必要单位。 |
 | 011 | [application/config/sentinel_robot/sentinel_config.c:19](../../../tests/fixtures/sentinel_robot/sentinel_config.c#L19) | 后续移入 `19573c7` | 一般 | 已有移植来源说明，但轮距、轮半径和控制参数等成组配置缺少现场使用条件及单位提示。 | 在配置分组旁说明单位和仍需按实车确认的内容，接口说明集中在头文件。 |
 | 012 | [application/config/sentinel_robot/sentinel_config.h:3](../../../tests/fixtures/sentinel_robot/sentinel_config.h#L3) | 后续移入 `19573c7` | 一般 | 仅有包含和声明，未说明哨兵配置入口返回什么及返回数据如何使用。 | 补简短文件说明和 SentinelConfigInit 的中文接口注释。 |
-| 015 | [application/init_diagnostic.c:38](../../../application/init_diagnostic.c#L38) | 后续新增 `ba149d5` | 重点 | 无文件或内部函数说明，首次失败保留、失败次数继续累加及关中断复制数据的原因均未说明。 | 解释为何只记第一次失败，以及读取多字段时避免被中断改写。 |
-| 016 | [application/init_diagnostic.h:63](../../../application/init_diagnostic.h#L63) | 后续新增 `ba149d5` | 重点 | 诊断数据只有英文导出说明，多个公开函数无接口注释，编号和计数含义未解释。 | 补各入口、首次失败保留规则、空输出指针和计数用途。 |
-| 019 | [application/robot_def.c:38](../../../application/robot_def.c#L38) | 后续移入 `19573c7` | 一般 | 三个 Feed 函数直接使用 robot_instance，但文件说明未提示必须先调用 RobotConfigInit。 | 补先初始化再取配置的前提；完整接口用法放 config.h。 |
+| 015 | [application/init_diagnostic.c:38](../../../framework/runtime/startup/init_diagnostic.c#L38) | 后续新增 `ba149d5` | 重点 | 无文件或内部函数说明，首次失败保留、失败次数继续累加及关中断复制数据的原因均未说明。 | 解释为何只记第一次失败，以及读取多字段时避免被中断改写。 |
+| 016 | [application/init_diagnostic.h:63](../../../framework/runtime/startup/init_diagnostic.h#L63) | 后续新增 `ba149d5` | 重点 | 诊断数据只有英文导出说明，多个公开函数无接口注释，编号和计数含义未解释。 | 补各入口、首次失败保留规则、空输出指针和计数用途。 |
+| 019 | [application/robot_def.c:38](../../../framework/runtime/config/vehicle_validation.c#L38) | 后续移入 `19573c7` | 一般 | 三个 Feed 函数直接使用 robot_instance，但文件说明未提示必须先调用 RobotConfigInit。 | 补先初始化再取配置的前提；完整接口用法放 config.h。 |
 | 024 | [bsp/adc/bsp_adc.c:15](../../../bsp/adc/bsp_adc.c#L15) | 原为空；补实现 `904fc2f`；位置 `904fc2f` | 重点 | PA5 注释仍为“预留/其他采样”，实现已采按键数据；DMA 已完成半段、缓存处理、平均循环和样本失效选择缺少说明。 | 校正采样用途，解释只处理已完成部分及数据能否使用的检查。 |
 | 025 | [bsp/adc/bsp_adc.h:51](../../../bsp/adc/bsp_adc.h#L51) | 原为空；补实现 `904fc2f`；位置 `904fc2f` | 重点 | 公开入口无完整中文说明；20ms 时限、各返回状态、空参数及原始采样有效与电压换算可用的区别不清楚。 | 补采样单位、状态含义、输出内容及错误时的用法。 |
 | 031 | [bsp/crash/bsp_crash.c:380](../../../bsp/crash/bsp_crash.c#L380) | 后续新增 `e7ec93e`；位置 `8682aaf` | 一般 | 存在“四重判据”“栈快照”等已约定替换的表达及部分英文说明；构建识别和记录检查的历史叙述偏长。 | 改成逐项检查记录、读取栈上数据等具体说法，保留异常中先关闭输出的原因。 |
@@ -114,8 +114,8 @@ MC02-0079迁移后，六个旧CRC文件的链接指向当前统一入口；原�
 | 014 | [application/gimbal/gimbal.h:16](../../../application/gimbal/gimbal.h#L16) | 混合修改；位置 `ba149d5`；最近 `ba149d5` | 重点 | GimbalInit 未解释 uint8_t 返回值；摘要输出参数及空指针行为未说明。 | 补文件职责、初始化成败和输出参数用法。 |
 | 017 | [application/robot.c:18](../../../application/robot.c#L18) | 混合修改；位置 `80cf6a3`；最近 `ba149d5` | 重点 | 无文件职责说明；参数写入前后的加热停止、任务等待时间配合及失败退出缺少函数内说明。 | 说明启动顺序和长时间操作前后检查，解释失败后进入何种运行状态。 |
 | 018 | [application/robot.h:11](../../../application/robot.h#L11) | 混合修改；位置 `ba149d5`；最近 `ba149d5` | 重点 | RobotInit 已有成功/失败返回值，接口注释未解释；RobotTask 的调用条件不完整。 | 补返回值和初始化失败后任务行为。 |
-| 020 | [application/robot_def.h:38](../../../application/robot_def.h#L38) | 混合修改；位置 `59f6b4d`；最近 `d2a503b` | 一般 | 视觉范围设置说明仍为英文；控制消息中的角速度、角加速度等字段单位说明不完整。 | 用中文说明范围配置条件，并核对控制消息字段单位。 |
-| 021 | [application/robot_task.h:45](../../../application/robot_task.h#L45) | 混合修改；位置 `ba149d5`；最近 `08cc241` | 重点 | OSTaskInit 未说明返回值，任务创建失败和常驻循环的职责说明不统一；部分长注释停留在修改过程。 | 说明任务启动条件、失败记录和循环周期，压缩历史排错叙述。 |
+| 020 | [application/robot_def.h:38](../../../application/topics/robot_messages.h#L38) | 混合修改；位置 `59f6b4d`；最近 `d2a503b` | 一般 | 视觉范围设置说明仍为英文；控制消息中的角速度、角加速度等字段单位说明不完整。 | 用中文说明范围配置条件，并核对控制消息字段单位。 |
+| 021 | [application/robot_task.h:45](../../../framework/runtime/tasks/robot_task.h#L45) | 混合修改；位置 `ba149d5`；最近 `08cc241` | 重点 | OSTaskInit 未说明返回值，任务创建失败和常驻循环的职责说明不统一；部分长注释停留在修改过程。 | 说明任务启动条件、失败记录和循环周期，压缩历史排错叙述。 |
 | 022 | [application/shoot/shoot.c:122](../../../application/shoot/shoot.c#L122) | 混合修改；位置 `d2a503b`；最近 `d2a503b` | 重点 | 命令过期后必须等 LOAD_STOP 才能重新单发/三发的分支缺少说明；require_load_stop 的英文行尾注释仍写 last load mode。 | 解释停止等待和重新允许单发的条件，把供弹模式说明改为简明中文。 |
 | 023 | [application/shoot/shoot.h:17](../../../application/shoot/shoot.h#L17) | 混合修改；位置 `ba149d5`；最近 `ba149d5` | 重点 | ShootInit 未解释返回值；电机信息输出参数及空指针处理未说明。 | 补文件用途、初始化成败和信息读取接口。 |
 | 026 | [bsp/bsp_init.h:15](../../../bsp/bsp_init.h#L15) | 混合修改；位置 `6c2f74b`；最近 `80cf6a3` | 一般 | 调用者误写为 RobotoInit；文件只写初始化入口，未直观交代本头文件带实现及包含要求。 | 改正调用名称，补一句仅由机器人初始化代码包含的用途说明。 |
@@ -221,8 +221,8 @@ MC02-0079迁移后，六个旧CRC文件的链接指向当前统一入口；原�
 | 序号 | 文件 | 来源依据 | 当前情况 | 建议 |
 |---|---|---|---|---|
 | 001 | `application/chassis/balance.h`（已由底盘类型接口拆分替代） | 原有沿用；基线已存在 | 空文件，无法从文件内了解预留用途。 | 当时建议确认是否保留；后续底盘类型拆分时已由独立类型接口替代。 |
-| 006 | [application/chassis/mecanum.h（空）](../../../application/chassis/mecanum.h) | 原有沿用；基线已存在 | 空文件，未说明麦轮底盘预留内容。 | 确认保留用途后补简短占位说明。 |
-| 007 | [application/chassis/steering.h（空）](../../../application/chassis/steering.h) | 原有沿用；基线已存在 | 空文件，未说明舵轮底盘预留内容。 | 确认保留用途后补简短占位说明。 |
+| 006 | [application/chassis/mecanum.h（空）](../../../framework/modules/kinematics/mecanum.h) | 原有沿用；基线已存在 | 空文件，未说明麦轮底盘预留内容。 | 确认保留用途后补简短占位说明。 |
+| 007 | [application/chassis/steering.h（空）](../../../framework/modules/kinematics/unsupported/steering.h) | 原有沿用；基线已存在 | 空文件，未说明舵轮底盘预留内容。 | 确认保留用途后补简短占位说明。 |
 | 147 | [modules/motor/step_motor/step_motor.c（空）](../../../modules/motor/step_motor/step_motor.c) | 原有沿用；基线已存在 | 空文件，未说明步进电机预留内容。 | 确认保留用途后补一句占位说明。 |
 | 148 | [modules/motor/step_motor/step_motor.h（空）](../../../modules/motor/step_motor/step_motor.h) | 原有沿用；基线已存在 | 空文件，未说明步进电机接口是否已有实现。 | 确认保留用途后补一句占位说明。 |
 | 171 | [modules/standard_cmd/std_cmd.c（空）](../../../modules/standard_cmd/std_cmd.c) | 原有沿用；基线已存在 | 空文件，未说明标准命令模块预留用途。 | 确认保留用途后补简短占位说明。 |

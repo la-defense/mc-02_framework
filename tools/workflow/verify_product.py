@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import check_product_layout
+import check_config_inputs
 from branch_policy import TARGETS, Target, canonical
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -17,7 +18,7 @@ def check_sources(root: Path, folder: Path, target: Target) -> None:
     """检查实际输入，防止只改了预设名，仍在编译另一套业务或测试配置。"""
     commands = json.loads((folder / "compile_commands.json").read_text(encoding="utf-8"))
     sources = {(Path(row["directory"]) / row["file"]).resolve() for row in commands}
-    active = (root / "application/config/sentinel_robot/sentinel_config.c").resolve()
+    active = (root / "vehicle/sentinel_robot/sentinel_config.c").resolve()
     expected = (root / target.command).resolve()
     entries = {(root / t.command).resolve() for t in TARGETS.values()}
     if sources & entries != {expected} or active not in sources:
@@ -34,7 +35,7 @@ def main() -> int:
     errors = check_product_layout.check(ROOT)
     if errors:
         raise ValueError("; ".join(errors))
-    product = json.loads((ROOT / "repository/product.json").read_text(encoding="utf-8"))
+    product = json.loads((ROOT / "vehicle/product.json").read_text(encoding="utf-8"))
     target = TARGETS.get(canonical(product["branch"]))
     if not product["configured"] or not target or target.preset != product["firmware_preset"]:
         raise ValueError("未配置或没有匹配的产品目标，禁止生成固件")
@@ -48,6 +49,7 @@ def main() -> int:
                     str(elf), "--build-dir", str(folder), "--profile", "commissioning",
                     "--commissioning-target", target.target, "--role", "single",
                     "--vision-transport", "usb", "--ui-disabled"], cwd=ROOT, check=True)
+    check_config_inputs.verify(folder, host=False)
     # 仅比较同一产品的上电路径，不让整份新 ELF 与旧归档互相替代。
     reference = ROOT / "firmware/latest" / elf.name
     subprocess.run([sys.executable, str(Path(__file__).with_name("check_startup_elf.py")),

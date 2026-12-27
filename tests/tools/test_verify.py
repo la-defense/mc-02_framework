@@ -98,8 +98,8 @@ class VerifyTests(unittest.TestCase):
     def test_unconfigured_product_rejects_firmware_before_commands(self) -> None:
         with tempfile.TemporaryDirectory(prefix="mc02-unconfigured-") as directory:
             root = Path(directory)
-            (root / "repository").mkdir()
-            (root / "repository/product.json").write_text(json.dumps({"configured": False}), encoding="utf-8")
+            (root / "vehicle").mkdir()
+            (root / "vehicle/product.json").write_text(json.dumps({"configured": False}), encoding="utf-8")
             errors = io.StringIO()
             with redirect_stderr(errors):
                 code = verify.main(["--firmware", "--dry-run", "--root", str(root), "--no-wsl"])

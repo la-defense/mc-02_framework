@@ -2,7 +2,7 @@
  * @brief 使用生产 INS 启动与温控失败处理检查车型核心和辅助依赖。
  */
 #include "ins_startup.h"
-#include "config/vehicle_selection.h"
+#include "vehicle_selection.h"
 #include "init_diagnostic.h"
 #include "test_check.h"
 #include <stdint.h>

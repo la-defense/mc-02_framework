@@ -9,7 +9,7 @@
 #include "platform_sync.h"
 #include "platform_task_stats.h"
 #include "task_monitor.h"
-#include "config/build_selection.h"
+#include "build_selection.h"
 #include <string.h>
 
 // 每 25 个采样周期记录一次任务运行计数，供调试读取；任务耗时比例用前后差值计算。

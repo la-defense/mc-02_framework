@@ -17,7 +17,8 @@ import time
 
 ROOT_FILES = {
     "CMakeLists.txt",
-    "repository/product.json",
+    "tools/workflow/check_product_layout.py",
+    "tools/workflow/branch_policy.py",
     "Basic_Framework_MC02.ioc",
     "tools/workflow/regenerate_mc02.py",
     "cmake/arm-none-eabi-toolchain.cmake",
@@ -44,6 +45,7 @@ SOURCE_PREFIXES = (
     "bsp/",
     "modules/",
     "application/",
+    "vehicle/",
     "docs/history/seasky/",
 )
 TARGET = "Basic_Framework_MC02_bench_safe.elf"

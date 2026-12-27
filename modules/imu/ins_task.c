@@ -15,7 +15,7 @@
 #include "attitude_filter.h"
 #include "vector3.h"
 #include "../general_def.h"
-#include "../../application/config/build_selection.h"
+#include "../../framework/build/build_selection.h"
 // 不含视觉功能的板卡仍运行姿态任务，但不依赖视觉链路发送模块。
 #if MC02_FEATURE_VISION
 #include "master_process.h"
@@ -26,7 +26,7 @@
 #if MC02_FEATURE_HEATER
 #include "imu_heater.h"
 #if defined(MC02_CONFIG_GENERATED)
-#include "../../application/config/vehicle_selection.h"
+#include "../../framework/runtime/composition/vehicle_selection.h"
 #endif
 #endif
 #include "task_monitor.h"

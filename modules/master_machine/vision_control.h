@@ -69,7 +69,7 @@ typedef struct
 {
     uint8_t shoot_enabled;    /* 发射电机开关请求，1=开启，0=关闭。 */
     uint8_t friction_enabled; /* 摩擦轮开关请求，1=开启，0=关闭。 */
-    /* 与 loader_mode_e 编号一致；用 uint8_t 保存，电脑测试时不必包含 robot_def.h。 */
+    /* 与 loader_mode_e 编号一致；用 uint8_t 保存，电脑测试时不必包含 robot_messages.h。 */
     uint8_t load_mode;
     float shoot_rate; /* 每秒希望发射的数量，发/秒。 */
 } VisionControlShootCommand_s;

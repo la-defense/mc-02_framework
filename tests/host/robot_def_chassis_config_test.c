@@ -25,8 +25,17 @@ static Motor_Feedback_Status_e read_source(const void *context, Motor_Signal_Sna
     return MOTOR_FEEDBACK_NOT_READY; // 启动前来源还没有样本。
 }
 
-const Robot_Config_s *SentinelConfigInit(void)
+static uint8_t active_id = SENTINEL_ROBOT; // 新车型只换提供方，不改通用选择函数。
+static unsigned load_count;
+
+uint8_t VehicleConfigId(void)
 {
+    return active_id;
+}
+
+const Robot_Config_s *VehicleConfigLoad(void)
+{
+    ++load_count;
     return &test_config;
 }
 
@@ -210,8 +219,25 @@ static void check_wheel_control_sources(void)
     TEST_CHECK(source_reads == 0u);
 }
 
+static void check_provider_id(void)
+{
+    const Robot_Config_s *selected = NULL;
+    // 改成另一个编号时，原编号必须在读取候选对象前被拒绝，同时清掉上次选择。
+    set_valid_config();
+    active_id = 3u;
+    TEST_CHECK(RobotConfigSelect(active_id, &selected) == ROBOT_CONFIG_OK && selected == &test_config);
+    const unsigned before = load_count;
+    TEST_CHECK(RobotConfigSelect(SENTINEL_ROBOT, &selected) == ROBOT_CONFIG_UNSUPPORTED);
+    TEST_CHECK(selected == NULL && ChassisConfigFeed() == NULL && load_count == before);
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && strcmp(argv[1], "provider") == 0)
+    {
+        check_provider_id();
+        return EXIT_SUCCESS;
+    }
     if (argc == 2 && strcmp(argv[1], "motor-sources") == 0)
     {
         check_wheel_control_sources();

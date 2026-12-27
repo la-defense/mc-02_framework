@@ -1,8 +1,8 @@
 # 固件源码按平台、当前通信依赖和板卡角色登记；新增自有 .c 必须写入对应清单。
 # 本文件只列参与固件编译的源码，不控制主机测试和历史归档测试。
 # 活动分支使用真实配置；独立源码选择测试可显式给出fixture，不自动回退。
-if(NOT DEFINED MC02_VEHICLE_CONFIG_SOURCE_DIR)
-    set(MC02_VEHICLE_CONFIG_SOURCE_DIR application/config/sentinel_robot)
+if(NOT MC02_VEHICLE_CONFIG_SOURCE_DIR)
+    message(FATAL_ERROR "Missing explicit vehicle configuration directory")
 endif()
 set(MC02_PLATFORM_C_SOURCES
     bsp/startup/board_entry.c
@@ -201,28 +201,29 @@ if(MC02_FEATURE_COMMAND AND MC02_FEATURE_REMOTE)
 endif()
 
 set(MC02_APPLICATION_COMMON_C_SOURCES
-    application/robot_task.c # 常驻任务的周期执行与监控。
-    application/ins_startup.c # 姿态初始化和按车型分类的失败处理。
-    application/log_startup.c # 按车型核心依赖检查日志出口。
-    application/robot_can_guard.c # 诊断后传播总线隔离与依赖失败。
-    application/robot_can_runtime.c # 按车型核心依赖观察运行期 CAN 故障。
-    application/robot_can_motor_recovery.c # 将核心电机配置对应到恢复反馈。
-    application/robot_can_recovery_coordinator.c # 在单板命令周期推进恢复检查。
-    application/robot_can_capacity.c # 启动前检查 CAN 端点容量。
-    application/robot_can_requirements.c # 汇总车型实际 CAN 端点需求。
-    application/robot_startup.c # 启动协调者按顺序完成设备与任务准备。
-    application/robot_monitor_plan.c # 按车型依赖选择姿态任务监控角色。
-    application/robot_task_create.c # 使用框架接口创建现有整车任务。
-    application/init_diagnostic.c
-    application/vehicle_health.c
-    application/vehicle_health_diag.c
-    application/vehicle_health_port_stm32.c
+    framework/runtime/tasks/robot_task.c # 常驻任务的周期执行与监控。
+    framework/runtime/startup/ins_startup.c # 姿态初始化和按车型分类的失败处理。
+    framework/runtime/startup/log_startup.c # 按车型核心依赖检查日志出口。
+    framework/runtime/can/robot_can_guard.c # 诊断后传播总线隔离与依赖失败。
+    framework/runtime/can/robot_can_runtime.c # 按车型核心依赖观察运行期 CAN 故障。
+    framework/runtime/can/robot_can_motor_recovery.c # 将核心电机配置对应到恢复反馈。
+    framework/runtime/can/robot_can_recovery_coordinator.c # 在单板命令周期推进恢复检查。
+    framework/runtime/can/robot_can_capacity.c # 启动前检查 CAN 端点容量。
+    framework/runtime/can/robot_can_requirements.c # 汇总车型实际 CAN 端点需求。
+    framework/runtime/startup/robot_startup.c # 启动协调者按顺序完成设备与任务准备。
+    framework/runtime/tasks/robot_monitor_plan.c # 按车型依赖选择姿态任务监控角色。
+    framework/runtime/tasks/robot_task_create.c # 使用框架接口创建现有整车任务。
+    framework/runtime/startup/init_diagnostic.c
+    framework/runtime/health/vehicle_health.c
+    application/diagnostics/vehicle_health_diag.c
+    framework/platform/mc02/bsp/adapters/vehicle_health_port_stm32.c
+    framework/runtime/startup/pre_scheduler.c
     application/robot.c
-    application/robot_power.c # 车型电源阶段及模块依赖协调。
-    application/robot_param_guard.c # Flash 维护与可选温控保护的配对。
-    application/robot_def.c
-    application/config/module_plan.c
-    application/config/vehicle_selection.c
+    framework/runtime/supervision/robot_power.c # 车型电源阶段及模块依赖协调。
+    framework/runtime/supervision/robot_param_guard.c # Flash 维护与可选温控保护的配对。
+    framework/runtime/config/vehicle_validation.c
+    framework/runtime/composition/module_plan.c
+    framework/runtime/composition/vehicle_selection.c
     ${MC02_VEHICLE_CONFIG_SOURCE_DIR}/sentinel_chassis_config.c # 实测几何、限值与人工映射的唯一来源。
     ${MC02_VEHICLE_CONFIG_SOURCE_DIR}/sentinel_config.c)
 set(MC02_APPLICATION_SINGLE_C_SOURCES
@@ -231,14 +232,14 @@ set(MC02_APPLICATION_SINGLE_C_SOURCES
     application/cmd/robot_cmd.c
     application/cmd/robot_manual_motion.c # 人工 SI 意图到现有应用单位的转换。
     application/gimbal/gimbal.c
-    application/gimbal/gimbal_smc.c
+    framework/modules/control/gimbal_smc.c
     application/gimbal/gimbal_pitch.c # 达妙 pitch 的外部 IMU 闭环。
     application/gimbal/gimbal_follow.c # 双 yaw 精瞄与追中计算。
     application/shoot/shoot.c)
 if(MC02_FEATURE_COMMAND AND MC02_FEATURE_REMOTE AND MC02_SELECTED_DRIVER_DJI)
     list(APPEND MC02_APPLICATION_SINGLE_C_SOURCES
-        application/robot_control_feedback.c # 汇总车型启用机构的实际反馈及其期限。
-        application/robot_control_feedback_runtime.c) # 单板命令任务采集与提交整车反馈。
+        framework/runtime/supervision/robot_control_feedback.c # 汇总车型启用机构的实际反馈及其期限。
+        framework/runtime/supervision/robot_control_feedback_runtime.c) # 单板命令任务采集与提交整车反馈。
 endif()
 set(MC02_APPLICATION_CHASSIS_C_SOURCES
     application/topics/robot_can_bridge.c
@@ -249,26 +250,27 @@ set(MC02_APPLICATION_GIMBAL_C_SOURCES
     application/cmd/robot_cmd.c
     application/cmd/robot_manual_motion.c # 云台侧人工意图转换。
     application/gimbal/gimbal.c
-    application/gimbal/gimbal_smc.c
+    framework/modules/control/gimbal_smc.c
     application/gimbal/gimbal_pitch.c # 云台 pitch 闭环在单板与云台板共用。
     application/gimbal/gimbal_follow.c # 双 yaw 精瞄与追中计算。
     application/shoot/shoot.c)
 set(MC02_APPLICATION_GIMBAL_COMMISSIONING_C_SOURCES
     application/gimbal/gimbal.c
-    application/gimbal/gimbal_smc.c
+    framework/modules/control/gimbal_smc.c
     application/gimbal/gimbal_pitch.c
     application/gimbal/gimbal_follow.c
-    application/cmd/commissioning_gimbal_cmd.c
-    application/config/commissioning_gimbal_config.c
+    application/cmd/commissioning/commissioning_gimbal_cmd.c
+    ${MC02_VEHICLE_CONFIG_SOURCE_DIR}/gimbal_input.c
+    application/gimbal/gimbal_input_validation.c
     application/topics/robot_topics.c
-    application/robot_control_feedback.c
-    application/robot_control_feedback_runtime.c)
+    framework/runtime/supervision/robot_control_feedback.c
+    framework/runtime/supervision/robot_control_feedback_runtime.c)
 
 if(MC02_PROFILE STREQUAL "robot" OR MC02_COMMISSIONING_CHASSIS)
     list(APPEND MC02_APPLICATION_COMMON_C_SOURCES
         application/topics/chassis_topic_codec.c
         application/topics/robot_topics.c
-        application/topics/robot_topics_diag.c)
+        application/diagnostics/robot_topics_diag.c)
 endif()
 set(MC02_NEEDS_TIME_MAPPING FALSE)
 if(MC02_FEATURE_HEATER)
@@ -315,7 +317,7 @@ if(NOT MC02_FEATURE_ALARM)
 else()
     list(APPEND MC02_BSP_C_SOURCES bsp/board/platform_buzzer_mc02.c) # 板载蜂鸣器 PWM 绑定。
     list(APPEND MC02_BSP_C_SOURCES bsp/board/platform_rgb_mc02.c) # 板载 RGB 异步输出绑定。
-    list(APPEND MC02_APPLICATION_COMMON_C_SOURCES application/alarm_startup.c) # 按依赖处理告警降级。
+    list(APPEND MC02_APPLICATION_COMMON_C_SOURCES framework/runtime/startup/alarm_startup.c) # 按依赖处理告警降级。
 endif()
 foreach(pair IN ITEMS "DJI;DJImotor/dji_motor.c" "LK;LKmotor/LK9025.c" "HT;HTmotor/HT04.c")
     list(GET pair 0 driver)
@@ -340,7 +342,7 @@ endif()
 if(NOT MC02_FEATURE_SUPERCAP)
     list(REMOVE_ITEM MC02_COMMON_MODULE_C_SOURCES modules/super_cap/super_cap.c)
 else()
-    list(APPEND MC02_APPLICATION_COMMON_C_SOURCES application/chassis/chassis_supercap_legacy.c) # 保留旧电容启动检查与板级绑定。
+    list(APPEND MC02_APPLICATION_COMMON_C_SOURCES framework/platform/mc02/bsp/adapters/chassis_supercap_legacy.c) # 保留旧电容启动检查与板级绑定。
 endif()
 if(NOT MC02_FEATURE_MOTOR_CONTROL AND NOT MC02_FEATURE_COMM_DISPATCH)
     list(REMOVE_ITEM MC02_COMMON_MODULE_C_SOURCES modules/motor/motor_task.c)
@@ -354,52 +356,52 @@ if(NOT MC02_FEATURE_REMOTE)
         modules/remote/remote_safety.c)
 endif()
 if(MC02_FEATURE_CHASSIS)
-    list(APPEND MC02_APPLICATION_COMMON_C_SOURCES application/chassis/chassis_kinematics.c
-        "application/chassis/${MC02_CHASSIS_TYPE}.c")
+    list(APPEND MC02_APPLICATION_COMMON_C_SOURCES framework/modules/kinematics/chassis_kinematics.c
+        "framework/modules/kinematics/${MC02_CHASSIS_TYPE}.c")
 endif()
 
 # 按配置追加确实被入口调用的可选实现；其他保留模块不进入固件。
 set(MC02_SELECTED_SOURCES ${MC02_PLATFORM_C_SOURCES} ${MC02_BSP_C_SOURCES} ${MC02_COMMON_MODULE_C_SOURCES} ${MC02_APPLICATION_COMMON_C_SOURCES})
 if(MC02_COMMISSIONING_FRICTION)
-    list(APPEND MC02_SELECTED_SOURCES application/cmd/commissioning_friction.c
-        application/topics/robot_topics.c application/robot_control_feedback.c
-        application/robot_control_feedback_runtime.c)
+    list(APPEND MC02_SELECTED_SOURCES application/cmd/commissioning/commissioning_friction.c
+        application/topics/robot_topics.c framework/runtime/supervision/robot_control_feedback.c
+        framework/runtime/supervision/robot_control_feedback_runtime.c)
 elseif(MC02_COMMISSIONING_LOADER)
-    list(APPEND MC02_SELECTED_SOURCES application/cmd/commissioning_loader.c
-        application/topics/robot_topics.c application/robot_control_feedback.c
-        application/robot_control_feedback_runtime.c)
+    list(APPEND MC02_SELECTED_SOURCES application/cmd/commissioning/commissioning_loader.c
+        application/topics/robot_topics.c framework/runtime/supervision/robot_control_feedback.c
+        framework/runtime/supervision/robot_control_feedback_runtime.c)
 elseif(MC02_COMMISSIONING_VEHICLE)
     set(vehicle_sources ${MC02_APPLICATION_GIMBAL_COMMISSIONING_C_SOURCES})
-    list(REMOVE_ITEM vehicle_sources application/cmd/commissioning_gimbal_cmd.c)
+    list(REMOVE_ITEM vehicle_sources application/cmd/commissioning/commissioning_gimbal_cmd.c)
     if(MC02_COMMISSIONING_INTEGRATED)
-        list(APPEND MC02_SELECTED_SOURCES application/cmd/commissioning_integrated_cmd.c
-            application/cmd/integrated_rc_mode.c application/cmd/commissioning_friction.c)
+        list(APPEND MC02_SELECTED_SOURCES application/cmd/vehicle/commissioning_integrated_cmd.c
+            application/cmd/vehicle/integrated_rc_mode.c application/cmd/commissioning/commissioning_friction.c)
     else()
-        list(APPEND MC02_SELECTED_SOURCES application/cmd/commissioning_vehicle_cmd.c)
+        list(APPEND MC02_SELECTED_SOURCES application/cmd/vehicle/commissioning_vehicle_cmd.c)
     endif()
     list(APPEND MC02_SELECTED_SOURCES ${vehicle_sources}
-        application/cmd/commissioning_vehicle_plan.c
+        application/cmd/vehicle/commissioning_vehicle_plan.c
         application/cmd/robot_manual_motion.c
-        application/config/commissioning_chassis_config.c
+        application/chassis/chassis_input_validation.c
         application/chassis/chassis.c
         application/chassis/chassis_motion.c
-        application/chassis/chassis_motion_diag.c)
+        application/diagnostics/chassis_motion_diag.c)
 elseif(MC02_COMMISSIONING_VISION_GIMBAL)
     set(gimbal_vision_sources ${MC02_APPLICATION_GIMBAL_COMMISSIONING_C_SOURCES})
-    list(REMOVE_ITEM gimbal_vision_sources application/cmd/commissioning_gimbal_cmd.c)
+    list(REMOVE_ITEM gimbal_vision_sources application/cmd/commissioning/commissioning_gimbal_cmd.c)
     list(APPEND MC02_SELECTED_SOURCES ${gimbal_vision_sources}
-        application/cmd/commissioning_vision_gimbal_cmd.c)
+        application/cmd/commissioning/commissioning_vision_gimbal_cmd.c)
 elseif(MC02_COMMISSIONING_GIMBAL)
     list(APPEND MC02_SELECTED_SOURCES ${MC02_APPLICATION_GIMBAL_COMMISSIONING_C_SOURCES})
 elseif(MC02_COMMISSIONING_CHASSIS)
-    list(APPEND MC02_SELECTED_SOURCES        application/config/commissioning_chassis_config.c # 启动前检查受限底盘的人工配置。
-        application/cmd/commissioning_chassis_cmd.c # 受限底盘只发布本地人工控制目标。
+    list(APPEND MC02_SELECTED_SOURCES        application/chassis/chassis_input_validation.c # 启动前检查受限底盘的人工配置。
+        application/cmd/commissioning/commissioning_chassis_cmd.c # 受限底盘只发布本地人工控制目标。
         application/cmd/robot_manual_motion.c # 复用既有人工单位换算。
         application/chassis/chassis.c # 四轮登记与独立底盘任务。
-        application/chassis/chassis_motion_diag.c # 受限调试串口按需读取轮速估计和里程计。
+        application/diagnostics/chassis_motion_diag.c # 受限调试串口按需读取轮速估计和里程计。
         application/chassis/chassis_motion.c # 保留车型设定的轮速上限。
-        application/robot_control_feedback.c # 核对每个必需的轮电机。
-        application/robot_control_feedback_runtime.c) # 将轮组反馈期限独立交给安全管理。
+        framework/runtime/supervision/robot_control_feedback.c # 核对每个必需的轮电机。
+        framework/runtime/supervision/robot_control_feedback_runtime.c) # 将轮组反馈期限独立交给安全管理。
 elseif(MC02_PROFILE STREQUAL "robot")
     if(MC02_BOARD_ROLE STREQUAL "single")
         list(APPEND MC02_SELECTED_SOURCES ${MC02_APPLICATION_SINGLE_C_SOURCES})
@@ -422,7 +424,7 @@ else()
         list(APPEND MC02_SELECTED_SOURCES bsp/usb/usb_diagnostic.c)
     endif()
     if(MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS)
-        list(APPEND MC02_SELECTED_SOURCES application/motor_ident/motor_ident.c) # 只登记反馈的识别入口。
+        list(APPEND MC02_SELECTED_SOURCES application/diagnostics/motor_ident.c) # 只登记反馈的识别入口。
     endif()
 endif()
 
@@ -448,8 +450,8 @@ mc02_set_observation_source_flag(MC02_OBS_HAS_CAN bsp/can/bsp_can.c)
 mc02_set_observation_source_flag(MC02_OBS_HAS_UART bsp/usart/usart_tx_task.c)
 mc02_set_observation_source_flag(MC02_OBS_HAS_USB bsp/usb/usb_transport.c)
 set(MC02_EXTRA_INCLUDE_DIRS
-    application
-    application/config
+    application application/topics framework/build framework/contracts framework/runtime/can framework/runtime/composition framework/runtime/health framework/runtime/startup framework/runtime/supervision framework/runtime/tasks
+    application/gimbal framework/build framework/contracts framework/runtime/composition
     modules
     modules/motor
     bsp)

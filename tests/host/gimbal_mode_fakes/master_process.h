@@ -1,5 +1,5 @@
 /** @file master_process.h
- * @brief 提供 robot_def.h 定义控制结构所需的裁判枚举。
+ * @brief 提供 robot_messages.h 定义控制结构所需的裁判枚举。
  * @note 不包含视觉传输实现，云台模式测试不读取或发送视觉数据。
  */
 #ifndef MC02_GIMBAL_MODE_TEST_MASTER_PROCESS_H

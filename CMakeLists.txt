@@ -1,15 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 # 产品身份随源码版本保存；未配置分支不读取哨兵默认值，也不生成可烧固件。
-file(READ "${CMAKE_CURRENT_SOURCE_DIR}/repository/product.json" MC02_PRODUCT_JSON)
-string(JSON MC02_PRODUCT_TYPE ERROR_VARIABLE MC02_PRODUCT_TYPE_ERROR TYPE "${MC02_PRODUCT_JSON}" configured)
-if(MC02_PRODUCT_TYPE_ERROR OR NOT MC02_PRODUCT_TYPE STREQUAL "BOOLEAN")
-    message(FATAL_ERROR "repository/product.json configured must be a boolean")
-endif()
-string(JSON MC02_PRODUCT_CONFIGURED ERROR_VARIABLE MC02_PRODUCT_ERROR GET "${MC02_PRODUCT_JSON}" configured)
-if(MC02_PRODUCT_ERROR)
-    message(FATAL_ERROR "repository/product.json must contain the configured boolean")
-endif()
+include(cmake/mc02_product.cmake)
 if(NOT MC02_PRODUCT_CONFIGURED)
     message(FATAL_ERROR "MC02 product is unconfigured: no firmware is available on this branch. Use tests/host for framework tests, or select a configured product branch; see docs/workflow/specs/branch-layout.md")
 endif()
@@ -396,13 +388,13 @@ set(MC02_PLATFORM_INCLUDE_DIRS
     Middlewares/Third_Party/SEGGER/Config)
 # 公共声明仍供现行参数类型引用；实现是否参与链接由源码清单决定。
 set(MC02_INCLUDE_DIRS ${MC02_PLATFORM_INCLUDE_DIRS} ${MC02_EXTRA_INCLUDE_DIRS}
-    application/config application/chassis modules/referee modules/remote
+    application/gimbal framework/build framework/contracts framework/runtime/composition application/chassis application/diagnostics framework/modules/kinematics framework/modules/kinematics/unsupported framework/platform/api modules/referee modules/remote
     modules/motor/DJImotor modules/motor/HTmotor modules/motor/LKmotor
     modules/master_machine # 公共消息仍使用头文件中的兼容类型，受限底盘不链接视觉实现。
     modules/super_cap modules/alarm)
 foreach(source IN LISTS MC02_SELECTED_SOURCES)
     get_filename_component(source_dir "${source}" DIRECTORY)
-    if(source_dir MATCHES "^(bsp|modules|application)(/|$)")
+    if(source_dir MATCHES "^(bsp|modules|application|framework|vehicle)(/|$)")
         list(APPEND MC02_INCLUDE_DIRS "${source_dir}")
     endif()
 endforeach()
@@ -423,14 +415,15 @@ set(MC02_PORTABLE_FRAMEWORK_SOURCES
     bsp/os/platform_startup_wait.c # 启动前有界等待，不依赖厂商或 RTOS 头。
     bsp/os/platform_clock_guard.c # 主时钟配置的固定期限和停表保护。
     bsp/os/platform_periodic.c # 固定周期、跳拍与执行预算的可移植计算。
-    application/init_diagnostic.c # 初始化阶段与故障事件记录。
-    application/vehicle_health.c # 整车健康信息的采集和发布。
-    application/vehicle_health_diag.c # 健康信息的只读诊断应答。
+    framework/runtime/startup/init_diagnostic.c # 初始化阶段与故障事件记录。
+    framework/runtime/health/vehicle_health.c # 整车健康信息的采集和发布。
+    application/diagnostics/vehicle_health_diag.c # 健康信息的只读诊断应答。
+    framework/runtime/startup/pre_scheduler.c
     application/robot.c # 整车启动与周期协调。
-    application/robot_def.c # 车型配置选择与参数校验。
-    application/config/module_plan.c # 模块依赖和启动结果。
-    application/config/vehicle_selection.c # 车型身份和模块计划。
-    application/config/sentinel_robot/sentinel_config.c # 哨兵静态车型配置。
+    framework/runtime/config/vehicle_validation.c # 车型配置选择与参数校验。
+    framework/runtime/composition/module_plan.c # 模块依赖和启动结果。
+    framework/runtime/composition/vehicle_selection.c # 车型身份和模块计划。
+    ${MC02_VEHICLE_CONFIG_SOURCE_DIR}/sentinel_config.c # 哨兵静态车型配置。
     modules/daemon/daemon.c # 来源期限、状态和事件队列。
     modules/daemon/daemon_event_task.c # 来源事件处理任务的框架入口。
     modules/message_center/message_center.c # 有界消息与话题目录。
@@ -484,52 +477,53 @@ set(MC02_OPTIONAL_PORTABLE_SOURCES
     modules/alarm/robot_alarm_policy.c # 故障仲裁、节奏与静音策略。
     modules/alarm/buzzer.c # 音符映射和蜂鸣器输出参数检查。
     modules/alarm/led.c # RGB 输出状态转换和任务推进。
-    application/alarm_startup.c # 按核心依赖处理告警初始化结果。
-    application/log_startup.c # 按核心依赖检查日志出口。
-    application/robot_can_guard.c # 诊断后检查 CAN 核心依赖。
-    application/robot_can_runtime.c # 运行时核心 CAN 故障通知安全管理。
-    application/robot_can_motor_recovery.c # 按车型逐台核对 CAN 恢复反馈。
-    application/robot_can_recovery_coordinator.c # 组合人工输入、反馈与总线恢复检查。
-    application/robot_control_feedback.c # 逐台核对电机反馈与机构期限。
-    application/robot_control_feedback_runtime.c # 整车启动绑定和运行期反馈提交。
-    application/robot_can_capacity.c # 启动前检查 CAN 端点容量。
-    application/robot_can_requirements.c # 统计车型使用的 CAN 端点。
-    application/robot_task.c # 现有任务循环与周期维护。
-    application/ins_startup.c # 姿态初始化结果和核心／辅助故障处理。
-    application/robot_startup.c # 调度器运行后的设备初始化和任务放行。
-    application/robot_power.c # 电源阶段和模块依赖检查。
-    application/robot_param_guard.c # 参数维护的任务监控与温控保护。
-    application/robot_monitor_plan.c # 车型依赖到任务监控的映射。
+    framework/runtime/startup/alarm_startup.c # 按核心依赖处理告警初始化结果。
+    framework/runtime/startup/log_startup.c # 按核心依赖检查日志出口。
+    framework/runtime/can/robot_can_guard.c # 诊断后检查 CAN 核心依赖。
+    framework/runtime/can/robot_can_runtime.c # 运行时核心 CAN 故障通知安全管理。
+    framework/runtime/can/robot_can_motor_recovery.c # 按车型逐台核对 CAN 恢复反馈。
+    framework/runtime/can/robot_can_recovery_coordinator.c # 组合人工输入、反馈与总线恢复检查。
+    framework/runtime/supervision/robot_control_feedback.c # 逐台核对电机反馈与机构期限。
+    framework/runtime/supervision/robot_control_feedback_runtime.c # 整车启动绑定和运行期反馈提交。
+    framework/runtime/can/robot_can_capacity.c # 启动前检查 CAN 端点容量。
+    framework/runtime/can/robot_can_requirements.c # 统计车型使用的 CAN 端点。
+    framework/runtime/tasks/robot_task.c # 现有任务循环与周期维护。
+    framework/runtime/startup/ins_startup.c # 姿态初始化结果和核心／辅助故障处理。
+    framework/runtime/startup/robot_startup.c # 调度器运行后的设备初始化和任务放行。
+    framework/runtime/supervision/robot_power.c # 电源阶段和模块依赖检查。
+    framework/runtime/supervision/robot_param_guard.c # 参数维护的任务监控与温控保护。
+    framework/runtime/tasks/robot_monitor_plan.c # 车型依赖到任务监控的映射。
     application/gimbal/gimbal.c # 云台命令、反馈和电机控制。
-    application/cmd/commissioning_friction.c
-    application/cmd/commissioning_loader.c
-    application/gimbal/gimbal_smc.c
+    application/cmd/commissioning/commissioning_friction.c
+    application/cmd/commissioning/commissioning_loader.c
+    framework/modules/control/gimbal_smc.c
     application/gimbal/gimbal_pitch.c # pitch 外部 IMU 闭环。
     application/gimbal/gimbal_follow.c # 双 yaw 精瞄与追中计算。
-    application/config/commissioning_gimbal_config.c # 受限云台人工输入校验。
-    application/cmd/commissioning_vehicle_cmd.c # 整车统一人工来源和成对发布。
-    application/cmd/commissioning_integrated_cmd.c # 新开关矩阵下整车唯一仲裁者。
-    application/cmd/integrated_rc_mode.c # 双下准备和运动／发射模式纯计算。
-    application/cmd/commissioning_vehicle_plan.c # 整车方向跟随与目标纯计算。
-    application/cmd/commissioning_gimbal_cmd.c # 受限云台人工命令入口。
-    application/cmd/commissioning_vision_gimbal_cmd.c # 仅云台 SP 视觉诊断命令入口。
+    ${MC02_VEHICLE_CONFIG_SOURCE_DIR}/gimbal_input.c
+    application/gimbal/gimbal_input_validation.c # 受限云台人工输入校验。
+    application/cmd/vehicle/commissioning_vehicle_cmd.c # 整车统一人工来源和成对发布。
+    application/cmd/vehicle/commissioning_integrated_cmd.c # 新开关矩阵下整车唯一仲裁者。
+    application/cmd/vehicle/integrated_rc_mode.c # 双下准备和运动／发射模式纯计算。
+    application/cmd/vehicle/commissioning_vehicle_plan.c # 整车方向跟随与目标纯计算。
+    application/cmd/commissioning/commissioning_gimbal_cmd.c # 受限云台人工命令入口。
+    application/cmd/commissioning/commissioning_vision_gimbal_cmd.c # 仅云台 SP 视觉诊断命令入口。
     application/shoot/shoot.c # 发射命令和拨弹时序。
     application/chassis/chassis.c # 底盘命令、反馈和电机控制。
     application/chassis/chassis_motion.c # 底盘模式和轮速目标计算。
-    application/chassis/chassis_motion_diag.c # 底盘速度和里程计的只读编码。
-    application/chassis/chassis_kinematics.c # 轮组几何校验与运动映射。
-    application/chassis/mecanum.c # 麦轮几何到轮速的适配。
-    application/chassis/omni.c # 全向轮几何到轮速的适配。
+    application/diagnostics/chassis_motion_diag.c # 底盘速度和里程计的只读编码。
+    framework/modules/kinematics/chassis_kinematics.c # 轮组几何校验与运动映射。
+    framework/modules/kinematics/mecanum.c # 麦轮几何到轮速的适配。
+    framework/modules/kinematics/omni.c # 全向轮几何到轮速的适配。
     application/topics/chassis_topic_codec.c # 双板底盘话题的字节编解码。
     application/topics/robot_topics.c # 车型启用的话题和消息目录。
-    application/topics/robot_topics_diag.c # 话题统计的诊断输出。
+    application/diagnostics/robot_topics_diag.c # 话题统计的诊断输出。
     application/topics/robot_can_bridge.c # 双板话题与逻辑 CAN 的适配。
     application/cmd/robot_cmd.c # 遥控、视觉和控制命令仲裁。
     framework/runtime/monitoring/runtime_stats.c # 不依赖屏幕、按键和厂商库的统计服务。
-    application/robot_task_create.c # 已选任务的创建与失败处理。
-    application/config/commissioning_chassis_config.c # 受限底盘车型校验不访问厂商或 RTOS 接口。
-    application/config/sentinel_robot/sentinel_chassis_config.c # 实测几何、限值与人工映射的纯配置来源。
-    application/cmd/commissioning_chassis_cmd.c) # 受限底盘的输入与消息均走可移植接口。
+    framework/runtime/tasks/robot_task_create.c # 已选任务的创建与失败处理。
+    application/chassis/chassis_input_validation.c # 受限底盘车型校验不访问厂商或 RTOS 接口。
+    ${MC02_VEHICLE_CONFIG_SOURCE_DIR}/sentinel_chassis_config.c # 实测几何、限值与人工映射的纯配置来源。
+    application/cmd/commissioning/commissioning_chassis_cmd.c) # 受限底盘的输入与消息均走可移植接口。
 foreach(source IN LISTS MC02_OPTIONAL_PORTABLE_SOURCES)
     if(source IN_LIST MC02_SELECTED_SOURCES)
         list(APPEND MC02_PORTABLE_FRAMEWORK_SOURCES "${source}")
@@ -555,9 +549,9 @@ set(MC02_BOARD_BACKEND_SOURCES)
 set(MC02_VENDOR_SYSTEM_SOURCES)
 foreach(source IN LISTS MC02_EXECUTABLE_SOURCES)
     if(source MATCHES "^(Core/|USB_DEVICE/|bsp/)" OR
-       source STREQUAL "application/vehicle_health_port_stm32.c" OR
-       source STREQUAL "application/chassis/chassis_supercap_legacy.c" OR
-       source STREQUAL "application/motor_ident/motor_ident.c" OR
+       source STREQUAL "framework/platform/mc02/bsp/adapters/vehicle_health_port_stm32.c" OR
+       source STREQUAL "framework/platform/mc02/bsp/adapters/chassis_supercap_legacy.c" OR
+       source STREQUAL "application/diagnostics/motor_ident.c" OR
        source STREQUAL "modules/super_cap/super_cap.c" OR
        source STREQUAL "modules/motor/DMmotor/dmmotor.c")
         list(APPEND MC02_BOARD_BACKEND_SOURCES "${source}") # 板级初始化、系统适配和 BSP。
@@ -572,9 +566,9 @@ if(MC02_EXECUTABLE_SOURCES)
 endif()
 add_library(mc02_board_backend OBJECT ${MC02_BOARD_BACKEND_SOURCES})
 target_include_directories(mc02_board_backend PRIVATE ${MC02_INCLUDE_DIRS} "${CMAKE_BINARY_DIR}/generated"
-    application/motor_ident # 只读电机识别入口与车型电机编号。
+    application/diagnostics # 只读电机识别入口与车型电机编号。
     modules/motor/DMmotor # 达妙驱动需要自己的公开头。
-    application/config/sentinel_robot) # 保持板级适配所需路径。
+    ${MC02_VEHICLE_CONFIG_SOURCE_DIR}) # 保持板级适配所需路径。
 mc02_apply_format_diagnostics(mc02_board_backend)
 add_library(mc02_vendor_system OBJECT ${MC02_VENDOR_SYSTEM_SOURCES})
 target_include_directories(mc02_vendor_system PRIVATE ${MC02_INCLUDE_DIRS} "${CMAKE_BINARY_DIR}/generated") # 上游实现沿用当前平台配置。
@@ -605,13 +599,13 @@ target_include_directories(mc02_portable_framework PRIVATE
     bsp/reset_recovery # 复位恢复状态接口。
     bsp/observation # 只读运行状态记录接口。
     bsp/safety # 启动失败时使用的板级直接关断入口。
-    application # 启动及任务诊断接口。
-    application/config # 编译选择和生成的车型标识。
-    application/config/sentinel_robot # 当前哨兵配置入口。
-    application/chassis # 底盘配置和接口。
-    application/gimbal # 云台业务接口。
+    application application/topics framework/build framework/contracts framework/runtime/can framework/runtime/composition framework/runtime/health framework/runtime/startup framework/runtime/supervision framework/runtime/tasks # 启动及任务诊断接口。
+    application/gimbal framework/build framework/contracts framework/runtime/composition # 编译选择和生成的车型标识。
+    ${MC02_VEHICLE_CONFIG_SOURCE_DIR} # 当前哨兵配置入口。
+    application/chassis application/diagnostics framework/modules/kinematics framework/modules/kinematics/unsupported framework/platform/api # 底盘配置和接口。
+    application/gimbal framework/modules/control # 云台业务接口。
     application/shoot # 发射业务接口。
-    application/cmd # 整车命令接口。
+    application/cmd application/cmd/commissioning application/cmd/vehicle # 整车命令接口。
     modules/BMI088) # 与板级采样类型分离的标定控制接口。
 mc02_apply_format_diagnostics(mc02_portable_framework)
 target_include_directories(mc02_portable_framework PRIVATE

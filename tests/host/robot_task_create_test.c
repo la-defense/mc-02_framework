@@ -3,8 +3,8 @@
  */
 #include "test_check.h"
 #include "robot_task_create.h"
-#include "config/build_selection.h"
-#include "config/vehicle_selection.h"
+#include "build_selection.h"
+#include "vehicle_selection.h"
 #include "init_diagnostic.h"
 #include "platform_os.h"
 #include "platform_uart.h"

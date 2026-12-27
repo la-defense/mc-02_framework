@@ -16,8 +16,21 @@ ROOT = Path(__file__).resolve().parents[2]
 class CommissioningConfigTest(unittest.TestCase):
     """使用独立临时构建目录，不修改生产车型确认数据。"""
 
+    def test_host_rejects_fixture_override(self):
+        product = json.loads((ROOT / "vehicle/product.json").read_text(encoding="utf-8"))
+        if not product["configured"]:
+            # 未配置线的主机样本本来就只能来自 tests/fixtures。
+            self.assertFalse((ROOT / "vehicle/sentinel_robot").exists())
+            return
+        with tempfile.TemporaryDirectory(prefix="mc02-no-fixture-") as temp:
+            result = subprocess.run(["cmake", "-S", str(ROOT / "tests/host"), "-B", temp,
+                                     "-DMC02_VEHICLE_CONFIG_SOURCE_DIR=tests/fixtures/sentinel_robot"],
+                                    text=True, capture_output=True, timeout=30)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Vehicle config override is forbidden", result.stderr)
+
     def test_observation_and_rejections(self):
-        configured = json.loads((ROOT / "repository/product.json").read_text(encoding="utf-8"))["configured"]
+        configured = json.loads((ROOT / "vehicle/product.json").read_text(encoding="utf-8"))["configured"]
         if not configured:
             # main和待配置产品不能借旧车型参数生成观察或运动固件；实际执行配置验证拒绝原因。
             with tempfile.TemporaryDirectory(prefix="mc02-no-product-") as temp:

@@ -14,7 +14,7 @@
 #include <math.h>
 #include <string.h>
 #ifdef INS_TEST_HEATER_DEGRADED
-#include "config/vehicle_selection.h"
+#include "vehicle_selection.h"
 static unsigned heater_init_calls, heater_update_calls;
 uint8_t RobotBuildModuleStarted(RobotModule_t module)
 {

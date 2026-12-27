@@ -5,7 +5,7 @@
 #include "motor_pid.h"
 #include "../../bsp/dwt/platform_probe.h"
 #include "../../bsp/os/platform_dispatch.h"
-#include "../../application/config/build_selection.h"
+#include "../../framework/build/build_selection.h"
 #if MC02_SELECTED_DRIVER_LK
 #include "LKmotor/lk_motor_task.h"
 #endif
@@ -22,9 +22,9 @@ volatile PlatformProbe_t motor_prof_dji = {0};
 volatile PlatformProbe_t motor_prof_lk = {0};
 
 #if defined(MC02_PROFILE_ROBOT) && (defined(CHASSIS_BOARD) || defined(GIMBAL_BOARD))
-#include "../../application/topics/robot_can_bridge_task.h"
+#include "../../framework/runtime/can/robot_can_bridge_task.h"
 #if defined(MC02_CONFIG_GENERATED)
-#include "../../application/config/vehicle_selection.h"
+#include "../../framework/runtime/composition/vehicle_selection.h"
 #endif
 #endif
 

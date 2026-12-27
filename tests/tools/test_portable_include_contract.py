@@ -82,15 +82,15 @@ class PortableIncludeContractTest(unittest.TestCase):
         # 上位机 V2 只引用整车话题编号声明，不放行整个 application 目录。
         check_portable_dependencies(valid + f"    {ROOT / 'application/topics/robot_topics.h'}\n",
                                     ROOT, ROOT / "build", source)
-        check_portable_dependencies(valid + f"    {ROOT / 'application/topics/robot_can_bridge_task.h'}\n",
+        check_portable_dependencies(valid + f"    {ROOT / 'framework/runtime/can/robot_can_bridge_task.h'}\n",
                                     ROOT, ROOT / "build", source)  # 电机任务仅需桥接服务入口。
         # 整车配置现为框架公开接口；板级适配实现仍不属于公开头。
-        check_portable_dependencies(valid + f"    {ROOT / 'application/robot_def.h'}\n",
+        check_portable_dependencies(valid + f"    {ROOT / 'application/topics/robot_messages.h'}\n",
                                     ROOT, ROOT / "build", source)
         # 任务创建只允许依赖模块选择和初始化诊断的公开声明。
-        check_portable_dependencies(valid + f"    {ROOT / 'application/config/vehicle_selection.h'}\n"
-                                    f"    {ROOT / 'application/config/module_plan.h'}\n"
-                                    f"    {ROOT / 'application/init_diagnostic.h'}\n",
+        check_portable_dependencies(valid + f"    {ROOT / 'framework/runtime/composition/vehicle_selection.h'}\n"
+                                    f"    {ROOT / 'framework/runtime/composition/module_plan.h'}\n"
+                                    f"    {ROOT / 'framework/runtime/startup/init_diagnostic.h'}\n",
                                     ROOT, ROOT / "build", source)
         # 姿态任务可使用样本类型及短时探针声明，寄存器头仍不可带入。
         check_portable_dependencies(valid + f"    {ROOT / 'modules/BMI088/bmi088_data.h'}\n"
@@ -167,8 +167,8 @@ class PortableIncludeContractTest(unittest.TestCase):
             "Middlewares/Third_Party/Fusion/FusionAhrs.c": "mc02_fusion_backend",
             "Core/Src/main.c": "mc02_board_backend",
             "bsp/board/platform_can_stm32.c": "mc02_board_backend",
-            "application/vehicle_health_port_stm32.c": "mc02_board_backend",
-            "application/chassis/chassis_supercap_legacy.c": "mc02_board_backend",
+            "framework/platform/mc02/bsp/adapters/vehicle_health_port_stm32.c": "mc02_board_backend",
+            "framework/platform/mc02/bsp/adapters/chassis_supercap_legacy.c": "mc02_board_backend",
             "modules/super_cap/super_cap.c": "mc02_board_backend",
             "Drivers/STM32H7xx_HAL_Driver/Src/stm32h7xx_hal.c": "mc02_vendor_system",
         }

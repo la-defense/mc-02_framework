@@ -35,7 +35,7 @@
 
 ## UI单独绑定
 
-接收服务由 `RefereeInit()` 独立注册。只有机器人配置默认开启 `MC02_ENABLE_REFEREE_UI`；`bench_safe`、`rcdiag` 默认关闭。车型的静态文字字段由[referee_ui_config.h](referee_ui_config.h)描述，包括字段来源、标签、屏幕坐标、字号、线宽、颜色和最小帧间隔；当前限制为8项、单条文字30字节、实际发送启动间隔115～1000ms。哨兵从[`RefereeUIConfigFeed()`](../../application/config/config.h)提供布局，显示比赛阶段／剩余时间、血量、底盘功率上限、缓冲能量和17mm热量。`UITaskInit()`只绑定长期有效的静态配置，不注册UART。配置或UI发送出错只停止显示刷新，不撤销裁判接收。
+接收服务由 `RefereeInit()` 独立注册。只有机器人配置默认开启 `MC02_ENABLE_REFEREE_UI`；`bench_safe`、`rcdiag` 默认关闭。车型的静态文字字段由[referee_ui_config.h](referee_ui_config.h)描述，包括字段来源、标签、屏幕坐标、字号、线宽、颜色和最小帧间隔；当前限制为8项、单条文字30字节、实际发送启动间隔115～1000ms。哨兵从[`RefereeUIConfigFeed()`](../../framework/contracts/config.h)提供布局，显示比赛阶段／剩余时间、血量、底盘功率上限、缓冲能量和17mm热量。`UITaskInit()`只绑定长期有效的静态配置，不注册UART。配置或UI发送出错只停止显示刷新，不撤销裁判接收。
 
 UI身份只从有效的 `0x0201` 建立。每次发送前再次检查机器人身份和期限；来源过期时停止发送并取消旧身份报文，重新收到有效身份后自动进行一次有限分批重绘，机器人编号变化时也重新建立图形。`MyUIInit()`仍可供上层请求人工重绘。字段只读取各自裁判命令的有效数据，未收到或已过期时显示 `--`；不会显示演示值。每次 `UITask()`最多提交一帧，初始化先清除图形再逐字段绘制，运行中只更新变化字段，排队期间连续变化合并为最新文本。UI状态 `UI_OK` 表示本轮没有待发报文，`UI_SUBMITTED` 表示一帧已交给本机UART队列，均不代表客户端已经收到或显示。UI节奏还受REF-03共享预算约束，详细实现和验收见[MC02-0095任务记录](../../docs/workflow/tickets/MC02-0095.md)。
 

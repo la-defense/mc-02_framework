@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "shoot.h"
-#include "robot_def.h"
+#include "robot_messages.h"
 #include "config.h"
 #include "message_center.h"
 #include "topics/robot_topics.h"

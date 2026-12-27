@@ -13,7 +13,7 @@
 #endif
 #if MC02_TASK_CONTROL
 #include "robot_monitor_plan.h"
-#include "config/vehicle_selection.h"
+#include "vehicle_selection.h"
 #endif
 #if MC02_TASK_MOTOR_SPLIT || defined(MC02_PROFILE_COMMISSIONING_CHASSIS)
 #include "robot_safety.h"

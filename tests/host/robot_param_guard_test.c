@@ -2,7 +2,7 @@
  * @brief 检查生产 Flash 维护保护的配对、降级和期限结果。
  */
 #include "robot_param_guard.h"
-#include "config/vehicle_selection.h"
+#include "vehicle_selection.h"
 #include "platform_irq.h"
 #include "imu_heater.h"
 #include "task_monitor.h"

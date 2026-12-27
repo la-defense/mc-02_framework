@@ -1,7 +1,7 @@
 #ifndef MC02_SHOOT_FAKE_DJI_MOTOR_H
 #define MC02_SHOOT_FAKE_DJI_MOTOR_H
 #include <stdint.h>
-#include "robot_def.h"
+#include "robot_messages.h"
 typedef struct { float total_angle; } Shoot_Motor_Measure_s;
 typedef struct {
     Shoot_Motor_Measure_s measure;

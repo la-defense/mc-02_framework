@@ -1,12 +1,12 @@
 /** @file config.h
- * @brief 仅用于编译检查 robot_def.c 的双板角色功能宏组合。
+ * @brief 仅用于编译检查 vehicle_validation.c 的双板角色功能宏组合。
  */
 #ifndef MC02_ROBOT_DEF_ROLE_FAKE_CONFIG_H
 #define MC02_ROBOT_DEF_ROLE_FAKE_CONFIG_H
 #include <stdint.h>
 #include "mecanum.h"
 #include "omni.h"
-#include "../../../application/config/shoot_config_types.h"
+#include "../../../framework/contracts/shoot_config_types.h"
 #include "../../../modules/motor/motor_def.h" // 使用与生产相同的电机、控制环和 PID 配置。
 
 typedef enum { MECANUM_WHEEL = 0, OMNI_WHEEL = 1 } Wheel_Type_e;
@@ -80,5 +80,6 @@ typedef enum {
     ROBOT_CONFIG_BAD_PARAMETERS
 } RobotConfigStatus_t;
 enum { SENTINEL_ROBOT = 6 };
+#include "vehicle_provider.h"
 
 #endif

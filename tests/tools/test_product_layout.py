@@ -22,9 +22,9 @@ class ProductLayoutTests(unittest.TestCase):
         self.root = Path(self.temporary.name)
         self.product = {
             "branch": "main", "kind": "framework", "configured": False,
-            "board_role": "none", "firmware_preset": None,
+            "schema_version": 2, "product": "framework", "role": "none", "board": None, "firmware_preset": None,
         }
-        self.write_json("repository/product.json", self.product)
+        self.write_json("vehicle/product.json", self.product)
 
     def tearDown(self) -> None:
         self.temporary.cleanup()
@@ -35,10 +35,10 @@ class ProductLayoutTests(unittest.TestCase):
         path.write_text(json.dumps(data), encoding="utf-8")
 
     def sentry(self) -> None:
-        self.product.update(branch="sentry", kind="vehicle", configured=True,
-                            board_role="single", firmware_preset="commission-integrated-vision-rel")
-        self.write_json("repository/product.json", self.product)
-        path = self.root / "application/config/sentinel_robot"
+        self.product.update(branch="sentry-vision", product="sentinel", board="mc02", kind="vehicle", configured=True,
+                            role="single", firmware_preset="commission-integrated-vision-rel")
+        self.write_json("vehicle/product.json", self.product)
+        path = self.root / "vehicle/sentinel_robot"
         path.mkdir(parents=True, exist_ok=True)
         for name in check_product_layout.SENTINEL_FILES:
             (path / name).write_text("test configuration\n", encoding="utf-8")
@@ -61,42 +61,56 @@ class ProductLayoutTests(unittest.TestCase):
         return check_product_layout.check(self.root, skip_git=True)
 
     def test_unconfigured_main_passes_with_extra_fields(self) -> None:
-        self.product.update(schema_version=1, product="framework")
-        self.write_json("repository/product.json", self.product)
+        self.product.update(description="主线，未配置")
+        self.write_json("vehicle/product.json", self.product)
         self.assertEqual(self.errors(), [])
 
     def test_main_rejects_active_sentry_directory(self) -> None:
-        (self.root / "application/config/sentinel_robot").mkdir(parents=True)
+        (self.root / "vehicle/sentinel_robot").mkdir(parents=True)
         self.assertTrue(any("活动目录" in e for e in self.errors()))
 
     def test_main_cannot_be_configured(self) -> None:
         self.product.update(configured=True, firmware_preset="bench-rel")
-        self.write_json("repository/product.json", self.product)
+        self.write_json("vehicle/product.json", self.product)
         self.assertTrue(any("configured=false" in e for e in self.errors()))
 
     def test_unconfigured_infantry_has_no_firmware(self) -> None:
         for branch, role in (("infantry-gimbal", "gimbal"), ("infantry-chassis", "chassis")):
             with self.subTest(branch=branch):
-                self.product.update(branch=branch, kind="vehicle", board_role=role)
-                self.write_json("repository/product.json", self.product)
+                self.product.update(branch=branch, kind="vehicle", role=role, product="infantry",
+                                    board="rm-c" if role == "gimbal" else None)
+                self.write_json("vehicle/product.json", self.product)
                 self.assertEqual(self.errors(), [])
         self.manifest()
         self.assertTrue(any("未配置产品不得" in e for e in self.errors()))
 
     def test_product_fields_are_required_and_typed(self) -> None:
         for key, value in (("branch", "feature/test"), ("kind", "vehicle"),
-                           ("board_role", "single"), ("configured", 0),
+                           ("role", "single"), ("configured", 0), ("board_role", "none"),
+                           ("schema_version", 2.0), ("board", "mc02"), ("product", "infantry"),
                            ("firmware_preset", "bench-rel")):
             with self.subTest(key=key):
                 changed = dict(self.product, **{key: value})
-                self.write_json("repository/product.json", changed)
+                self.write_json("vehicle/product.json", changed)
                 self.assertTrue(self.errors())
 
     def test_configured_sentry_requires_configuration(self) -> None:
         self.sentry()
-        path = self.root / "application/config/sentinel_robot/sentinel_config.c"
+        path = self.root / "vehicle/sentinel_robot/sentinel_config.c"
         path.unlink()
         self.assertTrue(any("sentinel_config.c" in e for e in self.errors()))
+
+    def test_board_is_not_inferred_from_role(self) -> None:
+        self.sentry()
+        for key, value in (("board", "rm-c"), ("product", "infantry"), ("branch", "sentry"),
+                           ("role", "chassis"), ("configured", False)):
+            with self.subTest(key=key):
+                self.write_json("vehicle/product.json", {**self.product, key: value})
+                self.assertTrue(self.errors())
+
+    def test_reject_two_product_files(self) -> None:
+        self.write_json("repository/product.json", self.product)
+        self.assertTrue(any("旧产品声明" in e for e in self.errors()))
 
     def test_sentry_may_develop_without_firmware(self) -> None:
         self.sentry()
@@ -171,7 +185,7 @@ class ProductLayoutTests(unittest.TestCase):
             ).stdout.strip()
 
         git("init", "--quiet")
-        git("add", "repository/product.json")
+        git("add", "vehicle/product.json")
         git("commit", "--quiet", "-m", "first")
         first = git("rev-parse", "HEAD")
         git("commit", "--quiet", "--allow-empty", "-m", "second")

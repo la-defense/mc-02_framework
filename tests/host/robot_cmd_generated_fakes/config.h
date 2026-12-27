@@ -3,7 +3,7 @@
  */
 #ifndef MC02_TEST_GENERATED_CONFIG_H
 #define MC02_TEST_GENERATED_CONFIG_H
-#include "config/build_selection.h"
+#include "build_selection.h"
 #include "std_cmd_remote.h"
 typedef struct {
     struct { struct { float yaw_offset, pitch_min_angle, pitch_max_angle; } gimbal_offset; } gimbal_param;

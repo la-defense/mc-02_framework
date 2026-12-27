@@ -1,6 +1,6 @@
 #ifndef MC02_HOST_CHASSIS_REFEREE_TASK_H
 #define MC02_HOST_CHASSIS_REFEREE_TASK_H
-#include "robot_def.h"
+#include "robot_messages.h"
 #if defined(MC02_VISION_PROTOCOL_V2)
 #include "rm_referee.h" // V2 底盘使用实际裁判来源读口的声明。
 #else

@@ -91,14 +91,15 @@ PORTABLE_FRAMEWORK_SOURCES = {
     "bsp/os/platform_startup_wait.c",  # 启动前的固定期限和检查次数。
     "bsp/os/platform_clock_guard.c",  # 主时钟配置的固定期限和停表兜底。
     "bsp/os/platform_periodic.c",  # 周期和完成时限只用标准 C，不依赖 RTOS 头。
-    "application/init_diagnostic.c",  # 初始化结果及事件记录。
-    "application/vehicle_health.c",  # 整车健康信息采集和发布。
-    "application/vehicle_health_diag.c",  # 只读诊断应答。
+    "framework/runtime/startup/init_diagnostic.c",  # 初始化结果及事件记录。
+    "framework/runtime/health/vehicle_health.c",  # 整车健康信息采集和发布。
+    "application/diagnostics/vehicle_health_diag.c",  # 只读诊断应答。
+    "framework/runtime/startup/pre_scheduler.c",  # 调度前复位与周期监控预检。
     "application/robot.c",  # 整车启动和周期协调。
-    "application/robot_def.c",  # 车型配置读取与参数校验。
-    "application/config/module_plan.c",  # 模块依赖和启动结果。
-    "application/config/vehicle_selection.c",  # 车型身份和启动计划。
-    "application/config/sentinel_robot/sentinel_config.c",  # 哨兵静态配置。
+    "framework/runtime/config/vehicle_validation.c",  # 车型配置读取与参数校验。
+    "framework/runtime/composition/module_plan.c",  # 模块依赖和启动结果。
+    "framework/runtime/composition/vehicle_selection.c",  # 车型身份和启动计划。
+    "vehicle/sentinel_robot/sentinel_config.c",  # 哨兵静态配置。
     "modules/daemon/daemon.c",  # 来源状态和事件队列。
     "modules/daemon/daemon_event_task.c",  # 来源事件任务入口。
     "modules/message_center/message_center.c",  # 消息目录和有界队列。
@@ -108,15 +109,15 @@ PORTABLE_FRAMEWORK_SOURCES = {
 # 可选文件只有被车型清单选中时才进入独立框架目标。
 OPTIONAL_PORTABLE_FRAMEWORK_SOURCES = {
     "modules/master_machine/vision_protocol_observer.c",  # 仅协议观察配置选择，不要求运动固件编入。
-    "application/config/sentinel_robot/sentinel_chassis_config.c",  # 实测底盘几何、限值与人工映射。
+    "vehicle/sentinel_robot/sentinel_chassis_config.c",  # 实测底盘几何、限值与人工映射。
     "modules/standard_cmd/std_cmd.c",  # 人工 SI 意图及来源期限。
     "modules/standard_cmd/std_cmd_remote.c",  # 遥控与键盘输入映射。
-    "application/cmd/commissioning_loader.c",
-    "application/cmd/commissioning_friction.c",
-    "application/cmd/commissioning_integrated_cmd.c",
-    "application/cmd/integrated_rc_mode.c",
-    "application/cmd/commissioning_vehicle_cmd.c",
-    "application/cmd/commissioning_vehicle_plan.c",
+    "application/cmd/commissioning/commissioning_loader.c",
+    "application/cmd/commissioning/commissioning_friction.c",
+    "application/cmd/vehicle/commissioning_integrated_cmd.c",
+    "application/cmd/vehicle/integrated_rc_mode.c",
+    "application/cmd/vehicle/commissioning_vehicle_cmd.c",
+    "application/cmd/vehicle/commissioning_vehicle_plan.c",
     "application/cmd/robot_manual_motion.c",  # 人工目标到旧应用单位的转换。
     "modules/algorithm/QuaternionEKF.c",  # 四元数姿态估计。
     "modules/algorithm/controller.c",  # 通用 PID 计算。
@@ -148,15 +149,15 @@ OPTIONAL_PORTABLE_FRAMEWORK_SOURCES = {
     "modules/remote/remote_bench.c",  # 裸板遥控诊断。
     "modules/master_machine/vision_protocol_v2.c",  # V2 协议编解码。
     "application/chassis/chassis_motion.c",  # 模式、坐标和轮速目标计算。
-    "application/chassis/chassis_motion_diag.c",  # 受限底盘只读串口反馈。
-    "application/cmd/commissioning_chassis_cmd.c",  # 受限底盘专用人工命令。
-    "application/config/commissioning_chassis_config.c",  # 受限底盘人工配置预检。
-    "application/chassis/chassis_kinematics.c",  # 轮组几何和运动映射。
-    "application/chassis/mecanum.c",  # 麦轮几何适配。
-    "application/chassis/omni.c",  # 全向轮几何适配。
+    "application/diagnostics/chassis_motion_diag.c",  # 受限底盘只读串口反馈。
+    "application/cmd/commissioning/commissioning_chassis_cmd.c",  # 受限底盘专用人工命令。
+    "application/chassis/chassis_input_validation.c",  # 受限底盘人工配置预检。
+    "framework/modules/kinematics/chassis_kinematics.c",  # 轮组几何和运动映射。
+    "framework/modules/kinematics/mecanum.c",  # 麦轮几何适配。
+    "framework/modules/kinematics/omni.c",  # 全向轮几何适配。
     "application/topics/chassis_topic_codec.c",  # 底盘话题编解码。
     "application/topics/robot_topics.c",  # 车型话题目录。
-    "application/topics/robot_topics_diag.c",  # 话题统计查询。
+    "application/diagnostics/robot_topics_diag.c",  # 话题统计查询。
     "application/topics/robot_can_bridge.c",  # 双板话题与 CAN 适配。
     "modules/motor/DJImotor/dji_motor.c",  # DJI 逻辑端点、控制和反馈。
     "modules/motor/DJImotor/dji_motor_control_config.c",  # DJI 控制来源的配置检查。
@@ -170,34 +171,34 @@ OPTIONAL_PORTABLE_FRAMEWORK_SOURCES = {
     "modules/alarm/robot_alarm_policy.c",  # 告警仲裁和灯声节奏。
     "modules/alarm/buzzer.c",  # 音符到频率的转换。
     "modules/alarm/led.c",  # RGB 输出状态和发送推进。
-    "application/alarm_startup.c",  # 依据模块计划处理告警降级。
-    "application/log_startup.c",  # 日志出口的核心／辅助分类。
-    "application/robot_can_capacity.c",  # 注册前检查 CAN 过滤器容量。
-    "application/robot_can_guard.c",  # 诊断后传播总线隔离影响。
-    "application/robot_can_runtime.c",  # 按车型核心依赖通知运行期总线故障。
-    "application/robot_can_motor_recovery.c",  # 核对车型核心电机的恢复反馈。
-    "application/robot_can_recovery_coordinator.c",  # 组合单板人工输入和核心反馈的恢复检查。
-    "application/robot_control_feedback.c",  # 逐台核对来源，按用途交付反馈期限。
-    "application/robot_control_feedback_runtime.c",  # 启动时绑定并在周期中提交反馈。
-    "application/robot_can_requirements.c",  # 统计车型声明的设备需求。
-    "application/robot_param_guard.c",  # 参数维护与温控、监控的配合。
-    "application/robot_power.c",  # 受控电源阶段及模块失败传播。
-    "application/robot_task.c",  # 常驻任务的周期调用和监控。
-    "application/ins_startup.c",  # 姿态初始化结果及核心／辅助故障处理。
-    "application/robot_startup.c",  # 调度器运行后的启动协调和任务放行。
-    "application/robot_monitor_plan.c",  # 车型依赖到任务监控的映射。
+    "framework/runtime/startup/alarm_startup.c",  # 依据模块计划处理告警降级。
+    "framework/runtime/startup/log_startup.c",  # 日志出口的核心／辅助分类。
+    "framework/runtime/can/robot_can_capacity.c",  # 注册前检查 CAN 过滤器容量。
+    "framework/runtime/can/robot_can_guard.c",  # 诊断后传播总线隔离影响。
+    "framework/runtime/can/robot_can_runtime.c",  # 按车型核心依赖通知运行期总线故障。
+    "framework/runtime/can/robot_can_motor_recovery.c",  # 核对车型核心电机的恢复反馈。
+    "framework/runtime/can/robot_can_recovery_coordinator.c",  # 组合单板人工输入和核心反馈的恢复检查。
+    "framework/runtime/supervision/robot_control_feedback.c",  # 逐台核对来源，按用途交付反馈期限。
+    "framework/runtime/supervision/robot_control_feedback_runtime.c",  # 启动时绑定并在周期中提交反馈。
+    "framework/runtime/can/robot_can_requirements.c",  # 统计车型声明的设备需求。
+    "framework/runtime/supervision/robot_param_guard.c",  # 参数维护与温控、监控的配合。
+    "framework/runtime/supervision/robot_power.c",  # 受控电源阶段及模块失败传播。
+    "framework/runtime/tasks/robot_task.c",  # 常驻任务的周期调用和监控。
+    "framework/runtime/startup/ins_startup.c",  # 姿态初始化结果及核心／辅助故障处理。
+    "framework/runtime/startup/robot_startup.c",  # 调度器运行后的启动协调和任务放行。
+    "framework/runtime/tasks/robot_monitor_plan.c",  # 车型依赖到任务监控的映射。
     "application/gimbal/gimbal.c",  # 云台命令和反馈。
     "application/gimbal/gimbal_pitch.c",
-        "application/gimbal/gimbal_smc.c",  # 达妙 pitch 外部 IMU 闭环。
+        "framework/modules/control/gimbal_smc.c",  # 达妙 pitch 外部 IMU 闭环。
     "application/gimbal/gimbal_follow.c",  # 双 yaw 精瞄与追中计算。
-    "application/config/commissioning_gimbal_config.c",  # 云台调试人工输入参数。
-    "application/cmd/commissioning_gimbal_cmd.c",  # 云台调试命令入口。
-    "application/cmd/commissioning_vision_gimbal_cmd.c",  # 禁火视觉云台命令入口。
+    "vehicle/sentinel_robot/gimbal_input.c", "application/gimbal/gimbal_input_validation.c",  # 云台调试人工输入参数。
+    "application/cmd/commissioning/commissioning_gimbal_cmd.c",  # 云台调试命令入口。
+    "application/cmd/commissioning/commissioning_vision_gimbal_cmd.c",  # 禁火视觉云台命令入口。
     "application/shoot/shoot.c",  # 发射命令和拨弹控制。
     "application/chassis/chassis.c",  # 底盘命令和电机控制。
     "application/cmd/robot_cmd.c",  # 遥控、视觉与控制命令。
     "framework/runtime/monitoring/runtime_stats.c",  # 独立运行统计。
-    "application/robot_task_create.c",  # 按车型配置创建任务。
+    "framework/runtime/tasks/robot_task_create.c",  # 按车型配置创建任务。
 }
 ASSEMBLY_SOURCES = {
     "startup_stm32h723xx.s",
@@ -455,35 +456,35 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
         "gimbal": {"application/chassis/chassis.c", "application/chassis/chassis_motion.c"},
     }
     commissioning_sources = {
-        "application/cmd/commissioning_chassis_cmd.c",  # 只发布本地人工底盘命令。
-        "application/config/commissioning_chassis_config.c",  # 只在受限底盘构建中检查人工参数。
-        "application/chassis/chassis_motion_diag.c",  # 只在受限底盘中接入读出命令。
+        "application/cmd/commissioning/commissioning_chassis_cmd.c",  # 只发布本地人工底盘命令。
+        "application/chassis/chassis_input_validation.c",  # 只在受限底盘构建中检查人工参数。
+        "application/diagnostics/chassis_motion_diag.c",  # 只在受限底盘中接入读出命令。
     }
     if loader_commissioning or friction_commissioning:
-        command_source="application/cmd/commissioning_friction.c" if friction_commissioning else "application/cmd/commissioning_loader.c"
-        missing |= {command_source, "application/robot_control_feedback.c",
-                    "application/robot_control_feedback_runtime.c", "modules/motor/DJImotor/dji_motor.c"} - compiled
+        command_source="application/cmd/commissioning/commissioning_friction.c" if friction_commissioning else "application/cmd/commissioning/commissioning_loader.c"
+        missing |= {command_source, "framework/runtime/supervision/robot_control_feedback.c",
+                    "framework/runtime/supervision/robot_control_feedback_runtime.c", "modules/motor/DJImotor/dji_motor.c"} - compiled
         unexpected |= {"application/chassis/chassis.c", "application/gimbal/gimbal.c", "application/shoot/shoot.c",
                        "application/cmd/robot_cmd.c", "modules/motor/DMmotor/dmmotor.c", "modules/remote/remote_bench.c"} & compiled
     elif vehicle_commissioning:
         required_vehicle_sources = {
-            "application/cmd/commissioning_vehicle_cmd.c", "application/cmd/commissioning_vehicle_plan.c",
-            "application/config/commissioning_chassis_config.c", "application/config/commissioning_gimbal_config.c",
+            "application/cmd/vehicle/commissioning_vehicle_cmd.c", "application/cmd/vehicle/commissioning_vehicle_plan.c",
+            "application/chassis/chassis_input_validation.c", "vehicle/sentinel_robot/gimbal_input.c", "application/gimbal/gimbal_input_validation.c",
             "application/chassis/chassis.c", "application/chassis/chassis_motion.c",
             "application/gimbal/gimbal.c", "application/gimbal/gimbal_pitch.c",
-        "application/gimbal/gimbal_smc.c", "application/gimbal/gimbal_follow.c",
+        "framework/modules/control/gimbal_smc.c", "application/gimbal/gimbal_follow.c",
             "modules/motor/DJImotor/dji_motor.c", "modules/motor/DMmotor/dmmotor.c"}
         if integrated_commissioning:
-            required_vehicle_sources.discard("application/cmd/commissioning_vehicle_cmd.c")
-            required_vehicle_sources |= {"application/cmd/commissioning_integrated_cmd.c","application/cmd/integrated_rc_mode.c","application/cmd/commissioning_friction.c"}
-            unexpected |= {"application/cmd/commissioning_vehicle_cmd.c"} & compiled
+            required_vehicle_sources.discard("application/cmd/vehicle/commissioning_vehicle_cmd.c")
+            required_vehicle_sources |= {"application/cmd/vehicle/commissioning_integrated_cmd.c","application/cmd/vehicle/integrated_rc_mode.c","application/cmd/commissioning/commissioning_friction.c"}
+            unexpected |= {"application/cmd/vehicle/commissioning_vehicle_cmd.c"} & compiled
         if integrated_vision_commissioning:
             required_vehicle_sources |= {"modules/master_machine/master_process.c",
                                          "modules/master_machine/vision_control.c",
                                          "modules/master_machine/vision_protocol.c"}
         missing |= required_vehicle_sources - compiled
-        forbidden_vehicle_sources = {"application/cmd/commissioning_chassis_cmd.c",
-                                     "application/cmd/commissioning_gimbal_cmd.c",
+        forbidden_vehicle_sources = {"application/cmd/commissioning/commissioning_chassis_cmd.c",
+                                     "application/cmd/commissioning/commissioning_gimbal_cmd.c",
                                      "application/cmd/robot_cmd.c", "application/shoot/shoot.c",
                                      "modules/remote/remote_bench.c"}
         if not integrated_vision_commissioning:
@@ -502,26 +503,26 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
     elif vision_gimbal_commissioning:
         required_vision_gimbal_sources = {
             "application/gimbal/gimbal.c", "application/gimbal/gimbal_pitch.c",
-            "application/gimbal/gimbal_smc.c", "application/gimbal/gimbal_follow.c",
-            "application/cmd/commissioning_vision_gimbal_cmd.c",
-            "application/config/commissioning_gimbal_config.c",
+            "framework/modules/control/gimbal_smc.c", "application/gimbal/gimbal_follow.c",
+            "application/cmd/commissioning/commissioning_vision_gimbal_cmd.c",
+            "vehicle/sentinel_robot/gimbal_input.c", "application/gimbal/gimbal_input_validation.c",
             "modules/master_machine/master_process.c", "modules/master_machine/vision_control.c",
             "modules/master_machine/vision_protocol.c",
             "modules/motor/DJImotor/dji_motor.c", "modules/motor/DMmotor/dmmotor.c",
         }
         missing |= required_vision_gimbal_sources - compiled
         unexpected |= (role_sources["gimbal"] | {
-            "application/cmd/commissioning_gimbal_cmd.c", "application/cmd/robot_cmd.c",
+            "application/cmd/commissioning/commissioning_gimbal_cmd.c", "application/cmd/robot_cmd.c",
             "application/shoot/shoot.c", "application/chassis/chassis_motion.c",
             "modules/remote/remote_bench.c"}) & compiled
     elif gimbal_commissioning:
         required_gimbal_sources = {
             "application/gimbal/gimbal.c",
             "application/gimbal/gimbal_pitch.c",
-        "application/gimbal/gimbal_smc.c",
+        "framework/modules/control/gimbal_smc.c",
             "application/gimbal/gimbal_follow.c",
-            "application/cmd/commissioning_gimbal_cmd.c",
-            "application/config/commissioning_gimbal_config.c",
+            "application/cmd/commissioning/commissioning_gimbal_cmd.c",
+            "vehicle/sentinel_robot/gimbal_input.c", "application/gimbal/gimbal_input_validation.c",
             "modules/motor/DJImotor/dji_motor.c",
             "modules/motor/DMmotor/dmmotor.c",
         }
@@ -535,7 +536,7 @@ def check_source_selection(build_dir: Path, profile: str, role: str,
     else:
         unexpected |= (role_sources[role] | commissioning_sources) & compiled
     if not vehicle_commissioning:
-        unexpected |= {"application/cmd/commissioning_vehicle_cmd.c", "application/cmd/commissioning_vehicle_plan.c"} & compiled
+        unexpected |= {"application/cmd/vehicle/commissioning_vehicle_cmd.c", "application/cmd/vehicle/commissioning_vehicle_plan.c"} & compiled
     selected_vision_macro = "VISION_USE_VCP" if vision_transport == "usb" else "VISION_USE_UART"
     rejected_vision_macro = "VISION_USE_UART" if vision_transport == "usb" else "VISION_USE_VCP"
     if not any(selected_vision_macro in command for command in compiler_commands):
@@ -594,9 +595,9 @@ def source_target(source: str, portable_sources: set[str], executable: str) -> s
     if source == FUSION_SOURCE:
         return "mc02_fusion_backend"
     if source.startswith(("Core/", "USB_DEVICE/", "bsp/")) or source in {
-        "application/vehicle_health_port_stm32.c",  # 整车健康的 STM32 来源适配。
-        "application/chassis/chassis_supercap_legacy.c",  # 尚未选型的旧电容板级绑定。
-        "application/motor_ident/motor_ident.c",  # 只读电机识别：需要板级 CAN 启动与 DJI 解码。
+        "framework/platform/mc02/bsp/adapters/vehicle_health_port_stm32.c",  # 整车健康的 STM32 来源适配。
+        "framework/platform/mc02/bsp/adapters/chassis_supercap_legacy.c",  # 尚未选型的旧电容板级绑定。
+        "application/diagnostics/motor_ident.c",  # 只读电机识别：需要板级 CAN 启动与 DJI 解码。
         "modules/super_cap/super_cap.c",  # 尚未验证的旧电容板级协议实现。
         "modules/motor/DMmotor/dmmotor.c",  # 达妙驱动直接使用 FDCAN 与 RTOS。
     }:
@@ -650,23 +651,67 @@ def check_attitude_dependencies(deps: str, source_root: Path, build_dir: Path, s
 
 def check_portable_includes(entry: dict, source_root: Path, source: str) -> None:
     """只允许框架公开头和日志格式检查头进入可移植源文件的编译路径。"""
-    allowed = {source_root / "modules/daemon", source_root / "modules/message_center", source_root / "modules/safety",
-               source_root / "bsp/os", source_root / "bsp/log", source_root / "bsp/can",
-               source_root / "modules/can_comm", source_root / "modules/time_sync",
-               source_root / "modules/algorithm", source_root / "modules/referee",
-               source_root / "modules", source_root / "modules/motor", source_root / "modules/motor/DJImotor", source_root / "modules/motor/DMmotor", source_root / "modules/motor/LKmotor", source_root / "modules/motor/HTmotor", source_root / "framework/runtime/monitoring",
-               source_root / "bsp/usart", source_root / "modules/remote", source_root / "modules/standard_cmd",
-               source_root / "modules/master_machine", source_root / "bsp/usb",
-               source_root / "modules/imu", source_root / "modules/BMI088",
-               source_root / "modules/task_monitor", source_root / "modules/alarm", source_root / "bsp/board", source_root / "bsp/dwt",
-               source_root / "bsp/adc", source_root / "bsp/observation", source_root / "bsp/crash",
-               source_root / "bsp", source_root / "bsp/param", source_root / "bsp/watchdog",
-               source_root / "bsp/reset_recovery", source_root / "application/chassis",
-               source_root / "application/config/sentinel_robot",
-               source_root / "application/gimbal", source_root / "application/shoot", source_root / "application/cmd",
-               source_root / "bsp/safety", source_root / "application",
-               source_root / "application/config",
-               Path(entry["directory"]).resolve() / "generated"}
+    allowed = {
+        source_root / "application",
+        source_root / "application/chassis",
+        source_root / "application/cmd",
+        source_root / "application/cmd/commissioning",
+        source_root / "application/cmd/vehicle",
+        source_root / "application/diagnostics",
+        source_root / "application/gimbal",
+        source_root / "application/shoot",
+        source_root / "application/topics",
+        source_root / "bsp",
+        source_root / "bsp/adc",
+        source_root / "bsp/board",
+        source_root / "bsp/can",
+        source_root / "bsp/crash",
+        source_root / "bsp/dwt",
+        source_root / "bsp/log",
+        source_root / "bsp/observation",
+        source_root / "bsp/os",
+        source_root / "bsp/param",
+        source_root / "bsp/reset_recovery",
+        source_root / "bsp/safety",
+        source_root / "bsp/usart",
+        source_root / "bsp/usb",
+        source_root / "bsp/watchdog",
+        source_root / "framework/build",
+        source_root / "framework/contracts",
+        source_root / "framework/modules/control",
+        source_root / "framework/modules/kinematics",
+        source_root / "framework/modules/kinematics/unsupported",
+        source_root / "framework/platform/api",
+        source_root / "framework/runtime/can",
+        source_root / "framework/runtime/composition",
+        source_root / "framework/runtime/health",
+        source_root / "framework/runtime/monitoring",
+        source_root / "framework/runtime/startup",
+        source_root / "framework/runtime/supervision",
+        source_root / "framework/runtime/tasks",
+        source_root / "modules",
+        source_root / "modules/BMI088",
+        source_root / "modules/alarm",
+        source_root / "modules/algorithm",
+        source_root / "modules/can_comm",
+        source_root / "modules/daemon",
+        source_root / "modules/imu",
+        source_root / "modules/master_machine",
+        source_root / "modules/message_center",
+        source_root / "modules/motor",
+        source_root / "modules/motor/DJImotor",
+        source_root / "modules/motor/DMmotor",
+        source_root / "modules/motor/HTmotor",
+        source_root / "modules/motor/LKmotor",
+        source_root / "modules/referee",
+        source_root / "modules/remote",
+        source_root / "modules/safety",
+        source_root / "modules/standard_cmd",
+        source_root / "modules/task_monitor",
+        source_root / "modules/time_sync",
+        source_root / "vehicle/sentinel_robot",
+        Path(entry["directory"]).resolve() / "generated",
+    }
     arguments = entry.get("arguments") or shlex.split(entry.get("command", ""))
     for index, argument in enumerate(arguments):
         # 同时处理 -Ipath、-I path 和 -isystem path，防止换一种写法绕过检查。
@@ -748,71 +793,74 @@ def check_portable_dependencies(deps: str, source_root: Path, build_dir: Path, s
                         source_root / "bsp/board/platform_buzzer.h",
                         source_root / "bsp/board/platform_rgb.h",
                         source_root / "application/topics/robot_topics.h",
-                        source_root / "application/topics/robot_can_bridge_task.h",
+                        source_root / "framework/runtime/can/robot_can_bridge_task.h",
                         source_root / "application/topics/robot_can_bridge.h",
                         source_root / "application/topics/chassis_topic_codec.h",  # 底盘话题字节格式。
-                        source_root / "application/topics/robot_topics_diag.h",
-                        source_root / "application/config/build_selection.h",
-                        source_root / "application/config/vehicle_selection.h",
-                        source_root / "application/config/module_plan.h",
-                        source_root / "application/robot_task_create.h",
-                        source_root / "application/ins_startup.h",  # 姿态启动结果供协调任务使用。
-                        source_root / "application/robot_startup.h",  # 启动协调的公开入口。
-                        source_root / "application/robot_monitor_plan.h",  # 车型任务监控配置入口。
-                        source_root / "application/robot_task.h",
+                        source_root / "application/diagnostics/robot_topics_diag.h",
+                        source_root / "framework/build/build_selection.h",
+                        source_root / "framework/runtime/composition/vehicle_selection.h",
+                        source_root / "framework/runtime/composition/module_plan.h",
+                        source_root / "framework/runtime/tasks/robot_task_create.h",
+                        source_root / "framework/runtime/startup/ins_startup.h",  # 姿态启动结果供协调任务使用。
+                        source_root / "framework/runtime/startup/robot_startup.h",  # 启动协调的公开入口。
+                        source_root / "framework/runtime/tasks/robot_monitor_plan.h",  # 车型任务监控配置入口。
+                        source_root / "framework/runtime/tasks/robot_task.h",
+                        source_root / "framework/runtime/startup/pre_scheduler.h",
                         source_root / "application/robot.h",
                         source_root / "application/robot_control_tasks.h",
-                        source_root / "application/robot_def.h",
-                        source_root / "application/config/config.h",
+                        source_root / "framework/contracts/board_role.h",
+                        source_root / "application/topics/robot_messages.h",
+                        source_root / "framework/contracts/config.h",
                         source_root / "modules/motor/motor_task.h",  # 周期配置与派发接口不依赖厂商头。
-                        source_root / "application/config/control_task_config.h",  # 公用周期、监控和栈参数。
-                        source_root / "application/config/sentinel_robot/sentinel_config.h",
-                        source_root / "application/config/sentinel_robot/sentinel_chassis_config.h",  # 实测几何与人工映射。
-                        source_root / "application/config/shoot_config_types.h",
+                        source_root / "framework/contracts/control_task_config.h",  # 公用周期、监控和栈参数。
+                        source_root / "vehicle/sentinel_robot/sentinel_config.h",
+                        source_root / "vehicle/sentinel_robot/vehicle_input_limits.h",
+                        source_root / "vehicle/sentinel_robot/sentinel_chassis_config.h",  # 实测几何与人工映射。
+                        source_root / "framework/contracts/shoot_config_types.h",
                         source_root / "application/chassis/chassis_motion.h",
                         source_root / "application/chassis/chassis_feedback.h",  # 不含驱动类型的只读速度和位姿。
-                        source_root / "application/chassis/chassis_motion_diag.h",  # 诊断登记入口。
+                        source_root / "application/diagnostics/chassis_motion_diag.h",  # 诊断登记入口。
                         source_root / "application/chassis/chassis.h",
-                        source_root / "application/chassis/chassis_supercap_legacy.h",
-                        source_root / "application/chassis/chassis_kinematics.h",
-                        source_root / "application/chassis/omni.h",
-                        source_root / "application/chassis/mecanum.h",
+                        source_root / "framework/platform/api/chassis_supercap_legacy.h",
+                        source_root / "framework/modules/kinematics/chassis_kinematics.h",
+                        source_root / "framework/modules/kinematics/omni.h",
+                        source_root / "framework/modules/kinematics/mecanum.h",
                         source_root / "application/cmd/robot_cmd.h",
-                        source_root / "application/cmd/commissioning_chassis_cmd.h",  # 受限人工底盘发布接口。
+                        source_root / "application/cmd/commissioning/commissioning_chassis_cmd.h",  # 受限人工底盘发布接口。
                         source_root / "application/cmd/robot_manual_motion.h",  # 人工目标的单位转换接口。
                         source_root / "modules/standard_cmd/std_cmd.h",  # 不依赖平台的人工意图定义。
                         source_root / "modules/standard_cmd/std_cmd_remote.h",  # 遥控输入映射接口。
                         source_root / "application/gimbal/gimbal.h",
                         source_root / "application/gimbal/gimbal_pitch.h",
-                        source_root / "application/gimbal/gimbal_smc.h",  # 达妙 pitch 闭环接口。
+                        source_root / "framework/modules/control/gimbal_smc.h",  # 达妙 pitch 闭环接口。
                         source_root / "application/gimbal/gimbal_follow.h",  # 双 yaw 追中纯计算接口。
-                        source_root / "application/cmd/commissioning_loader.h",
-                        source_root / "application/cmd/commissioning_friction.h",
-                        source_root / "application/cmd/commissioning_integrated_cmd.h", # 整车统一仲裁接口。
-                        source_root / "application/cmd/integrated_rc_mode.h", # 开关矩阵纯计算接口。
-                        source_root / "application/cmd/commissioning_vehicle_cmd.h",  # 整车成对命令公开入口。
-                        source_root / "application/cmd/commissioning_vehicle_plan.h",  # 整车目标纯计算。
-                        source_root / "application/cmd/commissioning_gimbal_cmd.h",  # 云台调试命令入口。
-                        source_root / "application/cmd/commissioning_vision_gimbal_cmd.h",  # 禁火视觉云台命令入口。
-                        source_root / "application/config/commissioning_gimbal_config.h",  # 云台调试输入参数。
+                        source_root / "application/cmd/commissioning/commissioning_loader.h",
+                        source_root / "application/cmd/commissioning/commissioning_friction.h",
+                        source_root / "application/cmd/vehicle/commissioning_integrated_cmd.h", # 整车统一仲裁接口。
+                        source_root / "application/cmd/vehicle/integrated_rc_mode.h", # 开关矩阵纯计算接口。
+                        source_root / "application/cmd/vehicle/commissioning_vehicle_cmd.h",  # 整车成对命令公开入口。
+                        source_root / "application/cmd/vehicle/commissioning_vehicle_plan.h",  # 整车目标纯计算。
+                        source_root / "application/cmd/commissioning/commissioning_gimbal_cmd.h",  # 云台调试命令入口。
+                        source_root / "application/cmd/commissioning/commissioning_vision_gimbal_cmd.h",  # 禁火视觉云台命令入口。
+                        source_root / "application/gimbal/commissioning_gimbal_config.h",  # 云台调试输入参数。
                         source_root / "modules/motor/DMmotor/dmmotor.h",  # 达妙力矩驱动公开接口。
                         source_root / "application/shoot/shoot.h",
-                        source_root / "application/topics/robot_can_bridge_config.h",
-                        source_root / "application/init_diagnostic.h",
-                        source_root / "application/alarm_startup.h",
-                        source_root / "application/log_startup.h",  # 无 HAL 类型的日志启动结果。
-                        source_root / "application/robot_can_capacity.h",  # 纯计算容量计划。
-                        source_root / "application/robot_can_guard.h",  # 模块与逻辑总线依赖。
-                        source_root / "application/robot_can_runtime.h",  # 运行期核心总线故障入口。
-                        source_root / "application/robot_can_motor_recovery.h",  # 核心电机恢复身份匹配。
-                        source_root / "application/robot_can_recovery_coordinator.h",  # 单板人工恢复协调接口。
-                        source_root / "application/robot_control_feedback.h",  # 按用途汇总反馈。
-                        source_root / "application/robot_control_feedback_runtime.h",  # 反馈绑定和周期提交。
-                        source_root / "application/robot_can_requirements.h",  # 车型设备需求入口。
-                        source_root / "application/robot_param_guard.h",  # 维护操作公开回调。
-                        source_root / "application/robot_power.h",  # 模块电源阶段声明。
-                        source_root / "application/vehicle_health.h",
-                        source_root / "application/vehicle_health_source.h",
+                        source_root / "framework/contracts/robot_can_bridge_config.h",
+                        source_root / "framework/runtime/startup/init_diagnostic.h",
+                        source_root / "framework/runtime/startup/alarm_startup.h",
+                        source_root / "framework/runtime/startup/log_startup.h",  # 无 HAL 类型的日志启动结果。
+                        source_root / "framework/runtime/can/robot_can_capacity.h",  # 纯计算容量计划。
+                        source_root / "framework/runtime/can/robot_can_guard.h",  # 模块与逻辑总线依赖。
+                        source_root / "framework/runtime/can/robot_can_runtime.h",  # 运行期核心总线故障入口。
+                        source_root / "framework/runtime/can/robot_can_motor_recovery.h",  # 核心电机恢复身份匹配。
+                        source_root / "framework/runtime/can/robot_can_recovery_coordinator.h",  # 单板人工恢复协调接口。
+                        source_root / "framework/runtime/supervision/robot_control_feedback.h",  # 按用途汇总反馈。
+                        source_root / "framework/runtime/supervision/robot_control_feedback_runtime.h",  # 反馈绑定和周期提交。
+                        source_root / "framework/runtime/can/robot_can_requirements.h",  # 车型设备需求入口。
+                        source_root / "framework/runtime/supervision/robot_param_guard.h",  # 维护操作公开回调。
+                        source_root / "framework/runtime/supervision/robot_power.h",  # 模块电源阶段声明。
+                        source_root / "framework/runtime/health/vehicle_health.h",
+                        source_root / "framework/runtime/health/vehicle_health_source.h",
                         source_root / "modules/motor/HTmotor/ht_motor_task.h",
                         source_root / source,
                         source_root / "modules/general_def.h",

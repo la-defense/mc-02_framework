@@ -9,7 +9,7 @@
 #include "dmmotor.h"
 #include "main.h"
 #include "message_center.h"
-#include "robot_def.h"
+#include "robot_messages.h"
 #include "topics/robot_topics.h"
 #include "general_def.h"
 

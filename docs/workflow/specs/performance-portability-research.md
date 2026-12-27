@@ -467,7 +467,7 @@ Cortex-M7 一般有 16 个 MPU region；驱动只声明属性需求，不直接�
 ### 本地
 
 - [链接脚本](../../../STM32H723VGTx_FLASH.ld#L64)、[H723 内存映射头](../../../Drivers/CMSIS/Device/ST/STM32H7xx/Include/stm32h723xx.h#L2059)
-- [任务延时实现](../../../bsp/os/platform_os_freertos.c#L41)、[任务循环](../../../application/robot_task.c#L127)、[任务创建](../../../application/robot_task_create.c#L64)
+- [任务延时实现](../../../bsp/os/platform_os_freertos.c#L41)、[任务循环](../../../framework/runtime/tasks/robot_task.c#L127)、[任务创建](../../../framework/runtime/tasks/robot_task_create.c#L64)
 - [FreeRTOS 配置](../../../bsp/startup/include/FreeRTOSConfig.h#L60)、[构建配置](../../../CMakeLists.txt#L193)
 - [CPU 占用笔记](../../学习笔记/02-CPU占用与实时性入门.md)、[MC02-0095](../../../.Doc/TODO.md)、[MC02-0086](../../../.Doc/TODO.md)
 

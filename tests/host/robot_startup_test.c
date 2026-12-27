@@ -3,7 +3,7 @@
  */
 #include "robot_startup.h"
 #include "ins_startup.h"
-#include "config/vehicle_selection.h"
+#include "vehicle_selection.h"
 #include "task_monitor.h"
 #include "init_diagnostic.h"
 #include "test_check.h"

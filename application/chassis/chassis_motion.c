@@ -6,7 +6,7 @@
  * 当前沿用工程原有的四轮计算方式，参数和返回值见 chassis_motion.h。
  */
 #include "chassis_motion.h"
-#include "../config/build_selection.h"
+#include "../../framework/build/build_selection.h"
 #include "../../modules/general_def.h"
 
 #include "fast_trig.h"
