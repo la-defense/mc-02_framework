@@ -18,6 +18,7 @@
 - [x] **FW-0004** [enhancement] 把应用和车型并列，分开提供方与校验，按编译命令核实实际入口和配置。见[配置核查](../docs/workflow/tickets/FW-0004-evidence/README.md)。
 - [x] **FW-0005** [enhancement] 隔离两种板型的公共编译和 MC-02 生成区，核对实际对象、依赖和四份新目录生成结果。见[验收记录](../docs/workflow/tickets/FW-0005-evidence/README.md)。
 - [x] **FW-0006** [enhancement] 核对五份分支快照、测试名单与产品来源，拆分工具和测试入口，保留历史交付及可恢复原件。见[五线复核](../docs/workflow/tickets/FW-0006-evidence/README.md)。
+- [x] **FW-0007** [enhancement] 统一五线的 Agent 开发指引，公共修复在主线提交，按实际影响同步，车型适配单独提交。见[分流核对](../docs/workflow/tickets/FW-0007-evidence/README.md)。
 
 ## 板载 LCD 决定
 

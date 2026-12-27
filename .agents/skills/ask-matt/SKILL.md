@@ -19,7 +19,7 @@ The route most work travels. You have an idea and want it built.
    - **`/handoff`** out, then open a fresh session against that file,
    - **`/prototype`** to answer the question with throwaway code,
    - **`/handoff`** back what you learned, and reference it from the original idea thread.
-3. Large features or cross-module changes use **`/to-spec → /to-tickets`**, then **`/implement`** or **`/implement-spec`**. Simple changes use **`/implement`** directly. Related TODO items share a branch. Tests, builds, regressions, and necessary board debugging form one validation phase: pure software is checked locally, and hardware is connected only when acceptance needs board behavior. **`/tdd`** is optional for meaningful production-interface regressions.
+3. Large features or cross-module changes use **`/to-spec → /to-tickets`**, then **`/implement`** or **`/implement-spec`**. Simple changes use **`/implement`** directly. For MC-02, group TODO items by the branch that owns the fix. Tests, builds, regressions, and necessary board debugging form one validation phase: pure software is checked locally, and hardware is connected only when acceptance needs board behavior. **`/tdd`** is optional for meaningful production-interface regressions.
 
 4. Every change includes a new or substantively updated teaching document and its index entry. Update TODO, make a local Git commit with an original type prefix and Chinese summary/body, then deliver its SHA, verification, teaching link, remaining issues, and a brief reflection. Use a formal **`/retro`** for major failures, phase completion, or an explicit request. Apply the push permissions in `docs/agents/issue-tracker.md`; do not start a review or PR automatically.
 
