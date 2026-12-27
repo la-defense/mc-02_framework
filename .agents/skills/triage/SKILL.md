@@ -5,7 +5,7 @@ description: Groom an unclassified defect or improvement request into the firmwa
 
 # Triage
 
-Use triage for raw incoming work that is not already a specified TODO task. Existing task state is read from the current repository TODO: `.Doc/TODO.md` for MC-02, or `TODO.md` for sp_vision_25. Read the related `GLOSSARY.md`, ADRs, and prior decisions before classifying.
+Use triage for raw incoming work that is not already a specified TODO task. Existing task state is read from the current repository TODO: `.Doc/TODO.md` for MC-02, or `TODO.md` for sp_vision_25. Read the related `GLOSSARY.md`, ADRs, and prior decisions before classifying. For MC-02, read `docs/workflow/specs/branch-layout.md` before assigning an ID. Record a new shared fix in the `main` TODO even when a vehicle exposed it.
 
 ## Roles
 

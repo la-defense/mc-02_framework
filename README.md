@@ -6,6 +6,8 @@
 
 从 [轮腿状态](application/chassis/wheel_leg/wheel_leg_state.h) 和 [四髋记录](vehicle/wheel_leg_robot/README.md) 开始。仅离线解算和只读参数，尚无活动固件入口。
 
+**[第一次用这个框架？从改一个参数开始](docs/学习笔记/00-第一次改配置与编译固件.md)**　不接板子，亲眼看见程序读到的数值，再改回去。
+
 [框架分层](framework/README.md) · [验证入口](tests/README.md) · [工具](tools/README.md) · [双板通用对象验证](tests/portable/README.md) · [MC-02 生成与恢复](framework/platform/mc02/regeneration/README.md) · [C 板边界](framework/platform/rm-c/README.md)
 
 ## Infantry 轮腿开发
