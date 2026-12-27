@@ -6,6 +6,8 @@
 
 产品预设 `commission-navigation-rel` 使用 [整车导航命令](application/cmd/vehicle/commissioning_vehicle_cmd.c) 的 `CommissioningVehicleCmdTask`。USB CDC 只跑导航，不编入 SP 视觉和发射模块。
 
+**[第一次用这个框架？从改一个参数开始](docs/学习笔记/00-第一次改配置与编译固件.md)**　不接板子，亲眼看见程序读到的数值，再改回去。
+
 [框架分层](framework/README.md) · [验证入口](tests/README.md) · [工具](tools/README.md) · [双板通用对象验证](tests/portable/README.md) · [MC-02 生成与恢复](framework/platform/mc02/regeneration/README.md) · [C 板边界](framework/platform/rm-c/README.md)
 
 ## 对接 ROS 2 的 `sentry_serial_bridge`

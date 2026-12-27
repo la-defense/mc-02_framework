@@ -2,6 +2,7 @@
 
 ## 开发入口
 
+- [新手问答：改配置、看日志、加台架预设和登记产品](学习笔记/00-第一次改配置与编译固件.md)。先选对分支，再在练习副本里跑一个测试。
 - [本分支产品、应用及车型](../README.md) · [框架分层](../framework/README.md) · [板级边界](../framework/platform/README.md)
 - [五线职责和同步范围](workflow/specs/branch-layout.md) · [验证入口](../tests/README.md) · [工具索引](../tools/README.md)
 
