@@ -18,7 +18,7 @@
 #include <string.h>
 
 static const char *failure_name;
-static uint8_t ui_started = 1u, lcd_started = 1u, imu_started = 1u, uart_ready = 1u;
+static uint8_t ui_started = 1u, imu_started = 1u, uart_ready = 1u;
 static uint8_t remove_monitor_ok = 1u; // 模拟辅助 INS 监控能否安全撤销。
 static RobotModule_t core_failure = ROBOT_MODULE_COUNT;
 static unsigned created, failures, degraded;
@@ -37,7 +37,7 @@ void StartMOTORTASK(void const *arg) {(void)arg;}
 void StartDAEMONTASK(void const *arg) {(void)arg;}
 void StartROBOTTASK(void const *arg) {(void)arg;}
 void StartUITASK(void const *arg) {(void)arg;}
-void StartLCDTASK(void const *arg) {(void)arg;}
+void StartRuntimeStatsTask(void const *arg) {(void)arg;}
 #if MC02_TASK_CONTROL
 static uint8_t chassis_started = 1u, chassis_prepared = 1u;
 static uint8_t additional_controls; // 新任务只在专项场景启用。
@@ -70,7 +70,7 @@ uint8_t PlatformTaskCreateTracked(const PlatformTaskConfig_t *config, PlatformTa
         {"daemontask", 512u, PLATFORM_TASK_NORMAL}, // 状态检查任务。
         {"robottask", 1024u, PLATFORM_TASK_NORMAL}, // 整车控制任务。
         {"uitask", 512u, PLATFORM_TASK_NORMAL}, // 裁判图形任务。
-        {"lcdtask", 1024u, PLATFORM_TASK_LOW}, // LCD 刷新任务。
+        {"stats", 1024u, PLATFORM_TASK_LOW}, // 仅用于台架统计。
 #if MC02_TASK_CHASSIS
         {"chassistask", 192u, PLATFORM_TASK_NORMAL}, // 底盘独立任务使用试验栈字数。
 #endif
@@ -117,7 +117,7 @@ uint8_t RobotBuildModuleStarted(RobotModule_t module)
 #if MC02_TASK_GIMBAL || MC02_TASK_SHOOTER
     if (module == ROBOT_MODULE_GIMBAL || module == ROBOT_MODULE_SHOOTER) return additional_controls;
 #endif
-    return module == ROBOT_MODULE_UI ? ui_started : module == ROBOT_MODULE_LCD ? lcd_started :
+    return module == ROBOT_MODULE_UI ? ui_started :
            module == ROBOT_MODULE_IMU ? imu_started : 0u; // 分别模拟模块启动结果。
 }
 uint8_t RobotBuildMarkFailure(RobotModule_t module) {return (uint8_t)(module == core_failure);}
@@ -143,14 +143,16 @@ void InitDiagnosticReportDegraded(InitDiagnosticStage_e stage, uint8_t module,
 static int TestChassisCreation(const char *scenario)
 {
     uint8_t success = 1u;
-    unsigned expected_created = 7u;
+    // 五个基本任务，另外按配置选择统计和底盘；未就绪时不能把两者混算。
+    const unsigned base_count = 5u + MC02_FEATURE_RUNTIME_STATS;
+    unsigned expected_created = base_count + 1u;
     if (strcmp(scenario, "chassis-create") == 0) { failure_name = "chassistask"; success = 0u; }
     else if (strcmp(scenario, "chassis-missing") == 0)
-    { chassis_prepared = 0u; success = 0u; expected_created = 6u; }
+    { chassis_prepared = 0u; success = 0u; expected_created = base_count; }
     else if (strcmp(scenario, "chassis-not-started") == 0)
-    { chassis_started = 0u; success = 0u; expected_created = 6u; }
+    { chassis_started = 0u; success = 0u; expected_created = base_count; }
     else if (strcmp(scenario, "chassis-disabled") == 0)
-    { chassis_prepared = 0u; chassis_started = 0u; expected_created = 6u; }
+    { chassis_prepared = 0u; chassis_started = 0u; expected_created = base_count; }
     else TEST_CHECK(strcmp(scenario, "chassis-normal") == 0);
 
     TEST_CHECK(OSTaskInit() == success && created == expected_created && failures == (unsigned)!success);
@@ -178,7 +180,7 @@ int main(int argc, char **argv)
             resource = INIT_RESOURCE_TASK_SHOOTER;
         }
         else TEST_CHECK(strcmp(argv[1], "controls-normal") == 0);
-        TEST_CHECK(OSTaskInit() == (resource == 0u) && created == 9u && last_failure == resource);
+        TEST_CHECK(OSTaskInit() == (resource == 0u) && created == 8u + MC02_FEATURE_RUNTIME_STATS && last_failure == resource);
         return 0;
     }
 #endif
@@ -211,9 +213,7 @@ int main(int argc, char **argv)
     else if (strcmp(argv[1], "aux-ui") == 0) failure_name = "uitask";
     else if (strcmp(argv[1], "core-ui") == 0) {failure_name = "uitask"; core_failure = ROBOT_MODULE_UI;}
     else if (strcmp(argv[1], "disabled-ui") == 0) ui_started = 0u;
-    else if (strcmp(argv[1], "disabled-lcd") == 0) lcd_started = 0u;
-    else if (strcmp(argv[1], "aux-lcd") == 0) failure_name = "lcdtask";
-    else if (strcmp(argv[1], "core-lcd") == 0) {failure_name = "lcdtask"; core_failure = ROBOT_MODULE_LCD;}
+    else if (strcmp(argv[1], "aux-stats") == 0) failure_name = "stats";
     else if (strcmp(argv[1], "uart") == 0) uart_ready = 0u;
     else if (strcmp(argv[1], "event") == 0) daemon_result = DAEMON_ERR_TASK_CREATE;
     else if (strcmp(argv[1], "no-event") == 0) daemon_result = DAEMON_NO_TASK_REQUIRED;
@@ -240,8 +240,6 @@ int main(int argc, char **argv)
         TEST_CHECK(result == 0u && failures == 1u && last_failure == INIT_RESOURCE_TASK_ROBOT);
     else if (core_failure == ROBOT_MODULE_UI)
         TEST_CHECK(result == 0u && failures == 1u && last_failure == INIT_RESOURCE_TASK_UI);
-    else if (core_failure == ROBOT_MODULE_LCD)
-        TEST_CHECK(result == 0u && failures == 1u && last_failure == INIT_RESOURCE_TASK_LCD);
     else if (core_failure == ROBOT_MODULE_LOG)
         TEST_CHECK(result == 0u && failures == 1u && last_failure == INIT_RESOURCE_TASK_LOG);
     else if (!uart_ready)
@@ -250,13 +248,13 @@ int main(int argc, char **argv)
         TEST_CHECK(result == 0u && failures == 1u && last_failure == INIT_RESOURCE_TASK_DAEMON);
     else if (failure_name != NULL && strcmp(failure_name, "uitask") == 0)
         TEST_CHECK(result == 1u && degraded == 1u && last_degraded == INIT_RESOURCE_TASK_UI);
-    else if (failure_name != NULL && strcmp(failure_name, "lcdtask") == 0)
-        TEST_CHECK(result == 1u && degraded == 1u && last_degraded == INIT_RESOURCE_TASK_LCD);
+    else if (failure_name != NULL && strcmp(failure_name, "stats") == 0)
+        TEST_CHECK(result == 1u && degraded == 1u && last_degraded == INIT_RESOURCE_TASK_STATS);
     else if (log_result != BSP_LOG_STATUS_OK)
         TEST_CHECK(result == 1u && degraded == 1u && last_degraded == INIT_RESOURCE_TASK_LOG);
     else
         TEST_CHECK(result == 1u && failures == 0u && degraded == 0u);
-    TEST_CHECK(created == 3u + imu_started + ui_started + lcd_started); // 未启用的模块不创建任务。
+    TEST_CHECK(created == 3u + imu_started + ui_started + MC02_FEATURE_RUNTIME_STATS); // 未启用的模块不创建任务。
 #if defined(TEST_HT_TASK)
     TEST_CHECK(ht_calls == (unsigned)(failure_name == NULL)); // 已有核心任务失败时不启动 HT。
 #endif

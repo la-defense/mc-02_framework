@@ -13,7 +13,7 @@
 [设计与依赖](../docs/workflow/specs/framework-layout.md) · [职责与合入](../docs/workflow/specs/branch-layout.md)
 
 - [x] **FW-0001** [enhancement] 统一五条线的职责、编号与产品校验，验收见[五线记录](../docs/workflow/tickets/FW-0001-evidence/README.md)。
-- [ ] **FW-0002** [enhancement] [ready-for-agent] 拆出通用监测，移除板载 LCD 及手动标定入口。验收：保留开机标定、保护、双 SPI 和历史解码，台架无需屏幕。依赖 FW-0001。
+- [x] **FW-0002** [enhancement] 保留通用监测、双 SPI 隔离与启动标定，退出面板及手动标定入口。见[回归对照](../docs/workflow/tickets/FW-0002-evidence/README.md)。
 - [ ] **FW-0003** [enhancement] [needs-info] 解决生成覆盖。验收：连续两次干净生成无需手工补代码，关键行为和固件检查通过。依赖 FW-0002。
 - [ ] **FW-0004** [enhancement] [ready-for-agent] 分开应用、车型配置及运行层。验收：入口与实际构建一致，主线不带活动车型。依赖 FW-0001。
 - [ ] **FW-0005** [enhancement] [needs-info] 隔离平台并编译同一组通用代码。验收：核对两种目标对象和头文件来源，重复验证新路径生成。依赖 FW-0003、FW-0004。

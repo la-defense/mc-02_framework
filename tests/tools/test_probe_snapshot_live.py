@@ -491,6 +491,27 @@ class FakeOpenOCDServer:
 
 
 class ProbeSnapshotLiveTests(unittest.TestCase):
+    def test_statistics_elf_layout_is_selected_without_guessing(self):
+        probe = probe_snapshot_live
+        with patch.object(probe, "_read_elf_symbol", return_value=(
+                0, 4, probe.RTOS_TASK_STATS_LAYOUT.to_bytes(4, "little"))):
+            fields = probe.stats_fields_for_elf("new.elf", probe.RTOS_SNAPSHOT_FIELDS)
+            self.assertEqual(fields["stats_layout"].expression, "runtime_stats_layout")
+            self.assertIn("runtime_stats_name", fields["stats_names_words"].expression)
+            self.assertNotIn("lcd_draw_max_us", fields)
+            self.assertEqual(fields["stats_stack_words"].count, 6)
+        with patch.object(probe, "_read_elf_symbol", side_effect=probe.ProbeIOError(
+                "ELF is missing required symbol: runtime_stats_layout")):
+            old = probe.stats_fields_for_elf("old.elf", probe.RTOS_SNAPSHOT_FIELDS)
+            self.assertEqual(old["stats_layout"].expression, "lcd_stats_layout")
+            self.assertIn("lcd_draw_max_us", old)
+        with patch.object(probe, "_read_elf_symbol", return_value=(1, 4, bytes(4))):
+            with self.assertRaises(probe.ProbeIOError):
+                probe.stats_fields_for_elf("unknown.elf", probe.RTOS_SNAPSHOT_FIELDS)
+        with patch.object(probe, "_read_elf_symbol", side_effect=probe.ProbeIOError("bad image")):
+            with self.assertRaisesRegex(probe.ProbeIOError, "bad image"):
+                probe.stats_fields_for_elf("broken.elf", probe.RTOS_SNAPSHOT_FIELDS)
+
     def test_crash_capture_modes_read_only_fixed_lengths(self):
         self.assertEqual(
             probe_snapshot_live.CRASH_V3_SNAPSHOT_FIELDS["crash_v3_words"].count, 63
@@ -540,6 +561,7 @@ class ProbeSnapshotLiveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as output_root:
             with patch.object(probe_snapshot_live, "resolve_observation_identity",
                               return_value=identity_info), \
+                 patch.object(probe_snapshot_live, "stats_fields_for_elf", side_effect=lambda _, fields: fields), \
                  patch.object(probe_snapshot_live, "resolve_symbol_addresses", return_value={}), \
                  patch.object(probe_snapshot_live, "read_verified_snapshot", side_effect=slow_snapshot), \
                  patch.object(probe_snapshot_live, "decode_performance_snapshot",
@@ -771,6 +793,7 @@ class ProbeSnapshotLiveTests(unittest.TestCase):
         target_words = _identity_words(identity_info["expected"])
         with tempfile.TemporaryDirectory() as output_root:
             with patch.object(probe_snapshot_live, "resolve_observation_identity", return_value=identity_info), \
+                 patch.object(probe_snapshot_live, "stats_fields_for_elf", side_effect=lambda _, fields: fields), \
                  patch.object(probe_snapshot_live, "resolve_symbol_addresses", return_value={}), \
                  patch.object(probe_snapshot_live, "read_verified_snapshot", side_effect=KeyboardInterrupt), \
                  contextlib.redirect_stdout(io.StringIO()):

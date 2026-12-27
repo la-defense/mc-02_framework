@@ -34,8 +34,8 @@ int main(void)
     const unsigned before = disable_count; // 记录有效故障处理前的进入次数。
     TEST_CHECK(RobotBuildMarkFailure(ROBOT_MODULE_COUNT) == 0u && disable_count == before);
     irq_mask = 1u; // 模拟调用前已经屏蔽中断，验证辅助故障处理不擅自开启。
-    TEST_CHECK(RobotBuildMarkFailure(ROBOT_MODULE_LCD) == 0u && irq_mask == 1u);
-    TEST_CHECK((robot_module_startup.failed & ROBOT_MODULE_BIT(ROBOT_MODULE_LCD)) != 0u);
+    TEST_CHECK(RobotBuildMarkFailure(ROBOT_MODULE_ALARM) == 0u && irq_mask == 1u);
+    TEST_CHECK((robot_module_startup.failed & ROBOT_MODULE_BIT(ROBOT_MODULE_ALARM)) != 0u);
     irq_mask = 0u; // 模拟正常任务状态，核心故障必须按原状态恢复。
     TEST_CHECK(RobotBuildMarkFailure(ROBOT_MODULE_SAFETY) == 1u && irq_mask == 0u);
     TEST_CHECK(robot_module_startup.core_failed == 1u); // 核心失败继续向上报告。

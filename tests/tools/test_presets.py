@@ -107,7 +107,7 @@ class PresetTests(unittest.TestCase):
                       "CMAKE_BUILD_TYPE": preset.build_type}
             if preset.profile == "commissioning":
                 values.update(MC02_COMMISSIONING_TARGET="observe", MC02_BENCH_RC_DIAGNOSTICS="ON",
-                              MC02_ENABLE_HEATER="OFF", MC02_ENABLE_LCD="OFF")
+                              MC02_ENABLE_HEATER="OFF")
             data["configurePresets"].append({"name": preset.name, "cacheVariables": values})
             data["buildPresets"].append({"name": preset.name, "configurePreset": preset.name})
         for entry in data["configurePresets"]:

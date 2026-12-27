@@ -59,7 +59,7 @@ static void ScenarioPlatformTaskValidation(void)
     TEST_CHECK(last_task_definition.tpriority == osPriorityNormal && last_task_definition.stacksize == 128u);
     config.priority = PLATFORM_TASK_ABOVE_NORMAL; // 检查较高优先级不会被当作普通任务。
     TEST_CHECK(PlatformTaskCreate(&config) == 1u && last_task_definition.tpriority == osPriorityAboveNormal);
-    config.priority = PLATFORM_TASK_LOW; // LCD 优先级应保持低于普通任务。
+    config.priority = PLATFORM_TASK_LOW; // 统计优先级应保持低于普通任务。
     PlatformTaskHandle_t handle = NULL;
     TEST_CHECK(PlatformTaskCreateTracked(&config, &handle) == 1u && handle != NULL);
     TEST_CHECK(last_task_definition.tpriority == osPriorityLow);

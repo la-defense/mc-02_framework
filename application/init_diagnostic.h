@@ -65,7 +65,7 @@ typedef enum
     INIT_RESOURCE_TASK_DAEMON,
     INIT_RESOURCE_TASK_ROBOT,
     INIT_RESOURCE_TASK_UI,
-    INIT_RESOURCE_TASK_LCD,
+    INIT_RESOURCE_TASK_LCD,           ///< 保留原编号 6，用于识别历史记录。
     INIT_RESOURCE_TASK_DEFAULT,
     INIT_RESOURCE_TASK_UART_TX,
     INIT_RESOURCE_TASK_LOG,
@@ -74,6 +74,7 @@ typedef enum
     INIT_RESOURCE_TASK_CHASSIS_PIPELINE, ///< 人工命令、底盘和电机的组合时限。
     INIT_RESOURCE_TASK_GIMBAL,        ///< 独立云台任务。
     INIT_RESOURCE_TASK_SHOOTER,       ///< 独立发射任务。
+    INIT_RESOURCE_TASK_STATS,         ///< 台架运行统计，不占用旧诊断编号。
 } InitDiagnosticResource_e;
 
 /** @brief 看门狗模块失败时区分启动与正常运行窗口。 */

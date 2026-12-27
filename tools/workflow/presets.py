@@ -164,7 +164,6 @@ def check_cmake(path: Path | None = None, product_path: Path | None = None) -> l
                 "MC02_COMMISSIONING_TARGET": "observe",  # 只允许此入口生成观察目标。
                 "MC02_BENCH_RC_DIAGNOSTICS": "ON",  # 检查实际继承来的遥控观察开关。
                 "MC02_ENABLE_HEATER": "OFF",  # 保证继承后的加热输出关闭。
-                "MC02_ENABLE_LCD": "OFF",  # 观察不使用暂停的板载显示。
             })
         for key, value in expected.items():
             if str(values.get(key)) != value:

@@ -4,14 +4,14 @@ set(MC02_MODULE_NAMES SAFETY IMU COMMUNICATION COMMAND CHASSIS GIMBAL SHOOTER
     REFEREE VISION REMOTE ALARM LCD UI SUPERCAP LOG HEATER)
 
 # 将车型诊断用途和当前板实际启用的功能合并，决定是否使用 ADC1。
-function(mc02_select_adc_resource output profile vin lcd heater lcd_diag)
+function(mc02_select_adc_resource output profile vin heater)
     if(NOT "${profile}" MATCHES "^(robot|bench_safe|commissioning)$")
         message(FATAL_ERROR "ADC selection: unsupported profile ${profile}")
     endif()
     if(NOT "${vin}" MATCHES "^(TRUE|FALSE)$")
         message(FATAL_ERROR "Vehicle VIN diagnostics must be declared TRUE or FALSE")
     endif()
-    if("${profile}" STREQUAL "bench_safe" OR "${profile}" STREQUAL "commissioning" OR vin OR lcd OR heater OR lcd_diag)
+    if("${profile}" STREQUAL "bench_safe" OR "${profile}" STREQUAL "commissioning" OR vin OR heater)
         set(${output} 1 PARENT_SCOPE) # 裸板保留现有采集；任何实际使用者都需要 ADC。
     else()
         set(${output} 0 PARENT_SCOPE) # 本板无使用者时不初始化或周期调用 ADC。
@@ -109,6 +109,10 @@ function(mc02_require_manual_input profile role confirmed)
 endfunction()
 
 function(mc02_validate_module_graph enabled required)
+    # 模块位 11 已写入历史日志，不能重排或作为新模块使用。
+    if("LCD" IN_LIST enabled OR "LCD" IN_LIST required)
+        message(FATAL_ERROR "LCD is retired; bit 11 is reserved")
+    endif()
     foreach(module IN LISTS enabled required)
         if(NOT module IN_LIST MC02_MODULE_NAMES)
             message(FATAL_ERROR "Unknown module ${module}")

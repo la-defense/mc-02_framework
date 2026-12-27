@@ -52,8 +52,7 @@ int main(void)
     PlatformFeaturePeripheralsInit(); // 使用当前测试组合执行真实选择入口。
     TEST_CHECK(adc_calls == MC02_FEATURE_ADC && PlatformFeatureAdcSelected() == MC02_FEATURE_ADC);
     TEST_CHECK(PlatformFeatureAdcReady() == MC02_FEATURE_ADC); // 未选择时不访问 ADC。
-    TEST_CHECK(spi1_calls == (MC02_FEATURE_LCD || MC02_BENCH_LCD_DIAGNOSTICS));
-    TEST_CHECK(PlatformFeatureLcdReady() == (MC02_FEATURE_LCD || MC02_BENCH_LCD_DIAGNOSTICS));
+    TEST_CHECK(spi1_calls == 0u); // 不再为显示上电，IMU 只使用 SPI2。
     TEST_CHECK(spi2_calls == MC02_FEATURE_IMU);
     TEST_CHECK(PlatformFeatureImuReady() == MC02_FEATURE_IMU);
     TEST_CHECK(tim12_calls == MC02_FEATURE_ALARM);
@@ -63,11 +62,6 @@ int main(void)
     fake_adc_success = 0u; // 板级 ADC 失败不影响其他板级入口。
     PlatformFeaturePeripheralsInit();
     TEST_CHECK(!PlatformFeatureAdcReady());
-#endif
-#if MC02_FEATURE_LCD || MC02_BENCH_LCD_DIAGNOSTICS
-    fake_spi1_success = 0u; // 模拟 LCD 的 SPI1 初始化失败。
-    PlatformFeaturePeripheralsInit();
-    TEST_CHECK(!PlatformFeatureLcdReady()); // 模块启动不得报告 LCD 已可用。
 #endif
 #if MC02_FEATURE_HEATER
     fake_tim3_success = 0u; // 模拟加热 PWM 初始化失败。

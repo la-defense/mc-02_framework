@@ -19,7 +19,7 @@ UBaseType_t uxTaskGetSystemState(TaskStatus_t *records,
     if (capacity < 3u)
         return 0u;
 
-    records[0] = (TaskStatus_t){"LCD-task-name-is-long", 100u, 2u, 64u}; // 检查长名称被限定复制。
+    records[0] = (TaskStatus_t){"low-task-name-is-long", 100u, 2u, 64u}; // 检查长名称被限定复制。
     records[1] = (TaskStatus_t){NULL, 200u, 1u, 32u}; // 检查空任务名仍会得到结束符。
     records[2] = (TaskStatus_t){"idle", 700u, 0u, 128u}; // 提供另一条正常短名称记录。
     *total_runtime = 1000u; // 模拟 FreeRTOS 汇总的系统运行计数。
@@ -37,7 +37,7 @@ int main(void)
     PlatformTaskStatsEntry_t entry;
     memset(&entry, 0xA5, sizeof(entry));
     TEST_CHECK(PlatformTaskStatsGetEntry(0u, &entry) == 1u);
-    TEST_CHECK(strcmp(entry.name, "LCD-task-na") == 0);
+    TEST_CHECK(strcmp(entry.name, "low-task-na") == 0);
     TEST_CHECK(entry.runtime_counter == 100u);
     TEST_CHECK(entry.priority == 2u);
     TEST_CHECK(entry.stack_high_water_words == 64u);

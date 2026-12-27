@@ -188,24 +188,48 @@ class VehicleSelectionTest(unittest.TestCase):
         result = self.run_case('mc02_validate_vehicle_identity(sentinel stm32h723 mc02 freertos omni dji)\n')
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_no_manual_calibration_or_display_in_production(self):
+        # 仍允许底层接口和主机测试存在，但业务、平台及其他驱动都不能再发人工请求。
+        unexpected = []
+        found_driver = []
+        for group in ("application", "vehicle", "framework", "modules", "bsp", "Core", "USB_DEVICE"):
+            for path in (ROOT / group).rglob("*"):
+                if path.suffix not in (".c", ".h", ".cpp", ".hpp") or {"Drivers", "Middlewares"} & set(path.parts):
+                    continue
+                body = path.read_bytes()
+                if path.name in {"bmi088.c", "bmi088_calibration.h"}:
+                    if path.name == "bmi088.c":
+                        found_driver.append(path)
+                        self.assertEqual(len(re.findall(rb"\bBMI088CalibRequest\b", body)), 1)
+                    continue
+                if re.search(rb"\b(BMI088CalibRequest|StartLCDTASK|PlatformFeatureLcdReady)\b", body):
+                    unexpected.append(str(path.relative_to(ROOT)))
+        self.assertEqual(len(found_driver), 1)
+        self.assertEqual(unexpected, [])
+
+    def test_display_bit_cannot_be_reused(self):
+        for selected in ('"SAFETY;LCD" "SAFETY"', '"SAFETY" "LCD"'):
+            result = self.run_case(f'mc02_validate_module_graph({selected})\n')
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("LCD is retired", result.stderr)
+
     def test_adc_resource_follows_users(self):
-        # 只要本板需要 VIN、LCD、温控或裸板诊断，就必须准备 ADC。
+        # VIN 和温控有独立的 ADC 用途；台架与调试版保持原有采集。
         cases = [
-            ("robot", "FALSE", "0", "0", "0", "0"),  # 生产板没有使用者。
-            ("robot", "TRUE", "0", "0", "0", "1"),  # 车型启用 VIN 诊断。
-            ("robot", "FALSE", "1", "0", "0", "1"),  # LCD 按键需要 ADC。
-            ("robot", "FALSE", "0", "1", "0", "1"),  # 温控电压保护需要 ADC。
-            ("robot", "FALSE", "0", "0", "1", "1"),  # 显示诊断请求 ADC。
-            ("bench_safe", "FALSE", "0", "0", "0", "1"),  # 裸板保留现有诊断。
+            ("robot", "FALSE", "0", "0"),
+            ("robot", "TRUE", "0", "1"),
+            ("robot", "FALSE", "1", "1"),
+            ("bench_safe", "FALSE", "0", "1"),
+            ("commissioning", "FALSE", "0", "1"),
         ]
-        for profile, vin, lcd, heater, diag, expected in cases:
-            with self.subTest(profile=profile, vin=vin, lcd=lcd, heater=heater, diag=diag):
+        for profile, vin, heater, expected in cases:
+            with self.subTest(profile=profile, vin=vin, heater=heater):
                 result = self.run_case(
-                    f'mc02_select_adc_resource(actual {profile} {vin} {lcd} {heater} {diag})\n'
+                    f'mc02_select_adc_resource(actual {profile} {vin} {heater})\n'
                     f'if(NOT "${{actual}}" STREQUAL "{expected}")\n'
                     '  message(FATAL_ERROR "unexpected ADC selection")\nendif()\n')
                 self.assertEqual(result.returncode, 0, result.stderr)
-        result = self.run_case('mc02_select_adc_resource(actual robot UNKNOWN 0 0 0)\n')
+        result = self.run_case('mc02_select_adc_resource(actual robot UNKNOWN 0)\n')
         self.assertNotEqual(result.returncode, 0)  # 不接受未声明或含糊的 VIN 选项。
 
     def test_dm_is_accepted_after_platform_integration(self):
@@ -291,7 +315,6 @@ file(WRITE "${{CMAKE_BINARY_DIR}}/selected-sources.txt" "${{MC02_SELECTED_SOURCE
             ("HEATER", "application/vehicle_health_port_stm32.c", r"\bIMUHeaterGetStatus\s*\("),
             ("HEATER", "modules/imu/ins_task.c", r"\bIMUHeater(?:Init|Update|ForceOff)\s*\("),
             ("HEATER", "modules/BMI088/bmi088.c", r"\bIMUHeater(?:BeginLongOperation|EndLongOperation)\s*\("),
-            ("HEATER", "modules/lcd/lcd_ui.c", r"\bIMUHeaterGetStatus\s*\("),
         ):
             with self.subTest(disabled_feature=feature, source=path):
                 self.assert_feature_calls_disabled(path, pattern, feature)
@@ -346,11 +369,11 @@ file(WRITE "${{CMAKE_BINARY_DIR}}/selected-sources.txt" "${{MC02_SELECTED_SOURCE
 
     def test_power_consumers_and_board_selection(self):
         # 人造声明仅用于测试规则；实际哨兵三路已确认空置并声明为 OFF。
-        prefix = 'set(declared "SAFETY;IMU;LCD")\nset(enabled "SAFETY;IMU")\n'
+        prefix = 'set(declared "SAFETY;IMU;ALARM")\nset(enabled "SAFETY;IMU")\n'
         check = ('if(NOT stage EQUAL 1 OR NOT mask EQUAL 2)\n'
                  '  message(FATAL_ERROR "unexpected selected rail")\nendif()\n')
         call = ('mc02_prepare_power_rail(stage mask robot rail BEFORE_DEVICES '
-                '"${declared}" "${enabled}" "IMU;LCD;IMU")\n')
+                '"${declared}" "${enabled}" "IMU;ALARM;IMU")\n')
         result = self.run_case(prefix + call + check)
         self.assertEqual(result.returncode, 0, result.stderr)
         call = ('mc02_prepare_power_rail(stage mask robot rail AFTER_DEVICES '
@@ -360,7 +383,7 @@ file(WRITE "${{CMAKE_BINARY_DIR}}/selected-sources.txt" "${{MC02_SELECTED_SOURCE
                                '  message(FATAL_ERROR "unexpected later stage")\nendif()\n')
         self.assertEqual(result.returncode, 0, result.stderr)
         # 本板没有使用者，以及所有裸板配置，均不产生开启请求。
-        for profile, consumers in (('robot', 'LCD'), ('bench_safe', 'IMU')):
+        for profile, consumers in (('robot', 'ALARM'), ('bench_safe', 'IMU')):
             with self.subTest(profile=profile, consumers=consumers):
                 call = (f'mc02_prepare_power_rail(stage mask {profile} rail BEFORE_DEVICES '
                         f'"${{declared}}" "${{enabled}}" "{consumers}")\n')

@@ -48,8 +48,8 @@ class PortableIncludeContractTest(unittest.TestCase):
         # DJI 控制只能访问自有电机接口与公共单位定义。
         check_portable_includes(self.entry("-Imodules", "-Imodules/motor", "-Ibsp/can"),
                                 ROOT, "modules/motor/DJImotor/dji_motor.c")
-        check_portable_includes(self.entry("-Imodules/lcd", "-Ibsp/os"),
-                                ROOT, "modules/lcd/lcd_buf.c")  # 绘图使用显示公开头。
+        check_portable_includes(self.entry("-Iframework/runtime/monitoring", "-Ibsp/os"),
+                                ROOT, "framework/runtime/monitoring/runtime_stats.c")  # 统计使用可移植接口。
 
     def test_vendor_and_rtos_paths_are_rejected(self):
         # 同时覆盖拼接、分离和系统头参数，防止替换选项形式后漏检。
@@ -160,9 +160,9 @@ class PortableIncludeContractTest(unittest.TestCase):
 
     def test_source_target_follows_build_layers(self):
         # 验证已隔离源码、适配器、板级和第三方源码各自归属。
-        portable = {"modules/lcd/lcd.c"}
+        portable = {"framework/runtime/monitoring/runtime_stats.c"}
         cases = {
-            "modules/lcd/lcd.c": "mc02_portable_framework",
+            "framework/runtime/monitoring/runtime_stats.c": "mc02_portable_framework",
             "modules/algorithm/attitude_filter.c": "mc02_attitude_adapter",
             "Middlewares/Third_Party/Fusion/FusionAhrs.c": "mc02_fusion_backend",
             "Core/Src/main.c": "mc02_board_backend",

@@ -10,7 +10,7 @@ typedef enum {
     PLATFORM_TASK_BELOW_NORMAL = 0, /**< 低于普通任务，适合后台事件处理。 */
     PLATFORM_TASK_NORMAL,           /**< 普通任务优先级。 */
     PLATFORM_TASK_ABOVE_NORMAL,    /**< 高于普通任务的优先级。 */
-    PLATFORM_TASK_LOW              /**< 低优先级，沿用现有 LCD 任务设置。 */
+    PLATFORM_TASK_LOW              /**< 低优先级，用于台架统计任务。 */
 } PlatformTaskPriority_t;
 
 typedef void *PlatformTaskHandle_t; /**< 仅用于保存和查询任务身份，不暴露 RTOS 类型。 */

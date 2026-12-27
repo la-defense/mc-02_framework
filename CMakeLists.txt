@@ -43,7 +43,10 @@ option(MC02_BENCH_RC_DIAGNOSTICS "裸板遥控接收诊断；禁止请求 READY"
 option(MC02_BENCH_REFEREE_DIAGNOSTICS "裸板裁判有限负载诊断；默认关闭" OFF)
 option(MC02_LOG_TEST "编入类型化日志自测事件" OFF)
 option(MC02_BENCH_CRASH_DIAGNOSTICS "仅bench_safe固件允许的一次性崩溃记录自测" OFF)
-option(MC02_BENCH_LCD_DIAGNOSTICS "仅bench_safe固件运行四页LCD绘图自测" OFF)
+# 别让旧缓存把已移除的驱动带回来。旧的 OFF 值不选择任何新功能。
+if(MC02_ENABLE_LCD OR MC02_BENCH_LCD_DIAGNOSTICS)
+    message(FATAL_ERROR "LCD 已退役，请使用新的构建目录并移除旧显示选项")
+endif()
 option(MC02_BENCH_USB_DIAGNOSTICS "仅bench_safe固件运行有限USB完成通知丢失诊断" OFF)
 option(MC02_BENCH_TIM5_DIAGNOSTICS "仅禁热单板裸板固件运行有限的 TIM5 周期唤醒检查" OFF)
 option(MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS "仅禁热单板裸板固件登记 DJI 电机反馈，不使能不发送" OFF)
@@ -211,30 +214,23 @@ if(MC02_BENCH_CRASH_DIAGNOSTICS AND
     MC02_ENABLE_HEATER OR MC02_BENCH_RC_DIAGNOSTICS OR MC02_BENCH_REFEREE_DIAGNOSTICS))
     message(FATAL_ERROR "崩溃自测仅允许禁热、无冲突诊断的 bench_safe 单板配置")
 endif()
-if(MC02_BENCH_LCD_DIAGNOSTICS AND
-   (NOT MC02_PROFILE STREQUAL "bench_safe" OR NOT MC02_BOARD_ROLE STREQUAL "single" OR
-    MC02_ENABLE_HEATER OR MC02_BENCH_RC_DIAGNOSTICS OR MC02_BENCH_REFEREE_DIAGNOSTICS OR
-    MC02_BENCH_CRASH_DIAGNOSTICS))
-    message(FATAL_ERROR "LCD自测仅允许禁热、无其他硬件自测的 bench_safe 单板配置")
-endif()
-
 if(MC02_BENCH_USB_DIAGNOSTICS AND
    (NOT MC02_PROFILE STREQUAL "bench_safe" OR NOT MC02_BOARD_ROLE STREQUAL "single" OR
     NOT MC02_VISION_TRANSPORT STREQUAL "usb" OR MC02_ENABLE_HEATER OR MC02_BENCH_RC_DIAGNOSTICS OR
-    MC02_BENCH_REFEREE_DIAGNOSTICS OR MC02_BENCH_CRASH_DIAGNOSTICS OR MC02_BENCH_LCD_DIAGNOSTICS))
+    MC02_BENCH_REFEREE_DIAGNOSTICS OR MC02_BENCH_CRASH_DIAGNOSTICS))
     message(FATAL_ERROR "USB诊断仅允许禁热、无冲突诊断的bench_safe/single/usb配置")
 endif()
 
 if(MC02_BENCH_TIM5_DIAGNOSTICS AND
    (NOT MC02_PROFILE STREQUAL "bench_safe" OR NOT MC02_BOARD_ROLE STREQUAL "single" OR
     MC02_ENABLE_HEATER OR MC02_BENCH_RC_DIAGNOSTICS OR MC02_BENCH_REFEREE_DIAGNOSTICS OR
-    MC02_BENCH_CRASH_DIAGNOSTICS OR MC02_BENCH_LCD_DIAGNOSTICS OR MC02_BENCH_USB_DIAGNOSTICS))
+    MC02_BENCH_CRASH_DIAGNOSTICS OR MC02_BENCH_USB_DIAGNOSTICS))
     message(FATAL_ERROR "TIM5诊断仅允许禁热、无冲突诊断的bench_safe/single配置")
 endif()
 if(MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS AND
    (NOT MC02_PROFILE STREQUAL "bench_safe" OR NOT MC02_BOARD_ROLE STREQUAL "single" OR
     MC02_ENABLE_HEATER OR MC02_BENCH_RC_DIAGNOSTICS OR MC02_BENCH_REFEREE_DIAGNOSTICS OR
-    MC02_BENCH_CRASH_DIAGNOSTICS OR MC02_BENCH_LCD_DIAGNOSTICS OR MC02_BENCH_USB_DIAGNOSTICS OR
+    MC02_BENCH_CRASH_DIAGNOSTICS OR MC02_BENCH_USB_DIAGNOSTICS OR
     MC02_BENCH_TIM5_DIAGNOSTICS))
     message(FATAL_ERROR "电机识别诊断仅允许禁热、无冲突诊断的bench_safe/single配置")
 endif()
@@ -242,11 +238,11 @@ if(MC02_BENCH_PROTOCOL_OBSERVER AND
    (NOT MC02_PROFILE STREQUAL "bench_safe" OR NOT MC02_BOARD_ROLE STREQUAL "single" OR
     NOT MC02_VISION_TRANSPORT STREQUAL "usb" OR NOT MC02_VISION_PROTOCOL STREQUAL "sp" OR
     MC02_ENABLE_HEATER OR MC02_BENCH_RC_DIAGNOSTICS OR MC02_BENCH_REFEREE_DIAGNOSTICS OR
-    MC02_BENCH_CRASH_DIAGNOSTICS OR MC02_BENCH_LCD_DIAGNOSTICS OR MC02_BENCH_USB_DIAGNOSTICS OR
+    MC02_BENCH_CRASH_DIAGNOSTICS OR MC02_BENCH_USB_DIAGNOSTICS OR
     MC02_BENCH_TIM5_DIAGNOSTICS OR MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS))
     message(FATAL_ERROR "SP接收诊断仅允许禁热、无其他诊断的bench_safe/single/usb/sp配置")
 endif()
-foreach(option_name IN ITEMS MC02_BENCH_PROTOCOL_OBSERVER MC02_BENCH_RC_DIAGNOSTICS MC02_BENCH_REFEREE_DIAGNOSTICS MC02_LOG_TEST MC02_ENABLE_REFEREE_UI MC02_BENCH_CRASH_DIAGNOSTICS MC02_BENCH_LCD_DIAGNOSTICS MC02_BENCH_USB_DIAGNOSTICS MC02_BENCH_TIM5_DIAGNOSTICS MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS)
+foreach(option_name IN ITEMS MC02_BENCH_PROTOCOL_OBSERVER MC02_BENCH_RC_DIAGNOSTICS MC02_BENCH_REFEREE_DIAGNOSTICS MC02_LOG_TEST MC02_ENABLE_REFEREE_UI MC02_BENCH_CRASH_DIAGNOSTICS MC02_BENCH_USB_DIAGNOSTICS MC02_BENCH_TIM5_DIAGNOSTICS MC02_BENCH_MOTOR_IDENT_DIAGNOSTICS)
     if(${option_name})
         if(option_name STREQUAL "MC02_LOG_TEST")
             add_compile_definitions(LOG_TEST=1)
@@ -274,7 +270,6 @@ endif()
 
 # 先检查车型、核心资料和模块依赖，再决定实际参与构建的源码。
 if(MC02_COMMISSIONING_GIMBAL)
-    set(MC02_ENABLE_LCD OFF CACHE BOOL "云台调试无底盘显示" FORCE) # 避免 LCD 读取底盘摘要。
 endif()
 include(cmake/mc02_configure_vehicle.cmake)
 set(MC02_PLATFORM_TIM5_PERIODIC FALSE) # 资源选择仅由已校验的车型功能和裸板诊断决定。
@@ -329,8 +324,6 @@ elseif(MC02_BENCH_REFEREE_DIAGNOSTICS)
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_refdiag_bench_safe")
 elseif(MC02_BENCH_CRASH_DIAGNOSTICS)
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_crashdiag_bench_safe")
-elseif(MC02_BENCH_LCD_DIAGNOSTICS)
-    set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_lcdtest_bench_safe")
 elseif(MC02_BENCH_PROTOCOL_OBSERVER)
     set(MC02_OUTPUT_BASENAME "${PROJECT_NAME}_protocol_observer_bench_safe")
 elseif(MC02_BENCH_USB_DIAGNOSTICS)
@@ -403,7 +396,7 @@ set(MC02_INCLUDE_DIRS ${MC02_PLATFORM_INCLUDE_DIRS} ${MC02_EXTRA_INCLUDE_DIRS}
     application/config application/chassis modules/referee modules/remote
     modules/motor/DJImotor modules/motor/HTmotor modules/motor/LKmotor
     modules/master_machine # 公共消息仍使用头文件中的兼容类型，受限底盘不链接视觉实现。
-    modules/super_cap modules/lcd modules/alarm)
+    modules/super_cap modules/alarm)
 foreach(source IN LISTS MC02_SELECTED_SOURCES)
     get_filename_component(source_dir "${source}" DIRECTORY)
     if(source_dir MATCHES "^(bsp|modules|application)(/|$)")
@@ -458,8 +451,6 @@ set(MC02_OPTIONAL_PORTABLE_SOURCES
     modules/master_machine/vision_protocol_observer.c # 只读字段检查和诊断期限。
     modules/master_machine/vision_protocol_v2.c # V2 协议帧编解码和校验。
     modules/power/power_manager.c # 当前功率管理占位实现。
-    modules/lcd/lcd_font_cn.c # LCD 中文字模数据。
-    modules/lcd/lcd.c # LCD 面板协议、期限与故障处理。
     modules/can_comm/can_topic_wire.c # 板间话题帧编码和校验。
     modules/can_comm/can_topic_transport.c # 话题分片发送与接收。
     modules/can_comm/can_topic_bridge.c # 话题与板间传输转换。
@@ -531,11 +522,7 @@ set(MC02_OPTIONAL_PORTABLE_SOURCES
     application/topics/robot_topics_diag.c # 话题统计的诊断输出。
     application/topics/robot_can_bridge.c # 双板话题与逻辑 CAN 的适配。
     application/cmd/robot_cmd.c # 遥控、视觉和控制命令仲裁。
-    modules/lcd/lcd_buf.c # LCD 有界绘图与字体转换。
-    modules/lcd/lcd_key_input.c # LCD 按键去抖和事件。
-    modules/lcd/lcd_referee_rows.c # 裁判数据显示行格式化。
-    modules/lcd/lcd_ui.c # LCD 页面只读取框架状态接口。
-    modules/lcd/lcd_task.c # LCD 按键、页面、标定提示及任务统计。
+    framework/runtime/monitoring/runtime_stats.c # 不依赖屏幕、按键和厂商库的统计服务。
     application/robot_task_create.c # 已选任务的创建与失败处理。
     application/config/commissioning_chassis_config.c # 受限底盘车型校验不访问厂商或 RTOS 接口。
     application/config/sentinel_robot/sentinel_chassis_config.c # 实测几何、限值与人工映射的纯配置来源。
@@ -607,7 +594,7 @@ target_include_directories(mc02_portable_framework PRIVATE
     modules/safety # 整车状态和安全管理的公开类型。
     bsp/log # 安全状态变化使用的有界事件接口。
     bsp/os # 不暴露厂商类型的任务、时间和同步接口。
-    bsp/adc # LCD 按键只读的 ADC 样本接口。
+    bsp/adc # VIN 与温控共用的 ADC 样本接口。
     bsp/crash # 崩溃诊断的公开记录接口。
     bsp # 基础启动入口。
     bsp/param # 参数事务公开接口。
@@ -615,7 +602,7 @@ target_include_directories(mc02_portable_framework PRIVATE
     bsp/reset_recovery # 复位恢复状态接口。
     bsp/observation # 只读运行状态记录接口。
     bsp/safety # 启动失败时使用的板级直接关断入口。
-    application # LCD 标记初始化诊断结果。
+    application # 启动及任务诊断接口。
     application/config # 编译选择和生成的车型标识。
     application/config/sentinel_robot # 当前哨兵配置入口。
     application/chassis # 底盘配置和接口。
@@ -635,7 +622,6 @@ target_include_directories(mc02_portable_framework PRIVATE
     modules/motor/DMmotor # 达妙 pitch 力矩接口。
     modules/motor/LKmotor # LK 电机公开控制接口。
     modules/motor/HTmotor # HT 电机公开控制接口。
-    modules/lcd # 显示状态和绘图接口。
     modules/alarm # 告警策略与灯声输出接口。
     bsp/board # 板级资源和蜂鸣器公开接口。
     modules/referee # 裁判协议与图形接口。

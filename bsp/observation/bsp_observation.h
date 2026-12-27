@@ -2,7 +2,7 @@
  * @file bsp_observation.h
  * @brief 提供固件身份和运行统计的固定只读记录。
  * @note BSPObservationInitEarly() 须在 main() 关闭输出后、初始化外设前调用。
- *       BSPObservationCapture() 由 LCD 任务约每 5 秒调用；记录供本机工具读取，
+ *       BSPObservationCapture() 由 台架统计任务约每 5 秒调用；记录供本机工具读取，
  *       不作为控制许可或安全判断输入。
  * @author MC-02 contributors
  * @license BSD-3-Clause; see LICENSE.
@@ -179,7 +179,7 @@ uint8_t BSPObservationInitEarly(void);
 
 /**
  * @brief 复制已选模块的耗时、CAN 与 LCD 统计并发布三组记录。
- * @note 只允许普通任务上下文调用。LCD 任务每次发布任务表后约 5 秒调用一次；
+ * @note 只允许普通任务上下文调用。台架统计任务每次发布任务表后约 5 秒调用一次；
  *       函数不分配内存、不访问控制输入，也不改变任务或外设状态。
  */
 void BSPObservationCapture(void);

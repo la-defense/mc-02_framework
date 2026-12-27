@@ -1,5 +1,5 @@
-#ifndef MC02_LCD_SPI_FAKE_H
-#define MC02_LCD_SPI_FAKE_H
+#ifndef MC02_INIT_SPI_FAKE_H
+#define MC02_INIT_SPI_FAKE_H
 #include <stdint.h>
 typedef enum { HAL_OK, HAL_ERROR, HAL_BUSY, HAL_TIMEOUT } HAL_StatusTypeDef;
 typedef enum { HAL_SPI_STATE_RESET, HAL_SPI_STATE_READY, HAL_SPI_STATE_BUSY_TX, HAL_SPI_STATE_ERROR } HAL_SPI_StateTypeDef;

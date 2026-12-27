@@ -256,7 +256,8 @@ RTOS_TASK_STACK_WORDS = {
     "daemontask": 512,
     "robottask": 1024,
     "uitask": 512,
-    "lcdtask": 1024,
+    "lcdtask": 1024,  # 已发布的旧固件。
+    "stats": 1024,
 }
 
 # USB只读记录为固定RAM对象；分块仍遵守每次最多128word的读取限制。
@@ -752,6 +753,23 @@ def _read_elf_symbol(elf: str, symbol_name: str) -> tuple[int, int, bytes]:
     except (IndexError, struct.error, UnicodeError) as error:
         raise ProbeIOError(f"ELF symbol table could not be decoded: {error}") from error
     raise ProbeIOError(f"ELF is missing required symbol: {symbol_name}")
+
+
+def stats_fields_for_elf(elf: str, fields: dict[str, SnapshotField]) -> dict[str, SnapshotField]:
+    """按实际 ELF 区分旧屏幕任务和独立统计任务；解析失败时不能猜地址。"""
+    symbol = "runtime_stats_layout"
+    try:
+        _address, size, data = _read_elf_symbol(elf, symbol)
+    except ProbeIOError as error:
+        if str(error) != f"ELF is missing required symbol: {symbol}":
+            raise
+        return fields  # 旧版的字段仍按原名解析，任何缺失都会在求地址时报告。
+    if size != 4 or data != struct.pack("<I", RTOS_TASK_STATS_LAYOUT):
+        raise ProbeIOError("unsupported runtime statistics layout")
+    # 新版不读取已删除的绘图探针；固定的历史观测记录仍用原布局。
+    return {key: SnapshotField(field.expression.replace("lcd_stats_", "runtime_stats_"),
+                               field.command, field.width_bits, field.count)
+            for key, field in fields.items() if not field.expression.startswith("lcd_prof_")}
 
 
 def _task_stacks_from_elf(elf: str) -> tuple[dict[str, int], str]:
@@ -1795,6 +1813,8 @@ def main(argv: list[str] | None = None) -> int:
             IMU_SNAPSHOT_FIELDS if args.imu else
             SNAPSHOT_FIELDS
         )
+        if args.rtos or args.performance:
+            fields = stats_fields_for_elf(str(args.elf), fields)
         addresses = resolve_symbol_addresses(
             args.gdb, str(args.elf), args.timeout, fields, identity_info["ram_bounds"]
         )
@@ -1868,7 +1888,7 @@ def main(argv: list[str] | None = None) -> int:
                 elif args.adc:
                     decoded = decode_adc(raw)
                 elif args.rtos:
-                    decoded = decode_rtos_snapshot(raw, stack_capacities=identity.get("task_stack_capacities"))
+                    decoded = decode_rtos_snapshot(raw, fields=fields, stack_capacities=identity.get("task_stack_capacities"))
                 elif args.motor_ident:
                     decoded = decode_motor_ident(raw)
                 else:

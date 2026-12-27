@@ -10,12 +10,11 @@
 #include "adc.h"
 #include <stddef.h>
 
-static uint8_t lcd_ready; // 只由启动阶段写入，供后续模块启动读取。
 static uint8_t imu_ready; // 保存板载 IMU 的 SPI2 初始化结果。
 static uint8_t heater_ready; // 保存 IMU 加热定时器初始化结果。
 static uint8_t can_ready; // 每位记录一条已完成板级初始化的 CAN 总线。
 static uint32_t uart_ready; // 每位记录对应逻辑串口是否完成初始化。
-static uint8_t adc_ready; // 板载 VIN 和 LCD 按键共用 ADC1。
+static uint8_t adc_ready; // 保留原 ADC1 双通道顺序，VIN 仍取第一路。
 
 void PlatformFeaturePeripheralsInit(void)
 {
@@ -24,9 +23,6 @@ void PlatformFeaturePeripheralsInit(void)
 #endif
 #if MC02_FEATURE_ALARM
     (void)MX_TIM12_InitChecked(); // 失败时句柄无效，告警模块仍可保留 RGB。
-#endif
-#if MC02_FEATURE_LCD || MC02_BENCH_LCD_DIAGNOSTICS
-    lcd_ready = MX_SPI1_InitChecked(); // 失败时交给模块依赖处理，不启动 LCD。
 #endif
 #if MC02_FEATURE_IMU
     imu_ready = MX_SPI2_InitChecked(); // 失败时交给车型模块依赖处理。
@@ -46,10 +42,6 @@ uint8_t PlatformFeatureAdcReady(void)
     return adc_ready; // 未准备或失败时不能进入采样启动。
 }
 
-uint8_t PlatformFeatureLcdReady(void)
-{
-    return lcd_ready; // 未启用或初始化失败均保持不可用。
-}
 
 uint8_t PlatformFeatureImuReady(void)
 {

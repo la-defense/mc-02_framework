@@ -164,13 +164,6 @@ set(MC02_COMMON_MODULE_C_SOURCES
     modules/daemon/daemon.c
     modules/daemon/daemon_event_task.c
     modules/imu/ins_task.c
-    modules/lcd/lcd.c
-    modules/lcd/lcd_buf.c
-    modules/lcd/lcd_font_cn.c
-    modules/lcd/lcd_key_input.c
-    modules/lcd/lcd_referee_rows.c
-    modules/lcd/lcd_task.c
-    modules/lcd/lcd_ui.c
     modules/message_center/message_center.c
     modules/motor/DJImotor/dji_motor.c
     modules/motor/DJImotor/dji_motor_control_config.c # 车型检查和 DJI 电机登记共用的纯配置检查。
@@ -312,10 +305,8 @@ if(MC02_NEEDS_TIME_MAPPING)
 endif()
 
 # 未启用模块连同其输出驱动退出源码清单；依赖者使用同一份生成选择。
-if(NOT MC02_FEATURE_LCD)
-    list(FILTER MC02_COMMON_MODULE_C_SOURCES EXCLUDE REGEX "^modules/lcd/")
-else()
-    list(APPEND MC02_BSP_C_SOURCES bsp/board/platform_lcd_mc02.c) # 已选 LCD 的板级总线和引脚。
+if(MC02_FEATURE_RUNTIME_STATS)
+    list(APPEND MC02_COMMON_MODULE_C_SOURCES framework/runtime/monitoring/runtime_stats.c)
 endif()
 if(NOT MC02_FEATURE_ALARM)
     list(FILTER MC02_COMMON_MODULE_C_SOURCES EXCLUDE REGEX "^modules/alarm/")
@@ -455,7 +446,6 @@ mc02_set_observation_source_flag(MC02_OBS_HAS_DJI modules/motor/DJImotor/dji_mot
 mc02_set_observation_source_flag(MC02_OBS_HAS_CAN bsp/can/bsp_can.c)
 mc02_set_observation_source_flag(MC02_OBS_HAS_UART bsp/usart/usart_tx_task.c)
 mc02_set_observation_source_flag(MC02_OBS_HAS_USB bsp/usb/usb_transport.c)
-mc02_set_observation_source_flag(MC02_OBS_HAS_LCD modules/lcd/lcd_task.c)
 set(MC02_EXTRA_INCLUDE_DIRS
     application
     application/config

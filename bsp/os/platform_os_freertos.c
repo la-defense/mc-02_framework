@@ -17,7 +17,7 @@ uint8_t PlatformTaskCreateTracked(const PlatformTaskConfig_t *config, PlatformTa
     case PLATFORM_TASK_BELOW_NORMAL: priority = osPriorityBelowNormal; break; // 后台任务。
     case PLATFORM_TASK_NORMAL: priority = osPriorityNormal; break; // 普通任务。
     case PLATFORM_TASK_ABOVE_NORMAL: priority = osPriorityAboveNormal; break; // 较高优先级。
-    case PLATFORM_TASK_LOW: priority = osPriorityLow; break; // 沿用 LCD 的低优先级。
+    case PLATFORM_TASK_LOW: priority = osPriorityLow; break; // 台架统计使用低优先级。
     default: return 0u; // 不认识的配置不创建任务。
     }
     // 当前 CMSIS 适配器在创建调用内读取定义，FreeRTOS 复制名称并保存入口和参数。

@@ -21,13 +21,15 @@
 #include "../modules/motor/HTmotor/ht_motor_task.h"
 #endif
 
-void StartLCDTASK(void const *argument);
+#include "../framework/runtime/monitoring/runtime_stats.h"
 PlatformTaskHandle_t insTaskHandle;
 PlatformTaskHandle_t robotTaskHandle;
 PlatformTaskHandle_t motorTaskHandle;
 PlatformTaskHandle_t daemonTaskHandle;
 PlatformTaskHandle_t uiTaskHandle;
-PlatformTaskHandle_t lcdTaskHandle;
+#if MC02_FEATURE_RUNTIME_STATS
+static PlatformTaskHandle_t stats_handle;
+#endif
 
 // 保留原任务名称、入口、栈字数和优先级；失败时句柄维持空值供后续检查。
 static void CreateTask(const char *name, PlatformTaskEntry_t entry, uint32_t stack_words,
@@ -166,16 +168,8 @@ uint8_t OSTaskInit(void)
 #endif
 #endif
 
-#if MC02_FEATURE_LCD
-#if defined(MC02_CONFIG_GENERATED)
-    // 依赖校验跳过的可选LCD模块不创建任务。
-    if (RobotBuildModuleStarted(ROBOT_MODULE_LCD))
-    {
-#endif
-    CreateTask("lcdtask", StartLCDTASK, 1024u, PLATFORM_TASK_LOW, &lcdTaskHandle); // 显示任务沿用低优先级。
-#if defined(MC02_CONFIG_GENERATED)
-    }
-#endif
+#if MC02_FEATURE_RUNTIME_STATS
+    CreateTask("stats", StartRuntimeStatsTask, 1024u, PLATFORM_TASK_LOW, &stats_handle); // 只在选中台架统计时分配。
 #endif
     if (!event_task_created)
     {
@@ -270,31 +264,12 @@ uint8_t OSTaskInit(void)
 #endif
     }
 #endif
-#if MC02_FEATURE_LCD
-#if defined(MC02_CONFIG_GENERATED)
-    if (RobotBuildModuleStarted(ROBOT_MODULE_LCD) && lcdTaskHandle == NULL)
-#else
-    if (lcdTaskHandle == NULL)
-#endif
+#if MC02_FEATURE_RUNTIME_STATS
+    if (stats_handle == NULL)
     {
-#if defined(MC02_CONFIG_GENERATED)
-        if (RobotBuildMarkFailure(ROBOT_MODULE_LCD) != 0u)
-        {
-            // LCD 被核心依赖时，创建失败须阻断整车。
-            InitDiagnosticReportFailure(INIT_STAGE_TASKS, INIT_MODULE_TASKS,
-                                        INIT_FAILURE_TASK_CREATE, INIT_RESOURCE_TASK_LCD);
-            all_created = 0u; // 传递核心失败。
-        }
-        else
-            // LCD 是辅助模块时记录降级，其他任务继续启动。
-            InitDiagnosticReportDegraded(INIT_STAGE_TASKS, INIT_MODULE_TASKS,
-                                         INIT_FAILURE_TASK_CREATE, INIT_RESOURCE_TASK_LCD);
-#else
-        // 旧配置没有模块依赖图，保留失败即阻断的处理。
-        InitDiagnosticReportFailure(INIT_STAGE_TASKS, INIT_MODULE_TASKS,
-            INIT_FAILURE_TASK_CREATE, INIT_RESOURCE_TASK_LCD);
-        all_created = 0u; // 将旧配置的创建失败传回整车。
-#endif
+        // 统计不提供控制许可；失败只报告降级。
+        InitDiagnosticReportDegraded(INIT_STAGE_TASKS, INIT_MODULE_TASKS,
+                                     INIT_FAILURE_TASK_CREATE, INIT_RESOURCE_TASK_STATS);
     }
 #endif
 

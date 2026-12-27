@@ -135,7 +135,7 @@ static uint8_t RobotStartConfiguredModule(void *context, unsigned module)
     case ROBOT_MODULE_LOG:
         return RobotStartLogConfigured(RobotBuildGetPlan()); // RTT 失败按核心依赖决定是否继续。
     case ROBOT_MODULE_LCD:
-        return PlatformFeatureLcdReady(); // SPI1 失败时按模块重要性处理，不创建 LCD 任务。
+        return 0u; // 保留历史模块位，不能启动已移除的面板。
     case ROBOT_MODULE_IMU:
         return (uint8_t)(PlatformFeatureImuReady() && INS_ConfigureSensor(config->imu_sensor)); // SPI2 就绪后才允许注册板载 IMU。
     case ROBOT_MODULE_HEATER:

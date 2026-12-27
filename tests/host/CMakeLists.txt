@@ -323,10 +323,8 @@ target_compile_options(exti_group_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_exti_group_dispatch COMMAND exti_group_test)
 set_tests_properties(production_exti_group_dispatch PROPERTIES TIMEOUT 10)
 # 编译不同启用组合，验证真实板级入口不会调用关闭功能的初始化函数。
-foreach(feature_case IN ITEMS none all lcd_diag imu alarm_heater)
+foreach(feature_case IN ITEMS none all adc_only imu alarm_heater)
   set(feature_alarm 0)
-  set(feature_lcd 0)
-  set(feature_lcd_diag 0)
   set(feature_imu 0)
   set(feature_heater 0)
   set(feature_adc 0)
@@ -334,25 +332,19 @@ foreach(feature_case IN ITEMS none all lcd_diag imu alarm_heater)
     set(feature_alarm 1)
     set(feature_heater 1)
   endif()
-  if(feature_case STREQUAL "all")
-    set(feature_lcd 1)
-  endif()
-  if(feature_case STREQUAL "lcd_diag")
-    set(feature_lcd_diag 1)
-  endif()
   if(feature_case STREQUAL "all" OR feature_case STREQUAL "imu")
     set(feature_imu 1)
   endif()
-  if(feature_case STREQUAL "all" OR feature_case STREQUAL "lcd_diag" OR feature_case STREQUAL "alarm_heater")
-    set(feature_adc 1) # LCD 诊断和温控需要 ADC；其他测试组合可以不选择。
+  if(feature_case STREQUAL "all" OR feature_case STREQUAL "adc_only" OR feature_case STREQUAL "alarm_heater")
+    set(feature_adc 1) # VIN 和温控需要 ADC；其他测试组合可以不选择。
   endif()
   add_executable(feature_startup_${feature_case}_test feature_startup_test.c
     ../../bsp/board/platform_feature_startup.c)
   target_include_directories(feature_startup_${feature_case}_test BEFORE PRIVATE
     feature_startup_fakes . ../../bsp/board)
   target_compile_definitions(feature_startup_${feature_case}_test PRIVATE
-    MC02_FEATURE_ALARM=${feature_alarm} MC02_FEATURE_LCD=${feature_lcd}
-    MC02_BENCH_LCD_DIAGNOSTICS=${feature_lcd_diag} MC02_FEATURE_IMU=${feature_imu}
+    MC02_FEATURE_ALARM=${feature_alarm}
+    MC02_FEATURE_IMU=${feature_imu}
     MC02_FEATURE_HEATER=${feature_heater} MC02_FEATURE_ADC=${feature_adc})
   target_compile_options(feature_startup_${feature_case}_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME production_feature_startup_${feature_case}
@@ -380,6 +372,13 @@ target_include_directories(platform_spi_registration_test BEFORE PRIVATE spi_reg
 target_compile_options(platform_spi_registration_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME production_platform_spi_registration COMMAND platform_spi_registration_test)
 set_tests_properties(production_platform_spi_registration PROPERTIES TIMEOUT 10)
+add_executable(runtime_stats_test runtime_stats_test.c ../../framework/runtime/monitoring/runtime_stats.c)
+target_include_directories(runtime_stats_test PRIVATE . ../../framework/runtime/monitoring
+  ../../application ../../modules/task_monitor ../../bsp/os ../../bsp/log ../../bsp/observation ../../bsp/dwt)
+target_compile_options(runtime_stats_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME production_runtime_stats_publication COMMAND runtime_stats_test)
+set_tests_properties(production_runtime_stats_publication PROPERTIES TIMEOUT 10)
+
 # 使用可控的任务后端验证真实启动计划，失败不启动真实线程。
 add_executable(robot_task_create_test robot_task_create_test.c ../../application/robot_task_create.c)
 target_include_directories(robot_task_create_test PRIVATE task_creation_fakes . ../../application
@@ -387,7 +386,7 @@ target_include_directories(robot_task_create_test PRIVATE task_creation_fakes . 
 target_compile_definitions(robot_task_create_test PRIVATE MC02_CONFIG_GENERATED=1 MC02_PROFILE_BENCH_SAFE=1)
 target_compile_options(robot_task_create_test PRIVATE -Wall -Wextra -Werror)
 foreach(scenario IN ITEMS normal core-ins aux-ins aux-ins-monitor-fail disabled-ins disabled-ins-monitor-fail core-motor core-daemon core-robot aux-ui core-ui disabled-ui
-    disabled-lcd aux-lcd core-lcd uart event no-event log core-log heater-core heater-aux)
+    aux-stats uart event no-event log core-log heater-core heater-aux)
   add_test(NAME production_task_creation_${scenario} COMMAND robot_task_create_test ${scenario})
   set_tests_properties(production_task_creation_${scenario} PROPERTIES TIMEOUT 10)
 endforeach()
@@ -554,7 +553,6 @@ set(MC02_PLATFORM_PUBLIC_HEADERS
   bsp/board/platform_buzzer.h # 板载蜂鸣器输出。
   bsp/board/platform_clock_startup.h # 主时钟启动与失败处理。
   bsp/board/platform_feature_startup.h # 当前板载功能所需外设的启动入口。
-  bsp/board/platform_lcd.h # LCD 平台传输接口。
   bsp/board/platform_numeric_caps.h # 浮点与数学加速能力。
   bsp/board/platform_power.h # 板级受控电源逻辑接口。
   bsp/board/platform_resources.h # 各类逻辑资源编号。
@@ -739,46 +737,12 @@ if(UNIX AND NOT APPLE)
     set_tests_properties(production_usb_transport_${scenario} PROPERTIES TIMEOUT 10)
   endforeach()
 
-  add_executable(lcd_diag_state_test lcd_diag_state_test.c)
-  target_include_directories(lcd_diag_state_test BEFORE PRIVATE lcd_spi_fakes)
-  target_include_directories(lcd_diag_state_test PRIVATE ../../modules/lcd)
-  add_test(NAME production_lcd_diagnostic_failure_releases_ui COMMAND lcd_diag_state_test)
-  set_tests_properties(production_lcd_diagnostic_failure_releases_ui PROPERTIES TIMEOUT 10)
-
-  add_executable(lcd_spi_timing_test lcd_spi_timing_test.c ../../Core/Src/spi.c ../../modules/lcd/lcd.c
-    ../../bsp/board/platform_lcd_mc02.c) # 生产 LCD 平台后端连接 HAL 替身。
-  target_include_directories(lcd_spi_timing_test BEFORE PRIVATE lcd_spi_fakes)
-  target_include_directories(lcd_spi_timing_test PRIVATE ../../modules/lcd ../../bsp/board)
-  target_compile_options(lcd_spi_timing_test PRIVATE -ffunction-sections -fdata-sections)
-  target_link_options(lcd_spi_timing_test PRIVATE -Wl,--gc-sections)
-  add_test(NAME production_lcd_rising_edge_timing COMMAND lcd_spi_timing_test)
-  add_test(NAME production_lcd_select_clock_boundary COMMAND lcd_spi_timing_test --select-boundary)
-  add_library(lcd_buf_portable_compile OBJECT ../../modules/lcd/lcd_buf.c)
-  target_include_directories(lcd_buf_portable_compile PRIVATE ../../modules/lcd) # 仅使用面板公开头。
-  target_compile_options(lcd_buf_portable_compile PRIVATE -Wall -Wextra -Werror -fno-fast-math)
-  add_executable(lcd_bounds_test lcd_bounds_test.c ../../modules/lcd/lcd.c
-    ../../bsp/board/platform_lcd_mc02.c # 生产 LCD 平台后端连接 HAL 替身。
-    ../../modules/lcd/lcd_buf.c ../../modules/lcd/lcd_font_cn.c ../../modules/lcd/lcd_ui.c
-    ../../bsp/board/platform_probe_elapsed_stm32.c # 使用生产耗时适配，时钟由测试提供。
-    ../../modules/lcd/lcd_referee_rows.c)
-  target_include_directories(lcd_bounds_test BEFORE PRIVATE lcd_spi_fakes)
-  target_include_directories(lcd_bounds_test BEFORE PRIVATE lcd_ui_fakes)
-  target_include_directories(lcd_bounds_test PRIVATE ../../modules/lcd ../../Core/Inc ../../application
-    ../../modules/safety ../../modules/algorithm ../../modules/imu ../../modules/remote
-    ../../modules/master_machine ../../modules/referee ../../modules/task_monitor ../../modules/BMI088
-    ../../modules/message_center ../../bsp/board ../../bsp/adc ../../bsp/watchdog ../../bsp/can ../../bsp/crash ../../bsp/usart
-    ../../Drivers/STM32H7xx_HAL_Driver/Inc ../../Drivers/CMSIS/Device/ST/STM32H7xx/Include
-    ../../Drivers/CMSIS/Include ../../Middlewares/Third_Party/CMSIS-DSP-1.7.0/Include
-    ../../Middlewares/Third_Party/FreeRTOS/Source/include
-    ../../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS)
-  target_compile_options(lcd_bounds_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
-  target_compile_options(lcd_bounds_test PRIVATE -ffunction-sections -fdata-sections)
-  target_link_options(lcd_bounds_test PRIVATE -Wl,--gc-sections)
-  target_link_libraries(lcd_bounds_test PRIVATE m)
-  foreach(scenario boundaries invalid numbers send-failure deadline-stop timeout-context ui-status ui-last-send-failure ui-cache-recovery)
-    add_test(NAME production_lcd_${scenario} COMMAND lcd_bounds_test ${scenario})
-    set_tests_properties(production_lcd_${scenario} PROPERTIES TIMEOUT 10)
-  endforeach()
+  # 继续注入 SPI 失败，确认共享外设相互隔离，不再模拟屏幕像素。
+  add_executable(spi_init_isolation_test spi_init_isolation_test.c ../../Core/Src/spi.c)
+  target_include_directories(spi_init_isolation_test BEFORE PRIVATE spi_init_fakes)
+  target_compile_options(spi_init_isolation_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME production_spi_init_failure_isolation COMMAND spi_init_isolation_test)
+  set_tests_properties(production_spi_init_failure_isolation PROPERTIES TIMEOUT 10)
   foreach(profile IN ITEMS bench_safe robot_disabled robot_enabled)
     set(target tim_profile_${profile})
     add_executable(${target} tim_profile_test.c ../../Core/Src/tim.c)
@@ -2670,13 +2634,6 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND UNIX AND NOT APPLE)
   set_tests_properties(production_parameter_flash_rejects_invalid_link_layout PROPERTIES TIMEOUT 10)
 
   add_executable(
-    lcd_key_input_test
-    lcd_key_input_test.c
-    ../../modules/lcd/lcd_key_input.c)
-  target_include_directories(lcd_key_input_test PRIVATE ../../modules/lcd)
-  add_test(NAME production_lcd_invalid_sample_cancels_key COMMAND lcd_key_input_test)
-
-  add_executable(
     bmi088_calibration_temperature_test
     bmi088_calibration_temperature_test.c
     bmi088_host_fixture.c
@@ -2976,13 +2933,6 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/referee_sim/referee_sim_app/p
   set_tests_properties(referee_interaction_simulator_frame PROPERTIES TIMEOUT 10)
 endif()
 set_tests_properties(production_referee_snapshot PROPERTIES TIMEOUT 30)
-add_executable(lcd_referee_rows_test lcd_referee_rows_test.c ../../modules/lcd/lcd_referee_rows.c)
-target_include_directories(lcd_referee_rows_test PRIVATE ../../modules/lcd ../../modules/referee)
-target_compile_options(lcd_referee_rows_test PRIVATE -Wall -Wextra -Werror)
-if(UNIX)
-  target_link_libraries(lcd_referee_rows_test PRIVATE m)
-endif()
-add_test(NAME production_lcd_referee_group_freshness COMMAND lcd_referee_rows_test)
 # 生产日志核心只替代平台时钟、临界区、任务创建和整条RTT写入。
 add_executable(log_test log_test.c ../../bsp/log/bsp_log.c
   ${MC02_HOST_MESSAGE_CENTER_SOURCES} ../../application/topics/robot_topics_diag.c

@@ -128,8 +128,6 @@ OPTIONAL_PORTABLE_FRAMEWORK_SOURCES = {
     "modules/master_machine/vision_control.c",  # 视觉控制命令换算。
     "modules/master_machine/vision_protocol.c",  # SP 帧解析。
     "modules/power/power_manager.c",  # 功率管理占位。
-    "modules/lcd/lcd_font_cn.c",  # LCD 中文字模。
-    "modules/lcd/lcd.c",  # LCD 面板协议及故障处理。
     "modules/can_comm/can_topic_wire.c",  # 帧编码与校验。
     "modules/can_comm/can_topic_transport.c",  # 分片传输。
     "modules/can_comm/can_topic_bridge.c",  # 话题桥接。
@@ -198,11 +196,7 @@ OPTIONAL_PORTABLE_FRAMEWORK_SOURCES = {
     "application/shoot/shoot.c",  # 发射命令和拨弹控制。
     "application/chassis/chassis.c",  # 底盘命令和电机控制。
     "application/cmd/robot_cmd.c",  # 遥控、视觉与控制命令。
-    "modules/lcd/lcd_buf.c",  # LCD 有界绘图及像素缓冲。
-    "modules/lcd/lcd_key_input.c",  # LCD 按键事件处理。
-    "modules/lcd/lcd_referee_rows.c",  # LCD 裁判数据显示。
-    "modules/lcd/lcd_ui.c",  # LCD 页面状态展示。
-    "modules/lcd/lcd_task.c",  # LCD 页面、按键和运行统计任务。
+    "framework/runtime/monitoring/runtime_stats.c",  # 独立运行统计。
     "application/robot_task_create.c",  # 按车型配置创建任务。
 }
 ASSEMBLY_SOURCES = {
@@ -660,7 +654,7 @@ def check_portable_includes(entry: dict, source_root: Path, source: str) -> None
                source_root / "bsp/os", source_root / "bsp/log", source_root / "bsp/can",
                source_root / "modules/can_comm", source_root / "modules/time_sync",
                source_root / "modules/algorithm", source_root / "modules/referee",
-               source_root / "modules", source_root / "modules/motor", source_root / "modules/motor/DJImotor", source_root / "modules/motor/DMmotor", source_root / "modules/motor/LKmotor", source_root / "modules/motor/HTmotor", source_root / "modules/lcd",
+               source_root / "modules", source_root / "modules/motor", source_root / "modules/motor/DJImotor", source_root / "modules/motor/DMmotor", source_root / "modules/motor/LKmotor", source_root / "modules/motor/HTmotor", source_root / "framework/runtime/monitoring",
                source_root / "bsp/usart", source_root / "modules/remote", source_root / "modules/standard_cmd",
                source_root / "modules/master_machine", source_root / "bsp/usb",
                source_root / "modules/imu", source_root / "modules/BMI088",
@@ -738,7 +732,7 @@ def check_portable_dependencies(deps: str, source_root: Path, build_dir: Path, s
                source_root / "bsp/os", source_root / "bsp/log", source_root / "bsp/can",
                source_root / "modules/can_comm", source_root / "modules/time_sync",
                source_root / "modules/algorithm", source_root / "modules/referee",
-               source_root / "modules/motor", source_root / "modules/lcd",
+               source_root / "modules/motor", source_root / "framework/runtime/monitoring",
                source_root / "bsp/usart", source_root / "modules/remote",
                source_root / "modules/master_machine", source_root / "bsp/usb",
                source_root / "modules/imu", source_root / "modules/task_monitor",
@@ -753,7 +747,6 @@ def check_portable_dependencies(deps: str, source_root: Path, build_dir: Path, s
                         source_root / "bsp/board/platform_analog.h",
                         source_root / "bsp/board/platform_buzzer.h",
                         source_root / "bsp/board/platform_rgb.h",
-                        source_root / "bsp/board/platform_lcd.h",  # 面板传输和引脚公开接口。
                         source_root / "application/topics/robot_topics.h",
                         source_root / "application/topics/robot_can_bridge_task.h",
                         source_root / "application/topics/robot_can_bridge.h",

@@ -1,7 +1,7 @@
 /**
  * @file bsp_observation.c
  * @brief 发布固件身份和可由 OpenOCD 读取的运行统计。
- * @note 身份在首次关闭输出后登记；统计由 LCD 任务周期调用，供主机核对和展示。
+ * @note 身份在首次关闭输出后登记；统计由 台架统计任务周期调用，供主机核对和展示。
  * @author MC-02 contributors
  * @license BSD-3-Clause; see LICENSE.
  */
@@ -40,28 +40,6 @@ extern volatile DWT_Probe_t can_prof_rx_dispatch;
 extern volatile DWT_Probe_t usart_tx_task_probe;
 #endif
 
-#if MC02_OBS_HAS_LCD
-extern volatile uint32_t lcd_prof_sample_last_us;
-extern volatile uint32_t lcd_prof_sample_max_us;
-extern volatile uint32_t lcd_prof_update_last_us;
-extern volatile uint32_t lcd_prof_update_max_us;
-extern volatile uint32_t lcd_prof_draw_last_us;
-extern volatile uint32_t lcd_prof_draw_max_us;
-extern volatile uint32_t lcd_prof_init_us;
-extern volatile uint32_t lcd_prof_recover_us;
-extern volatile uint32_t lcd_prof_busy_us;
-extern volatile uint32_t lcd_prof_cycles;
-extern volatile uint32_t lcd_prof_clear_us;
-extern volatile uint32_t lcd_prof_row_us;
-extern volatile uint16_t lcd_prof_row_bytes;
-extern volatile uint32_t lcd_prof_spi_us;
-extern volatile uint32_t lcd_prof_rows;
-extern volatile uint32_t lcd_spi_bytes;
-extern volatile uint32_t lcd_spi_errors;
-extern volatile uint8_t lcd_module_absent;
-extern volatile uint32_t lcd_recover_count;
-extern volatile uint8_t lcd_init_done;
-#endif
 
 extern const uint8_t __mc02_build_id_note_start__[];
 extern const uint8_t __mc02_build_id_note_end__[];
@@ -95,8 +73,7 @@ const BSP_ObservationIdentityTemplate_t bsp_observation_identity_template
             (MC02_OBS_HAS_DJI ? BSP_OBSERVATION_MODULE_DJI : 0u) |
             (MC02_OBS_HAS_CAN ? BSP_OBSERVATION_MODULE_CAN : 0u) |
             (MC02_OBS_HAS_UART ? BSP_OBSERVATION_MODULE_UART : 0u) |
-            (MC02_OBS_HAS_USB ? BSP_OBSERVATION_MODULE_USB : 0u) |
-            (MC02_OBS_HAS_LCD ? BSP_OBSERVATION_MODULE_LCD : 0u),
+            (MC02_OBS_HAS_USB ? BSP_OBSERVATION_MODULE_USB : 0u), // 位 6 仅供解码旧版。
 };
 
 volatile BSP_ObservationIdentity_t bsp_observation_identity;
@@ -346,28 +323,6 @@ void BSPObservationCapture(void)
     lcd.sample_id = observation_next_nonzero(bsp_observation_lcd.sample_id);
     lcd.captured_ms = timing.captured_ms;
     lcd.module_mask = bsp_observation_identity.module_mask;
-#if MC02_OBS_HAS_LCD
-    lcd.sample_last_us = lcd_prof_sample_last_us;
-    lcd.sample_max_us = lcd_prof_sample_max_us;
-    lcd.update_last_us = lcd_prof_update_last_us;
-    lcd.update_max_us = lcd_prof_update_max_us;
-    lcd.draw_last_us = lcd_prof_draw_last_us;
-    lcd.draw_max_us = lcd_prof_draw_max_us;
-    lcd.init_us = lcd_prof_init_us;
-    lcd.recover_us = lcd_prof_recover_us;
-    lcd.busy_us = lcd_prof_busy_us;
-    lcd.cycles = lcd_prof_cycles;
-    lcd.clear_us = lcd_prof_clear_us;
-    lcd.row_us = lcd_prof_row_us;
-    lcd.row_bytes = lcd_prof_row_bytes;
-    lcd.spi_us = lcd_prof_spi_us;
-    lcd.rows = lcd_prof_rows;
-    lcd.spi_bytes = lcd_spi_bytes;
-    lcd.spi_errors = lcd_spi_errors;
-    lcd.module_absent = lcd_module_absent;
-    lcd.recover_count = lcd_recover_count;
-    lcd.init_done = lcd_init_done;
-#endif
 
     if (saved_primask == 0u)
         __enable_irq();

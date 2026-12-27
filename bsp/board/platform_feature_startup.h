@@ -7,7 +7,7 @@
 #include "platform_resources.h"
 
 /** @brief 在 GPIO 和 DMA 初始化之后、业务启动之前准备所需外设。
- * @note LCD、IMU 和加热器的结果通过对应查询接口提供。
+ * @note IMU 和加热器的结果通过对应查询接口提供。
  */
 void PlatformFeaturePeripheralsInit(void);
 /** @brief 查询当前板的功能组合是否需要 ADC1。
@@ -18,10 +18,6 @@ uint8_t PlatformFeatureAdcSelected(void);
  * @return 成功返回 1；未准备或失败返回 0。
  */
 uint8_t PlatformFeatureAdcReady(void);
-/** @brief 查询板载 LCD 所需 SPI1 是否在启动时配置成功。
- * @return 成功返回 1；未启用或初始化失败返回 0。
- */
-uint8_t PlatformFeatureLcdReady(void);
 /** @brief 查询板载 IMU 所需 SPI2 是否在启动时配置成功。
  * @return 成功返回 1；未启用或初始化失败返回 0。
  */
