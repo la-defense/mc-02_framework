@@ -43,7 +43,7 @@ LCD按组读取同一份快照：未接收或过期的项目显示 `--`；组合
 
 ## 本机测试入口
 
-[裁判快照回归](../../../../tests/host/referee_snapshot_test.c)经过真实UART块队列、生产CRC和生产解析器，覆盖21条命令的长度、字段解码、严格长度、保留字节、坏帧、跨块来源时间、独立期限、回绕、事件记录和并发一致读取。[UI回归](../../../../tests/host/referee_ui_test.c)、[UI与生产UART队列联测](../../../../tests/host/uart_ui_integration_test.c)和裁判预算联测覆盖配置边界、真实字段／过期占位、最新值合并、115ms节奏、身份恢复、人工重绘、队列压力与失败；测试使用Release下仍生效的检查。
+[裁判快照回归](../../../../tests/host/framework/communication/referee_snapshot_test.c)经过真实UART块队列、生产CRC和生产解析器，覆盖21条命令的长度、字段解码、严格长度、保留字节、坏帧、跨块来源时间、独立期限、回绕、事件记录和并发一致读取。[UI回归](../../../../tests/host/framework/communication/referee_ui_test.c)、[UI与生产UART队列联测](../../../../tests/host/platform/uart_ui_integration_test.c)和裁判预算联测覆盖配置边界、真实字段／过期占位、最新值合并、115ms节奏、身份恢复、人工重绘、队列压力与失败；测试使用Release下仍生效的检查。
 
 运行方式和逐项结果保存在 [MC02-0094 任务记录](../../../../docs/workflow/tickets/MC02-0094.md)。这些本机测试验证软件行为，不证明真实裁判链路电平、客户端显示或物理吞吐。
 
@@ -58,7 +58,7 @@ UI只保留一条未完成报文，待刷新内容合并为最新版本；完成
 
 四条队列包含等待、在途和待通知项。HAL UART TC回调只登记事件，普通UART发送任务交付最终结果；DMA搬运完成单独发生时不算发送完成。队列隔离、取消、数组生命周期与只读查询见[UART接口](../../../platform/mc02/bsp/usart/bsp_usart.h)。接收保持独立，UI禁用构建不保留UI任务和发送入口。
 
-[UI与生产队列联测](../../../../tests/host/uart_ui_integration_test.c)覆盖状态与版本，[H723后端联测](../../../../tests/host/uart_tx_backend_test.c)覆盖停止及接收独立性，详细命令及结果见[MC02-0061](../../../../docs/workflow/tickets/MC02-0061.md)。本机没有串口波形或客户端显示证据；车型配置布局、真实数据绑定及身份恢复重绘的软件实现与验证见[MC02-0095](../../../../docs/workflow/tickets/MC02-0095.md)。REF-03共享预算和裸板证据见下节。
+[UI与生产队列联测](../../../../tests/host/platform/uart_ui_integration_test.c)覆盖状态与版本，[H723后端联测](../../../../tests/host/platform/uart_tx_backend_test.c)覆盖停止及接收独立性，详细命令及结果见[MC02-0061](../../../../docs/workflow/tickets/MC02-0061.md)。本机没有串口波形或客户端显示证据；车型配置布局、真实数据绑定及身份恢复重绘的软件实现与验证见[MC02-0095](../../../../docs/workflow/tickets/MC02-0095.md)。REF-03共享预算和裸板证据见下节。
 
 
 ## 共享发送预算（REF-03）

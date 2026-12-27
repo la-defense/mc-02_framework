@@ -58,10 +58,12 @@ OPTIONAL_SOURCES = {
     # 旧版板间格式没有来源时间和序号，只保留源码供历史查阅。
     "framework/modules/communication/legacy/can_comm.c",
     "framework/modules/communication/hc05/HC05.c", "framework/modules/sensors/ist8310/ist8310.c", "framework/modules/display/oled/oled.c",
+    # 以下三份旧版占位源只留设计说明；即使误复制回原路径也不允许编进固件。
     "modules/unicomm/unicomm.c",
     "framework/modules/sensors/tfmini_plus/tfminiplus.c",
-    "modules/motor/DRmotor/drmotor.c", "framework/modules/experimental/motor/xm/xmmotor.c",
-    "framework/modules/motor/servo/servo_motor.c", "modules/motor/step_motor/step_motor.c",
+    "modules/motor/DRmotor/drmotor.c", "modules/motor/step_motor/step_motor.c",
+    "framework/modules/experimental/motor/xm/xmmotor.c",
+    "framework/modules/motor/servo/servo_motor.c",
     "framework/platform/mc02/cubemx/Middlewares/Third_Party/SEGGER/RTT/SEGGER_RTT_printf.c",
     "docs/history/seasky/seasky_protocol.c",
 }

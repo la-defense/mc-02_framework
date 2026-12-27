@@ -37,4 +37,4 @@ USARTServiceInit()供任务显式重启，打断连续性并隔离此前排队�
 
 旧USARTSend()保留兼容；新业务需要结果时使用USARTSendChecked()。返回ACCEPTED仅表示HAL接受启动，IT/DMA完成前原发送数组仍须有效且不变。本模块没有通用发送队列；裁判发送的持久缓冲由其模块管理。
 
-[队列测试](../../../../../tests/host/usart_snapshot_test.c)检查只读借用、派发中到达、满队列、重启、有限恢复及注册失败；[端到端测试](../../../../../tests/host/uart_stream_test.c)用真实BSP、裁判/SP解析及CRC检查跨块、多帧和原时间。[任务记录](../../../../../docs/workflow/tickets/BSPUART-03U1.md)保存验证范围。主机模型不代替DMA时序、电平或真实吞吐测试。
+[队列测试](../../../../../tests/host/platform/usart_snapshot_test.c)检查只读借用、派发中到达、满队列、重启、有限恢复及注册失败；[端到端测试](../../../../../tests/host/platform/uart_stream_test.c)用真实BSP、裁判/SP解析及CRC检查跨块、多帧和原时间。[任务记录](../../../../../docs/workflow/tickets/BSPUART-03U1.md)保存验证范围。主机模型不代替DMA时序、电平或真实吞吐测试。

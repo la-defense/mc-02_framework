@@ -214,7 +214,7 @@ BMI088 可已使用新标定，而 Flash 保存失败后重启仍会读到旧记
 
 [`BMI088DecodeTemperature`](../../framework/modules/sensors/bmi088/bmi088_temperature.h) 只做换算，不单独返回错误状态；读取是否成功、温度是否可用由调用方检查。采样入口已经完成换算，在线标定保存 `raw_data.temperature` 时直接使用，避免再次乘0.125并加23。
 
-现有 [温度换算回归](../../tests/host/bmi088_temperature_test.c) 检查原始码 `0、1023、1024、2047` 及 `-40°C`／`85°C` 对应读数；[标定回归](../../tests/host/bmi088_calibration_temperature_test.c) 经 `BMI088Register` 运行采样和参数提交流程，确认实例、显示用温度和保存的标定信息都保留 `22.875°C`。本次注释核对同时参考仓库内 `bmi088-datasheet.pdf` 第28页，不改变换算步骤。
+现有 [温度换算回归](../../tests/host/framework/devices/bmi088_temperature_test.c) 检查原始码 `0、1023、1024、2047` 及 `-40°C`／`85°C` 对应读数；[标定回归](../../tests/host/framework/devices/bmi088_calibration_temperature_test.c) 经 `BMI088Register` 运行采样和参数提交流程，确认实例、显示用温度和保存的标定信息都保留 `22.875°C`。本次注释核对同时参考仓库内 `bmi088-datasheet.pdf` 第28页，不改变换算步骤。
 
 ---
 
@@ -238,7 +238,7 @@ HAL 的阻塞 SPI 超时依赖 `HAL_GetTick()` 推进。只检查 PRIMASK 等中
 
 `BMI088SampleIsFresh()` 要求指针非空、`valid` 和 `sequence` 均非0，并且当前计数减去 `timestamp_ms` 不大于5ms；等于5ms仍允许。满足这些条件返回1，其余返回0，数据内容保持原样。无符号相减能处理毫秒计数超过最大值后从0继续的情况。此函数不比较上次序号，也不检查运动数值或温度范围；加热器另外检查序号、时间顺序和温度。
 
-现有 [采样回归](../../tests/host/bmi088_sample_status_test.c) 检查完整采样、读取失败后保留输出及毫秒计数从0继续后的时间检查；[加热器回归](../../tests/host/imu_heater_sample_test.c) 和 [故障恢复回归](../../tests/host/imu_heater_fault_recovery_test.c) 检查旧数据处理及5ms、6ms的使用条件。本次注释整理复用这些检查，不改变数据结构或计算。
+现有 [采样回归](../../tests/host/framework/devices/bmi088_sample_status_test.c) 检查完整采样、读取失败后保留输出及毫秒计数从0继续后的时间检查；[加热器回归](../../tests/host/framework/devices/imu_heater_sample_test.c) 和 [故障恢复回归](../../tests/host/framework/devices/imu_heater_fault_recovery_test.c) 检查旧数据处理及5ms、6ms的使用条件。本次注释整理复用这些检查，不改变数据结构或计算。
 
 
 #### 4.6.2 BMI088 完整采样与静止标定（MC02-0123）
@@ -386,7 +386,7 @@ memmove(...);   /* 把后面的条目往前挪 */
 
 `ParamCommit()` 没有根据 `s_dirty` 跳过保存，每次获准调用都会擦写。`param_commit_count` 只看写入及回读结果；`param_commit_fail` 统计开始被拒绝、写入或回读失败，不统计仅结束回调失败的情况，因此两个计数不能直接当作函数返回1和0的次数。
 
-主机回归 [param_operation_test.c](../../tests/host/param_operation_test.c) 直接编译参数实现，覆盖事务失败不覆盖输出、v1旧记录兼容、较新语义损坏记录回退、容量失败保留整组、提交失败保留活动记录，以及维护回调和 IWDG 时限。BMI088 生产回归还验证标定数据经过参数组接口保存。测试使用模拟 Flash，不会对实板擦写。
+主机回归 [param_operation_test.c](../../tests/host/platform/param_operation_test.c) 直接编译参数实现，覆盖事务失败不覆盖输出、v1旧记录兼容、较新语义损坏记录回退、容量失败保留整组、提交失败保留活动记录，以及维护回调和 IWDG 时限。BMI088 生产回归还验证标定数据经过参数组接口保存。测试使用模拟 Flash，不会对实板擦写。
 
 ---
 

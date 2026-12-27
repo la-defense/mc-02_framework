@@ -8,16 +8,16 @@
 
 USB复位、反初始化、暂停或断开会撤销旧连接。最多3次自动重建，连续60秒双方通信正常后补满额度；仅重新枚举不清次数。额度耗尽后等待主机重新配置；停止无法确认则保持隔离，等待系统重新初始化。详细规则及证据见[MC02-0062](../../../docs/workflow/tickets/MC02-0062.md)和[学习笔记16](../../../docs/学习笔记/16-USB-CDC虚拟串口通信.md)。
 
-## CubeMX人工核对
+## 生成后如何保证 USB 不提前启动
 
-保留当前单CDC、Full Speed内置PHY、USB DMA关闭、VBUS检测关闭及原描述符。重新生成后逐项对照本轮提交和`.ioc`：
+当前 MC-02 使用单 CDC、内置全速 PHY，关闭 USB DMA 和 VBUS 检测。请按[固定版本的生成步骤](../../platform/mc02/regeneration/README.md)操作。原始模板不认识本工程的启动顺序，不能直接替换仓库里的源文件。
 
-| 文件 | 必须核对的接入 |
+| 入口 | 约束 |
 |---|---|
-| USB_DEVICE/App/usb_device.c | MX入口只登记模块，不再直接启动库；实际启动由唯一USB任务完成 |
-| framework/platform/mc02/startup/scheduler.c | defaultTask每轮调用USBTransportProcess，不从控制任务或ISR重建 |
-| USB_DEVICE/App/usbd_cdc_if.c/.h | 实际长度入队、重新武装结果、配置／反初始化／真实完成通知；不恢复旧借用发送入口 |
-| USB_DEVICE/Target/usbd_conf.c | 时钟失败和HAL初始化失败返回USBD_FAIL；复位／暂停／恢复／断连接入；FIFO清理及IRQ对应当前后端 |
-| cmake/mc02_firmware_sources.cmake | 登记实际核心和H723后端，观测模块标记跟随真实源码 |
+| [usb_device.c](../../platform/mc02/cubemx/USB_DEVICE/App/usb_device.c) | `MX_USB_DEVICE_Init` 只做空回调兜底，不直接启动 USB 库。 |
+| [scheduler.c](../../platform/mc02/startup/scheduler.c) | 业务注册在前；默认任务调用 `USBTransportProcess` 启动和维护传输，不从控制任务或中断重建。 |
+| [usbd_cdc_if.c](../../platform/mc02/cubemx/USB_DEVICE/App/usbd_cdc_if.c) | 按实际长度入队，报告重新武装的结果、配置、反初始化和真实发送完成。 |
+| [usbd_conf.c](../../platform/mc02/cubemx/USB_DEVICE/Target/usbd_conf.c) | 时钟或 HAL 初始化失败时报告失败；保留复位、挂起、恢复、断连、FIFO 清理和 IRQ 接入。 |
+| [源码清单](../../build/mc02_firmware_sources.cmake) | 登记传输核心和 H723 后端，观测标记对应实际参与编译的模块。 |
 
-生成器不会自动理解这些改动，部分返回路径位于生成区之外；人工核对不能省略，也不声称能自动防止覆盖。第三方库与HAL版本保持不变。当前软件验证、裸板实测和未验证条件以任务记录为准。
+固定输入下由工具应用经核对的差异并校验输出，不需要手动补代码。若升级模板或改变引脚，先在独立副本审查变化，不能直接改预期哈希让检查通过。生成及链接检查不代表已在实板验证枚举、收发或故障恢复。

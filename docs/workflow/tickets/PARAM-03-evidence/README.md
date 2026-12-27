@@ -8,4 +8,4 @@
 - `verify.py --fast --host --firmware --presets bench-debug,rcdiag-debug --parallel 1` 通过。WSL Debug 和 Release 各通过 859 项，两种禁热固件通过 ARM 构建、源码和 ELF 检查。相对 `8d2aff9`，普通禁热固件的 Flash 和主 RAM 保持 257776 B、115576 B，遥控诊断保持 261432 B、116088 B。两种 ELF 均保留 BMI088 参数组接口，通用读写接口因无调用未链接。六种正式预设仍因未确认核心条件按预期拒绝构建。
 - 车型的真实轮组、电机与机械参数仍待 APP-10 确认。本轮没有实际 Flash 擦写或硬件试验。
 
-[参数接口](../../../../framework/platform/mc02/bsp/param/bsp_param.h) · [主机回归](../../../../tests/host/param_operation_test.c) · [配置审计](../MC02-0064-PARAM-03.md)
+[参数接口](../../../../framework/platform/mc02/bsp/param/bsp_param.h) · [主机回归](../../../../tests/host/platform/param_operation_test.c) · [配置审计](../MC02-0064-PARAM-03.md)

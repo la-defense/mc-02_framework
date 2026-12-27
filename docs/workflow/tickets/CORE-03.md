@@ -28,7 +28,7 @@
 | 来源与符号 | 六种编译清单各包含一次 `bsp/bsp_init.c`；主机 Debug/Release 与六种 ELF 各有一个全局 `BSPInit` 定义 |
 | 编译参数 | Cortex-M7、fpv5-d16、hard-float 保持原配置；固件编译清单没有 `-Ofast` / `-ffast-math` |
 
-主机测试入口：[bsp_init_link_test.c](../../../tests/host/bsp_init_link_test.c)。两个调用源文件同时参与链接，其中一个重复包含公共头，验证单个源文件内的包含保护；不同进程分别执行两个调用方，不把重复启动当作支持的板上行为。底层替身不操作硬件，`ParamInit()` 模拟返回 0，入口仍按原方式结束。
+主机测试入口：[bsp_init_link_test.c](../../../tests/host/platform/bsp_init_link_test.c)。两个调用源文件同时参与链接，其中一个重复包含公共头，验证单个源文件内的包含保护；不同进程分别执行两个调用方，不把重复启动当作支持的板上行为。底层替身不操作硬件，`ParamInit()` 模拟返回 0，入口仍按原方式结束。
 
 复用当前配置匹配的 `build/bspuart-03u1/` 固件和 Windows 主机目录，以及 WSL 的 `/home/mc02/build/bspuart-03u1/host-{Debug,Release}`。本轮日志保存在忽略目录 `build/core-03/`。构建技能脚本缺少 `tool_config` 导入，未能执行探测；本轮使用现有 CMake/Ninja 工具直接完成构建，没有修改技能安装。
 

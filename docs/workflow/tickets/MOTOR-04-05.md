@@ -42,7 +42,7 @@ Flash 按 `text + data`、静态 RAM 按 `data + bss` 统计。基线与本轮�
 | rcdiag Debug | 176776 B | 176776 B | 0 B | 107484 B | 107484 B | 0 B |
 | rcdiag RelWithDebInfo | 174376 B | 174376 B | 0 B | 107436 B | 107436 B | 0 B |
 
-主机回归在 [LK 注册与路由测试](../../../tests/host/lk_motor_registration_test.c) 和 [生产 BSP CAN 集成测试](../../../tests/host/lk_motor_bsp_can_test.c) 中；测试只替换必要的 CAN／HAL、时间和日志入口，不连接电机。固件基线与本轮尺寸构建、CMake 增量日志保存在本机 WSL 的 `build/lk-registration-*` 目录。
+主机回归在 [LK 注册与路由测试](../../../tests/host/framework/motor/lk_motor_registration_test.c) 和 [生产 BSP CAN 集成测试](../../../tests/host/framework/motor/lk_motor_bsp_can_test.c) 中；测试只替换必要的 CAN／HAL、时间和日志入口，不连接电机。固件基线与本轮尺寸构建、CMake 增量日志保存在本机 WSL 的 `build/lk-registration-*` 目录。
 
 ## 遗留边界
 

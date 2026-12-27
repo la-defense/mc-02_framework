@@ -30,7 +30,7 @@ ROOT_FILES = {
 }
 # framework 包含选中板的全部再生成输入，不能遗漏 SDK 或构建模板。
 SOURCE_PREFIXES = (
-    "tests/host/log_fakes/",
+    "tests/host/fakes/log/",
     "framework/",
     "application/",
     "vehicle/",

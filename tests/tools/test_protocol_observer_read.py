@@ -5,7 +5,7 @@ import struct
 import sys
 import unittest
 ROOT=Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(ROOT/"tools"))
+sys.path.insert(0,str(ROOT/"tools/diagnostics"))
 import protocol_observer_read as observer
 import protocol_observer_serial as serial_tool
 

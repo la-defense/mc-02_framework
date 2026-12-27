@@ -120,7 +120,7 @@ def main() -> int:
     flags = policy_flags()
     report = {"compiler": compiler, "version": version, "machine": machine,
               "optimization": args.optimization, "flags": flags, "cases": [], "limitations": []}
-    includes = [ROOT / "tests/host/log_fakes", ROOT / "framework/runtime/log",
+    includes = [ROOT / "tests/host/fakes/log", ROOT / "framework/runtime/log",
                 ROOT / "framework/modules/communication/referee", ROOT / "framework/modules/display/oled", ROOT / "framework/platform/api"]
     for disabled in (0, 1):
         for name, body, valid, length in cases():

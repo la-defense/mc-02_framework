@@ -485,47 +485,47 @@ modules/        安全管理、任务监控、消息、来源监控、电机、�
 
 | 功能测试源码 | 当前检查的行为与局限 |
 |---|---|
-| [bmi088_calibration_temperature_test.c](../../../tests/host/bmi088_calibration_temperature_test.c) | 生产注册/启动与按需标定，温度单位、失败样本跳过、维护保护与让出执行 |
-| [bmi088_init_failure_test.c](../../../tests/host/bmi088_init_failure_test.c) | 初始化失败诊断、阶段、重试及协作等待 |
-| [bmi088_init_write_error_test.c](../../../tests/host/bmi088_init_write_error_test.c) | 初始化SPI错误终止本轮并重试，失败写入不修改设备模型 |
-| [bmi088_post_reset_dummy_read_test.c](../../../tests/host/bmi088_post_reset_dummy_read_test.c) | 加速度计复位后虚读与芯片ID确认 |
-| [bmi088_sample_status_test.c](../../../tests/host/bmi088_sample_status_test.c) | 整组采样原子发布、SPI失败、非有限值、序号和新鲜度 |
-| [bmi088_temperature_test.c](../../../tests/host/bmi088_temperature_test.c) | 温度有符号解码与端点 |
-| [bsp_adc_snapshot_test.c](../../../tests/host/bsp_adc_snapshot_test.c) | DMA整批快照、缓存处理调用、配置与过期/错误状态 |
-| [bsp_crash_frame_test.c](../../../tests/host/bsp_crash_frame_test.c) | 基本/扩展异常帧、地址边界与压栈错误 |
-| [bsp_safety_test.c](../../../tests/host/bsp_safety_test.c) | H723寄存器关断顺序和中断屏蔽状态 |
-| [bsp_spi_status_test.c](../../../tests/host/bsp_spi_status_test.c) | SPI返回状态、总线归属、超时与并发争用，HAL时基等待租约 |
-| [can_comm_freshness_test.c](../../../tests/host/can_comm_freshness_test.c) | CAN通信快照和校验失败不续期；CRC为加和替身 |
-| [chassis_motion_test.c](../../../tests/host/chassis_motion_test.c) | 运动学、单位转换、跟随/自旋与轮速限幅、非法输入 |
-| [chassis_task_test.c](../../../tests/host/chassis_task_test.c) | 生产底盘任务、配置缺失失能、写目标后使能，电机替身 |
-| [crash_guard_test.c](../../../tests/host/crash_guard_test.c) | 异常重入立即复位，用setjmp模拟复位终止 |
-| [fatal_error_entry_test.c](../../../tests/host/fatal_error_entry_test.c) | Error_Handler最小关断入口 |
-| [hal_tick_suspend_test.c](../../../tests/host/hal_tick_suspend_test.c) | HAL时基挂起/恢复与阻塞等待租约 |
-| [imu_heater_fault_recovery_test.c](../../../tests/host/imu_heater_fault_recovery_test.c) | 真实温控和PID在使能/禁用配置下的故障、边界、恢复和维护 |
-| [imu_heater_sample_test.c](../../../tests/host/imu_heater_sample_test.c) | 温控拒绝过期样本及保护，PID为替身 |
-| [init_diagnostic_test.c](../../../tests/host/init_diagnostic_test.c) | 首个初始化失败保留与只读诊断 |
-| [init_resource_test.c](../../../tests/host/init_resource_test.c) | daemon/message注册参数、容量、分配失败回滚 |
-| [kalman_filter_init_test.c](../../../tests/host/kalman_filter_init_test.c) | 卡尔曼分配/矩阵初始化失败回滚；矩阵运算为占位 |
+| [bmi088_calibration_temperature_test.c](../../../tests/host/framework/devices/bmi088_calibration_temperature_test.c) | 生产注册/启动与按需标定，温度单位、失败样本跳过、维护保护与让出执行 |
+| [bmi088_init_failure_test.c](../../../tests/host/framework/devices/bmi088_init_failure_test.c) | 初始化失败诊断、阶段、重试及协作等待 |
+| [bmi088_init_write_error_test.c](../../../tests/host/framework/devices/bmi088_init_write_error_test.c) | 初始化SPI错误终止本轮并重试，失败写入不修改设备模型 |
+| [bmi088_post_reset_dummy_read_test.c](../../../tests/host/framework/devices/bmi088_post_reset_dummy_read_test.c) | 加速度计复位后虚读与芯片ID确认 |
+| [bmi088_sample_status_test.c](../../../tests/host/framework/devices/bmi088_sample_status_test.c) | 整组采样原子发布、SPI失败、非有限值、序号和新鲜度 |
+| [bmi088_temperature_test.c](../../../tests/host/framework/devices/bmi088_temperature_test.c) | 温度有符号解码与端点 |
+| [bsp_adc_snapshot_test.c](../../../tests/host/platform/bsp_adc_snapshot_test.c) | DMA整批快照、缓存处理调用、配置与过期/错误状态 |
+| [bsp_crash_frame_test.c](../../../tests/host/platform/bsp_crash_frame_test.c) | 基本/扩展异常帧、地址边界与压栈错误 |
+| [bsp_safety_test.c](../../../tests/host/platform/bsp_safety_test.c) | H723寄存器关断顺序和中断屏蔽状态 |
+| [bsp_spi_status_test.c](../../../tests/host/platform/bsp_spi_status_test.c) | SPI返回状态、总线归属、超时与并发争用，HAL时基等待租约 |
+| [can_comm_freshness_test.c](../../../tests/host/framework/communication/can_comm_freshness_test.c) | CAN通信快照和校验失败不续期；CRC为加和替身 |
+| [chassis_motion_test.c](../../../tests/host/application/chassis/chassis_motion_test.c) | 运动学、单位转换、跟随/自旋与轮速限幅、非法输入 |
+| [chassis_task_test.c](../../../tests/host/application/chassis/chassis_task_test.c) | 生产底盘任务、配置缺失失能、写目标后使能，电机替身 |
+| [crash_guard_test.c](../../../tests/host/platform/crash_guard_test.c) | 异常重入立即复位，用setjmp模拟复位终止 |
+| [fatal_error_entry_test.c](../../../tests/host/platform/fatal_error_entry_test.c) | Error_Handler最小关断入口 |
+| [hal_tick_suspend_test.c](../../../tests/host/platform/mc02/hal_tick_suspend_test.c) | HAL时基挂起/恢复与阻塞等待租约 |
+| [imu_heater_fault_recovery_test.c](../../../tests/host/framework/devices/imu_heater_fault_recovery_test.c) | 真实温控和PID在使能/禁用配置下的故障、边界、恢复和维护 |
+| [imu_heater_sample_test.c](../../../tests/host/framework/devices/imu_heater_sample_test.c) | 温控拒绝过期样本及保护，PID为替身 |
+| [init_diagnostic_test.c](../../../tests/host/framework/runtime/init_diagnostic_test.c) | 首个初始化失败保留与只读诊断 |
+| [init_resource_test.c](../../../tests/host/framework/runtime/init_resource_test.c) | daemon/message注册参数、容量、分配失败回滚 |
+| [kalman_filter_init_test.c](../../../tests/host/framework/algorithms/kalman_filter_init_test.c) | 卡尔曼分配/矩阵初始化失败回滚；矩阵运算为占位 |
 | [lcd_key_input_test.c](https://github.com/la-defense/mc-02_framework/blob/e7341fe814d1bf74ff67df2013c0b08b1018af00/tests/host/lcd_key_input_test.c) | 按键输入对无效/过期ADC样本的撤销 |
 | [lcd_spi_timing_test.c](https://github.com/la-defense/mc-02_framework/blob/e7341fe814d1bf74ff67df2013c0b08b1018af00/tests/host/lcd_spi_timing_test.c) | LCD生产SPI配置/片选边界，非实测波形 |
-| [message_freshness_test.c](../../../tests/host/message_freshness_test.c) | 话题快照、时间零点/边界/回绕、容量 |
-| [motor_profile_test.c](../../../tests/host/motor_profile_test.c) | 电机任务按固件profile隔离，驱动控制为计数替身 |
-| [param_operation_test.c](../../../tests/host/param_operation_test.c) | 参数Flash维护保护和RAM旧值保留，mmap模拟Flash |
-| [quaternion_ekf_inv_sqrt_test.c](../../../tests/host/quaternion_ekf_inv_sqrt_test.c) | 生产EKF反平方根路径有限性与模长回归，非完整姿态精度 |
-| [remote_command_integration_test.c](../../../tests/host/remote_command_integration_test.c) | 生产UART/遥控/安全/命令链路、输入租约与来源交接，视觉为快照替身 |
-| [remote_control_test.c](../../../tests/host/remote_control_test.c) | DBUS合法帧、字段/序号、事件/操作映射、键鼠租约与裸板隔离 |
-| [robot_cmd_task_test.c](../../../tests/host/robot_cmd_task_test.c) | 生产命令来源切换/失效撤销、发射和故障；双板CAN为替身 |
-| [robot_safety_test.c](../../../tests/host/robot_safety_test.c) | 整车故障优先级、当前启动初始化锁存和恢复策略 |
-| [shoot_freshness_test.c](../../../tests/host/shoot_freshness_test.c) | 发射初始化、命令过期停机和新命令恢复，电机替身 |
-| [task_monitor_shutdown_test.c](../../../tests/host/task_monitor_shutdown_test.c) | 任务失效先关断、喂狗停止、有限维护窗口与等待 |
-| [tim_profile_test.c](../../../tests/host/tim_profile_test.c) | TIM引脚/加热配置及重初始化隔离 |
-| [usart_snapshot_test.c](../../../tests/host/usart_snapshot_test.c) | UART注册失败回滚、不可变派发快照与原始时间 |
+| [message_freshness_test.c](../../../tests/host/framework/runtime/message_freshness_test.c) | 话题快照、时间零点/边界/回绕、容量 |
+| [motor_profile_test.c](../../../tests/host/framework/motor/motor_profile_test.c) | 电机任务按固件profile隔离，驱动控制为计数替身 |
+| [param_operation_test.c](../../../tests/host/platform/param_operation_test.c) | 参数Flash维护保护和RAM旧值保留，mmap模拟Flash |
+| [quaternion_ekf_inv_sqrt_test.c](../../../tests/host/framework/algorithms/quaternion_ekf_inv_sqrt_test.c) | 生产EKF反平方根路径有限性与模长回归，非完整姿态精度 |
+| [remote_command_integration_test.c](../../../tests/host/application/remote_command_integration_test.c) | 生产UART/遥控/安全/命令链路、输入租约与来源交接，视觉为快照替身 |
+| [remote_control_test.c](../../../tests/host/framework/communication/remote_control_test.c) | DBUS合法帧、字段/序号、事件/操作映射、键鼠租约与裸板隔离 |
+| [robot_cmd_task_test.c](../../../tests/host/application/robot_cmd_task_test.c) | 生产命令来源切换/失效撤销、发射和故障；双板CAN为替身 |
+| [robot_safety_test.c](../../../tests/host/framework/safety/robot_safety_test.c) | 整车故障优先级、当前启动初始化锁存和恢复策略 |
+| [shoot_freshness_test.c](../../../tests/host/application/shoot_freshness_test.c) | 发射初始化、命令过期停机和新命令恢复，电机替身 |
+| [task_monitor_shutdown_test.c](../../../tests/host/framework/runtime/task_monitor_shutdown_test.c) | 任务失效先关断、喂狗停止、有限维护窗口与等待 |
+| [tim_profile_test.c](../../../tests/host/platform/tim_profile_test.c) | TIM引脚/加热配置及重初始化隔离 |
+| [usart_snapshot_test.c](../../../tests/host/platform/usart_snapshot_test.c) | UART注册失败回滚、不可变派发快照与原始时间 |
 | `vcp_queue_freshness_test.c` | USB队列不可变快照与过期；CDC发送为替身（该文件已由 usb_transport_test 等替代，不再保留） |
-| [vision_limits_test.c](../../../tests/host/vision_limits_test.c) | 机械范围、非有限值、单位转换、输入/输出失败 |
-| [vision_protocol_test.c](../../../tests/host/vision_protocol_test.c) | SP帧解析与真实CRC向量、视觉期限及发射来源选择 |
-| [watchdog_debug_safety_test.c](../../../tests/host/watchdog_debug_safety_test.c) | 看门狗调试配置、独立于HAL tick的有界等待 |
+| [vision_limits_test.c](../../../tests/host/application/vision_limits_test.c) | 机械范围、非有限值、单位转换、输入/输出失败 |
+| [vision_protocol_test.c](../../../tests/host/framework/communication/vision_protocol_test.c) | SP帧解析与真实CRC向量、视觉期限及发射来源选择 |
+| [watchdog_debug_safety_test.c](../../../tests/host/platform/watchdog_debug_safety_test.c) | 看门狗调试配置、独立于HAL tick的有界等待 |
 
-入口及检查器：[tests/host/CMakeLists.txt](../../../tests/host/CMakeLists.txt)、[tests/host/test_check.h](../../../tests/host/test_check.h)、[tests/host/test_check_test.c](../../../tests/host/test_check_test.c)、[tests/host/expect_check_failure.cmake](../../../tests/host/expect_check_failure.cmake)。公共夹具：[tests/host/bmi088_host_fixture.c](../../../tests/host/bmi088_host_fixture.c)、[tests/host/bmi088_host_fixture.h](../../../tests/host/bmi088_host_fixture.h)。工具测试：[tests/tools/test_dt7_input.py](../../../tests/tools/test_dt7_input.py)、[tests/tools/test_probe_snapshot_live.py](../../../tests/tools/test_probe_snapshot_live.py)。
+入口及检查器：[tests/host/CMakeLists.txt](../../../tests/host/CMakeLists.txt)、[tests/host/test_check.h](../../../tests/host/test_check.h)、[tests/host/test_check_test.c](../../../tests/host/test_check_test.c)、[tests/host/expect_check_failure.cmake](../../../tests/host/expect_check_failure.cmake)。公共夹具：[tests/host/bmi088_host_fixture.c](../../../tests/host/support/bmi088_host_fixture.c)、[tests/host/bmi088_host_fixture.h](../../../tests/host/support/bmi088_host_fixture.h)。工具测试：[tests/tools/test_dt7_input.py](../../../tests/tools/test_dt7_input.py)、[tests/tools/test_probe_snapshot_live.py](../../../tests/tools/test_probe_snapshot_live.py)。
 
 替身的覆盖边界必须随功能任务保留：CANComm测试使用加和CRC替身不证明真实CRC；KF初始化的矩阵替身不证明数值正确；USB业务队列中发送总成功替身不证明真实CDC缓冲寿命；空临界区不证明并发安全；寄存器模型不证明实际波形。需要时为已选行为补生产接口回归，不能把此项扩成整车模拟／回放平台。
 
@@ -533,14 +533,14 @@ modules/        安全管理、任务监控、消息、来源监控、电机、�
 
 | 文件 | 用途 | 已选后续处理 |
 |---|---|---|
-| [tools/dt7_input.py](../../../tools/dt7_input.py) | 裸板DT7键鼠转发；list/replay/live，输入状态、心跳、释放、日志及设备身份校验 | 保留已验收MC02-0049；UI标题COM4固定，应显示实际端口；180s只适用于replay，勿声称live已有总时限；其两帧全松开恢复规则与新版USB业务无强制握手是不同来源规则 |
-| [tools/examples/dt7_bench_replay.json](../../../tools/examples/dt7_bench_replay.json) | 18秒固定键鼠回放输入 | 保留独立裸板诊断样例；不赋予执行器运行许可 |
-| [tools/probe_snapshot_live.py](../../../tools/probe_snapshot_live.py) | 离线ELF解析+运行中SWD白名单RAM读数，输出性能或诊断会话JSONL | 先核对Build ID、身份布局及RAM边界；保留有限读取/逐次running检查/loopback；动态逐字段读取并非原子整车快照，归MC02-0100 |
-| [tools/openocd_running_inspection.cfg](../../../tools/openocd_running_inspection.cfg) | H723+CMSIS-DAP运行中观测服务配置 | 保持关闭GDB/Tcl、禁止控制/写入命令，按选中后端分离配置，不宣称其他硬件已经验证 |
+| [tools/dt7_input.py](../../../tools/simulation/dt7_input.py) | 裸板DT7键鼠转发；list/replay/live，输入状态、心跳、释放、日志及设备身份校验 | 保留已验收MC02-0049；UI标题COM4固定，应显示实际端口；180s只适用于replay，勿声称live已有总时限；其两帧全松开恢复规则与新版USB业务无强制握手是不同来源规则 |
+| [tools/examples/dt7_bench_replay.json](../../../tools/simulation/dt7_bench_replay.json) | 18秒固定键鼠回放输入 | 保留独立裸板诊断样例；不赋予执行器运行许可 |
+| [tools/probe_snapshot_live.py](../../../tools/boards/mc02/probe_snapshot_live.py) | 离线ELF解析+运行中SWD白名单RAM读数，输出性能或诊断会话JSONL | 先核对Build ID、身份布局及RAM边界；保留有限读取/逐次running检查/loopback；动态逐字段读取并非原子整车快照，归MC02-0100 |
+| [tools/openocd_running_inspection.cfg](../../../tools/boards/mc02/openocd_running_inspection.cfg) | H723+CMSIS-DAP运行中观测服务配置 | 保持关闭GDB/Tcl、禁止控制/写入命令，按选中后端分离配置，不宣称其他硬件已经验证 |
 | tools/probe_snapshot.py（已退役） | 旧性能探针、任务占用率、CAN/LCD统计 | 已由 `tools/probe_snapshot_live.py --performance` 替代；不扩 R11。详见 [MC02-0100记录](../../workflow/tickets/MC02-0100.md)。 |
 | tools/rtt_dump.py（已退役） | 旧OpenOCD读取并消费RTT上行缓冲 | 已改用 `tools/rtt_monitor.py` 与 OpenOCD 原生RTT服务；客户端只接收，不改写RTT环形缓冲。 |
-| [tools/vision_sim.py](../../../tools/vision_sim.py) | SP视觉帧串口发生器 | 始终禁火，明确单位／端口及发送期限；支持 SP 与新版协议最小测试帧，归0101。 |
-| [tools/usbcan_serial_monitor.py](../../../tools/usbcan_serial_monitor.py) | 观测特定USB-CAN私有串口输出，统计ID和帧率 | 只维护已核对私有格式，补类型／长度／DLC／ID及有界读取，不新增主动收发，归0102。 |
+| [tools/vision_sim.py](../../../tools/simulation/vision_sim.py) | SP视觉帧串口发生器 | 始终禁火，明确单位／端口及发送期限；支持 SP 与新版协议最小测试帧，归0101。 |
+| [tools/usbcan_serial_monitor.py](../../../tools/diagnostics/usbcan_serial_monitor.py) | 观测特定USB-CAN私有串口输出，统计ID和帧率 | 只维护已核对私有格式，补类型／长度／DLC／ID及有界读取，不新增主动收发，归0102。 |
 | [tools/lcd_font/gen_cn_font.py](https://github.com/la-defense/mc-02_framework/blob/e7341fe814d1bf74ff67df2013c0b08b1018af00/tools/lcd_font/gen_cn_font.py) | 按固定标签集生成16×16中文字模与枚举 | 参数化字体／输出路径，先验证再交付整组，保留枚举和字节约定，归0102。 |
 | [tools/workflow/check_todo.py](../../../tools/workflow/check_todo.py) | 校验未完成任务格式、稳定ID重复、分类/状态与验收条件 | 复用既有TODO契约，不建设第二任务状态源 |
 | [tools/workflow/check_firmware_profile.py](../../../tools/workflow/check_firmware_profile.py) | 按ELF符号检查profile与执行器隔离 | 当前robot强制底盘/云台/发射均在，需按车型启用模块产生期望；保留bench禁执行器/诊断身份检查及编译链接证据边界 |

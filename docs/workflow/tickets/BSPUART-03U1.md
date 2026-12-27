@@ -26,7 +26,7 @@ DBUS无帧头/CRC，继续要求独立18字节块，不自动拼接9+9或搜索�
 
 ## 生产接口验证
 
-[uart_stream_test.c](../../../tests/host/uart_stream_test.c)链接真实BSP队列、裁判/SP解析及CRC，只替代HAL传输、时钟、任务与看门狗。覆盖：
+[uart_stream_test.c](../../../tests/host/platform/uart_stream_test.c)链接真实BSP队列、裁判/SP解析及CRC，只替代HAL传输、时钟、任务与看门狗。覆盖：
 
 - 10字节及127字节裁判帧、29字节SP帧的全部分割位置，逐字节、多帧、噪声、坏CRC后找头和后缀来源时间。
 - 21个现有裁判命令的最短前缀、少一字节和额外后缀；未知命令、超大声明长度、头/尾CRC错误不发布、不续期。
@@ -35,7 +35,7 @@ DBUS无帧头/CRC，继续要求独立18字节块，不自动拼接9+9或搜索�
 
 固定帧`A5 01 00 00 68 02 00 05 03 97`锁定10字节游戏结果命令，CRC8为0x68，CRC16为0x9703，低字节先发。CRC16独立用输入/输出反射配合Python `binascii.crc_hqx`核对，生产路径使用真实只读表。原CRC协议测试继续注入CRC计算失败，验证不发布、不续期。
 
-[usart_snapshot_test.c](../../../tests/host/usart_snapshot_test.c)检查不可变借用、派发中同路/异路新到块、递归派发、队列满、超长/零长、隔离旧代数、三次恢复、启动时中断、启动与中止均失败、名额及池容量。Linux分配包装在注册后检查调用次数不再增加。[remote_control_test.c](../../../tests/host/remote_control_test.c)覆盖严格长度、合法字段、原时间与100/101ms离线，沿用键鼠150/151ms与心跳恢复；新检查在Release仍生效并设置超时。
+[usart_snapshot_test.c](../../../tests/host/platform/usart_snapshot_test.c)检查不可变借用、派发中同路/异路新到块、递归派发、队列满、超长/零长、隔离旧代数、三次恢复、启动时中断、启动与中止均失败、名额及池容量。Linux分配包装在注册后检查调用次数不再增加。[remote_control_test.c](../../../tests/host/framework/communication/remote_control_test.c)覆盖严格长度、合法字段、原时间与100/101ms离线，沿用键鼠150/151ms与心跳恢复；新检查在Release仍生效并设置超时。
 
 ## 本机结果与复现
 

@@ -37,4 +37,4 @@ Daemon 用 HAL 毫秒时钟监控通信来源，并把状态变化交给指定�
 
 ## 验证范围
 
-[主机生产测试](../../../tests/host/daemon_source_monitor_test.c)覆盖期限边界、时钟回绕、旧帧拒绝、通信与数据有效分离、队列策略、溢出、事件过期、消费者路由、任务创建失败重试和并发读写。MC02-0071 的 WSL Debug／Release 各413项通过，专项 ASan／UBSan 11项通过，六种 ARM 禁热固件和增量构建检查通过，见[任务记录](../../../docs/workflow/tickets/MC02-0071.md)。这些软件测试不替代实物通信或设备恢复验证。
+[主机生产测试](../../../tests/host/framework/runtime/daemon_source_monitor_test.c)覆盖期限边界、时钟回绕、旧帧拒绝、通信与数据有效分离、队列策略、溢出、事件过期、消费者路由、任务创建失败重试和并发读写。MC02-0071 的 WSL Debug／Release 各413项通过，专项 ASan／UBSan 11项通过，六种 ARM 禁热固件和增量构建检查通过，见[任务记录](../../../docs/workflow/tickets/MC02-0071.md)。这些软件测试不替代实物通信或设备恢复验证。

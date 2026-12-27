@@ -73,31 +73,31 @@
 
 ## 受限底盘相邻发布的名义间隔
 
-- 修改前，命令任务的 5 ms 周期和 5 ms 执行预算可配上 9 ms 的变化率最大间隔，但相邻发布可能差 10 ms。主机回归先复现错误通过，再验证 9 ms 拒绝、10 ms 接受。话题检查另用 50000 μs 和 50001 μs 验证边界，同时保持输入至发送服务的期限用例。两项受限底盘联测通过 ASan／UBSan。[联测代码](../../../../tests/host/commissioning_chassis_cmd_test.c)
+- 修改前，命令任务的 5 ms 周期和 5 ms 执行预算可配上 9 ms 的变化率最大间隔，但相邻发布可能差 10 ms。主机回归先复现错误通过，再验证 9 ms 拒绝、10 ms 接受。话题检查另用 50000 μs 和 50001 μs 验证边界，同时保持输入至发送服务的期限用例。两项受限底盘联测通过 ASan／UBSan。[联测代码](../../../../tests/host/application/commissioning/commissioning_chassis_cmd_test.c)
 - 隔离 `commissioning/chassis` 通过 Cortex-M7 Debug 构建、源码与 ELF 检查。反汇编确认组合时限检查先于反馈计划。与 `a060001` 的同配置相比，Flash 增加 96 B 至 310340 B，主 RAM 仍为 119952 B。实际调度抖动、反馈与 CAN 排队及实车停止表现仍待测量。
 - `verify.py --fast --host --firmware --presets bench-debug,rcdiag-debug --parallel 1` 通过。WSL Debug／Release 各通过 859 项，普通禁热和遥控诊断通过 ARM 构建与 ELF 检查，Flash 与主 RAM 均与上一提交一致。六种正式预设继续因核心配置未确认而拒绝，实际受限底盘也仍报告轮组与人工参数未确认。未连接硬件。
 
 ## 电机发送前检查剩余时间
 
-- 主机从实际电机任务入口复现发送服务先于预算超期报告。修改后，在接收和闭环计算结束后复核实际时刻。发送前恰好用尽预算或因迟醒恰好到达绝对截止点时，均先撤销许可，并跳过本轮发送及正常完成报告。正常发送后仍校验完成时间和监控进度。[任务入口回归](../../../../tests/host/robot_task_cycle_test.c)
-- 电机派发回归注入发送检查拒绝，验证 CAN 发送和桥接附加发送都不执行，已处理的接收仍保留。包含周期适配、派发和 TIM5 的 13 项通过 ASan／UBSan。[生产派发回归](../../../../tests/host/motor_profile_test.c)
+- 主机从实际电机任务入口复现发送服务先于预算超期报告。修改后，在接收和闭环计算结束后复核实际时刻。发送前恰好用尽预算或因迟醒恰好到达绝对截止点时，均先撤销许可，并跳过本轮发送及正常完成报告。正常发送后仍校验完成时间和监控进度。[任务入口回归](../../../../tests/host/framework/runtime/robot_task_cycle_test.c)
+- 电机派发回归注入发送检查拒绝，验证 CAN 发送和桥接附加发送都不执行，已处理的接收仍保留。包含周期适配、派发和 TIM5 的 13 项通过 ASan／UBSan。[生产派发回归](../../../../tests/host/framework/motor/motor_profile_test.c)
 - 隔离受限底盘、单板 SP 和 V2 通过 ARM Debug 构建、源码和 ELF 检查。相对 `1764f46`，三份 Flash 增加 144 B 至 311332 B、334584 B、341384 B。主 RAM 分别保持 119952 B、130064 B、130832 B。未连接硬件，实际 CAN 提交、停车与发送开销仍待测量。已提交到硬件的帧仍使用原有处理流程。
 - `verify.py --fast --host --firmware --presets bench-debug,rcdiag-debug --parallel 1` 通过，WSL Debug／Release 各通过 866 项。普通禁热、遥控诊断及受限观察通过 ARM 构建与 ELF 检查。六种正式预设仍按核心配置未确认拒绝。
 
 ## 每次向 CAN HAL 提交前复查派发时限
 
-- `production_can_tx_dispatch_deadline` 在真实软件队列中注入第一条总线接受后预算耗尽的场景。修复前 HAL 替身同时收到两条总线的帧。修复后第二条总线的帧留在等待队列，接受计数和原期限不变。电机任务入口另验证第二次检查拒绝，退出发送保护后才撤销许可并上报超期，不记录本轮完成。双板派发检查普通发送用完预算后跳过桥接提交。[CAN 队列回归](../../../../tests/host/lk_motor_bsp_can_test.c) · [任务入口回归](../../../../tests/host/robot_task_cycle_test.c)
+- `production_can_tx_dispatch_deadline` 在真实软件队列中注入第一条总线接受后预算耗尽的场景。修复前 HAL 替身同时收到两条总线的帧。修复后第二条总线的帧留在等待队列，接受计数和原期限不变。电机任务入口另验证第二次检查拒绝，退出发送保护后才撤销许可并上报超期，不记录本轮完成。双板派发检查普通发送用完预算后跳过桥接提交。[CAN 队列回归](../../../../tests/host/framework/motor/lk_motor_bsp_can_test.c) · [任务入口回归](../../../../tests/host/framework/runtime/robot_task_cycle_test.c)
 - 21 项相关用例通过 ASan／UBSan。隔离受限底盘、单板 SP／V2、双板底盘和双板云台通过 ARM Debug 构建、源码与 ELF 检查。相对 `669e057`，受限底盘和两种单板的 Flash 各增加 224 B，主 RAM 保持 119952 B、130096 B、130832 B。此次验证覆盖软件向 HAL 提交的边界。RTOS 刻度可见性、已经提交硬件的帧以及实车停车时延仍需现场测量。
 - `verify.py --fast --host --firmware --presets bench-debug,rcdiag-debug,commission-observe-rcdiag-debug --parallel 2` 通过，WSL Debug 和 Release 各通过 871 项。三个诊断预设通过构建和 ELF 检查，六种正式预设因核心配置未确认而按预期拒绝。为新增任务回归补上 10 秒时限后，两项新用例均单独复跑通过。
 
 ## 获得监控许可后复查业务开始时限
 
-- 四项生产入口回归在修复前均进入了本轮业务调用。修复后，正式底盘与受限人工命令在到达绝对截止点时停止，电机派发在执行预算用完时不启动任何业务，TIM5 底盘在计时失效时停止并释放比较通道。各失败场景均先撤销输出，再报告对应原因，完成计数没有推进。普通常驻任务保留原来的周期行为。[回归代码](../../../../tests/host/robot_task_cycle_test.c)
+- 四项生产入口回归在修复前均进入了本轮业务调用。修复后，正式底盘与受限人工命令在到达绝对截止点时停止，电机派发在执行预算用完时不启动任何业务，TIM5 底盘在计时失效时停止并释放比较通道。各失败场景均先撤销输出，再报告对应原因，完成计数没有推进。普通常驻任务保留原来的周期行为。[回归代码](../../../../tests/host/framework/runtime/robot_task_cycle_test.c)
 - 31 项调度及任务入口用例通过 ASan／UBSan。隔离受限底盘、单板 SP／V2、双板底盘和双板云台通过 ARM Debug 构建、源码与 ELF 检查。相对 `d2fec64`，前三种 Flash 各增加 64 B，后两种各增加 48 B，主 RAM 均持平。本轮通过替身注入抢占后的计时结果，实车周期、板上抢占延迟和停车时延仍待测量。
 - `verify.py --fast --host --firmware --presets bench-debug,rcdiag-debug,commission-observe-rcdiag-debug --parallel 2` 通过。WSL Debug 和 Release 各通过 875 项，三个诊断预设通过构建和 ELF 检查，六种正式预设因核心配置未确认而按预期拒绝。
 
 ## 接收处理后复查闭环计算时限
 
-- 三种正式派发用例均复现旧实现的问题。模拟接收阶段耗尽预算后，程序仍进入闭环计算。修复后，仅计算到期或计算与发送同时到期时，任务都会在接收和离线事件处理结束后复核本轮时限。检查拒绝时保留已处理的接收数据，跳过生成候选帧和推进发送。派发返回后，任务撤销许可并上报故障。22 项相关用例通过 ASan／UBSan。[派发主机回归](../../../../tests/host/motor_profile_test.c) · [正式任务入口回归](../../../../tests/host/robot_task_cycle_test.c)
+- 三种正式派发用例均复现旧实现的问题。模拟接收阶段耗尽预算后，程序仍进入闭环计算。修复后，仅计算到期或计算与发送同时到期时，任务都会在接收和离线事件处理结束后复核本轮时限。检查拒绝时保留已处理的接收数据，跳过生成候选帧和推进发送。派发返回后，任务撤销许可并上报故障。22 项相关用例通过 ASan／UBSan。[派发主机回归](../../../../tests/host/framework/motor/motor_profile_test.c) · [正式任务入口回归](../../../../tests/host/framework/runtime/robot_task_cycle_test.c)
 - 隔离受限底盘、单板 SP／V2、双板底盘和双板云台通过 ARM Debug 构建、源码与 ELF 检查。相比 `7ba13a0`，双板底盘 Flash 增加 32 B，其余四份各增加 16 B，主 RAM 均持平。未测板上接收开销、调度时延和实车停车表现。
 - `verify.py --fast --host --firmware --presets bench-debug,rcdiag-debug,commission-observe-rcdiag-debug --parallel 2` 通过。WSL Debug 和 Release 各通过 885 项，三个诊断预设通过 ARM 构建和 ELF 检查。正式预设因核心配置未确认而按预期拒绝。

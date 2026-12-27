@@ -1,6 +1,8 @@
 # Repository guide
 
-This is the MC-02 STM32H723 firmware repository. Start here, then follow the task-specific references below.
+先看[产品声明](vehicle/product.json)与[本线入口](README.md)。板型、角色、产品是否配置相互独立，不能把大疆 C 板或未配置线当成可交付的 MC-02 工程。
+
+- [应用逻辑](application/README.md)和[车型数据](vehicle/README.md)并列；共享接口、运行层和板型实现见[框架分层](framework/README.md)。不要向生成区写入手工补丁，按[生成规则](framework/platform/mc02/regeneration/README.md)处理。
 
 - 选择开发线、改配置或同步前，读[五线分支布局](docs/workflow/specs/branch-layout.md)。先按责任分流：通用修改先在 `main` 验证，车型特有修改留在本线。
 - Task state lives only in [.Doc/TODO.md](.Doc/TODO.md). Each open item has one stable ID, one category, one triage state, an acceptance condition, and optionally a linked specification or ticket detail.

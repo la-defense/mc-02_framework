@@ -18,7 +18,7 @@ sample只保存仍在50ms内的有效字段。超时或USB断链后它全零，f
 
 诊断结构写入前把sequence加一，奇数表示写入中；写完再加一恢复偶数。读取前、结构内和读取后的序号必须相同且为偶数。否则工具报告本次无效，不自动重试。
 
-[只读工具](../../tools/protocol_observer_read.py)复用既有探针检查：GDB只离线解析ELF符号，在线通道只读本机OpenOCD批准的RAM地址，核对实际固件Build ID且确认核心运行。它不启动OpenOCD、不停核、不复位、不写RAM或烧录。停止串口发送并等待50ms后，有效数据会过期，但历史字段不再改写，便于稳定回读。
+[只读工具](../../tools/diagnostics/protocol_observer_read.py)复用既有探针检查：GDB只离线解析ELF符号，在线通道只读本机OpenOCD批准的RAM地址，核对实际固件Build ID且确认核心运行。它不启动OpenOCD、不停核、不复位、不写RAM或烧录。停止串口发送并等待50ms后，有效数据会过期，但历史字段不再改写，便于稳定回读。
 
 ## 验证能说明什么
 

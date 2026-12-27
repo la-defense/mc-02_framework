@@ -13,9 +13,9 @@
 
 ## 数值与写入测试
 
-[C 测试](../../../tests/host/float_to_string_test.c) 包含固定答案、实际半数及两侧相邻 float、正负小数进位、补0、零、极小值、整数上下界、NaN／Inf和越界值。容量覆盖准确长度及少1字节，最长文字的容量从0逐项检查；成功时检查数组两侧及未写尾部，失败时比较整个数组原字节。不同数组交错10000轮，WSL另用两个真实线程分别调用10000次。
+[C 测试](../../../tests/host/framework/runtime/float_to_string_test.c) 包含固定答案、实际半数及两侧相邻 float、正负小数进位、补0、零、极小值、整数上下界、NaN／Inf和越界值。容量覆盖准确长度及少1字节，最长文字的容量从0逐项检查；成功时检查数组两侧及未写尾部，失败时比较整个数组原字节。不同数组交错10000轮，WSL另用两个真实线程分别调用10000次。
 
-[Python 参考](../../../tests/host/float_to_string_reference.py) 由 `Decimal.from_float()` 取得 binary32 实际值，再以 `ROUND_HALF_UP` 生成三位小数答案，没有复用生产函数的千倍整数拆分。固定种子 `0xB508`、半数两侧、十进制网格、2的幂及边界合计 **27035** 个不同位形，全部相符。C 测试的检查在 Release 仍执行，四项 CTest 的超时均为10秒。
+[Python 参考](../../../tests/host/framework/runtime/float_to_string_reference.py) 由 `Decimal.from_float()` 取得 binary32 实际值，再以 `ROUND_HALF_UP` 生成三位小数答案，没有复用生产函数的千倍整数拆分。固定种子 `0xB508`、半数两侧、十进制网格、2的幂及边界合计 **27035** 个不同位形，全部相符。C 测试的检查在 Release 仍执行，四项 CTest 的超时均为10秒。
 
 | 本机验证（2026-10-20） | 结果 |
 |---|---|

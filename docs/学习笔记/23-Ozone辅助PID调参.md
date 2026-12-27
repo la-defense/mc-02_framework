@@ -87,7 +87,7 @@ LK 仍分别选择 `angle_feedback_source` 和 `speed_feedback_source`，速度�
 
 `GIMBAL_GYRO_MODE` 和 `GIMBAL_FREE_MODE` 当前执行相同动作：使能 yaw、pitch 电机，把角度环和速度环的反馈来源设为 `OTHER_FEED`，并将命令中的度换成弧度后设置参考值。外部角度反馈来自 INS 的 yaw 总角度和 pitch 角度，速度反馈分别使用 Z 轴和 X 轴陀螺仪；数据单位为 rad、rad/s，反馈允许年龄为5 ms。`FREE` 目前没有独立的底盘跟随行为，不能按名称推断它改用编码器。
 
-零力和未知模式都会调用 `DJIMotorStop()` 并把两路参考设为零。停止接口设置软件标志，后续电机发送周期据此清零对应发送槽；任务返回不能证明 CAN 已完成发送或电机机械运动已经停止。生产状态转换由 [gimbal_mode_test.c](../../tests/host/gimbal_mode_test.c) 检查，模式说明见 [gimbal.md](../../application/gimbal/gimbal.md) 与 [APP-09 记录](../workflow/tickets/APP-09.md)。本机测试不验证真实电机响应、方向或物理停止时间。
+零力和未知模式都会调用 `DJIMotorStop()` 并把两路参考设为零。停止接口设置软件标志，后续电机发送周期据此清零对应发送槽；任务返回不能证明 CAN 已完成发送或电机机械运动已经停止。生产状态转换由 [gimbal_mode_test.c](../../tests/host/application/gimbal/gimbal_mode_test.c) 检查，模式说明见 [gimbal.md](../../application/gimbal/gimbal.md) 与 [APP-09 记录](../workflow/tickets/APP-09.md)。本机测试不验证真实电机响应、方向或物理停止时间。
 
 ### 时间由谁测量
 
@@ -124,7 +124,7 @@ if (status != PID_OK)
 
 原积分限幅函数中的两个 `static float` 由所有 PID 实例共用。如果另一个任务在计算中途进入该函数，临时值可能被覆盖。现在每次调用使用自己的局部变量，积分、微分和堵转计数也只保存在对应实例中。
 
-[PID 回归](../../tests/host/pid_test.c) 用手算数值、不同 dt、非法输入及不同实例交错调用检查行为；Linux 额外运行两个线程，比较它们与分别运行时的结果。[电机回归](../../tests/host/motor_pid_integration_test.c) 运行生产 DJI 驱动，检查串级环共用 dt、首轮零输出、初始化拒绝和计算失败后的 CAN 字节。温控回归每毫秒提供新样本来检查五分钟边界，不用一次超长 dt 跳过持续加热。
+[PID 回归](../../tests/host/framework/algorithms/pid_test.c) 用手算数值、不同 dt、非法输入及不同实例交错调用检查行为；Linux 额外运行两个线程，比较它们与分别运行时的结果。[电机回归](../../tests/host/framework/motor/motor_pid_integration_test.c) 运行生产 DJI 驱动，检查串级环共用 dt、首轮零输出、初始化拒绝和计算失败后的 CAN 字节。温控回归每毫秒提供新样本来检查五分钟边界，不用一次超长 dt 跳过持续加热。
 
 验证命令、工具限制及裸板证据见 [MC02-0015 记录](../workflow/tickets/MC02-0015.md)。禁热裸板只能检查启动、通信和输出关闭，不能据此判断真实闭环响应或加热性能。
 
@@ -169,7 +169,7 @@ DJI 电机自身的速度、电流和位置反馈也有使用期限。控制循�
 
 有效期只能判断数据有多旧。比如反馈在 2 ms 到达，4 ms 根据它计算了目标，5 ms 滤波报告无效，10 ms 又恢复。到了 10 ms，2 ms 的样本仍在 20 ms 期限内，但用旧样本算出的目标已经跨过一次失效。DJI 驱动随目标入队保存间断代次，发送时比较当前代次。两者不一致就只清零这台电机在共享帧中的两个字节。
 
-发送前还检查闭环实际使用的速度、电流和多圈位置，以及电机当前是否已经停止。编码器重新置零也推进间断代次。接收任务先计算滤波值，再在临界区内一起交付测量值、有效标志、原始时间和代次，避免其他任务把新读数和旧时刻配在一起。见 [DJI 驱动](../../framework/modules/motor/dji/dji_motor.c)和[主机测试](../../tests/host/motor_feedback_filter_test.c)。
+发送前还检查闭环实际使用的速度、电流和多圈位置，以及电机当前是否已经停止。编码器重新置零也推进间断代次。接收任务先计算滤波值，再在临界区内一起交付测量值、有效标志、原始时间和代次，避免其他任务把新读数和旧时刻配在一起。见 [DJI 驱动](../../framework/modules/motor/dji/dji_motor.c)和[主机测试](../../tests/host/framework/motor/motor_feedback_filter_test.c)。
 
 这一步处理尚未交给硬件的旧队列，中断后的新命令接管仍需整车许可。验证范围见 [MC02-0056 证据](../workflow/tickets/MC02-0056-evidence/README.md)。
 

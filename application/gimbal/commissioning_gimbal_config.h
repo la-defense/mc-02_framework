@@ -1,5 +1,5 @@
 /** @file commissioning_gimbal_config.h
- * @brief 受限云台手柄点动的速率、死区和命令期限。
+ * @brief 受限云台的手动速率、死区和命令期限。
  */
 #ifndef MC02_COMMISSIONING_GIMBAL_CONFIG_H
 #define MC02_COMMISSIONING_GIMBAL_CONFIG_H

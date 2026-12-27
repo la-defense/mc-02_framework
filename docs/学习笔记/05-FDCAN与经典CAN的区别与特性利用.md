@@ -201,7 +201,7 @@ FDCAN 内置两种自测模式，能在**没有第二个节点**的情况下验�
 - 自测期间要**临时切模式并重新初始化**：`HAL_FDCAN_Stop()` → 改 `Init.Mode` → `HAL_FDCAN_Init()` → 重配全局滤镜/启动/开中断；
   **重新初始化会清掉消息 RAM 里的滤镜**，所以测试结束后必须把已注册实例的滤镜重新加回去（本项目在 `CANRunLoopbackSelfTest()` 里做了这件事）。
 
-本项目的实现与实测结果见 `docs/代码审查报告_MC-02.md` 的 CAN 章节；自测结果保存在
+本项目的实现与实测结果见 `docs/history/reviews/代码审查报告_MC-02.md` 的 CAN 章节；自测结果保存在
 `can_selftest_tx_ok / rx_ok / rx_bad / tx_fail / pass_mask` 这些变量里，可用 Live Watch 或 OpenOCD 读取。
 
 ---

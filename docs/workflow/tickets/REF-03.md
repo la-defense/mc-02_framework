@@ -25,7 +25,7 @@ ctest --test-dir /home/mc02/build/uart-tx-debug -j 6 --output-on-failure
 # Release使用独立目录并指定-DCMAKE_BUILD_TYPE=Release。
 ```
 
-[referee_budget_test.c](../../../tests/host/referee_budget_test.c)使用生产CRC、裁判解析／身份、UI、UART队列及H723后端；仅HAL、RTOS、时间和Daemon使用模型。12个新场景覆盖参数／长度／身份、4条容量和第5条拒绝、FIFO、pthread并发提交、UI未启动超期、34ms、滚动1000ms及普通／特殊机器人差异、跨目标、序号回绕、HAL启动错误、时间回绕和身份不能清预算、未启动取消／过期不扣费、HAL_BUSY、DMA完成不同于UART完成、停止失败隔离和其他串口独立。运行期包装分配器检查无新增分配／释放；既有UART、UI、CRC、安全回归继续执行。
+[referee_budget_test.c](../../../tests/host/framework/communication/referee_budget_test.c)使用生产CRC、裁判解析／身份、UI、UART队列及H723后端；仅HAL、RTOS、时间和Daemon使用模型。12个新场景覆盖参数／长度／身份、4条容量和第5条拒绝、FIFO、pthread并发提交、UI未启动超期、34ms、滚动1000ms及普通／特殊机器人差异、跨目标、序号回绕、HAL启动错误、时间回绕和身份不能清预算、未启动取消／过期不扣费、HAL_BUSY、DMA完成不同于UART完成、停止失败隔离和其他串口独立。运行期包装分配器检查无新增分配／释放；既有UART、UI、CRC、安全回归继续执行。
 
 [专用工具离线回归](../../../tests/tools/test_referee_budget_capture.py)6项覆盖固定CRC向量、全部分割位置、噪声／错误CRC、完整／残帧、错误ELF／记录布局、丢环记录、短写／超时、只读命令范围及报告拒绝。它不连接硬件。CRC独立逐位参考`123456789`：裁判CRC8=0x0B、SP／裁判CRC16=0x6F91；旧UI固定整帧向量仍由生产接口回归。
 
@@ -51,7 +51,7 @@ CMake增量检查在`/home/mc02/build/ref03-regeneration/run-20261021-210545-rhc
 
 [referee_bench.c](../../../application/diagnostics/bench/referee_bench.c)仅MC02_BENCH_REFEREE_DIAGNOSTICS启用；配置只允许独立bench_safe、禁热、无执行器初始化，不请求READY。复用RobotTask，不创建任务。等待第一份新鲜身份后运行30秒满长127字节交互，再运行45秒混合UI空操作／交互，随后结束；普通六配置无自动测试流量。UI空操作内容0100/00 00不要求真实客户端。
 
-[采集工具](../../../tools/referee_budget_capture.py)直接使用3.3V TTL、USART1 115200/8N1；接线为适配器TX→PA10、RX←PA9、共地、VCC悬空。只发送合法0x0201机器人身份，不发送控制、使能或开火命令，不运行旧模拟器GUI／MQTT，不修改独立模拟器仓库。工具80秒有界采集，前30秒满长、后续混合；65秒停更1秒、70秒变更身份。原始UART、CSV、身份注入记录及只读MCU环形完成记录一起保存；MCU记录用于预算，PC时间只作交叉观察。错误CRC、残帧、丢记录、布局／身份不匹配和时长不足都不能报告通过。
+[采集工具](../../../tools/diagnostics/referee_budget_capture.py)直接使用3.3V TTL、USART1 115200/8N1；接线为适配器TX→PA10、RX←PA9、共地、VCC悬空。只发送合法0x0201机器人身份，不发送控制、使能或开火命令，不运行旧模拟器GUI／MQTT，不修改独立模拟器仓库。工具80秒有界采集，前30秒满长、后续混合；65秒停更1秒、70秒变更身份。原始UART、CSV、身份注入记录及只读MCU环形完成记录一起保存；MCU记录用于预算，PC时间只作交叉观察。错误CRC、残帧、丢记录、布局／身份不匹配和时长不足都不能报告通过。
 
 工具要求session JSON的schema=1与firmware字段：source_sha、elf_sha256、flash_verified=true；核对给定ELF，不代替实际Flash verify。运行期间通过固定白名单只读RAM，MCU保持运行；64条记录必须及时采集，发生丢环就中止。记录全部显式32位字段，编译期检查1824字节布局，避免ARM／主机枚举尺寸影响解析。
 

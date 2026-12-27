@@ -18,7 +18,7 @@ CRC不能证明字段可用于控制。本模块拒绝非法模式和非有限�
 
 VisionSend使用局部完整候选追加CRC；USB和UART都在提交时复制。USB只允许一份在途内容，忙时拒绝；底层完成或失败由普通任务回调更新结果。接受和本机完成均不表示对端业务已经执行。USB生命周期、100ms发送期限及有限重建见[USB接口](../../framework/runtime/usb/usb_transport.h)和[MC02-0062记录](../../docs/workflow/tickets/MC02-0062.md)。
 
-[流式回归](../../tests/host/uart_stream_test.c)使用真实UART队列和生产解析，检查分割、逐字节、多帧、错误、来源时间及恢复；[CRC协议回归](../../tests/host/crc_protocol_test.c)继续覆盖USB正常路径和CRC失败。完整证据见[BSPUART-03U1](../../docs/workflow/tickets/BSPUART-03U1.md)，本轮没有硬件操作。
+[流式回归](../../tests/host/platform/uart_stream_test.c)使用真实UART队列和生产解析，检查分割、逐字节、多帧、错误、来源时间及恢复；[CRC协议回归](../../tests/host/framework/algorithms/crc_protocol_test.c)继续覆盖USB正常路径和CRC失败。完整证据见[BSPUART-03U1](../../docs/workflow/tickets/BSPUART-03U1.md)，本轮没有硬件操作。
 
 
 ## V2 IMU 加速度状态（MC02-0006／0007）
@@ -29,7 +29,7 @@ INS在原始采样有效性检查后发布快照，不依赖EKF校正是否成�
 
 V2每50ms最多提交一个状态帧，姿态、裁判摘要和IMU按轮次轮流；IMU状态名义约150ms出现一次。只有采样年龄不超过5ms时才携带有效值。采样无效、超过5ms，或消息中心快照已经过期时，MCU发出明确全零无效状态和0源时间，供接收方撤销旧数值。坏样本不会用旧加速度续期。SP构建不改变原29/43字节帧，也不伪造采样时间；`VisionUpdateIMUSample()`在SP构建返回不可用。
 
-生产端到端测试见[vision_v2_link_test.c](../../tests/host/vision_v2_link_test.c)，固定字节和CRC向量见[vision_protocol_v2_test.c](../../tests/host/vision_protocol_v2_test.c)。它们验证的是下位机编码、序号／时间字段和失效发布，不代表生产上位机已经接入或完成实体传输测试；任务范围与结果见[MC02-0006／0007记录](../../docs/workflow/tickets/MC02-0006-0007.md)。
+生产端到端测试见[vision_v2_link_test.c](../../tests/host/integration/usb/vision_v2_link_test.c)，固定字节和CRC向量见[vision_protocol_v2_test.c](../../tests/host/framework/communication/vision_protocol_v2_test.c)。它们验证的是下位机编码、序号／时间字段和失效发布，不代表生产上位机已经接入或完成实体传输测试；任务范围与结果见[MC02-0006／0007记录](../../docs/workflow/tickets/MC02-0006-0007.md)。
 
 ## V2 对时与映射（MC02-0090）
 
@@ -37,4 +37,4 @@ V2 开启后，`VisionSend()` 在原状态发送节流之外推进一个单请�
 
 `VisionGetTimeSyncSnapshot()`只复制状态；`VisionMapRemoteTime()`只在同步映射有效时转换远端毫秒，错误保留输出。它不更新消息中心的来源时间，不改变业务帧首次接收时刻和控制新鲜度。SP不含来源时刻，SP构建的对时查询返回不可用。上位机生产实现、物理链路时钟精度和CAN板间对时不属于本记录的验收范围，后者由MC02-0093独立复用契约。
 
-生产路径测试见[vision_v2_link_test.c](../../tests/host/vision_v2_link_test.c)、纯映射边界见[time_mapping_test.c](../../tests/host/time_mapping_test.c)，协议向量见[vision_protocol_v2_test.c](../../tests/host/vision_protocol_v2_test.c)。具体结果和限制记录在[MC02-0090任务记录](../../docs/workflow/tickets/MC02-0090.md)。
+生产路径测试见[vision_v2_link_test.c](../../tests/host/integration/usb/vision_v2_link_test.c)、纯映射边界见[time_mapping_test.c](../../tests/host/framework/communication/time_mapping_test.c)，协议向量见[vision_protocol_v2_test.c](../../tests/host/framework/communication/vision_protocol_v2_test.c)。具体结果和限制记录在[MC02-0090任务记录](../../docs/workflow/tickets/MC02-0090.md)。

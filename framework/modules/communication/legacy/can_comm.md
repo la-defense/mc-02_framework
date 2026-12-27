@@ -139,4 +139,4 @@ CAN comm的通信协议如下：
 
 接收的流程见代码注释。
 
-流程图如下：![未命名文件](../../../../.assets/CANcomm.png)
+流程图如下：![未命名文件](../../../../docs/assets/can_comm/CANcomm.png)

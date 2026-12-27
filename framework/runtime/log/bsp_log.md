@@ -46,7 +46,7 @@ USART10接收来源等级设置／查询、MC02-0065整车健康查询，以及M
 
 ## 验证入口
 
-[生产日志测试](../../../tests/host/log_test.c)链接真实核心，仅替换时钟、临界区、任务及输出端口。它覆盖事件字段和文字复制、普通过滤／限速、关键挤出／仅保留、连续重复合并、首次故障和最近16条历史、序号与时钟回绕、线程并发、任务失败重试、输出失败、格式化失败，以及USART10命令分片、CRC、来源等级、满长健康应答、话题统计应答和编译上限。健康聚合和固定负载编码由[健康快照测试](../../../tests/host/vehicle_health_test.c)覆盖；消息关系及队列计数由[消息中心测试](../../../tests/host/message_freshness_test.c)覆盖。标准输入输出由[`log_stdio_test.c`](../../../tests/host/log_stdio_test.c)检查。构建检查继续覆盖类型化调用与裁判UI／OLED格式入口。
+[生产日志测试](../../../tests/host/framework/runtime/log_test.c)链接真实核心，仅替换时钟、临界区、任务及输出端口。它覆盖事件字段和文字复制、普通过滤／限速、关键挤出／仅保留、连续重复合并、首次故障和最近16条历史、序号与时钟回绕、线程并发、任务失败重试、输出失败、格式化失败，以及USART10命令分片、CRC、来源等级、满长健康应答、话题统计应答和编译上限。健康聚合和固定负载编码由[健康快照测试](../../../tests/host/application/vehicle_health_test.c)覆盖；消息关系及队列计数由[消息中心测试](../../../tests/host/framework/runtime/message_freshness_test.c)覆盖。标准输入输出由[`log_stdio_test.c`](../../../tests/host/framework/runtime/log_stdio_test.c)检查。构建检查继续覆盖类型化调用与裁判UI／OLED格式入口。
 
 学习解释见[笔记18第12节](../../../docs/学习笔记/18-一条日志的旅程.md#12-类型化事件怎样进入-rtt-mc02-0066)和[笔记10第11节](../../../docs/学习笔记/10-可变参数与格式串安全.md#11-可变参数格式检查的历史记录log-04)，证据见[MC02-0066记录](../../../docs/workflow/tickets/MC02-0066.md)。
 

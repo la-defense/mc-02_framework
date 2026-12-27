@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tools/boards/mc02"))
 
 import probe_snapshot_live
 
@@ -1088,7 +1088,7 @@ class ProbeSnapshotLiveTests(unittest.TestCase):
         self.assertFalse(run.call_args.kwargs.get("shell", False))
 
     def test_running_inspection_config_disables_gdb_and_limits_openocd_to_loopback(self):
-        config = (ROOT / "tools" / "openocd_running_inspection.cfg").read_text(encoding="utf-8")
+        config = (ROOT / "tools/boards/mc02/openocd_running_inspection.cfg").read_text(encoding="utf-8")
         commands = [line.strip().split() for line in config.splitlines()
                     if line.strip() and not line.lstrip().startswith("#")]
 
