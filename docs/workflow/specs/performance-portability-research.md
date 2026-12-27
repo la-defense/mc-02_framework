@@ -1,5 +1,7 @@
 # MC-02 可移植性能模板调研
 
+> **2026-12-27 更新**：下文的板载 LCD、运行中手动标定与旧预设仅供历史追溯。FW-0002 已移除这些入口；合并时不能恢复它们。裁判客户端 UI 不是板载屏幕。
+
 - 状态：调研稿，已由用户审核（2026-11-08）；对应 MC02-0130–0137，任务状态仍只在 TODO 维护。
 - 基线：提交 `09db2f4`（`feat/h723-staged-startup`）；该基线早于 MC02-0087 完成。文中的构建、内存和性能数字均为 2026-11-06 的历史记录，不能代替当前基线。开始 MC02-0130 前，按匹配 Build ID 的固件重新测量；MC02-0087 票据记录的构建数据可作版本对照。
 - 证据等级：L1（Level 1，第一级）编译/链接/主机测试；L2（Level 2，第二级）模拟器启动冒烟；L3（Level 3，第三级）H723 裸板测量；L4（Level 4，第四级）整车/执行器。
@@ -82,7 +84,7 @@
 | `lcdtask` | 8.9% | 1 kHz 采样 + 5 Hz 刷屏，实际被饿到约 2.2 Hz |
 | IDLE | 5.9% | 剩余余量 |
 
-[platform_os_freertos.c](../../../bsp/os/platform_os_freertos.c) 的 `PlatformTaskDelayMs()` 调用 `osDelay()`；INS/电机任务在每轮结束后等待一个 tick。等待时间取决于调用时的 tick 相位，执行耗时和抢占也会改变实际周期，因此不能用 `T = 执行时间 W + 1 ms` 推算频率。下列数字是旧文档按该假设算出的估计值，不是测量结果，现已撤销其验收用途：
+[platform_os_freertos.c](../../../framework/platform/rtos/freertos/platform_os_freertos.c) 的 `PlatformTaskDelayMs()` 调用 `osDelay()`；INS/电机任务在每轮结束后等待一个 tick。等待时间取决于调用时的 tick 相位，执行耗时和抢占也会改变实际周期，因此不能用 `T = 执行时间 W + 1 ms` 推算频率。下列数字是旧文档按该假设算出的估计值，不是测量结果，现已撤销其验收用途：
 
 - 电机任务 `f=48.2%` → `W≈0.93 ms` → `T≈1.93 ms`，约 **518 Hz**；
 - INS 任务 `f=35.7%` → `W≈0.55 ms` → `T≈1.55 ms`，约 **643 Hz**。
@@ -93,15 +95,15 @@
 
 ### 2.5 Cache、MPU、堆、任务创建
 
-- 仓库中没有 `SCB_EnableICache()` / `SCB_EnableDCache()`；只在 [bsp_adc.c](../../../bsp/adc/bsp_adc.c#L148)、[bsp_flash.c](../../../bsp/flash/bsp_flash.c#L123) 等少数路径做 defensive（防御性）Cache 维护。
-- `configENABLE_MPU` 为 0（[FreeRTOSConfig.h](../../../Core/Inc/FreeRTOSConfig.h#L60)）。
-- FreeRTOS 堆 25,600 B（[FreeRTOSConfig.h](../../../Core/Inc/FreeRTOSConfig.h#L71)）；链接脚本另预留 20 KB 主堆。
-- `configSUPPORT_STATIC_ALLOCATION` 为 1，但平台层的 `osThreadDef_t` 没有填 `buffer/controlblock`，所以任务仍走动态 `xTaskCreate()`；[bsp_tools.c](../../../bsp/bsp_tools.c#L58)、[usart_tx_task.c](../../../bsp/usart/usart_tx_task.c#L43)、XM/DM 电机任务也直接调用动态创建。
+- 仓库中没有 `SCB_EnableICache()` / `SCB_EnableDCache()`；只在 [bsp_adc.c](../../../framework/platform/mc02/bsp/adc/bsp_adc.c#L148)、[bsp_flash.c](../../../framework/platform/mc02/bsp/flash/bsp_flash.c#L123) 等少数路径做 defensive（防御性）Cache 维护。
+- `configENABLE_MPU` 为 0（[FreeRTOSConfig.h](../../../framework/platform/mc02/startup/include/FreeRTOSConfig.h#L60)）。
+- FreeRTOS 堆 25,600 B（[FreeRTOSConfig.h](../../../framework/platform/mc02/startup/include/FreeRTOSConfig.h#L71)）；链接脚本另预留 20 KB 主堆。
+- `configSUPPORT_STATIC_ALLOCATION` 为 1，但平台层的 `osThreadDef_t` 没有填 `buffer/controlblock`，所以任务仍走动态 `xTaskCreate()`；[bsp_tools.c](../../../framework/platform/mc02/bsp/os/callback_dispatch.c#L58)、[usart_tx_task.c](../../../framework/platform/mc02/bsp/usart/usart_tx_task.c#L43)、XM/DM 电机任务也直接调用动态创建。
 
 ### 2.6 平台与构建
 
 - [CMakeLists.txt](../../../CMakeLists.txt#L193) 硬编码 `-mcpu=cortex-m7 ... -mfpu=fpv5-d16` 和 H723 链接脚本。
-- [mc02_configure_vehicle.cmake](../../../cmake/mc02_configure_vehicle.cmake#L4) 已有 `MC02_PLATFORM`、`MC02_BOARD`、`MC02_RTOS` 和生成的 `mc02_build_config.h`；但 [mc02_vehicle_selection.cmake](../../../cmake/mc02_vehicle_selection.cmake#L10) 只允许 `stm32h723/mc02/freertos`。
+- [mc02_configure_vehicle.cmake](../../../framework/build/mc02_configure_vehicle.cmake#L4) 已有 `MC02_PLATFORM`、`MC02_BOARD`、`MC02_RTOS` 和生成的 `mc02_build_config.h`；但 [mc02_vehicle_selection.cmake](../../../framework/build/mc02_vehicle_selection.cmake#L10) 只允许 `stm32h723/mc02/freertos`。
 - 因此 F407 目前不能靠配置切换，必须改根 CMake 和身份校验。
 
 ### 2.7 测量缺口
@@ -199,7 +201,7 @@ STM32H723 固定提供 128 KB AXI SRAM、64 KB ITCM 和 128 KB DTCM；另有 192
 
 - 每板保留静态 linker，不自动生成；CMake 用链接符号核对区域大小。
 - 新增 `RAM_AXI2`，不把 `RAM` 简单扩成 320 KB；避免崩溃记录、DMA、普通数据混在一起。
-- 崩溃记录仍在 AXI1 起点 512 B；`__mc02_main_ram_*` 改为“崩溃/DMA 区”语义，新增 `__mc02_data_ram_*` 给 AXI2；同步修改 [bsp_crash.c](../../../bsp/crash/bsp_crash.c#L50) 的区域表，避免 AXI2 栈被误判越界。
+- 崩溃记录仍在 AXI1 起点 512 B；`__mc02_main_ram_*` 改为“崩溃/DMA 区”语义，新增 `__mc02_data_ram_*` 给 AXI2；同步修改 [bsp_crash.c](../../../framework/platform/mc02/bsp/crash/bsp_crash.c#L50) 的区域表，避免 AXI2 栈被误判越界。
 - `.bss` 放 AXI2 后，启动清零符号必须覆盖 AXI2；如果 `.data/.bss` 跨两个区，启动代码要分别复制/清零，不能只改一个 `_sbss/_ebss`。
 
 ### 4.4 堆与栈
@@ -259,7 +261,7 @@ Cortex-M7 一般有 16 个 MPU region；驱动只声明属性需求，不直接�
 - 固定内部缓冲（ADC（Analog-to-Digital Converter，模数转换器）/USB/CAN/WS2812）放 non-cacheable 区。
 - 调用者提供的 SPI（Serial Peripheral Interface，串行外设接口）/UART/I²C（Inter-Integrated Circuit，内部集成电路总线）缓冲通过平台 Cache API 做 32 字节对齐和 clean/invalidate；小数据可用内部 bounce buffer（中转缓冲）。
 - 平台 API：`PlatformCacheCleanByAddr`、`PlatformCacheInvalidateByAddr`、`PlatformCacheCleanInvalidateByAddr`；主机后端空操作；驱动不直接碰 SCB（System Control Block，系统控制块）。
-- 现有 [bsp_adc.c](../../../bsp/adc/bsp_adc.c#L26) 和 [bsp_flash.c](../../../bsp/flash/bsp_flash.c#L123) 已有 32 字节维护，可迁移到统一 API。
+- 现有 [bsp_adc.c](../../../framework/platform/mc02/bsp/adc/bsp_adc.c#L26) 和 [bsp_flash.c](../../../framework/platform/mc02/bsp/flash/bsp_flash.c#L123) 已有 32 字节维护，可迁移到统一 API。
 
 ### 5.4 DMA 缓冲审计清单
 
@@ -464,9 +466,9 @@ Cortex-M7 一般有 16 个 MPU region；驱动只声明属性需求，不直接�
 
 ### 本地
 
-- [链接脚本](../../../STM32H723VGTx_FLASH.ld#L64)、[H723 内存映射头](../../../Drivers/CMSIS/Device/ST/STM32H7xx/Include/stm32h723xx.h#L2059)
-- [任务延时实现](../../../bsp/os/platform_os_freertos.c#L41)、[任务循环](../../../application/robot_task.c#L127)、[任务创建](../../../application/robot_task_create.c#L64)
-- [FreeRTOS 配置](../../../Core/Inc/FreeRTOSConfig.h#L60)、[构建配置](../../../CMakeLists.txt#L193)
+- [链接脚本](../../../framework/platform/mc02/linker/STM32H723VGTx_FLASH.ld#L64)、[H723 内存映射头](../../../framework/platform/mc02/cubemx/Drivers/CMSIS/Device/ST/STM32H7xx/Include/stm32h723xx.h#L2059)
+- [任务延时实现](../../../framework/platform/rtos/freertos/platform_os_freertos.c#L41)、[任务循环](../../../framework/runtime/tasks/robot_task.c#L127)、[任务创建](../../../framework/runtime/tasks/robot_task_create.c#L64)
+- [FreeRTOS 配置](../../../framework/platform/mc02/startup/include/FreeRTOSConfig.h#L60)、[构建配置](../../../CMakeLists.txt#L193)
 - [CPU 占用笔记](../../学习笔记/02-CPU占用与实时性入门.md)、[MC02-0095](../../../.Doc/TODO.md)、[MC02-0086](../../../.Doc/TODO.md)
 
 ### 外部

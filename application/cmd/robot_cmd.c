@@ -4,9 +4,10 @@
 #include "remote_safety.h"
 static RemoteSafetyGestures_s remote_gestures;
 // app
-#include "robot_def.h"
+#include "robot_messages.h"
 #include "robot_cmd.h"
 #include "config.h"
+#include "vehicle_input_limits.h" // 标定与输入比例只由当前产品或显式测试夹具提供。
 // module
 #include "remote_control.h"
 #include "ins_task.h"
@@ -32,9 +33,9 @@ static RemoteSafetyGestures_s remote_gestures;
 #endif
 #include "daemon.h"
 #include "vision_control.h"
-#include "../../bsp/os/platform_sync.h"
+#include "../../framework/platform/api/platform_sync.h"
 #if defined(MC02_CONFIG_GENERATED)
-#include "config/vehicle_selection.h"
+#include "vehicle_selection.h"
 #endif
 #if defined(MC02_VISION_PROTOCOL_V2)
 #include "vision_protocol_v2.h"

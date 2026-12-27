@@ -159,7 +159,12 @@ static const RobotAlarmConfig_t sentinel_alarm_config = {
  * 哨兵机器人配置使用板级声明的逻辑 CAN 编号；MC-02 当前将编号 1／2 绑定 FDCAN1／2。
  * 机械参数/电机ID/PID 沿用远程 v1.0.0-autoaim-stable, 后续按实车标定.
  */
-const Robot_Config_s *SentinelConfigInit(void)
+uint8_t VehicleConfigId(void)
+{
+    return SENTINEL_ROBOT;
+}
+
+const Robot_Config_s *VehicleConfigLoad(void)
 {
     static Robot_Config_s sentinel_config; // 对外按只读使用；首次调用一次性填充。
     static uint8_t sentinel_config_filled; // 1 表示已完成填充，重复调用不再改写。

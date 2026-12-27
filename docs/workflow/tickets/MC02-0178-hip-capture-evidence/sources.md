@@ -1,6 +1,6 @@
 # MC02-0178：四髋只收 CAN 时，怎样判断反馈
 
-[四台电机的读数](../../../../application/config/wheel_leg_robot/motor_readback.json)来自调试工具和用户确认：CAN1、1 Mbit/s、MIT，每台的 CAN ID 都等于自己的 Master ID（LF=1、RF=2、RB=3、LB=4）。LF 固件为 6.4.1.5，其余为 3.4.0.4。以下按 DM8009 系列资料核对，未连接电机，未确认具体子型号或线上报文。
+[四台电机的读数](../../../../vehicle/wheel_leg_robot/motor_readback.json)来自调试工具和用户确认：CAN1、1 Mbit/s、MIT，每台的 CAN ID 都等于自己的 Master ID（LF=1、RF=2、RB=3、LB=4）。LF 固件为 6.4.1.5，其余为 3.4.0.4。以下按 DM8009 系列资料核对，未连接电机，未确认具体子型号或线上报文。
 
 ## 无帧时能判断什么
 
@@ -21,13 +21,13 @@
 | D3–D5 | D3 与 D4 高 4 位拼成速度 V，D4 低 4 位与 D5 拼成扭矩 T，各 12 位。 |
 | D6、D7 | 依次为驱动 MOS 管和电机线圈的平均温度，单位 ℃。 |
 
-[厂商解码函数](https://github.com/dmBots/dm-motor-sdk/blob/bbcb9036db18c7df93c8190a522a291b990261eb/src/driver/damiao_protocol.cpp#L184-L202)与[项目解码函数](../../../../modules/motor/DMmotor/dm_protocol.c)都按无符号整数解码，再换算到对应的正负量程。按四台的配置，位置为 `P × 25 / 65535 − 12.5` rad，速度和扭矩的映射范围分别为 ±45 rad/s、±54 N·m。量程不代表机械行程或安全输出限值。
+[厂商解码函数](https://github.com/dmBots/dm-motor-sdk/blob/bbcb9036db18c7df93c8190a522a291b990261eb/src/driver/damiao_protocol.cpp#L184-L202)与[项目解码函数](../../../../framework/modules/motor/dm/dm_protocol.c)都按无符号整数解码，再换算到对应的正负量程。按四台的配置，位置为 `P × 25 / 65535 − 12.5` rad，速度和扭矩的映射范围分别为 ±45 rad/s、±54 N·m。量程不代表机械行程或安全输出限值。
 
 按上述配置，MIT 控制帧与反馈帧同 ID、同长度；[V13 第 1、2 节](https://github.com/dmBots/motor-firmware/blob/14a0e6ddd4d7ffb12cbf60a084e4ab4bad89a98d/版本说明/固件更新日志-3.1.docx)所列参数回包也可能满足这两项，D0 甚至可能与失能反馈相同。标定前要排除其他设备发送的控制帧和参数回包。来源不清的报文只留作原始记录。
 
 ## 只收与 ACK
 
-[工程的 RX_ONLY](../../../../application/config/wheel_leg_robot/hip_dm_config.c)限制应用发帧。正常接收的 CAN 控制器仍可应答 ACK；[Bosch M_CAN 3.3.1，第 61–62 页 §3.1.5–7](https://www.bosch-semiconductors.com/media/ip_modules/pdf_2/m_can/mcan_users_manual_v331.pdf#page=71)说明，总线监听模式不会向线上送出 ACK。若除发送方外只有静默监听者，发送方会遇到 [ACK 错误](https://www.bosch-semiconductors.com/media/ip_modules/pdf_2/m_can/mcan_users_manual_v331.pdf#page=28)，启用自动重发时可能重复发送同一帧。总线上有其他正常接收节点时，单凭 ACK [无法确定哪台设备收到了数据](https://kvaser.com/about-can/the-can-protocol/can-messages-13/)。
+[工程的 RX_ONLY](../../../../vehicle/wheel_leg_robot/hip_dm_config.c)限制应用发帧。正常接收的 CAN 控制器仍可应答 ACK；[Bosch M_CAN 3.3.1，第 61–62 页 §3.1.5–7](https://www.bosch-semiconductors.com/media/ip_modules/pdf_2/m_can/mcan_users_manual_v331.pdf#page=71)说明，总线监听模式不会向线上送出 ACK。若除发送方外只有静默监听者，发送方会遇到 [ACK 错误](https://www.bosch-semiconductors.com/media/ip_modules/pdf_2/m_can/mcan_users_manual_v331.pdf#page=28)，启用自动重发时可能重复发送同一帧。总线上有其他正常接收节点时，单凭 ACK [无法确定哪台设备收到了数据](https://kvaser.com/about-can/the-can-protocol/can-messages-13/)。
 
 ## 旧款串口接收包与查询预案
 

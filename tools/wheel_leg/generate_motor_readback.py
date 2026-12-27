@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_INPUT = ROOT / "application/config/wheel_leg_robot/motor_readback.json"
+DEFAULT_INPUT = ROOT / "vehicle/wheel_leg_robot/motor_readback.json"
 DEFAULT_OUTPUT = DEFAULT_INPUT.with_name("hip_motor_readback.h")
 SOURCE_INDEX = DEFAULT_INPUT.with_name("source_images.sha256")
 MEDIA_DIR = Path(".assets/wheel_leg_dm8009")

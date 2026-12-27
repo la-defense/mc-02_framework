@@ -15,12 +15,15 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tools/boards/mc02"))
 sys.path.insert(0, str(Path(__file__).parent))
 
 import adc_vin_measurement as measurement
 import probe_snapshot_live as probe
-import test_probe_snapshot_live as probe_tests
+if __package__:
+    from . import test_probe_snapshot_live as probe_tests
+else:
+    import test_probe_snapshot_live as probe_tests
 
 
 TEST_SOURCE_SHA = "a" * 40

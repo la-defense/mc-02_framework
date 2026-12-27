@@ -5,9 +5,9 @@
 ## 进度依据
 
 - 《实现轮腿平衡机器人控制》：MC-02 与 C 板的分工、总线分配、主腿轴距和轮胎半径；用户确认左右镜像后推算轮距。原总装文件名为 `平衡总装.SLDASM`。几何按旧对话记录引用，本次未重算质量属性。
-- 《实现轮腿平衡机器人控制 (2)》：先做固定腿长静立、防漂移与抗扰。仿真指标属于提议，见[开发路线](../../specs/infantry.md)。
+- 《实现轮腿平衡机器人控制 (2)》：先做固定腿长静立、防漂移与抗扰。仿真指标属于提议，见[开发路线](../../specs/infantry-chassis-wheel-leg.md)。
 - 原独立工作树 `ab672fce` 的双板 RTOS 实验记录了 605.053 秒裸板通信；[电机版本记录](../MC02-0178-motor-versions-evidence/README.md)区分用户确认的 1 Mbit/s 与工具识别结果。两者都没有记录六电机实车闭环。
-- [轮腿解算入口](../../../../application/chassis/wheel_leg.c)的 `WheelLegCalculate` 会清零非空输出并返回 `CHASSIS_KINEMATICS_UNSUPPORTED`。不能把现有通用底盘入口当成已实现的轮腿控制器。
+- [轮腿解算入口](../../../../framework/modules/kinematics/unsupported/wheel_leg.c)的 `WheelLegCalculate` 会清零非空输出并返回 `CHASSIS_KINEMATICS_UNSUPPORTED`。不能把现有通用底盘入口当成已实现的轮腿控制器。
 - 原框架主线 `18270a04` 的陀螺零偏修复不在当前起点的祖先提交中。此项只做了版本和代码比对，未在 Infantry 上复现实验或移植。
 
 ## 本机验证

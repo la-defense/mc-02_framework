@@ -13,7 +13,7 @@
 
 ## 验证证据
 
-测试[生产OLED接口](../../../tests/host/oled_bounds_test.c)，只替换HAL I2C发送并通过整屏刷新读回显存；固定画线及`A`字形参考不依赖第二份生产绘图实现。格式化失败同时包装普通`vsnprintf`和Release下使用的受检查`__vsnprintf_chk`。
+测试[生产OLED接口](../../../tests/host/framework/devices/oled_bounds_test.c)，只替换HAL I2C发送并通过整屏刷新读回显存；固定画线及`A`字形参考不依赖第二份生产绘图实现。格式化失败同时包装普通`vsnprintf`和Release下使用的受检查`__vsnprintf_chk`。
 
 - 基线复现：在修复前把同一条浅斜线按正反方向调用，独立像素答案检查失败；基线严格构建还发现有符号8位x坐标不可能大于127的告警。
 - WSL主机Debug和Release各 **280/280**；新增五组用例覆盖线段、非法参数、95个字符、字符串和格式化。

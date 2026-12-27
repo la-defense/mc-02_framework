@@ -17,7 +17,7 @@
 
 ### 下一项：轮心与腿长
 
-[离线运动学](../../../../tools/wheel_leg/leg_kinematics.py)按 **LB/LF** 或 **RB/RF** 的顺序分别取大腿和小腿绝对角，[验证程序](../../../../tests/tools/test_leg_kinematics.py)核对方向、分支、奇异点、差分和虚功。从仓库根目录复算：
+[离线运动学](../../../../tools/wheel_leg/leg_kinematics.py)按 **LB/LF** 或 **RB/RF** 的顺序分别取大腿和小腿绝对角，[验证程序](../../../../tests/tools/wheel_leg/test_leg_kinematics.py)核对方向、分支、奇异点、差分和虚功。从仓库根目录复算：
 
 ```text
 python3 -B -X utf8 tools/wheel_leg/leg_kinematics.py --demo
@@ -111,7 +111,7 @@ python3 -B -X utf8 tools/wheel_leg/hip_angle_check.py RF 71.6,71.5,71.4:2.822886
 
 每处可填一次或三次放尺读数。同一姿态三次取中位数，也保留极差；极差超过 2° 则报 `angle_spread`，不靠删点过关。前两姿态的杆角和反馈角各至少相隔 12°；第三点与两端各至少差 4°，不参与求参考。只有数字核对相符才返回 0，不证明角度基准、轴端、状态或时序正确。程序始终不给控制偏置和输出权限。
 
-**离线对照。** 用同一组模拟 Position，把实际 71.5°、18.5° 两个倾角记成 70°、20°，角差就多约 3°；改用模拟实测角，角差偏离小于 0.0001°。这个小数只说明计算和输入舍入。给三次量角统一加 3°，第三点仍可通过，反推零位却偏了约 3°。[专项测试](../../../../tests/tools/test_hip_angle_check.py)还覆盖了第三点错误、量具放置不一致、反向传动和反馈跳圈。
+**离线对照。** 用同一组模拟 Position，把实际 71.5°、18.5° 两个倾角记成 70°、20°，角差就多约 3°；改用模拟实测角，角差偏离小于 0.0001°。这个小数只说明计算和输入舍入。给三次量角统一加 3°，第三点仍可通过，反推零位却偏了约 3°。[专项测试](../../../../tests/tools/wheel_leg/test_hip_angle_check.py)还覆盖了第三点错误、量具放置不一致、反向传动和反馈跳圈。
 
 **验证范围。** Windows 四髋专项从 43 项增至 51 项，全部通过；WSL 运行 `python3 -B -X utf8 tools/workflow/verify.py --no-wsl --fast`，267 项工具测试中 263 通过、4 跳过，文档和 TODO 检查通过。逐张核对原图 SHA256，已复算 RF、RB、LF 和五组模拟输入。旧三姿态原表仍无原码配对，控制配置未变。本轮实测分析只使用已有文件，未操作串口、DM 工具或实车，手机实测效果仍待验证。
 
@@ -141,7 +141,7 @@ RB 向前时显示值增大。两点相差 1.540398 rad（88.2583°），比直�
 ## 哪些是真实记录
 
 - [两张照片和右腿视频的点位](../MC02-0178-leg-observation-evidence/observations.json)：图一是左腿，图二车头向右。视频是正放底盘、手动扳动右腿、无电机控制。3 份素材及 12 份原 CAD 的 SHA256 均与原记录一致。用[上次提取的孔轴](../MC02-0178-leg-observation-evidence/cad-axes.json)复算，未重新解析 CAD。
-- [8 张历史截图的参数记录](../../../../application/config/wheel_leg_robot/motor_readback.json)：四台各两张，逐张复核文件摘要。能取得配置和版本，不含与上述姿态配对的实时位置。四台同接 CAN1，配置 ID / Master ID 为 LF 1、RF 2、RB 3、LB 4，均按 1 Mbit/s 处理；这不是本次总线测量。
+- [8 张历史截图的参数记录](../../../../vehicle/wheel_leg_robot/motor_readback.json)：四台各两张，逐张复核文件摘要。能取得配置和版本，不含与上述姿态配对的实时位置。四台同接 CAN1，配置 ID / Master ID 为 LF 1、RF 2、RB 3、LB 4，均按 1 Mbit/s 处理；这不是本次总线测量。
 - [三姿态原表](../MC02-0178-leg-observation-evidence/reference-poses.csv)只有行头、配置 ID、杆段和用途。用现有表直接执行标定检查，返回 2、`missing_pairs`、`no_capture_recordings`，候选为空。不能将“没有记录”解释成“监听过且总线上没有帧”。
 
 ## 从旧视频能测出什么
@@ -168,11 +168,11 @@ RB 向前时显示值增大。两点相差 1.540398 rad（88.2583°），比直�
 
 基线 `7aed040e` 的 21 项相关主机测试通过；旧夹具给四个 ID 都填了同一个 D0。新增反例后，给 Master ID 1 注入 D0=`0x12`（状态 1、编号 2），1 号的更新时间从 10 ms 变成了 331 ms。仅推进时钟、换总线、换未登记仲裁 ID 均不会刷新，排除了这三种原因。
 
-[接收回调](../../../../modules/motor/DMmotor/dmmotor.c)原先解析了帧内编号但没用它核对来源。现在只对 DM8009 只读实例，在改测量值和通知在线监测前，对比 D0 低四位与配置的电机 CAN ID 低四位。Master ID 仍用于接收分发。**这不能区分同号的控制帧、参数回包或伪装成反馈的字节。** C 端保留正确编号的状态观测；离线筛选则拒绝已使能、异常状态和可疑回包。两处用途不同。
+[接收回调](../../../../framework/platform/mc02/bsp/motor/dm/dmmotor.c)原先解析了帧内编号但没用它核对来源。现在只对 DM8009 只读实例，在改测量值和通知在线监测前，对比 D0 低四位与配置的电机 CAN ID 低四位。Master ID 仍用于接收分发。**这不能区分同号的控制帧、参数回包或伪装成反馈的字节。** C 端保留正确编号的状态观测；离线筛选则拒绝已使能、异常状态和可疑回包。两处用途不同。
 
-[主机测试](../../../../tests/host/dm_motor_test.c)覆盖四个错号及恢复、收发编号不同、只读输出被抑制；模拟发送调用和提交队列计数均为 0。修复后 21 项通过。主机 Debug、Release 各 911/911，ARM `bench-debug` 编译与 `bench_safe/single` 链接配置检查通过，未上板。
+[主机测试](../../../../tests/host/framework/motor/dm_motor_test.c)覆盖四个错号及恢复、收发编号不同、只读输出被抑制；模拟发送调用和提交队列计数均为 0。修复后 21 项通过。主机 Debug、Release 各 911/911，ARM `bench-debug` 编译与 `bench_safe/single` 链接配置检查通过，未上板。
 
-Windows 和 WSL 的离线结果相同。[反馈](../../../../tests/tools/test_hip_feedback.py)与[标定](../../../../tests/tools/test_hip_calibration.py)专项 29 项通过，含 1,000 组三姿态随机量化检查。仓库快速验证共 245 项工具测试，241 项通过、4 项跳过；TODO 检查通过，文档未发现缺失链接。专项包含在工具测试内，不能相加。
+Windows 和 WSL 的离线结果相同。[反馈](../../../../tests/tools/wheel_leg/test_hip_feedback.py)与[标定](../../../../tests/tools/wheel_leg/test_hip_calibration.py)专项 29 项通过，含 1,000 组三姿态随机量化检查。仓库快速验证共 245 项工具测试，241 项通过、4 项跳过；TODO 检查通过，文档未发现缺失链接。专项包含在工具测试内，不能相加。
 
 ## 如何复算（仓库根目录，无需接车）
 
@@ -210,7 +210,7 @@ python3 -B -X utf8 tools/wheel_leg/hip_directions.py 记录父目录 RB A=下 B=
 - “前偏、后偏”只表示仍在下半面的一侧，不给它编造度数。已核实条件后仅提示暂定方向，回位检查只比较同一方向的读数。单点、重复点、未确认及只有暂定方向时均不出候选，退出码为 2。
 - 如有三个不同、准确的方向，可用 `A=下 B=后30 C=后15` 复核。数字是相对车体正下方的偏角，单位度。可达方向由现场决定，例子不是限位要求。只有完整复核通过才返回该杆段的候选关系和退出码 0，不能据此使能或写零。
 
-[程序](../../../../tools/wheel_leg/hip_directions.py)的[专项测试](../../../../tests/tools/test_hip_directions.py)用四路模拟字节，包括只改 RB、缺少其他通道、重复使用同一份记录、回位偏差、半圈歧义和错误独立参考。14 项通过，含残包与空记录的区分。另用 A、B、C、R 各 100 帧模拟记录检查命令行，只有三方向且核实标志齐全的正例输出候选。三次共用偏差 5° 的参考时，C 残差可小于 0.03°，但偏置仍会偏约 5°。以上均非实车读数。
+[程序](../../../../tools/wheel_leg/hip_directions.py)的[专项测试](../../../../tests/tools/wheel_leg/test_hip_directions.py)用四路模拟字节，包括只改 RB、缺少其他通道、重复使用同一份记录、回位偏差、半圈歧义和错误独立参考。14 项通过，含残包与空记录的区分。另用 A、B、C、R 各 100 帧模拟记录检查命令行，只有三方向且核实标志齐全的正例输出候选。三次共用偏差 5° 的参考时，C 残差可小于 0.03°，但偏置仍会偏约 5°。以上均非实车读数。
 
 ## 后续不拍照也可以
 
@@ -221,4 +221,4 @@ python3 -B -X utf8 tools/wheel_leg/hip_directions.py 记录父目录 RB A=下 B=
 - 本次模拟每路至少 5 个独立到达时刻，共同静止窗口至少 100 ms，允许最大间隔和末帧年龄 60 ms、位置极差 0.015 rad、速度绝对值 0.1 rad/s，四条引用帧时间差最多 20 ms。A、B 的 p 和 q 差至少 12°，斜率幅值距 1 不超过 0.10；C 与两端至少相差 4°，A/B 一致性与 C 残差均限 2°。这些都是离线筛查门槛，不是控制器参数、机械限位或精度承诺。
 - 只在拥有独立的完整记录后，运行 `python3 tools/wheel_leg/hip_calibration.py 新配对表.csv --ruler 量距副本.csv --captures 记录父目录`。若用原三姿态格式，直接传该表和 `--captures`，原值填 `reference.p_code`（十进制）、单位 `u16`，时刻和 p 分别用同一条 `reference.rx_us`、`reference.p_rad`。不能用位置中位数冒充某一帧。所有输出仅为离线候选。
 
-[协议、旧固件差异和未发送的查询预案](sources.md) · [项目路线](../../specs/infantry.md)
+[协议、旧固件差异和未发送的查询预案](sources.md) · [项目路线](../../specs/infantry-chassis-wheel-leg.md)

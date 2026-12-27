@@ -2,7 +2,7 @@
 """只读检查产品身份、活动配置和已归档固件，不编译、不烧录也不改写 Git。
 
 用法：python3 tools/workflow/check_product_layout.py --root .
-读取 repository/product.json，不依赖当前分支名，因此标签和 detached HEAD 也能检查。
+读取 vehicle/product.json，不依赖当前分支名，因此标签和 detached HEAD 也能检查。
 已有 firmware/latest/manifest.json 时检查文件大小、SHA-256 和源码提交祖先关系。
 --skip-git 仅供无 Git 的测试样本使用；它不跳过产品和文件检查。
 Build ID 只检查字段格式，不能代替 ELF 解码或板上身份核对。成功退出 0，错误退出 1。
@@ -17,13 +17,21 @@ import re
 import subprocess
 from pathlib import Path
 
+from branch_policy import TARGETS, canonical
+
+# 产品、角色和板型分别校验。空板型表示尚无已确认的板卡，不借用 MC-02。
 PRODUCTS = {
-    "main": ("framework", "none"),
-    "sentry": ("vehicle", "single"),
-    "infantry-gimbal": ("vehicle", "gimbal"),
-    "infantry-chassis": ("vehicle", "chassis"),
+    "main": ("framework", "none", None),
+    "sentry-vision": ("sentinel", "single", "mc02"),
+    "sentry-导航分支": ("sentinel", "single", "mc02"),
+    "infantry-gimbal": ("infantry", "gimbal", "rm-c"),
+    "infantry-chassis": ("infantry", "chassis", None),
 }
-SENTINEL_FILES = ("sentinel_config.c", "sentinel_config.h", "sentinel_build.cmake")
+SENTINEL_FILES = (
+    "sentinel_config.c", "sentinel_config.h", "sentinel_build.cmake", "vehicle_motor_map.h",
+    "sentinel_chassis_config.c", "sentinel_chassis_config.h", "sentinel_motor_ids.h",
+    "gimbal_input.c", "vehicle_input_limits.h", "imu_mount.c",
+)
 
 
 def _read_object(path: Path) -> dict:
@@ -51,27 +59,37 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def check(root: Path, *, skip_git: bool = False) -> list[str]:
+def check(root: Path, *, skip_git: bool = False, identity_only: bool = False) -> list[str]:
     """返回所有已发现错误；只读取 root 中的元数据、产物和 Git 提交关系。"""
     root = root.resolve()
     errors: list[str] = []
-    product_path = root / "repository/product.json"
-    if not _inside(product_path, root):
-        return ["repository/product.json 不得指向仓库外"]
+    product_path = root / "vehicle/product.json"
+    if not _inside(product_path, root) or product_path.resolve() != product_path:
+        return ["vehicle/product.json 不得使用链接或指向仓库外"]
     try:
         product = _read_object(product_path)
     except (OSError, UnicodeError, ValueError) as exc:
-        return [f"无法读取 repository/product.json：{exc}"]
+        return [f"无法读取 vehicle/product.json：{exc}"]
 
+    # 不接受旧目录、产品别名、字符串布尔值和同一属性的两种叫法。
+    if (root / "repository" / "product.json").exists():
+        errors.append("不能同时保留旧产品声明")
+    if type(product.get("schema_version")) is not int or product["schema_version"] != 2:
+        errors.append("产品声明 schema_version 必须为整数 2")
+    if "board_role" in product:
+        errors.append("请将角色只写在 role 字段，不能重复声明 board_role")
     branch = product.get("branch")
     if not isinstance(branch, str) or branch not in PRODUCTS:
-        errors.append("branch 必须是 main、sentry、infantry-gimbal 或 infantry-chassis")
+        errors.append("branch 必须是 " + "、".join(PRODUCTS))
     else:
-        kind, role = PRODUCTS[branch]
-        if product.get("kind") != kind:
-            errors.append(f"{branch} 的 kind 必须是 {kind}")
-        if product.get("board_role") != role:
-            errors.append(f"{branch} 的 board_role 必须是 {role}")
+        name, role, board = PRODUCTS[branch]
+        expected = {"product": name, "role": role, "board": board,
+                    "kind": "framework" if name == "framework" else "vehicle"}
+        for key, value in expected.items():
+            if key not in product or product[key] != value:
+                errors.append(f"{branch} 的 {key} 必须是 {value!r}")
+        if product.get("configured") is not (branch in TARGETS):
+            errors.append(f"{branch} 与已支持的交付范围不符")
     configured = product.get("configured")
     if not isinstance(configured, bool):
         errors.append("configured 必须是 JSON 布尔值")
@@ -83,21 +101,32 @@ def check(root: Path, *, skip_git: bool = False) -> list[str]:
     elif configured is True and (not isinstance(preset, str) or not preset.strip()):
         errors.append("已配置产品必须填写非空 firmware_preset")
 
-    sentinel = root / "application/config/sentinel_robot"
+    if isinstance(branch, str) and configured is True:
+        target = TARGETS.get(canonical(branch))
+        if not target or target.preset != preset:
+            errors.append("已配置的产品与其交付预设不匹配")
+
+    sentinel = root / "vehicle/sentinel_robot"
+    if (root / "application/config/sentinel_robot").exists() or (root / "application/config/wheel_leg_robot").exists():
+        errors.append("旧配置目录必须迁移到 vehicle，拒绝两套数据来源")
     if branch == "main":
         if configured is not False:
             errors.append("main 必须保持 configured=false")
-        if sentinel.exists() or sentinel.is_symlink():
-            errors.append("main 不得保留活动目录 application/config/sentinel_robot")
-    if branch == "sentry" and configured is True:
+        if any(p.is_dir() or p.is_symlink() for p in product_path.parent.iterdir()):
+            errors.append("main 不得保留活动目录或链接")
+    if branch not in ("sentry-vision", "sentry-导航分支", "main") and sentinel.exists():
+        errors.append("未启用的车型不得保留哨兵活动配置")
+    if branch in ("sentry-vision", "sentry-导航分支") and configured is True:
         for name in SENTINEL_FILES:
             path = sentinel / name
             try:
-                if not _inside(path, root) or not path.is_file() or path.stat().st_size == 0:
+                if path.resolve() != path or not path.is_file() or path.stat().st_size == 0:
                     errors.append(f"已配置 sentry 缺少有效配置文件：{name}")
             except OSError as exc:
                 errors.append(f"无法读取哨兵配置 {name}：{exc}")
 
+    if identity_only:
+        return errors  # CMake 配置不依赖归档存在或 Git 历史；发布检查仍走完整路径。
     manifest_path = root / "firmware/latest/manifest.json"
     if not manifest_path.exists() and not manifest_path.is_symlink():
         return errors  # 中间开发提交可以没有固件，不能仅因未打包就否定源码。
@@ -165,13 +194,19 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="待检查仓库根目录")
     parser.add_argument("--skip-git", action="store_true", help="仅测试样本跳过提交祖先关系检查")
+    parser.add_argument("--branch", help="推送事件给出的实际目标分支")
+    parser.add_argument("--identity-only", action="store_true", help="只检查产品声明和活动配置，不验历史归档")
     args = parser.parse_args()
-    errors = check(args.root, skip_git=args.skip_git)
+    errors = check(args.root, skip_git=args.skip_git, identity_only=args.identity_only)
+    if not errors and args.branch:
+        declared = _read_object(args.root / "vehicle/product.json")["branch"]
+        if canonical(declared) != args.branch:
+            errors.append(f"产品声明 {declared} 与推送目标 {args.branch} 不符")
     for error in errors:
         print(f"ERROR: {error}")
     if errors:
         return 1
-    print("PASS: 产品身份、活动配置及已有固件清单检查通过")
+    print("PASS: 产品身份和活动配置" if args.identity_only else "PASS: 产品身份、活动配置及已有固件清单检查通过")
     return 0
 
 

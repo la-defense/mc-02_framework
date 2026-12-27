@@ -104,7 +104,7 @@ def main() -> None:
             continue  # 排除编译器系统头及无关构建产物。
         if candidate.is_relative_to(root) and not candidate.is_relative_to(build / "generated"):
             relative = candidate.relative_to(root)  # 源码树中的头须检查所属目录。
-            if relative.parts[0] in ("Core", "Drivers", "Middlewares", "USB_DEVICE"):
+            if relative.is_relative_to("framework/platform/mc02/cubemx"):
                 fail(f"框架对象依赖了厂商或系统头：{relative}")
         headers.add(candidate)  # 去重后逐份编译源码头和生成头。
     if objects != expected_objects or not headers:

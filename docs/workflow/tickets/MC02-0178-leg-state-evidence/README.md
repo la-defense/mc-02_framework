@@ -6,7 +6,7 @@
 
 ## 使用方法
 
-[接口](../../../../application/chassis/wheel_leg_state.h) · [C 实现](../../../../application/chassis/wheel_leg_state.c) · [可编译示例](example.c) · [推导和手算](../../../学习笔记/39-轮腿实拍与双平行四边形.md) · [完整结果和 SHA256](results.json)
+[接口](../../../../application/chassis/wheel_leg/wheel_leg_state.h) · [C 实现](../../../../application/chassis/wheel_leg/wheel_leg_state.c) · [可编译示例](example.c) · [推导和手算](../../../学习笔记/39-轮腿实拍与双平行四边形.md) · [完整结果和 SHA256](results.json)
 
 - `WheelLegStateFromAngles` 读大腿和小腿相对车架的绝对角及其角速度。大腿长 0.210 m，小腿长 0.250 m。两角都从车架正下方往车头量。不要把小腿角改成相对膝角。
 - `WheelLegStateFromFeedback` 读同侧两路已解码样本。左后 4、左前 1，右后 3、右前 2，顺序不限。每一路的位置和速度应来自同一帧。调用方参考[四髋记录](../MC02-0178-hip-capture-evidence/four-hip-zero-estimates.json)提供各自的方向与可用参考，速度传原符号。参考只是估计值，跨上电是否保持仍需核实。
@@ -30,11 +30,11 @@ C 用正解的雅可比求轮心速度，再沿腿和垂直于腿的方向投影
 - 与四点差分相比，20,000 组的两项速度最大差分别小于 8.29e−11 m/s、1.46e−9 rad/s。另跑 2,049 点变速轨迹，摆角跨过 ±π 共 4 次，两项最大差分别小于 1.83e−12 m/s、1.33e−11 rad/s。差分允许差为 2e−9 m/s、1e−7 rad/s。
 - 另扫 3,120 个接近伸直、折叠的输入：1,300 个按原共线规则拒绝，1,820 个通过，后者摆速最大解析差小于 2.00e−12 rad/s。另查 10 组错误反馈及恰好等于时限的有效样本。M7 共执行 45,180 次入口调用，未测板上耗时或栈峰值。
 - 主机 Debug 对原 20,000 组逐一加整圈、两杆同时转相同角度、叠加共同角速度、反向运动和前后镜像，共 100,000 项关系检查。11 份刻意改错的临时副本均被测试发现，包括速度互换、忽略左侧符号、错把前杆当相对角、漏查时差和失败时残留旧值。这些副本未进入工程。
-- [C 边界测试](../../../../tests/host/wheel_leg_state_test.c)通过普通构建以及地址、未定义行为和浮点除零检查。`-ffast-math` 构建按预期失败。[Python 独立用例](../../../../tests/tools/test_leg_state.py)通过 5 项。仓库快速检查通过，工具测试共 298 项，其中 4 项跳过。主机 Debug、Release 分别通过 915/915 项。五套既有固件均通过原配置检查，逐一查符号表，没有链接新状态入口。
+- [C 边界测试](../../../../tests/host/vehicle/wheel_leg/wheel_leg_state_test.c)通过普通构建以及地址、未定义行为和浮点除零检查。`-ffast-math` 构建按预期失败。[Python 独立用例](../../../../tests/tools/wheel_leg/test_leg_state.py)通过 5 项。仓库快速检查通过，工具测试共 298 项，其中 4 项跳过。主机 Debug、Release 分别通过 915/915 项。五套既有固件均通过原配置检查，逐一查符号表，没有链接新状态入口。
 
 ## 反馈量化与实车数据
 
-[解码对照](compare_state_feedback.py)用工程的 [dm_protocol.c](../../../../modules/motor/DMmotor/dm_protocol.c) 解码 20,000 个合成载荷，组成 10,000 个网格姿态。位置 16 位、速度 12 位，合成杆速绝对值不超过 3 rad/s。两种比较回答不同问题：
+[解码对照](compare_state_feedback.py)用工程的 [dm_protocol.c](../../../../framework/modules/motor/dm/dm_protocol.c) 解码 20,000 个合成载荷，组成 10,000 个网格姿态。位置 16 位、速度 12 位，合成杆速绝对值不超过 3 rad/s。两种比较回答不同问题：
 
 | 对照对象（主机 Debug / Release） | 腿长 m | 摆角 rad | 伸缩速度 m/s | 摆角速度 rad/s |
 |---|---:|---:|---:|---:|

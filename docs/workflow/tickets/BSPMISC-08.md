@@ -5,7 +5,7 @@
 ## 基线与实现
 
 - 基线：`da697b2a617e26fa60a3cfe800ba90e378aea469`；分支：`fix/float2str-bounds`。
-- [float_to_string.h](../../../bsp/log/float_to_string.h) 集中声明 `Float2Str(buffer, capacity, value)` 及返回状态；[实现](../../../bsp/log/float_to_string.c) 单独依赖标准 C，`bsp_log.h` 引入公开声明。旧两参数入口已删除，检索未发现需要迁移的生产调用方。
+- [float_to_string.h](../../../framework/runtime/log/float_to_string.h) 集中声明 `Float2Str(buffer, capacity, value)` 及返回状态；[实现](../../../framework/runtime/log/float_to_string.c) 单独依赖标准 C，`bsp_log.h` 引入公开声明。旧两参数入口已删除，检索未发现需要迁移的生产调用方。
 - 固定三位小数，舍入到最近的千分之一，恰好半数时远离0；正负零和舍入后的零统一写成 `0.000`。规则针对传入 float 的实际数值，`1.0625f → 1.063`、`−1.0625f → −1.063`；`1.0005f` 实际略小于理想十进制半数，结果为 `1.000`。
 - 输入及舍入结果均限定在 `[-2147483648,2147483647]`。先用 double 检查范围和舍入，再用 int64_t 保存千分数，避免越界强制转整数；小数进位和补0由整数拆分完成。
 - `capacity` 以字节计并包含结尾0，最大结果需要16字节。先准备局部完整文字，再检查容量并复制；空指针、非有限值、超范围、空间不足均返回具体错误，失败保留调用者数组全部原字节。
@@ -13,9 +13,9 @@
 
 ## 数值与写入测试
 
-[C 测试](../../../tests/host/float_to_string_test.c) 包含固定答案、实际半数及两侧相邻 float、正负小数进位、补0、零、极小值、整数上下界、NaN／Inf和越界值。容量覆盖准确长度及少1字节，最长文字的容量从0逐项检查；成功时检查数组两侧及未写尾部，失败时比较整个数组原字节。不同数组交错10000轮，WSL另用两个真实线程分别调用10000次。
+[C 测试](../../../tests/host/framework/runtime/float_to_string_test.c) 包含固定答案、实际半数及两侧相邻 float、正负小数进位、补0、零、极小值、整数上下界、NaN／Inf和越界值。容量覆盖准确长度及少1字节，最长文字的容量从0逐项检查；成功时检查数组两侧及未写尾部，失败时比较整个数组原字节。不同数组交错10000轮，WSL另用两个真实线程分别调用10000次。
 
-[Python 参考](../../../tests/host/float_to_string_reference.py) 由 `Decimal.from_float()` 取得 binary32 实际值，再以 `ROUND_HALF_UP` 生成三位小数答案，没有复用生产函数的千倍整数拆分。固定种子 `0xB508`、半数两侧、十进制网格、2的幂及边界合计 **27035** 个不同位形，全部相符。C 测试的检查在 Release 仍执行，四项 CTest 的超时均为10秒。
+[Python 参考](../../../tests/host/framework/runtime/float_to_string_reference.py) 由 `Decimal.from_float()` 取得 binary32 实际值，再以 `ROUND_HALF_UP` 生成三位小数答案，没有复用生产函数的千倍整数拆分。固定种子 `0xB508`、半数两侧、十进制网格、2的幂及边界合计 **27035** 个不同位形，全部相符。C 测试的检查在 Release 仍执行，四项 CTest 的超时均为10秒。
 
 | 本机验证（2026-10-20） | 结果 |
 |---|---|
@@ -67,4 +67,4 @@ ASan／UBSan 使用独立 Debug 目录，C标志为 `-fsanitize=address,undefine
 
 把舍入、容量和失败结果放进同一个小接口，使测试能够直接运行生产函数；独立十进制参考补充了手写固定答案，尤其能检查 float 半数附近的实际结果。
 
-教学入口：[学习笔记18第10节](../../学习笔记/18-一条日志的旅程.md#10-把浮点数写成三位小数文字bspmisc-08)、[日志模块说明](../../../bsp/log/bsp_log.md)。
+教学入口：[学习笔记18第10节](../../学习笔记/18-一条日志的旅程.md#10-把浮点数写成三位小数文字bspmisc-08)、[日志模块说明](../../../framework/runtime/log/bsp_log.md)。

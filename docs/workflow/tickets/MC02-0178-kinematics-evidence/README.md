@@ -2,7 +2,7 @@
 
 > 以下数字、文件哈希和固件记录来自原独立工程。合入后路径改为 MC02-0178，保留历史 results.json 的原始字节；当前分支尚无可构建的整机固件。本分支核对结果见[合入验证](../MC02-0178-chassis-evidence/README.md)。
 
-[头文件](../../../../application/chassis/wheel_leg_kinematics.h) · [C 实现](../../../../application/chassis/wheel_leg_kinematics.c) · [Python 基准](../../../../tools/wheel_leg/leg_kinematics.py) · [逐项结果及文件摘要](results.json) · [公式和调用示例](../../../学习笔记/39-轮腿实拍与双平行四边形.md)
+[头文件](../../../../application/chassis/wheel_leg/wheel_leg_kinematics.h) · [C 实现](../../../../application/chassis/wheel_leg/wheel_leg_kinematics.c) · [Python 基准](../../../../tools/wheel_leg/leg_kinematics.py) · [逐项结果及文件摘要](results.json) · [公式和调用示例](../../../学习笔记/39-轮腿实拍与双平行四边形.md)
 
 ## 验证了什么
 
@@ -12,7 +12,7 @@
 - `WheelLegForward` 以髋轴为原点，x 朝前、z 朝上；两段绝对杆角从正下向前为正。一次算出轮心、腿长、摆角和雅可比。伸直或反折时返回 SINGULAR，仅保留几何位置等诊断数据，雅可比清零。
 - `WheelLegInverse` 要求调用方传入 `sin(β−α)` 的符号。越界、共线或非法输入都不返回候选角。正下参考由调用方提供，[四髋估计表](../MC02-0178-hip-capture-evidence/four-hip-zero-estimates.json)没有编进 C 库。
 
-[原底盘入口](../../../../application/chassis/wheel_leg.c)仍返回不支持并清空四个轮速。五个现有裸板预设没有链接新算法。此次产物是单腿数学库，不是平衡控制器。
+[原底盘入口](../../../../framework/modules/kinematics/unsupported/wheel_leg.c)仍返回不支持并清空四个轮速。五个现有裸板预设没有链接新算法。此次产物是单腿数学库，不是平衡控制器。
 
 ## 对照结果
 
@@ -31,7 +31,7 @@
 
 **共线附近单列。** 由两杆夹角到 0 或 π 的距离取 12 个值，遍历两个方向和 65 个大腿角。1,300 组被判为奇异，另 1,820 组按指定分支往返成功。近边界的最大角差约 2.09e−10 rad，轮心回算差小于 2.43e−16 m。角差单独按 1e−8 rad 检查，不能拿常规样本误差代替。
 
-**独立孔距和反馈对照。** [反馈测试](compare_feedback.py)复用[连杆交点算法](../MC02-0178-leg-observation-evidence/verify.py)，按 V、S、T 轴心恢复轮心，再把同一网格的 20,000 条模拟载荷交给[现有 C 解码器](../../../../modules/motor/DMmotor/dm_protocol.c)。两种主机构建结果相同：
+**独立孔距和反馈对照。** [反馈测试](compare_feedback.py)复用[连杆交点算法](../MC02-0178-leg-observation-evidence/verify.py)，按 V、S、T 轴心恢复轮心，再把同一网格的 20,000 条模拟载荷交给[现有 C 解码器](../../../../framework/modules/motor/dm/dm_protocol.c)。两种主机构建结果相同：
 
 | 10,000 组 CAD 网格的轮心对照 | 最大平面距离 |
 |---|---:|
@@ -43,7 +43,7 @@
 
 ## 发现与修正
 
-- [C 边界回归](../../../../tests/host/wheel_leg_kinematics_test.c)发现直接输入 0.04、0.46 m 时，轴距加减的末位舍入会把共线误报为越界。现用小量舍入余量区分范围，再按 `|cos(β−α)| ≥ 1 − 10⁻¹²` 拒绝不确定的分支。没有把越界位置压回边界。
+- [C 边界回归](../../../../tests/host/vehicle/wheel_leg/wheel_leg_kinematics_test.c)发现直接输入 0.04、0.46 m 时，轴距加减的末位舍入会把共线误报为越界。现用小量舍入余量区分范围，再按 `|cos(β−α)| ≥ 1 − 10⁻¹²` 拒绝不确定的分支。没有把越界位置压回边界。
 - 本机 Unicorn 2.1.4 最初同时指定 MCLASS 标志和 M7，回读为 M33，首条双精度绝对值指令失败。现在使用 Thumb 模式后指定 M7，并且[脚本](compare_m7.py)检查回读型号。最终在仿真中完成 68,071 次函数调用。
 - 在独立副本上分别故意丢掉方向符号、误用相对膝角、颠倒 z、固定逆解分支、写错雅可比列和去掉共线检查，六次均被对照程序发现。C 手算测试通过 AddressSanitizer 和 UndefinedBehaviorSanitizer；启用 `-ffast-math` 的试编译按预期被拒绝。
 

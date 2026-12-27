@@ -68,7 +68,7 @@
 
 - [云台应用](../../application/gimbal/gimbal.c)
 - [pitch 闭环模块](../../application/gimbal/gimbal_pitch.c)
-- [DM 驱动](../../modules/motor/DMmotor/dmmotor.c)
+- [DM 驱动](../../framework/platform/mc02/bsp/motor/dm/dmmotor.c)
 - [MC02-0058 记录](../workflow/tickets/MC02-0058.md)
 - [MC02-0154 定位与验证](../workflow/tickets/MC02-0154-evidence/README.md)
 
@@ -122,7 +122,7 @@ Windows 与 WSL 的 USB 可见性应分别检查。同一探针已有 Windows Op
 
 Commissioning/gimbal 诊断固件增加两组冻结记录，每组保留 47 个触发前样本、触发行和 48 个触发后样本。每行记录原始与安装修正后的加速度／角速度、BMI088 加速度与陀螺仪 SPI 读取时间窗、QEKF 方向差距与阈值、预测年龄和协方差；并保存安全状态、故障位、控制代次及人工使能请求。独立的达妙事件环记录本地停止／恢复、模式命令排队、CAN 接受和电调使能／失能反馈。
 
-诊断数据位于 DTCM，目标保持运行时可在冻结后由 `tools/capture_attitude_trace_live.py` 通过 SWD 分块只读读取，并在读取前后核对 ELF 身份和目标运行状态，避免 D-cache 读到旧值。`.imu_trace` 占用 47,488 B，只在 commissioning/gimbal profile 编译。2026-12-01，Build ID `60ab597581379ef4fa607af92512e30f24fc73e4` 已经 DAPLink 烧录并通过 OpenOCD 校验，烧后身份匹配；完整 256 KiB 参数区与烧前备份逐字节一致。当前还没有板上扰动波形或采集开销数据；IMU pitch 对应的物理角低于允许下限，必须保持失能，先由用户扶回范围并经只读采样确认。
+诊断数据位于 DTCM，目标保持运行时可在冻结后由 `tools/diagnostics/capture_attitude_trace_live.py` 通过 SWD 分块只读读取，并在读取前后核对 ELF 身份和目标运行状态，避免 D-cache 读到旧值。`.imu_trace` 占用 47,488 B，只在 commissioning/gimbal profile 编译。2026-12-01，Build ID `60ab597581379ef4fa607af92512e30f24fc73e4` 已经 DAPLink 烧录并通过 OpenOCD 校验，烧后身份匹配；完整 256 KiB 参数区与烧前备份逐字节一致。当前还没有板上扰动波形或采集开销数据；IMU pitch 对应的物理角低于允许下限，必须保持失能，先由用户扶回范围并经只读采样确认。
 
 失能时用户把 pitch 扶回水平附近，诊断器保存了两段各96行、约95ms的环形记录：QEKF 校正拒绝后，第一段在预测年龄 21 ms 时达到预测上限，出现 23 个无效姿态样本；第二段记录了 14 次校正拒绝但仍保持预测有效。安全状态一直 SAFE，人工使能请求为零，DM 事件只有失能命令及其 CAN 接受。采集和散列见[执行记录](../workflow/tickets/MC02-0157-evidence/README.md#修复计划执行高速诊断与可复现回放2026-12-01)。这是手动移动且电机失能的数据，不代表运行态扰动验收，也没有独立姿态基准可计算角度误差。
 

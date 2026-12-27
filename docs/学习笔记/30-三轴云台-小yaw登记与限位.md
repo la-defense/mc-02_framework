@@ -52,7 +52,7 @@ pitch 的机械行程有限，命令越界会让电机顶着结构件持续输�
 
 没有云台实物也能验一部分：把 `DJIMotorInit`、停止、使能、改反馈来源、写参考全部换成记录函数，然后直接调用生产的 `GimbalInit()` 和 `GimbalTask()`。
 
-`tests/host/gimbal_three_axis_test.c` 就是这样做的，它检查：
+`tests/host/application/gimbal/gimbal_three_axis_test.c` 就是这样做的，它检查：
 
 - 三台电机的申请顺序，以及每次申请的 `tx_id` 与配置一致；
 - 三台的 `output_role` 都是云台用途；
@@ -79,5 +79,5 @@ pitch 的机械行程有限，命令越界会让电机顶着结构件持续输�
 - 模块说明：[云台模式与输入](../../application/gimbal/gimbal.md)
 - 任务状态：[TODO](../../.Doc/TODO.md) 的 MC02-0058、R25-08
 - 配置：[哨兵车型参数](../../tests/fixtures/sentinel_robot/sentinel_config.c)、[车型构建声明](../../tests/fixtures/sentinel_robot/sentinel_build.cmake)
-- 回归：[三轴登记测试](../../tests/host/gimbal_three_axis_test.c)、[模式与代际测试](../../tests/host/gimbal_mode_test.c)
+- 回归：[三轴登记测试](../../tests/host/application/gimbal/gimbal_three_axis_test.c)、[模式与代际测试](../../tests/host/application/gimbal/gimbal_mode_test.c)
 - 背景：[第 23 篇](23-Ozone辅助PID调参.md)、[第 26 篇](26-车型配置与底盘逆运动学.md)

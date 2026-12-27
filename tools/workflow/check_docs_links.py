@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """检查仓库文档里的相对链接是否指向存在的文件。
 
-默认扫描根目录说明、`.Doc/` 和 `docs/` 下的 Markdown。外部网址、页内锚点、
+扫描仓库说明及自有源码、测试和工具目录里的 Markdown。外部网址、页内锚点、
 代码块和行内代码不参与检查。指向 `build/` 的链接只给出提醒：该目录被 Git
 忽略，适合放原始日志，不适合作为唯一的验证证据。
 
@@ -30,7 +30,9 @@ LINK = re.compile(r"!?\[[^\]]*\]\(\s*(<[^>\n]+>|[^)\s]+)(?:\s+[\"'][^)]*[\"'])?\
 FENCE = re.compile(r"```.*?```", re.DOTALL)
 INLINE_CODE = re.compile(r"`[^`\n]*`")
 SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
-BUILD_PATH = re.compile(r"(^|/)build(/|$)")
+# 只有根构建目录未跟踪；framework/build 和 tests/tools/build 是已发布的源码。
+BUILD_PATH = re.compile(r"^build(/|$)")
+HTML_LINK = re.compile(r"""<(?:img|a|source)\b[^>]*?\b(?:href|src)\s*=\s*["']([^"']+)["']""", re.I)
 
 
 @dataclass
@@ -44,11 +46,17 @@ class Result:
 
 
 def markdown_files(root: Path) -> list[Path]:
-    """列出根说明、`.Doc` 和 `docs` 下要检查的 Markdown 文件。"""
+    """覆盖业务入口、平台说明和测试文档；不把 SDK 原版说明、独立仓库或输出当作项目文档。"""
     candidates = [root / "README.md", root / "AGENTS.md", root / "GLOSSARY.md"]
-    candidates.extend(sorted((root / ".Doc").glob("*.md")))
-    candidates.extend(sorted((root / "docs").rglob("*.md")))
-    return [path for path in candidates if path.is_file()]
+    candidates.extend((root / ".Doc").glob("*.md"))
+    excluded = {root / "framework/platform/mc02/cubemx", root / "tools/referee_sim"}
+    for name in ("docs", "application", "vehicle", "framework", "tests", "tools"):
+        for folder, children, files in os.walk(root / name):
+            base = Path(folder)
+            children[:] = [part for part in children if base / part not in excluded
+                           and part not in {".git", "__pycache__"}]
+            candidates.extend(base / file for file in files if file.endswith(".md"))
+    return sorted(path for path in candidates if path.is_file())
 
 
 def strip_code(text: str) -> str:
@@ -66,7 +74,10 @@ def iter_links(text: str) -> list[tuple[int, str]]:
             target = target[1:-1]
         line = cleaned.count("\n", 0, match.start()) + 1
         found.append((line, target))
-    return found
+    for match in HTML_LINK.finditer(cleaned):
+        line = cleaned.count("\n", 0, match.start()) + 1
+        found.append((line, match.group(1)))
+    return sorted(found)
 
 
 def load_allowlist(path: Path) -> list[dict[str, str]]:

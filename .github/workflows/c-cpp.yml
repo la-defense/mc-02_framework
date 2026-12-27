@@ -2,7 +2,7 @@ name: MC-02 firmware and host CI
 
 on:
   push:
-    branches: [main, sentry, infantry-gimbal, infantry-chassis]
+    branches: [main, sentry-vision, "sentry-导航分支", infantry-gimbal, infantry-chassis]
   pull_request:
 
 permissions:
@@ -29,13 +29,14 @@ jobs:
       - name: Check product identity and published firmware hashes
         id: product
         run: |
-          python3 tools/workflow/check_product_layout.py --root .
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_TYPE" = branch ]; then
+            python3 tools/workflow/check_product_layout.py --branch "$GITHUB_REF_NAME"
+          else
+            python3 tools/workflow/check_product_layout.py
+          fi
           python3 - <<'PY'
           import json, os
-          product = json.load(open('repository/product.json'))
-          if os.environ.get('GITHUB_EVENT_NAME') == 'push' and os.environ.get('GITHUB_REF_TYPE') == 'branch':
-              if product['branch'] != os.environ['GITHUB_REF_NAME']:
-                  raise SystemExit('Product identity does not match the pushed branch')
+          product = json.load(open('vehicle/product.json'))
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write('configured=' + str(product['configured']).lower() + '\n')
           PY
@@ -63,6 +64,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build ccache gcc-arm-none-eabi libnewlib-arm-none-eabi
 
+      - name: Compile and inspect common objects for MC-02 and RM-C, both roles
+        run: python3 tests/portable/check_targets.py
+
+      - name: Check generated peripherals, startup and pinned SDK
+        run: python3 tools/workflow/regenerate_mc02.py --check-sdk
+
       - name: Check firmware TODO contract
         run: python3 tools/workflow/check_todo.py .Doc/TODO.md --summary
 
@@ -73,7 +80,7 @@ jobs:
         run: python3 tools/workflow/presets.py --check-cmake
 
       - name: Run Python workflow and device tooling regressions
-        run: python3 -m unittest discover -s tests/tools -p 'test_*.py'
+        run: python3 -m unittest discover -s tests -t . -p 'test_*.py'
 
       - name: Build and run host safety tests from CMake presets
         working-directory: tests/host
@@ -86,7 +93,7 @@ jobs:
 
       - name: Check incremental explicit source manifests
         if: steps.product.outputs.configured == 'true'
-        run: python3 tools/workflow/check_cmake_regeneration.py --work-dir build/cmake-regeneration --generator Ninja --build-type Debug --jobs 2
+        run: python3 tools/workflow/check_cmake_incremental_build.py --work-dir build/cmake-regeneration --generator Ninja --build-type Debug --jobs 2
 
       - name: Validate and run learning exercises
         run: python3 tools/workflow/check_exercises.py --build --generator Ninja
@@ -109,6 +116,10 @@ jobs:
             python3 tools/workflow/check_firmware_profile.py --profile bench_safe --role single --build-dir "build/wsl/bench-${level}" "build/wsl/bench-${level}/Basic_Framework_MC02_bench_safe.elf"
             python3 tools/workflow/check_firmware_profile.py --profile bench_safe --role single --rc-diagnostics --build-dir "build/wsl/rcdiag-${level}" "build/wsl/rcdiag-${level}/Basic_Framework_MC02_rcdiag_bench_safe.elf"
           done
+
+      - name: Check the actual product entry and linked ELF
+        if: steps.product.outputs.configured == 'true'
+        run: python3 tools/workflow/verify_product.py --parallel 2
 
       - name: Create downloadable firmware archives
         if: steps.product.outputs.configured == 'true'
@@ -137,7 +148,7 @@ jobs:
           reject_config() {
             name="$1"
             shift
-            if cmake -S . -B "build/wsl/invalid-${name}" -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi-toolchain.cmake "$@"; then
+            if cmake -S . -B "build/wsl/invalid-${name}" -G Ninja -DCMAKE_TOOLCHAIN_FILE=framework/build/arm-none-eabi-toolchain.cmake "$@"; then
               echo "Invalid configuration unexpectedly accepted: ${name}"
               exit 1
             fi
@@ -156,7 +167,7 @@ jobs:
             directory="$1"
             shift
             cmake -S . -B "build/wsl/${directory}" -G Ninja \
-              -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi-toolchain.cmake \
+              -DCMAKE_TOOLCHAIN_FILE=framework/build/arm-none-eabi-toolchain.cmake \
               -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_BUILD_TYPE=Debug "$@"
             cmake --build "build/wsl/${directory}" --parallel 2
           }

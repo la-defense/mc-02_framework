@@ -15,4 +15,4 @@ Implement the spec linked from the repository TODO. Read its ticket-detail files
 3. For each task, update the TODO only when acceptance is met. Save rationale and test evidence in the detail file or task report, never a second status tracker.
 4. Add or substantively update at least one teaching document for every change and update its index. Cross-repository teaching remains in MC-02 and references the vision task and code SHA. Use teach on demand; a document alone is not evidence of mastery.
 5. Commit finished changes using original type prefixes such as fix/feat/docs/chore, followed by a Chinese summary and body.
-6. Deliver commit SHAs, verification evidence, remaining blockers, teaching links, and a brief reflection. Automatic code review, agent re-review, push, and PR are removed from this flow.
+6. Deliver commit SHAs, verification evidence, remaining blockers, teaching links, and a brief reflection. Apply the push permissions in `docs/agents/issue-tracker.md`; do not start a review or PR automatically.

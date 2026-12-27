@@ -1,0 +1,9 @@
+{
+  "board": "mc02",
+  "part": "STM32H723VG",
+  "device": "STM32H723xx",
+  "cpu": "cortex-m7",
+  "fpu": "fpv5-d16",
+  "abi": "hard",
+  "dsp": "ARM_MATH_CM7"
+}

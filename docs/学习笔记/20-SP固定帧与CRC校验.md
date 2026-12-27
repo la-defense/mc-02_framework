@@ -10,7 +10,7 @@ UART视觉保存29字节候选，裁判保存128字节候选。找到头后逐�
 
 默认USB链路未改变，`VISION_USE_UART`可在编译时选择；同时定义两种传输会报错。UART流式接收与USB无状态扫描分别回归，SP线格式仍是29/43字节。
 
-[端到端测试](../../tests/host/uart_stream_test.c)经过真实BSP队列、生产解析及CRC，覆盖所有分割位置、逐字节、多帧、噪声、CRC失败、来源时限及重启。固定裁判帧为`A5 01 00 00 68 02 00 05 03 97`，长度10字节；尾CRC用反射后`binascii.crc_hqx`另行核对。[详细证据](../workflow/tickets/BSPUART-03U1.md)记录软件验证范围，没有硬件或吞吐保证。
+[端到端测试](../../tests/host/platform/uart_stream_test.c)经过真实BSP队列、生产解析及CRC，覆盖所有分割位置、逐字节、多帧、噪声、CRC失败、来源时限及重启。固定裁判帧为`A5 01 00 00 68 02 00 05 03 97`，长度10字节；尾CRC用反射后`binascii.crc_hqx`另行核对。[详细证据](../workflow/tickets/BSPUART-03U1.md)记录软件验证范围，没有硬件或吞吐保证。
 
 ## 1. 两个方向，两种长度
 
@@ -44,9 +44,9 @@ CRC16 数值在协议帧尾按低字节、再高字节排列。读回时也按�
 
 ## 4. 代码与验证入口
 
-- 固件结构和扫描器：`modules/master_machine/vision_protocol.h/.c`；统一计算：`modules/algorithm/crc.h/.c`
-- 固件状态、计数与原子快照：`modules/master_machine/master_process.c`
-- 主机用例：`tests/host/vision_protocol_test.c`
+- 固件结构和扫描器：`framework/modules/communication/vision/vision_protocol.h/.c`；统一计算：`framework/common/checksum/crc.h/.c`
+- 固件状态、计数与原子快照：`application/vision/master_process.c`
+- 主机用例：`tests/host/framework/communication/vision_protocol_test.c`
 - 主机命令：`cmake -S tests/host -B build/host-tests -G Ninja`，之后构建并运行 `ctest --test-dir build/host-tests --output-on-failure`
 - 对应离线课程：[SP 帧与 CRC](../课程/自瞄链路/lessons/0001-sp-frame-crc.html)、[SP 练习](../课程/自瞄链路/exercises/01-sp-frame-crc/problem/readme.md)
 
@@ -54,12 +54,12 @@ CRC16 数值在协议帧尾按低字节、再高字节排列。读回时也按�
 
 ## 5. 找到帧以后怎样使用（MC02-0123）
 
-[crc.h](../../modules/algorithm/crc.h) 提供计算入口，[vision_protocol.h](../../modules/master_machine/vision_protocol.h) 提供检查帧和找帧入口：
+[crc.h](../../framework/common/checksum/crc.h) 提供计算入口，[vision_protocol.h](../../framework/modules/communication/vision/vision_protocol.h) 提供检查帧和找帧入口：
 计算入口的长度不含待追加的 CRC，检查入口的长度包含末尾两字节。
 找帧入口逐字节前移，头或 CRC 不对就继续，找到第一份完整正确帧立即返回。
 失败时命令输出不改写，错误计数则先清零；调用方不能把上一份输出当成本次找到的帧。
 
-[master_process.h](../../modules/master_machine/master_process.h)在采用数据前按原接收通知时刻检查50ms时限，
+[master_process.h](../../application/vision/master_process.h)在采用数据前按原接收通知时刻检查50ms时限，
 读取和发送时也会检查旧命令是否到时。角度使用 rad，角速度使用 rad/s，进入电机控制前另做换算。
 CRC 正确只说明字节检查通过，模式、数字、机械角度和当前是否允许控制仍由后续代码检查。
 
@@ -69,9 +69,9 @@ CRC 正确只说明字节检查通过，模式、数字、机械角度和当前�
 
 ## 6. 裁判系统 CRC 和图形发送（MC02-0123）
 
-[crc.h](../../modules/algorithm/crc.h) 提供统一的计算接口，裁判接收和 UI 组包直接检查返回状态。计算长度不含预留的校验字段：CRC-8 写末尾1字节，CRC-16 按低字节、高字节写末尾2字节。计算函数只交付数值，写帧和比较字段由调用方完成；裁判 CRC-8 必须选择 `CRC8_REFEREE`，不能换成同为8位的 CAN／A5 算法。
+[crc.h](../../framework/common/checksum/crc.h) 提供统一的计算接口，裁判接收和 UI 组包直接检查返回状态。计算长度不含预留的校验字段：CRC-8 写末尾1字节，CRC-16 按低字节、高字节写末尾2字节。计算函数只交付数值，写帧和比较字段由调用方完成；裁判 CRC-8 必须选择 `CRC8_REFEREE`，不能换成同为8位的 CAN／A5 算法。
 
-[referee_UI.h](../../modules/referee/referee_UI.h) 的 `UIGraphRefresh()` 只支持1、2、5或7个图形；REF-04已改成数组、实际容量和发送数量，删除旧可变参数入口。函数整批检查后，根据数量选择命令并显式编码字节、追加CRC。[RefereeSend()](../../modules/referee/rm_referee.h)经MC02-0061改为复制入UART队列；返回接受只表示已入队，发送任务另外通知本机完成或失败。115ms节奏由UI状态机检查，不再在发送入口等待。具体边界见[本篇REF-04说明](#12-ui的30字节容量与本机接受ref-04)。
+[referee_UI.h](../../framework/modules/communication/referee/referee_UI.h) 的 `UIGraphRefresh()` 只支持1、2、5或7个图形；REF-04已改成数组、实际容量和发送数量，删除旧可变参数入口。函数整批检查后，根据数量选择命令并显式编码字节、追加CRC。[RefereeSend()](../../framework/modules/communication/referee/rm_referee.h)经MC02-0061改为复制入UART队列；返回接受只表示已入队，发送任务另外通知本机完成或失败。115ms节奏由UI状态机检查，不再在发送入口等待。具体边界见[本篇REF-04说明](#12-ui的30字节容量与本机接受ref-04)。
 
 ## 7. 同样的位数，五套参数（MC02-0079）
 
@@ -110,15 +110,15 @@ CAN、SP 和裁判接收计算失败时不发布字段、不刷新有效时间�
 
 每个上下文单独保存算法和余数，不同对象可交错或并发计算；同一对象仍须串行访问。失败不会改上下文或输出。普通模块不需要 HAL、RTOS、动态分配或硬件 CRC 外设。
 
-[异常 CRC 入口](../../bsp/crash/bsp_crash_crc.h) 独立逐位处理固定记录中的32位字，每字先处理低字节。它不调用普通查表模块，不打印日志、不等待、不分配内存。读取长度来自当前固定结构，不能使用损坏记录声称的长度；未算出 CRC 时不写完成标记，继续原有复位路径。
+[异常 CRC 入口](../../framework/runtime/diagnostics/bsp_crash_crc.h) 独立逐位处理固定记录中的32位字，每字先处理低字节。它不调用普通查表模块，不打印日志、不等待、不分配内存。读取长度来自当前固定结构，不能使用损坏记录声称的长度；未算出 CRC 时不写完成标记，继续原有复位路径。
 
 CRC 算法兼容不代表任意旧固件的崩溃记录都会被当前固件接受：原有版本、长度和构建编号检查仍然保留。
 
 ## 10. 怎样证明迁移保持兼容
 
-[算法测试](../../tests/host/crc_test.c) 用独立的最高位逐位算法对照生产查表，覆盖全部单字节、不同长度、分块、重复读取、继续追加、错误入口和独立实例；Linux 还使用真实线程。固定向量同时锁定具体参数，防止两份实现一起改错。
+[算法测试](../../tests/host/framework/algorithms/crc_test.c) 用独立的最高位逐位算法对照生产查表，覆盖全部单字节、不同长度、分块、重复读取、继续追加、错误入口和独立实例；Linux 还使用真实线程。固定向量同时锁定具体参数，防止两份实现一起改错。
 
-[A5 历史兼容测试](../../tests/host/crc_a5_test.c) 显式链接归档源码，保留基线完整帧并以10秒超时运行；[协议测试](../../tests/host/crc_protocol_test.c) 经过真实 SP／裁判回调及 UI 组包，注入头部和尾部计算失败。CAN 测试使用真实生产 CRC，参数测试保留旧格式固定记录并检查失败前没有擦除或编程。增量构建脚本也把归档目录复制到隔离副本，并检查归档源码没有进入编译数据库或固件链接命令。
+[A5 历史兼容测试](../../tests/host/framework/algorithms/crc_a5_test.c) 显式链接归档源码，保留基线完整帧并以10秒超时运行；[协议测试](../../tests/host/framework/algorithms/crc_protocol_test.c) 经过真实 SP／裁判回调及 UI 组包，注入头部和尾部计算失败。CAN 测试使用真实生产 CRC，参数测试保留旧格式固定记录并检查失败前没有擦除或编程。增量构建脚本也把归档目录复制到隔离副本，并检查归档源码没有进入编译数据库或固件链接命令。
 
 本轮命令、固件身份、本机结果及裸板证据集中在 [MC02-0079 实施记录](../workflow/tickets/MC02-0079.md)。主机结果负责数值和异常输入；裸板被动观察负责启动、状态帧及输出隔离，不代表真实裁判客户端显示或完整故障恢复已经实测。
 
@@ -171,7 +171,7 @@ if (result == UI_OK)
 
 ### 用独立字节检查生产入口
 
-[UI测试](../../tests/host/referee_ui_test.c)保留一份30字节完整图形帧，图形名、坐标、位段、头CRC及尾CRC都有独立核对值。它同时覆盖0／1／29／30／31字节和长文字、所有图形类型及边界、有符号整数极值、CRC两阶段失败、忙与启动错误、在途缓冲不变、序号回绕，以及初始化失败后接收仍正常。
+[UI测试](../../tests/host/framework/communication/referee_ui_test.c)保留一份30字节完整图形帧，图形名、坐标、位段、头CRC及尾CRC都有独立核对值。它同时覆盖0／1／29／30／31字节和长文字、所有图形类型及边界、有符号整数极值、CRC两阶段失败、忙与启动错误、在途缓冲不变、序号回绕，以及初始化失败后接收仍正常。
 
 正常路径使用真实格式化和CRC；只有选定失败被包装。Linux包装`vsnprintf`，MinGW包装对象实际引用的`__mingw_vsnprintf`，避免测试声称注入失败却未走到生产调用。所有检查在Release下执行，另有地址和未定义行为检查；完整结果和协议页码见[REF-04证据](../workflow/tickets/REF-04.md)。没有连接开发板，软件通过不能替代真实显示和串口时序验收。
 
@@ -201,7 +201,7 @@ if (result == UI_OK)
 
 组帧来源时间取首个UART块的原RxEvent时间，0合法。它不是服务器生成时间或用户点击时间。整体在线300ms只用于链路诊断；LCD与其他调用方应逐项检查数据状态，过期值只供诊断，不作为当前读数。
 
-主机回归[referee_snapshot_test.c](../../tests/host/referee_snapshot_test.c)通过真实BSP队列、生产CRC和生产解析器逐命令检查长度与字段，另覆盖12字节矛盾、浮点拒收、保留字节、分块时间、独立期限、事件记录、回绕和线程并发读取。UI独立初始化，测试[referee_ui_test.c](../../tests/host/referee_ui_test.c)确认UI失败不关接收；LCD测试确认未接收或过期组显示`--`。页码、PDF指纹和本轮本机验证见[MC02-0094记录](../workflow/tickets/MC02-0094.md)。
+主机回归[referee_snapshot_test.c](../../tests/host/framework/communication/referee_snapshot_test.c)通过真实BSP队列、生产CRC和生产解析器逐命令检查长度与字段，另覆盖12字节矛盾、浮点拒收、保留字节、分块时间、独立期限、事件记录、回绕和线程并发读取。UI独立初始化，测试[referee_ui_test.c](../../tests/host/framework/communication/referee_ui_test.c)确认UI失败不关接收；LCD测试确认未接收或过期组显示`--`。页码、PDF指纹和本轮本机验证见[MC02-0094记录](../workflow/tickets/MC02-0094.md)。
 
 ## 14. UI的初始化请求和实际传输分开（MC02-0061／MC02-0095部分）
 
@@ -215,14 +215,14 @@ if (result == UI_OK)
 
 低层绘图发送的末参数为`UITxOptions_t *`：可提供长期context、完成回调、启动检查和事务编号输出。传NULL会记录到`UIGetLastTxEvent()`，适合只诊断最近一次结果；需要逐条对应结果时必须提供自己的回调。回调由UART发送任务调用，禁止等待。编号输出只在提交期间写入，context则保存至通知结束。两种用法都要先完成接收和发送任务初始化，也都不表示客户端显示成功。
 
-[真实队列与UI联测](../../tests/host/uart_ui_integration_test.c)经过生产CRC、接收分帧、身份发布、组帧、复制队列和H723后端，检查完整初始化、115ms节奏、版本合并、拥塞、身份变化、旧代通知及显式恢复。寄存器和RTOS调度由主机模型代替；[本轮证据](../workflow/tickets/MC02-0061.md)只覆盖软件行为。
+[真实队列与UI联测](../../tests/host/platform/uart_ui_integration_test.c)经过生产CRC、接收分帧、身份发布、组帧、复制队列和H723后端，检查完整初始化、115ms节奏、版本合并、拥塞、身份变化、旧代通知及显式恢复。寄存器和RTOS调度由主机模型代替；[本轮证据](../workflow/tickets/MC02-0061.md)只覆盖软件行为。
 
 
 ## 15. UI与机器人交互共用裁判发送额度（REF-03）
 
 官方2026 V2.0.0 PDF第24～25页规定：`0x0301`所有子命令合计上限30Hz，完整帧最多127字节，交互内容最多112字节。旧代码的10Hz和113字节注释已修正。机器人目标的滚动1000ms完整帧字节额度为普通机器人3720、哨兵／雷达5120；身份表见PDF第80～81页。PDF指纹及页码口径见[任务记录](../workflow/tickets/REF-03.md)。
 
-完整帧长度为`5字节头 + 2字节命令 + 6字节交互头 + 内容 + 2字节CRC`。新的[`RefereeTxRequest_t`](../../modules/referee/referee_tx.h)只收接收者、子内容ID、内容、总期限和长期回调上下文；发送者取新鲜`0x0201`。机器人交互只允许同队合法机器人与`0x0200～0x02FF`；UI仍只有六类既有子命令及准确长度。服务器自主决策等入口没有接入；机器人交互接收已由MC02-0022扩展为0～112字节。
+完整帧长度为`5字节头 + 2字节命令 + 6字节交互头 + 内容 + 2字节CRC`。新的[`RefereeTxRequest_t`](../../framework/modules/communication/referee/referee_tx.h)只收接收者、子内容ID、内容、总期限和长期回调上下文；发送者取新鲜`0x0201`。机器人交互只允许同队合法机器人与`0x0200～0x02FF`；UI仍只有六类既有子命令及准确长度。服务器自主决策等入口没有接入；机器人交互接收已由MC02-0022扩展为0～112字节。
 
 UI不再自己生成头CRC、整帧CRC和序号，所有发送者都由共享入口完成。成功入队后序号递增，255之后回0；后来失败或取消不会回退。拒绝提交保持编号输出，不产生完成通知；入队成功后调用者可以复用源内容，但回调上下文要一直保存至最终通知结束。
 
@@ -245,7 +245,7 @@ RefereeSendStatus_t status = RefereeSubmit(&request, &id);
 
 裸板诊断开关`MC02_BENCH_REFEREE_DIAGNOSTICS`默认关闭，只允许独立bench_safe禁热配置。具名`Basic_Framework_MC02_refdiag_bench_safe.elf`等待首个新鲜身份后，先运行30秒满长交互，再运行45秒混合空操作UI与交互，随后停止产生测试流量；没有新增任务，也不请求READY。正常六种配置不含这个自动负载。测试内容不代表正式业务，不运行旧模拟器GUI／MQTT。
 
-[`referee_budget_capture.py`](../../tools/referee_budget_capture.py)只通过专用裁判口提供机器人状态，保存原始二进制、逐帧CRC／序号和MCU完成记录。它要求已verify的准确ELF身份登记，读取期间MCU保持运行；记录丢失、错布局、串口残帧、预算超限或测试时长不足都不能报告通过。UART物理波形、其他发送者的额度、真实客户端显示仍不由此保证。[软件与硬件证据](../workflow/tickets/REF-03.md)分别注明实际完成范围。
+[`referee_budget_capture.py`](../../tools/diagnostics/referee_budget_capture.py)只通过专用裁判口提供机器人状态，保存原始二进制、逐帧CRC／序号和MCU完成记录。它要求已verify的准确ELF身份登记，读取期间MCU保持运行；记录丢失、错布局、串口残帧、预算超限或测试时长不足都不能报告通过。UART物理波形、其他发送者的额度、真实客户端显示仍不由此保证。[软件与硬件证据](../workflow/tickets/REF-03.md)分别注明实际完成范围。
 
 
 ### 裸板记录怎样互相核对（REF-03）
@@ -281,17 +281,17 @@ USB连接代号改变后，连接状态先转为离线；首份新连接的合�
 
 板间时钟／CAN桥接仍由MC02-0092、0093跟踪。
 
-[V2编解码测试](../../tests/host/vision_protocol_v2_test.c)使用独立核对的完整固定字节和CRC答案，覆盖四种负载、字段顺序、NaN/Inf、CRC错误、块切分、丢块、重连与组帧超时；[生产链路测试](../../tests/host/vision_v2_link_test.c)还验证错误CRC、CRC正确但含NaN的帧不续期、连接代号切换、任意序号恢复和旧分组清除；[控制任务测试](../../tests/host/robot_cmd_v2_test.c)验证50／100ms边界、离线停止、恢复在线仍不复用旧命令，以及新瞄准／导航分别恢复。SP的跨块接收和超时回归继续由[UART链路测试](../../tests/host/uart_stream_test.c)与[兼容测试](../../tests/host/crc_protocol_test.c)覆盖。WSL和ARM证据见[MC02-0009任务记录](../workflow/tickets/MC02-0009.md)及[V2协议任务记录](../workflow/tickets/MC02-0070-0089.md)。这些结果不验证真实上位机、USB物理时序或底盘实车表现。
+[V2编解码测试](../../tests/host/framework/communication/vision_protocol_v2_test.c)使用独立核对的完整固定字节和CRC答案，覆盖四种负载、字段顺序、NaN/Inf、CRC错误、块切分、丢块、重连与组帧超时；[生产链路测试](../../tests/host/integration/usb/vision_v2_link_test.c)还验证错误CRC、CRC正确但含NaN的帧不续期、连接代号切换、任意序号恢复和旧分组清除；[控制任务测试](../../tests/host/application/robot_cmd_v2_test.c)验证50／100ms边界、离线停止、恢复在线仍不复用旧命令，以及新瞄准／导航分别恢复。SP的跨块接收和超时回归继续由[UART链路测试](../../tests/host/platform/uart_stream_test.c)与[兼容测试](../../tests/host/framework/algorithms/crc_protocol_test.c)覆盖。WSL和ARM证据见[MC02-0009任务记录](../workflow/tickets/MC02-0009.md)及[V2协议任务记录](../workflow/tickets/MC02-0070-0089.md)。这些结果不验证真实上位机、USB物理时序或底盘实车表现。
 
 ## 17. 双协议诊断帧与 DT7 输入窗口（MC02-0101）
 
-`tools/vision_sim.py` 必须显式给出 `--port`，协议用 `--protocol sp|v2` 选择；默认只发全零、mode 0 中立帧。mode 只接受0或1，拒绝SP的mode 2供弹请求。V2工具只构造 `AIM_COMMAND`，该负载没有开火字段。SP mode 1 会提交瞄准数据，固件控制层保持供弹停止，但其火控路径可能使能摩擦轮；不要把“禁火”误读成“所有执行器都不动作”。
+`tools/simulation/vision_sim.py` 必须显式给出 `--port`，协议用 `--protocol sp|v2` 选择；默认只发全零、mode 0 中立帧。mode 只接受0或1，拒绝SP的mode 2供弹请求。V2工具只构造 `AIM_COMMAND`，该负载没有开火字段。SP mode 1 会提交瞄准数据，固件控制层保持供弹停止，但其火控路径可能使能摩擦轮；不要把“禁火”误读成“所有执行器都不动作”。
 
 命令行角度统一使用度：`--yaw-deg`、`--pitch-deg`、两个角速度和两个角加速度参数分别以度、度/秒、度/秒²输入。SP与V2在线上都使用弧度，编码前统一乘以 π/180；字段按小端float32写入。V2额外带16位序号和32位单调毫秒来源时刻，序号自然回绕。SP沿用其反射CRC，V2使用CRC16/MODBUS。两者固定向量都与独立生产测试向量核对。
 
 串口必须由操作者明确指定；工具不猜端口、不扫描备用端口。默认20Hz、10秒，每次写入默认100ms超时，频率最多200Hz、单轮最多3600秒。串口占用／打开错误、超时、短写或其他写错误均报告后结束本轮，不重试或追赶积压帧。USB CDC可能忽略波特率，但写入仍受有限时限约束。工具和测试只在主机运行，不连接带执行器的机器人。
 
-`tools/dt7_input.py` 保留已核对的 DJI 控制器 VID/PID/序列号、输入租约、启动时两帧全松开、暂停释放和发送失败即停止。实时窗口标题取显式选择的端口；180秒时长上限只限制离线回放文件，不限制 live 窗口。上述检查由[工具测试](../../tests/tools/test_vision_sim.py)和[DT7回归](../../tests/tools/test_dt7_input.py)覆盖，详见[任务记录](../workflow/tickets/MC02-0101.md)。它们不替代真实设备上的物理接口或运动验证。
+`tools/simulation/dt7_input.py` 保留已核对的 DJI 控制器 VID/PID/序列号、输入租约、启动时两帧全松开、暂停释放和发送失败即停止。实时窗口标题取显式选择的端口；180秒时长上限只限制离线回放文件，不限制 live 窗口。上述检查由[工具测试](../../tests/tools/test_vision_sim.py)和[DT7回归](../../tests/tools/test_dt7_input.py)覆盖，详见[任务记录](../workflow/tickets/MC02-0101.md)。它们不替代真实设备上的物理接口或运动验证。
 
 
 ## 18. V2 对时只建立局部时间映射（MC02-0090）
@@ -310,7 +310,7 @@ MC02-0006和MC02-0007共用V2 IMU状态帧`0x84`。17字节负载为有效标记
 
 三轴使用BMI088传感器x/y/z轴，单位m/s²并包含重力。INS在原始采样有效性检查后发布它，不要求EKF同时接受加速度量测，也不做安装方向修正。V2每50ms最多发一帧，姿态、裁判摘要和加速度轮流占用发送机会，所以加速度名义上约每150ms出现一次；被报告为有效的样本必须不超过5ms。过期、失效或话题记录消失时发送全零无效帧，避免远端误用旧值。接收方可以用样本序号检查重复／乱序，用源时间检查年龄；本轮没有迁移生产上位机。
 
-SP仍是原来的29字节命令和43字节状态，未增加隐式字段。固定字节向量和生产INS—消息中心—V2路径分别由[协议测试](../../tests/host/vision_protocol_v2_test.c)和[链路测试](../../tests/host/vision_v2_link_test.c)覆盖。WSL Debug／Release和ARM的SP、V2 USB、V2 UART构建只证明软件兼容及编译链接，不证明传感器安装坐标、物理串口、上位机消费或实体加速度精度；具体证据见[任务记录](../workflow/tickets/MC02-0006-0007.md)。
+SP仍是原来的29字节命令和43字节状态，未增加隐式字段。固定字节向量和生产INS—消息中心—V2路径分别由[协议测试](../../tests/host/framework/communication/vision_protocol_v2_test.c)和[链路测试](../../tests/host/integration/usb/vision_v2_link_test.c)覆盖。WSL Debug／Release和ARM的SP、V2 USB、V2 UART构建只证明软件兼容及编译链接，不证明传感器安装坐标、物理串口、上位机消费或实体加速度精度；具体证据见[任务记录](../workflow/tickets/MC02-0006-0007.md)。
 
 ## 20. 消息中心不增加裸指针读取（MC02-0013）
 
@@ -322,7 +322,7 @@ SP仍是原来的29字节命令和43字节状态，未增加隐式字段。固�
 
 当前单板`RobotCMDTask()`只读取云台反馈话题`0x0104`，负载为42字节。生产任务的5次测量每轮都复制42字节；100批、每批50000轮的WSL CPU时间均值分别为233、232、235、246、239 ns/轮，中位数235 ns。对`0x0104`单独反复读取时，生产复制读取的5次均值中位数为21 ns（范围19～23 ns）；候选`Acquire/Release`视图模型的中位数为32 ns（范围31～37 ns）。视图省去每次读取的42字节复制，但租约登记、引用计数和额外释放临界区使这份主机模型变慢约11 ns。这个模型没有实现生产模块全部校验与统计，数字只用于当前接口决策，不代表H723速度或物理运行收益。
 
-当前话题负载很小，主机测量没有显示只读视图带来净耗时收益，还要额外管理版本池和租约失败。于是本轮不增加生产指针接口，保留`MessageReadSnapshot()`的复制语义。若后续H723性能记录确认某个大负载复制已成为瓶颈，应先针对那个话题测量，再单独设计有限租约和池满行为。完整边界、运行数据和主机限制见[MC02-0013评估记录](../workflow/tickets/MC02-0013.md)；可重跑模型见[视图评估测试](../../tests/host/message_center_pointer_eval_test.c)和[RobotCMD性能测试](../../tests/host/robot_cmd_perf_test.c)。
+当前话题负载很小，主机测量没有显示只读视图带来净耗时收益，还要额外管理版本池和租约失败。于是本轮不增加生产指针接口，保留`MessageReadSnapshot()`的复制语义。若后续H723性能记录确认某个大负载复制已成为瓶颈，应先针对那个话题测量，再单独设计有限租约和池满行为。完整边界、运行数据和主机限制见[MC02-0013评估记录](../workflow/tickets/MC02-0013.md)；可重跑模型见[视图评估测试](../../tests/host/framework/runtime/message_center_pointer_eval_test.c)和[RobotCMD性能测试](../../tests/host/benchmarks/robot_cmd_perf_test.c)。
 
 ## 21. 裁判 UI 用车型配置和新鲜数据绘制（MC02-0095）
 
@@ -332,7 +332,7 @@ SP仍是原来的29字节命令和43字节状态，未增加隐式字段。固�
 
 裁判机器人身份失效时，UI停止刷新并取消尚未启动的旧身份报文；再次收到有效身份或身份编号变化时，自动进行一次有限重绘。`MyUIInit()`可由上层显式请求重新绘制。UI与机器人交互消息共用REF-03队列和额度，实际发送还需通过启动身份检查。`UI_SUBMITTED`只表示本机队列接受，`UI_OK`表示本轮没有提交新报文；两者都不代表裁判客户端已显示。
 
-软件回归由[裁判UI测试](../../tests/host/referee_ui_test.c)、[UI与UART队列联测](../../tests/host/uart_ui_integration_test.c)和[裁判发送预算测试](../../tests/host/referee_budget_test.c)覆盖。WSL Debug／Release全量CTest各486/486，ASan／UBSan专项31/31；哨兵UI开启固件在Debug及RelWithDebInfo下成功构建。链接报告主RAM仍接近128KiB上限：分别剩余256和296字节；不能把“链接成功”理解成后续无需检查静态RAM。没有实测真实串口波形或客户端屏幕显示，证据见[MC02-0095记录](../workflow/tickets/MC02-0095.md)。
+软件回归由[裁判UI测试](../../tests/host/framework/communication/referee_ui_test.c)、[UI与UART队列联测](../../tests/host/platform/uart_ui_integration_test.c)和[裁判发送预算测试](../../tests/host/framework/communication/referee_budget_test.c)覆盖。WSL Debug／Release全量CTest各486/486，ASan／UBSan专项31/31；哨兵UI开启固件在Debug及RelWithDebInfo下成功构建。链接报告主RAM仍接近128KiB上限：分别剩余256和296字节；不能把“链接成功”理解成后续无需检查静态RAM。没有实测真实串口波形或客户端屏幕显示，证据见[MC02-0095记录](../workflow/tickets/MC02-0095.md)。
 
 ## V2 编解码的编译边界（MC02-0086）
 

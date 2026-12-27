@@ -92,7 +92,7 @@ def profile_arguments(preset: Preset, build_dir: Path, elf: Path) -> list[str]:
 
 def product_is_configured(root: Path = ROOT) -> bool:
     """读取版本化产品身份；缺失或非布尔值时拒绝把它当成可构建产品。"""
-    path = root / "repository" / "product.json"
+    path = root / "vehicle" / "product.json"
     try:
         value = json.loads(path.read_text(encoding="utf-8"))["configured"]
     except (OSError, json.JSONDecodeError, KeyError) as error:
@@ -134,7 +134,7 @@ def check_cmake(path: Path | None = None, product_path: Path | None = None) -> l
         return [f"读取 {path} 失败：{error}"]
     # 临时预设可单独测试历史固件映射；实际仓库必须服从产品身份。
     if product_path is None and path.resolve() == (ROOT / "CMakePresets.json").resolve():
-        product_path = ROOT / "repository" / "product.json"
+        product_path = ROOT / "vehicle" / "product.json"
     if product_path is not None:
         try:
             configured = json.loads(product_path.read_text(encoding="utf-8"))["configured"]
@@ -164,7 +164,6 @@ def check_cmake(path: Path | None = None, product_path: Path | None = None) -> l
                 "MC02_COMMISSIONING_TARGET": "observe",  # 只允许此入口生成观察目标。
                 "MC02_BENCH_RC_DIAGNOSTICS": "ON",  # 检查实际继承来的遥控观察开关。
                 "MC02_ENABLE_HEATER": "OFF",  # 保证继承后的加热输出关闭。
-                "MC02_ENABLE_LCD": "OFF",  # 观察不使用暂停的板载显示。
             })
         for key, value in expected.items():
             if str(values.get(key)) != value:
