@@ -1,12 +1,12 @@
 ---
 name: implement-spec
-description: Implement a local specification as dependency-ordered TODO tasks with shared branches and local validation.
+description: Implement a local specification as dependency-ordered TODO tasks with branch ownership and local validation.
 disable-model-invocation: true
 ---
 
 # Implement Spec
 
-Implement the spec linked from the repository TODO. Read its ticket-detail files and respect dependencies. Follow `docs/agents/issue-tracker.md`; related tasks share a branch. Cross-repository changes use reciprocal TODO links and separate commits.
+Implement the spec linked from the repository TODO. Read its ticket-detail files and respect dependencies. Follow `docs/agents/issue-tracker.md`. In MC-02, group tasks by owner. Merge the verified `main` fix into affected branches before committing vehicle adaptations. Cross-repository changes use reciprocal TODO links and separate commits.
 
 ## Steps
 

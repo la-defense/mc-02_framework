@@ -6,6 +6,8 @@
 
 从 [云台行为](application/gimbal/gimbal.c) 阅读通用实现。当前没有实车命令入口，不生成可烧录固件；仍需核实电机型号、编号、方向、接线、几何、限位与双板协议。
 
+**[第一次用这个框架？从改一个参数开始](docs/学习笔记/00-第一次改配置与编译固件.md)**　不接板子，亲眼看见程序读到的数值，再改回去。
+
 [框架分层](framework/README.md) · [验证入口](tests/README.md) · [工具](tools/README.md) · [双板通用对象验证](tests/portable/README.md) · [MC-02 生成与恢复](framework/platform/mc02/regeneration/README.md) · [C 板边界](framework/platform/rm-c/README.md)
 
 ## 本地检查
