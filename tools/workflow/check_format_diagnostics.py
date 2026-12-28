@@ -73,7 +73,7 @@ def audit_commands(path: Path) -> None:
                 generated_header_count += 1
                 continue
             raise RuntimeError(f"unexpected C source outside repository: {source}") from error
-        vendor = relative.startswith(("framework/platform/mc02/cubemx/Drivers/",
+        vendor = relative.startswith(("third_party/mecanum/", "framework/platform/mc02/cubemx/Drivers/",
                                       "framework/platform/mc02/cubemx/Middlewares/"))
         own = not vendor and relative.startswith(("framework/", "vehicle/", "application/", "tests/",
                                                   "docs/history/seasky/"))

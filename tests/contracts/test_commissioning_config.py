@@ -30,7 +30,29 @@ class CommissioningConfigTest(unittest.TestCase):
             self.assertIn("Vehicle config override is forbidden", result.stderr)
 
     def test_observation_and_rejections(self):
-        configured = json.loads((ROOT / "vehicle/product.json").read_text(encoding="utf-8"))["configured"]
+        product = json.loads((ROOT / "vehicle/product.json").read_text(encoding="utf-8"))
+        configured = product["configured"]
+        if configured and product["product"] == "mecanum":
+            # 单板产品必须用 C 板预设。确认观察版的实际编译输入并反向尝试覆盖角色与权限。
+            with tempfile.TemporaryDirectory(prefix="mi-presets-") as tmp:
+                for i, override in enumerate(("", "C_PROFILE=vision", "MC02_PROFILE=robot",
+                                              "MC02_COMMISSIONING_TARGET=shooter", "MC02_BOARD_ROLE=gimbal",
+                                              "MC02_VISION_TRANSPORT=uart")):
+                    build = Path(tmp) / str(i)
+                    cmd = ["cmake", "--preset", "c-observe", "-B", str(build)]
+                    if override:
+                        cmd.append("-D" + override)
+                    result = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=90)
+                    if override:
+                        self.assertNotEqual(result.returncode, 0, override)
+                        self.assertIn("禁止覆盖", result.stderr)
+                    else:
+                        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                        entries = (build / "compile_commands.json").read_text(encoding="utf-8")
+                        self.assertIn("STM32F407xx", entries)
+                        self.assertIn("ENABLE_JOINT=0", entries)
+                        self.assertNotIn("transmit.c", entries)
+            return
         if not configured:
             # main和待配置产品不能借旧车型参数生成观察或运动固件；实际执行配置验证拒绝原因。
             with tempfile.TemporaryDirectory(prefix="mc02-no-product-") as temp:

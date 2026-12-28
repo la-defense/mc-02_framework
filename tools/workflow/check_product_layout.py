@@ -26,6 +26,7 @@ PRODUCTS = {
     "sentry-导航分支": ("sentinel", "single", "mc02"),
     "infantry-gimbal": ("infantry", "gimbal", "rm-c"),
     "infantry-chassis": ("infantry", "chassis", None),
+    "Mecanum-Infantry": ("mecanum", "single", "rm-c"),
 }
 SENTINEL_FILES = (
     "sentinel_config.c", "sentinel_config.h", "sentinel_build.cmake", "vehicle_motor_map.h",
@@ -125,6 +126,18 @@ def check(root: Path, *, skip_git: bool = False, identity_only: bool = False) ->
             except OSError as exc:
                 errors.append(f"无法读取哨兵配置 {name}：{exc}")
 
+    car = root / "vehicle/mecanum_robot"
+    if branch == "Mecanum-Infantry":
+        if product.get("mcu") != "STM32F407IGH6" or product.get("shooter") != "feedback-only":
+            errors.append("麦轮步兵必须使用单板 F407 和只读发射机构")
+        for name in ("cmake/firmware.cmake", "cmake/f407ig.ld", "include/infantry.h",
+                     "board/main.c", "board/usb.c", "src/wire.c", "src/vision.c", "src/control.c"):
+            path = car / name
+            if path.resolve() != path or not path.is_file() or not path.stat().st_size:
+                errors.append(f"麦轮步兵缺少有效配置文件：{name}")
+    elif car.exists() or car.is_symlink():
+        errors.append("非麦轮步兵产品不得保留本车活动配置")
+
     if identity_only:
         return errors  # CMake 配置不依赖归档存在或 Git 历史；发布检查仍走完整路径。
     manifest_path = root / "firmware/latest/manifest.json"
@@ -160,6 +173,12 @@ def check(root: Path, *, skip_git: bool = False, identity_only: bool = False) ->
     artifacts = manifest.get("artifacts")
     if not isinstance(artifacts, dict) or not artifacts:
         return errors + ["artifacts 必须是非空文件字典"]
+    if branch == "Mecanum-Infantry":
+        pair = {f"{p}.{ext}" for p in ("c-observe", "c-vision") for ext in ("elf", "bin", "hex")}
+        if set(artifacts) != pair or manifest.get("shooter") != "feedback-only":
+            errors.append("麦轮步兵归档必须有观察和视觉两套 ELF/BIN/HEX，并标明发射机构只读")
+        if manifest.get("board") != board or manifest.get("mcu") != product.get("mcu"):
+            errors.append("固件清单板型或 MCU 与本车不符")
     for name, metadata in artifacts.items():
         if not isinstance(name, str) or name in ("", ".", "..") or any(c in name for c in "/\\:\0"):
             errors.append(f"产物键必须是单个文件名，不能含路径：{name!r}")

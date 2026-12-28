@@ -53,10 +53,14 @@ OFFICIAL: tuple[Preset, ...] = (
 
 # 默认构建及 CI 保留裸板基线。本机观察预设按名称选择。
 BUILDABLE = tuple(preset for preset in OFFICIAL if preset.profile == "bench_safe")
+MECANUM = (Preset("c-observe", "observe", "single", "RelWithDebInfo"),
+           Preset("c-vision", "vision", "single", "RelWithDebInfo"))
 
 
 def artifact_name(preset: Preset) -> str:
     """按 CMakeLists 的命名规则返回 ELF 文件名。"""
+    if preset in MECANUM:
+        return preset.name + ".elf"
     if preset.profile == "commissioning":
         suffix = "_rcdiag" if preset.diagnostics == "rc" else ""  # 观察固件在身份后标记启用的诊断。
         return f"Basic_Framework_MC02_commissioning_observe{suffix}.elf"
@@ -102,12 +106,18 @@ def product_is_configured(root: Path = ROOT) -> bool:
     return value
 
 
+def is_mecanum(root: Path = ROOT) -> bool:
+    """按当前树而非 Git 分支名分流；真实身份和受支持的板型在配置入口另行校验。"""
+    path = root / "vehicle/product.json"
+    return json.loads(path.read_text(encoding="utf-8")).get("product") == "mecanum"
+
+
 def github_matrix(configured: bool | None = None) -> list[dict[str, str]]:
     """输出 GitHub Actions 的 include 矩阵。"""
     if not (product_is_configured() if configured is None else configured):
         return []  # 未配置分支没有可供 CI 构建的固件。
     matrix: list[dict[str, str]] = []
-    for preset in BUILDABLE:
+    for preset in (MECANUM if configured is None and is_mecanum() else BUILDABLE):
         row = asdict(preset)
         row["artifact"] = artifact_name(preset)
         matrix.append(row)
@@ -137,7 +147,8 @@ def check_cmake(path: Path | None = None, product_path: Path | None = None) -> l
         product_path = ROOT / "vehicle" / "product.json"
     if product_path is not None:
         try:
-            configured = json.loads(product_path.read_text(encoding="utf-8"))["configured"]
+            product = json.loads(product_path.read_text(encoding="utf-8"))
+            configured = product["configured"]
             if not isinstance(configured, bool):
                 return ["产品 configured 必须是布尔值"]
         except (OSError, json.JSONDecodeError, KeyError) as error:
@@ -146,6 +157,21 @@ def check_cmake(path: Path | None = None, product_path: Path | None = None) -> l
             names = {entry.get("name") for entry in data.get("configurePresets", [])}
             if names != {"framework-unconfigured"} or data.get("buildPresets"):
                 return ["未配置产品只能保留 framework-unconfigured 配置入口，不能声明固件构建预设"]
+            return []
+        if product.get("product") == "mecanum":
+            configs = {row["name"]: row for row in data.get("configurePresets", [])}
+            builds = {row["name"]: row.get("configurePreset") for row in data.get("buildPresets", [])}
+            if (set(configs) != {"f407", "c-observe", "c-vision"} or
+                    builds != {p.name: p.name for p in MECANUM} or not configs["f407"].get("hidden") or
+                    configs["f407"].get("toolchainFile") != "${sourceDir}/vehicle/mecanum_robot/cmake/arm.cmake"):
+                return ["麦轮步兵只允许同名配对的 c-observe、c-vision 和专用 F407 工具链"]
+            for p in MECANUM:
+                if configs[p.name].get("inherits") != "f407":
+                    return [f"{p.name} 必须继承 f407"]
+                values = _resolve(configs, p.name)
+                if (values.get("C_PROFILE") != p.profile or values.get("CMAKE_BUILD_TYPE") != p.build_type
+                        or values.get("MI_PRESET") != "${presetName}"):
+                    return [f"{p.name} 的身份或执行模式不匹配"]
             return []
     presets = {entry["name"]: entry for entry in data.get("configurePresets", [])}
     errors: list[str] = []
@@ -177,12 +203,12 @@ def check_cmake(path: Path | None = None, product_path: Path | None = None) -> l
     return errors
 
 
-def selected(names: str | None) -> list[Preset]:
+def selected(names: str | None, *, mecanum: bool = False) -> list[Preset]:
     """按逗号分隔的名称筛选预设；未知名称抛 ValueError。"""
     if not names:
-        return list(BUILDABLE)
+        return list(MECANUM if mecanum else BUILDABLE)
     wanted = [item.strip() for item in names.split(",") if item.strip()]
-    lookup = {preset.name: preset for preset in OFFICIAL}
+    lookup = {preset.name: preset for preset in (MECANUM if mecanum else OFFICIAL)}
     unknown = [name for name in wanted if name not in lookup]
     if unknown:
         raise ValueError("未知预设：" + "、".join(unknown))
@@ -197,7 +223,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--buildable-list", action="store_true", help="列出当前允许构建的预设名")
     args = parser.parse_args(argv)
     if args.buildable_list:
-        print("\n".join(preset.name for preset in BUILDABLE) if product_is_configured() else "")
+        print("\n".join(row["name"] for row in github_matrix()))
         return 0
     if args.check_cmake:
         errors = check_cmake()
@@ -217,7 +243,7 @@ def main(argv: list[str] | None = None) -> int:
     if not configured:
         print("当前产品未配置：没有可构建固件预设；主机测试请使用 tests/host。")
         return 0
-    for preset in OFFICIAL:
+    for preset in (MECANUM if is_mecanum() else OFFICIAL):
         print(f"{preset.name}\t{preset.profile}\t{preset.role}\t{preset.build_type}\t{artifact_name(preset)}")
     return 0
 

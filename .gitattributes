@@ -1,6 +1,13 @@
 # 交付固件按二进制保存，禁止换行转换和文本合并。
 firmware/latest/*.elf binary
 firmware/latest/*.bin binary
+firmware/latest/*.hex binary
+firmware/latest/manifest.json text eol=lf
+firmware/latest/SHA256SUMS text eol=lf
+third_party/mecanum/** -text
+# 保留厂商原始启动汇编中的行尾空格，不在引入时改写许可和校验值。
+third_party/mecanum/STM32F4xx/Source/Templates/gcc/startup_stm32f407xx.s -whitespace
+vehicle/mecanum_robot/** text eol=lf
 # 生成器及补丁按 LF 解析；不让 Windows 检出改变它们的内容。
 *.ioc text eol=lf
 *.patch text eol=lf

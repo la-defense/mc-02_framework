@@ -1,16 +1,33 @@
 {
   "version": 3,
-  "cmakeMinimumRequired": {
-    "major": 3,
-    "minor": 21,
-    "patch": 0
-  },
+  "cmakeMinimumRequired": {"major": 3, "minor": 21, "patch": 0},
   "configurePresets": [
     {
-      "name": "framework-unconfigured",
-      "displayName": "通用框架：无车型配置，不生成固件",
+      "name": "f407",
+      "hidden": true,
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build/framework-unconfigured"
+      "toolchainFile": "${sourceDir}/vehicle/mecanum_robot/cmake/arm.cmake",
+      "binaryDir": "${sourceDir}/build/wsl/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo", "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "MI_PRESET": "${presetName}"
+      }
+    },
+    {
+      "name": "c-observe",
+      "displayName": "C 板：只读反馈、标定与 CDC 姿态",
+      "inherits": "f407",
+      "cacheVariables": {"C_PROFILE": "observe"}
+    },
+    {
+      "name": "c-vision",
+      "displayName": "C 板：受限底盘和云台视觉跟踪（禁火）",
+      "inherits": "f407",
+      "cacheVariables": {"C_PROFILE": "vision"}
     }
+  ],
+  "buildPresets": [
+    {"name": "c-observe", "configurePreset": "c-observe"},
+    {"name": "c-vision", "configurePreset": "c-vision"}
   ]
 }

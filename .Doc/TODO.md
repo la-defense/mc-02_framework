@@ -8,6 +8,13 @@
 
 **==标为黄色高亮的代表紧急程度高。==**
 
+## 麦轮步兵（Mecanum-Infantry）
+
+- [x] **MI-0001** [enhancement] 单块 F407 的两个预设已通过九路反馈、只读镜像和发射隔离检查。见[本车规格](../docs/workflow/specs/mecanum-infantry.md)与[验证](../docs/workflow/tickets/MI-0003-evidence/README.md)。
+- [x] **MI-0002** [enhancement] 九档、连续 Yaw、手动接管、坏帧和 CDC 断链回放通过，本地 restar 的两种握手已离线互通。见[验证](../docs/workflow/tickets/MI-0003-evidence/README.md)。
+- [ ] **MI-0003** [enhancement] [ready-for-agent] 交付可重建的联调包。验收：框架和产品回归、两份 ARM 镜像、构建身份与恢复记录均可核对。
+- [ ] **MI-0004** [enhancement] [ready-for-human] 由现场人员确认实物。验收：先裸板核对 USB、IMU 与遥控，再在断开发射机构、限流、四轮架空的条件下确认方向、限位、光轴、跟踪和失联行为。见[本车规格](../docs/workflow/specs/mecanum-infantry.md)。
+
 ## 五线框架整理
 
 [设计与依赖](../docs/workflow/specs/framework-layout.md) · [职责与合入](../docs/workflow/specs/branch-layout.md)

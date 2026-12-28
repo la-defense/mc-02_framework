@@ -67,7 +67,14 @@ class ProjectLayoutTests(unittest.TestCase):
             self.assertEqual(len(tasks), 2)
             self.assertEqual(configs, [])
             return
-        self.assertTrue(configs)
+        if product["product"] == "mecanum":
+            # 本车没有 H723 启动预设，也不能借用它的下载任务。
+            self.assertEqual(configs, [])
+            for task in tasks:
+                self.assertIn(task["args"][4], {"tools/workflow/verify.py", "tools/workflow/verify_product.py",
+                                                "tests/portable/check_targets.py"})
+        else:
+            self.assertTrue(configs)
         for task in tasks:
             needs = task.get("dependsOn", [])
             for dependency in ([needs] if isinstance(needs, str) else needs):

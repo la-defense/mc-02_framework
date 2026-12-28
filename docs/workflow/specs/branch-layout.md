@@ -1,5 +1,7 @@
 # 五条长期分支的职责
 
+此分支另有一条独立产品线：`Mecanum-Infantry`（MI），单板大疆 C 板麦轮步兵，交付 `c-vision` 和只读的 `c-observe`。[车型规格](mecanum-infantry.md)说明本车范围。下面的五线表是主线基线，原步兵的底盘、云台分支均不代表这台车。
+
 先看[产品声明](../../../vehicle/product.json)确认车型、角色、板型和预设。分支名不决定硬件。源码包、标签和 detached HEAD 可以核查或构建，不能据此推断推送目标。任务与推送权限以[工作流规则](../../agents/issue-tracker.md)为准。
 
 | 开发线 | 新编号 | 负责内容 | 固件 |

@@ -67,6 +67,34 @@ def origins(root: Path, objects: dict[str, Path], deps: str, *, configured: bool
     return [str(expected / name) for name in sorted(actual)]
 
 
+def mecanum_origins(root: Path, objects: dict[str, Path], deps: str, *, host: bool) -> list[str]:
+    """同一主机工程含历史哨兵用例，不能让它的夹具流入麦轮回放或固件。"""
+    car = root / "vehicle/mecanum_robot"
+    required = {car / p for p in ("src/wire.c", "src/vision.c", "src/control.c",
+                                  "include/infantry.h", "board/tusb_config.h")}
+    used = set()
+    current = None
+    for line in deps.splitlines():
+        if not line.startswith("    "):
+            key, _, status = line.partition(": #deps ")
+            current = objects.get(key) if status.endswith("(VALID)") else None
+            if host and not key.startswith("mecanum/"):
+                current = None
+            continue
+        if current is None:
+            continue
+        path = Path(line.strip()).resolve()
+        if (path.is_relative_to(root / ACTIVE) or path.is_relative_to(root / FIXTURE) or
+                path.name in {"sentinel_config.h", "sentinel_chassis_config.h"}):
+            raise ValueError(f"{current} 意外读取哨兵配置：{path}")
+        if path in required:
+            used.add(path)
+    missing = (required - used) | {p for p in required if p.suffix == ".c" and p not in objects.values()}
+    if missing:
+        raise ValueError(f"缺少当前麦轮车构建的输入：{sorted(missing)}")
+    return sorted(str(p.relative_to(root)) for p in used)
+
+
 def verify(folder: Path, *, host: bool) -> None:
     """从工作树读取产品身份，再检查该构建目录的实际源码与头依赖。"""
     product = json.loads((ROOT / "vehicle/product.json").read_text(encoding="utf-8"))
@@ -74,15 +102,20 @@ def verify(folder: Path, *, host: bool) -> None:
         raise ValueError("configured 必须为布尔值")
     deps = subprocess.run(["ninja", "-C", str(folder), "-t", "deps"], check=True,
                           capture_output=True, text=True, timeout=90).stdout
-    inputs = origins(ROOT, active_objects(folder.resolve()), deps,
-                     configured=product["configured"], host=host)
+    objects = active_objects(folder.resolve())
+    if product["configured"] and product.get("product") == "mecanum":
+        inputs = mecanum_origins(ROOT, objects, deps, host=host)
+        if host:
+            inputs += origins(ROOT, objects, deps, configured=False, host=True)
+    else:
+        inputs = origins(ROOT, objects, deps, configured=product["configured"], host=host)
     print("PASS: 本次构建使用 " + "、".join(inputs))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-dir", type=Path, required=True)
-    parser.add_argument("--host", action="store_true", help="主机回归；只有未配置产品可读取历史样本")
+    parser.add_argument("--host", action="store_true", help="主机回归；非哨兵产品的哨兵测试读取历史样本")
     args = parser.parse_args()
     try:
         verify(args.build_dir, host=args.host)

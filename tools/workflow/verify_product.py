@@ -39,6 +39,11 @@ def main() -> int:
     target = TARGETS.get(canonical(product["branch"]))
     if not product["configured"] or not target or target.preset != product["firmware_preset"]:
         raise ValueError("未配置或没有匹配的产品目标，禁止生成固件")
+    if product["product"] == "mecanum":
+        # 两份固件一起检查，确保只读镜像没有链接控制帧出口。
+        script = ROOT / "vehicle/mecanum_robot/tests/verify_vehicle.py"
+        subprocess.run([sys.executable, str(script), "--parallel", str(args.parallel)], cwd=ROOT, check=True)
+        return 0
     folder = ROOT / "build/wsl" / target.preset
     elf = folder / f"Basic_Framework_MC02_commissioning_{target.target}.elf"
     subprocess.run(["cmake", "--preset", target.preset], cwd=ROOT, check=True)

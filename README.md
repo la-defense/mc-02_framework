@@ -1,39 +1,42 @@
-# 通用固件框架
+# 麦轮步兵 · Mecanum-Infantry
 
-**`main` · 未选板 · 无实车入口**
+本分支用通用框架驱动一块大疆 C 板（STM32F407IGH6），负责四轮底盘和两轴云台。DT7 / DR16 接 DBUS，哨兵的 `restar-25-roi` 通过 micro USB 虚拟串口传 SP。两个摩擦轮和拨盘只读反馈。
 
-[产品声明](vehicle/product.json) · [应用逻辑](application/README.md) · [车型配置](vehicle/README.md)
+**先看 [接线、标定与九档操作](vehicle/mecanum_robot/README.md)。** 首次接板先用 `c-observe`，不接执行器。`c-vision` 是会输出电流的限幅联调版，不是已经在实车验收的比赛固件。**双上现在是小陀螺，标定和停机用双下。**
 
-通用行为从 [应用导航](application/README.md) 阅读。主线不生成固件，也不提供默认车型。
+[固件和版本核对](firmware/README.md) · [产品声明](vehicle/product.json) · [为什么要分开两个 Yaw](docs/学习笔记/39-麦轮步兵的两个偏航角与视觉接管.md)
 
-**[第一次用这个框架？从改一个参数开始](docs/学习笔记/00-第一次改配置与编译固件.md)**　不接板子，亲眼看见程序读到的数值，再改回去。
+## 在 WSL 仓库根目录构建
 
-[框架分层](framework/README.md) · [验证入口](tests/README.md) · [工具](tools/README.md) · [双板通用对象验证](tests/portable/README.md) · [MC-02 生成与恢复](framework/platform/mc02/regeneration/README.md) · [C 板边界](framework/platform/rm-c/README.md)
-
-## 本地检查
-
-VS Code 只提供主机与跨板对象验证，默认运行主机测试。两种检查都不会生成可下载固件。
-
-在 WSL 仓库根目录执行。以下命令只做软件验证，不连接车辆。
+需要 Python 3、CMake 3.21 以上、Ninja、Arm GNU 工具链及 newlib nano。主机回放还需要本机 GCC。以下命令不会烧录。
 
 ```sh
-python3 tools/workflow/verify.py --fast
-python3 tools/workflow/verify.py --host
-python3 tests/portable/check_targets.py
+python3 tools/workflow/check_product_layout.py --branch Mecanum-Infantry
+python3 tools/workflow/verify_product.py --parallel 4
 ```
 
-`cmake --preset framework-unconfigured`、固件构建和归档应明确拒绝。`tests/fixtures/sentinel_robot` 仅供主机回归，不是本分支的实车数据。
+看到 `c-observe ... CAN TX=False` 和 `c-vision ... CAN TX=True` 后，分别从 `build/wsl/c-observe/` 与 `build/wsl/c-vision/` 取同名 ELF、HEX 和 BIN。VS Code 默认构建任务执行同一检查。只改一版时可用 `cmake --preset c-vision && cmake --build --preset c-vision`。
 
-## 到哪里提交
+```sh
+# 整个框架和本车的工具、主机 Debug / Release、固件检查
+python3 tools/workflow/verify.py --fast --host --firmware --parallel 4
+# 只跑本车回放，不要求下载视觉仓库
+cmake -G Ninja -S vehicle/mecanum_robot/tests -B build/mi-host
+cmake --build build/mi-host --parallel 4
+ctest --test-dir build/mi-host --output-on-failure
+```
 
-通用修复先交 `main`，仅本车的改动留在对应业务线。旧 `sentry` 标识只映射至视觉，不代表导航。见[五线分工、同步与确认规则](docs/workflow/specs/branch-layout.md)。
+如需和实际视觉工作树互测，见 [上位机离线验证](vehicle/mecanum_robot/README.md#离线互通)。不传上位机目录时，不会运行外部 C++ 用例。
 
-| 分支 | 内容 |
+## 在哪里改
+
+| 需求 | 入口 |
 |---|---|
-| [main](https://github.com/la-defense/mc-02_framework/tree/main) | 共用应用、框架、平台和验证工具 |
-| [infantry-chassis](https://github.com/la-defense/mc-02_framework/tree/infantry-chassis) | 轮腿离线解算和底盘配置 |
-| [infantry-gimbal](https://github.com/la-defense/mc-02_framework/tree/infantry-gimbal) | 大疆 C 板云台，无实车固件 |
-| [sentry-vision](https://github.com/la-defense/mc-02_framework/tree/sentry-vision) | 视觉跟踪 |
-| [sentry-导航分支](https://github.com/la-defense/mc-02_framework/tree/sentry-导航分支) | 独立导航 |
+| 电机接线、轮径、轴距与轮距 | [wire.c](vehicle/mecanum_robot/src/wire.c) |
+| 安装方向、零点、IMU 与行程 | [calibration.c](vehicle/mecanum_robot/src/calibration.c) |
+| 使能、失联与手动控制 | [supervisor.c](vehicle/mecanum_robot/src/supervisor.c)、[control.c](vehicle/mecanum_robot/src/control.c) |
+| CDC、SP 和姿态符号 | [usb.c](vehicle/mecanum_robot/board/usb.c)、[vision.c](vehicle/mecanum_robot/src/vision.c) |
+| CAN 帧最终出口 | [transmit.c](vehicle/mecanum_robot/board/transmit.c) |
+| 生产源码清单与 F407 启动 | [core.cmake](vehicle/mecanum_robot/cmake/core.cmake)、[firmware.cmake](vehicle/mecanum_robot/cmake/firmware.cmake) |
 
-[任务清单](.Doc/TODO.md) · [开发文档](docs/README.md) · [学习笔记](docs/学习笔记/README.md) · [MC-02 外设重建](framework/platform/mc02/regeneration/README.md) · [移植历史、来源与许可](docs/history/README-legacy.md)
+新任务在 [.Doc/TODO.md](.Doc/TODO.md) 使用 MI 编号。本线从 [通用框架 main](https://github.com/la-defense/mc-02_framework/tree/main) 单独建立，不是原有的 `infantry-chassis` 或 `infantry-gimbal`。只合入需要的公共修复，不把整车分支合回主线。原五线的 [分工和同步规则](docs/workflow/specs/branch-layout.md)不变。原工作流的 push 触发列表不包含本分支，交付前须按上面的命令本地验证。

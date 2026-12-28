@@ -107,8 +107,18 @@ def host_commands(options: Options) -> list[list[str]]:
     return commands
 
 
+def mecanum_command(options: Options, *, archive: bool = False) -> list[str]:
+    """C 板由车型入口检查 ELF 和真正使用的源；不用 H723 的角色或链接脚本。"""
+    script = options.root / "vehicle/mecanum_robot/tests/verify_vehicle.py"
+    return [sys.executable, str(script), "--build-root", str(options.build_root),
+            "--parallel", str(options.parallel), "--presets", *(p.name for p in options.selected),
+            *(["--archive"] if archive else [])]
+
+
 def firmware_commands(options: Options) -> list[list[str]]:
     """构建选中的 ARM 预设并检查源码隔离。"""
+    if options.selected and all(p in presets.MECANUM for p in options.selected):
+        return [mecanum_command(options)]
     commands: list[list[str]] = [python_command(
         options.root, "check_production_rejection.py", "--build-root", str(options.build_root)
     )]
@@ -127,6 +137,8 @@ def firmware_commands(options: Options) -> list[list[str]]:
 
 def archive_commands(options: Options) -> list[list[str]]:
     """为选中的预设生成归档 ZIP。"""
+    if options.selected and all(p in presets.MECANUM for p in options.selected):
+        return [mecanum_command(options, archive=True)]
     output_dir = options.root / "build" / "firmware-archives"
     commands: list[list[str]] = []
     for preset in options.selected:
@@ -244,7 +256,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--firmware", action="store_true", help="ARM 预设构建与源码隔离检查")
     parser.add_argument("--archive", action="store_true", help="为选中的预设生成归档")
     parser.add_argument("--all", action="store_true", help="运行全部阶段")
-    parser.add_argument("--presets", help="逗号分隔的预设名，默认四种可构建的裸板配置")
+    parser.add_argument("--presets", help="逗号分隔的预设名，默认当前产品的可构建配置")
     parser.add_argument("--build-root", type=Path, default=ROOT / "build" / "wsl",
                         help="构建目录根；建议放在 WSL ext4，例如 ~/mc02-build")
     parser.add_argument("--parallel", type=int, default=os.cpu_count() or 2,
@@ -303,14 +315,15 @@ def main(argv: list[str] | None = None) -> int:
         if not configured:
             print("当前产品未配置：只有通用检查和主机测试，没有可构建固件预设。")
             return 0
-        for preset in presets.OFFICIAL:
+        for preset in (presets.MECANUM if presets.is_mecanum(args.root) else presets.OFFICIAL):
             print(f"  {preset.name:<22} {preset.profile:<10} {preset.role:<8} "
                   f"{preset.build_type:<15} {presets.artifact_name(preset)}")
         return 0
 
     try:
-        chosen = presets.selected(args.presets)
-    except ValueError as error:
+        use_firmware = any(s in ("firmware", "archive") for s in selected_stages(args))
+        chosen = presets.selected(args.presets, mecanum=use_firmware and presets.is_mecanum(args.root))
+    except (ValueError, OSError) as error:
         print(str(error), file=sys.stderr)
         return 2
     options = Options(

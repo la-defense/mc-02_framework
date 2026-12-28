@@ -6,7 +6,7 @@ include(cmake/include_groups.cmake)
 
 # 已配置分支必须使用活动源码，不能因移动目录丢失数据而误用旧夹具。
 include(../../framework/build/mc02_product.cmake)
-if(MC02_PRODUCT_CONFIGURED)
+if(MC02_PRODUCT_CONFIGURED AND MC02_PRODUCT_NAME STREQUAL "sentinel")
     set(MC02_HOST_SENTINEL_CONFIG_DIR "${MC02_REPO_ROOT}/${MC02_VEHICLE_CONFIG_SOURCE_DIR}")
 else()
     set(MC02_HOST_SENTINEL_CONFIG_DIR "${CMAKE_CURRENT_LIST_DIR}/../fixtures/sentinel_robot")
@@ -50,6 +50,11 @@ include(cmake/protocol_and_actuators.cmake)
 include(cmake/log_and_uart.cmake)
 include(cmake/tools_and_vehicle.cmake)
 include(cmake/referee_and_integration.cmake)
+
+# 哨兵历史用例仍用主线夹具；麦轮车用自己的量产源和实际接线表。
+if(MC02_PRODUCT_CONFIGURED AND MC02_PRODUCT_NAME STREQUAL "mecanum")
+    add_subdirectory(../../vehicle/mecanum_robot/tests mecanum)
+endif()
 
 # 目录拆分后，清单里的相对路径可能失效。按产品声明核对关键用例，不能只看 CTest 是否全绿。
 if(MC02_PRODUCT_CONFIGURED AND MC02_PRODUCT_NAME STREQUAL "sentinel")

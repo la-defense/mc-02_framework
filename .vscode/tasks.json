@@ -2,7 +2,7 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "主机检查：Debug + Release (WSL)",
+            "label": "麦轮步兵：检查 C 板观察版和视觉版，不烧录 (WSL)",
             "type": "process",
             "command": "wsl.exe",
             "args": [
@@ -10,8 +10,7 @@
                 "${workspaceFolder}",
                 "--exec",
                 "python3",
-                "tools/workflow/verify.py",
-                "--host",
+                "tools/workflow/verify_product.py",
                 "--parallel",
                 "3"
             ],
@@ -20,6 +19,14 @@
                 "kind": "build",
                 "isDefault": true
             }
+        },
+        {
+            "label": "框架与麦轮车：主机回放 (WSL)",
+            "type": "process",
+            "command": "wsl.exe",
+            "args": ["--cd", "${workspaceFolder}", "--exec", "python3",
+                     "tools/workflow/verify.py", "--host", "--parallel", "3"],
+            "problemMatcher": "$gcc"
         },
         {
             "label": "跨板检查：MC-02 + 大疆 C 板，仅生成对象 (WSL)",

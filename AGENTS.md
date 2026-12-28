@@ -1,5 +1,7 @@
 # MC-02 开发约定
 
+本检出是 `Mecanum-Infantry`（任务前缀 `MI`）。本车接线、F407 固件、SP 适配和回放见[本车入口](vehicle/mecanum_robot/README.md)。此分支可以生成 C 板整车固件；下文的 C 板对象编译限制适用于原五线。不要把产品声明、启动文件和固件归档同步到原五线。
+
 ## 先判断在哪条分支改
 
 改文件或分配任务号前，先看 `git status -sb`、[产品声明](vehicle/product.json)和[本线入口](README.md)，读[五线分流与同步](docs/workflow/specs/branch-layout.md)。用一句话说明：**改什么、在哪条线修、哪些线要同步**。按原因和实际使用者判断，不能只看发现问题的分支或文件夹。

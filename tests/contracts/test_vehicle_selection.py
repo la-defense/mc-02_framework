@@ -276,7 +276,8 @@ class VehicleSelectionTest(unittest.TestCase):
                     build_dir = temp / "build"
                     product = json.loads((ROOT / "vehicle/product.json").read_text(encoding="utf-8"))
                     # 不以文件是否存在选夹具，活动配置丢失时让配置测试直接失败。
-                    config_dir = "vehicle/sentinel_robot" if product["configured"] else "tests/fixtures/sentinel_robot"
+                    active = product["configured"] and product["product"] == "sentinel"
+                    config_dir = "vehicle/sentinel_robot" if active else "tests/fixtures/sentinel_robot"
                     project = f'''cmake_minimum_required(VERSION 3.22)
 project(mc02_role_sources NONE)
 # 让生产源码清单的文件存在检查指向仓库，同时把测试构建留在临时目录。

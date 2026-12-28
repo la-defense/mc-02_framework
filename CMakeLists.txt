@@ -6,6 +6,13 @@ if(NOT MC02_PRODUCT_CONFIGURED)
     message(FATAL_ERROR "MC02 product is unconfigured: no firmware is available on this branch. Use tests/host for framework tests, or select a configured product branch; see docs/workflow/specs/branch-layout.md")
 endif()
 
+# 麦轮车的两条总线和云台共用一块 F407，不进入 MC-02 的 H723 启动和链接配置。
+if(MC02_PRODUCT_NAME STREQUAL "mecanum")
+    project(Mecanum_Infantry LANGUAGES C ASM)
+    include(vehicle/mecanum_robot/cmake/firmware.cmake)
+    return()
+endif()
+
 # 固件只通过选定板型的 ARM 工具链和显式源码清单构建；主机测试使用 tests/host 工程。
 project(Basic_Framework_MC02 C ASM)
 

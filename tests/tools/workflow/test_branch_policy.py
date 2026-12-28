@@ -64,7 +64,8 @@ class BranchChecks(unittest.TestCase):
                 check(invalid)
 
     def test_active_source_selection(self):
-        vision, navigation = branch_policy.TARGETS.values()
+        vision = branch_policy.TARGETS["sentry-vision"]
+        navigation = branch_policy.TARGETS["sentry-导航分支"]
         data = self.root / "compile_commands.json"
         config = "vehicle/sentinel_robot/sentinel_config.c"
         def sources(*files):

@@ -1,10 +1,12 @@
 {
   "schema_version": 2,
-  "branch": "main",
-  "kind": "framework",
-  "product": "framework",
-  "role": "none",
-  "board": null,
-  "configured": false,
-  "firmware_preset": null
+  "branch": "Mecanum-Infantry",
+  "kind": "vehicle",
+  "product": "mecanum",
+  "role": "single",
+  "board": "rm-c",
+  "mcu": "STM32F407IGH6",
+  "shooter": "feedback-only",
+  "configured": true,
+  "firmware_preset": "c-vision"
 }
