@@ -627,6 +627,145 @@ static void CheckTravelReserve(void)
     }
 }
 
+// 模拟末端偏了 1° 后停住。先在中心建立大轴世界目标，再注入误差，否则上电零位也会一起移动。
+static void CheckVisualRestoring(void)
+{
+    InitTrajectoryAxes();
+    uint32_t ms = 5000u;
+    for (int sign = -1; sign <= 1; sign += 2)
+    for (unsigned mode = 0u; mode < 3u; ++mode)
+    {
+        incoming_command = (Gimbal_Ctrl_Cmd_s){.gimbal_mode = GIMBAL_ZERO_FORCE};
+        RunSampledAxis(ms += 2u);
+        ins_snapshot.yaw_total_rad = ins_snapshot.pitch_rad = 0.0f;
+        incoming_command = (Gimbal_Ctrl_Cmd_s){
+            .gimbal_mode = GIMBAL_GYRO_MODE, .pitch_sampled = mode != 0u,
+            .trajectory_axes = mode == 2u ? GIMBAL_TRAJECTORY_YAW | GIMBAL_TRAJECTORY_PITCH : 0u,
+        };
+        RunSampledAxis(ms += 2u);
+        TEST_CHECK(dm_pitch_ref == 0.0f);
+        ins_snapshot.yaw_total_rad = -(float)sign * DEGREE_2_RAD;
+        ins_snapshot.pitch_rad = (float)sign * DEGREE_2_RAD; // 物理抬头为正，IMU 的 X 角方向相反。
+        for (unsigned i = 0u; i < 250u; ++i)
+            RunSampledAxis(ms += 2u);
+        const float big = (float)sign * FindAction(MOTOR_ACTION_SET_REF, MOTOR_YAW)->reference;
+        const float mini = (float)sign * FindAction(MOTOR_ACTION_SET_REF, MOTOR_MINI_YAW)->reference;
+        const float delta = (float)sign * (dm_pitch_ref - 1.2f); // 只比较纠偏，不把配平算进去。
+        printf("fixture=%u sign=%d big=%.4f mini=%.4f pitch_delta=%.6f\n",
+               mode, sign, (double)big, (double)mini, (double)delta);
+        if (!mode)
+        {
+            TEST_CHECK(fabsf(big - 125.664f) < 0.1f && fabsf(mini - 340.339f) < 0.1f);
+            TEST_CHECK(fabsf(delta - 0.091630f) < 1e-4f);
+        }
+        else
+        {
+            TEST_CHECK(big > 135.0f && big < 165.0f);
+            TEST_CHECK(mini > 500.0f && mini < 650.0f);
+            TEST_CHECK(delta > 0.20f && delta < 0.22f);
+        }
+    }
+}
+
+// 每组只增加同帧的 2 rad/s²，保持角度和测量不变。比较差值，排除承重与回正项的变化。
+static void CheckVisualPitchWeight(void)
+{
+    InitTrajectoryAxes();
+    uint32_t ms = 8000u;
+    const float errors[] = {0.0f, 4.0f, 6.0f, 8.0f, 9.0f};
+    const float expected[] = {0.04f, 0.04f, 0.022f, 0.004f, 0.004f};
+    for (unsigned i = 0u; i < sizeof(errors) / sizeof(errors[0]); ++i)
+    {
+        incoming_command = (Gimbal_Ctrl_Cmd_s){.gimbal_mode = GIMBAL_ZERO_FORCE};
+        RunSampledAxis(ms += 2u);
+        incoming_command = (Gimbal_Ctrl_Cmd_s){
+            .gimbal_mode = GIMBAL_GYRO_MODE, .pitch_sampled = 1u, .pitch = -errors[i],
+            .trajectory_axes = GIMBAL_TRAJECTORY_PITCH,
+        };
+        command_age_ms = 0u;
+        for (unsigned j = 0u; j < 100u; ++j) RunSampledAxis(ms += 2u);
+        const float base = dm_pitch_ref;
+        incoming_command.pitch_acc = -2.0f / DEGREE_2_RAD;
+        RunSampledAxis(ms += 2u);
+        printf("pitch_error=%.1f accel_delta=%.6f\n", (double)errors[i], (double)(dm_pitch_ref - base));
+        TEST_CHECK(fabsf(dm_pitch_ref - base - expected[i]) < 0.0001f);
+        command_age_ms = 21u;
+        RunSampledAxis(ms += 2u);
+        TEST_CHECK(fabsf(dm_pitch_ref - base) < 0.0001f); // 导数失效，角度回正仍在。
+    }
+}
+
+// 小轴若直接按上拍输出改增益，固定角差也可能出现两拍一循环的抖动。每组独立建时基。
+static void CheckVisualRipple(void)
+{
+    InitTrajectoryAxes();
+    uint32_t ms = 10000u;
+    float worst = 0.0f;
+    const float rates[] = {0.0f, 30.0f, -30.0f, 60.0f, -60.0f, 90.0f, -90.0f};
+    for (unsigned i = 0u; i < sizeof(rates) / sizeof(rates[0]); ++i)
+    for (unsigned step = 0u; step <= 240u; ++step)
+    {
+        incoming_command = (Gimbal_Ctrl_Cmd_s){.gimbal_mode = GIMBAL_ZERO_FORCE};
+        RunSampledAxis(ms += 2u);
+        incoming_command = (Gimbal_Ctrl_Cmd_s){
+            .gimbal_mode = GIMBAL_GYRO_MODE, .pitch_sampled = 1u,
+            .trajectory_axes = GIMBAL_TRAJECTORY_YAW, .yaw = (float)step * 0.1f, .yaw_vel = rates[i],
+        };
+        float low = 6001.0f, high = -6001.0f;
+        for (unsigned j = 0u; j <= 150u; ++j)
+        {
+            RunSampledAxis(ms += 2u);
+            const MotorAction_s *out = FindAction(MOTOR_ACTION_SET_REF, MOTOR_MINI_YAW);
+            TEST_CHECK(out && fabsf(out->reference) <= 6000.01f && !FindAction(MOTOR_ACTION_STOP, MOTOR_MINI_YAW));
+            if (j <= 110u) continue;
+            low = fminf(low, out->reference);
+            high = fmaxf(high, out->reference);
+        }
+        worst = fmaxf(worst, high - low);
+    }
+    printf("ripple_cases=1687 last_40_peak_to_peak=%.6f\n", (double)worst);
+    TEST_CHECK(worst < 1.0f);
+}
+
+// 保持使能时切换来源、改变目标和撤掉导数。失能不受普通斜率限制，三轴立即归零。
+static void CheckVisualHandover(void)
+{
+    InitTrajectoryAxes();
+    uint32_t ms = 4000u;
+    float last[3] = {0.0f}, peak[3] = {0.0f};
+    for (unsigned j = 0u; j < 800u; ++j)
+    {
+        const unsigned phase = (j / 40u) % 4u;
+        incoming_command = (Gimbal_Ctrl_Cmd_s){
+            .gimbal_mode = GIMBAL_GYRO_MODE, .pitch_sampled = phase != 0u,
+            .trajectory_axes = phase == 2u ? GIMBAL_TRAJECTORY_YAW | GIMBAL_TRAJECTORY_PITCH : 0u,
+            .yaw = phase ? 24.0f : -24.0f, .pitch = phase ? -12.0f : 12.0f,
+            .yaw_vel = 60.0f, .pitch_vel = 40.0f,
+        };
+        RunSampledAxis(ms += 2u);
+        TEST_CHECK(!FindAction(MOTOR_ACTION_STOP, MOTOR_YAW) && !FindAction(MOTOR_ACTION_STOP, MOTOR_MINI_YAW));
+        const float now[3] = {FindAction(MOTOR_ACTION_SET_REF, MOTOR_YAW)->reference,
+                              FindAction(MOTOR_ACTION_SET_REF, MOTOR_MINI_YAW)->reference, dm_pitch_ref};
+        TEST_CHECK(fabsf(now[0]) <= 6000.01f && fabsf(now[1]) <= 6000.01f && fabsf(now[2]) <= 3.6001f);
+        for (unsigned k = 0u; k < 3u; ++k)
+        {
+            if (j >= 2u) peak[k] = fmaxf(peak[k], fabsf(now[k] - last[k])); // 不计从初始零值启用配平的一拍。
+            last[k] = now[k];
+        }
+    }
+    printf("step_big=%.4f step_mini=%.4f step_pitch=%.6f\n", (double)peak[0], (double)peak[1], (double)peak[2]);
+    TEST_CHECK(peak[0] <= 200.01f && peak[1] <= 200.01f && peak[2] <= 0.06001f);
+    TEST_CHECK(peak[0] > 0.0f && peak[1] > 0.0f && peak[2] > 0.0f);
+    incoming_command.gimbal_mode = GIMBAL_ZERO_FORCE;
+    RunSampledAxis(ms += 2u);
+    TEST_CHECK(FindAction(MOTOR_ACTION_STOP, MOTOR_YAW) && FindAction(MOTOR_ACTION_STOP, MOTOR_MINI_YAW));
+    TEST_CHECK(dm_pitch_ref == 0.0f);
+    incoming_command.gimbal_mode = GIMBAL_GYRO_MODE;
+    RunSampledAxis(ms += 2u);
+    TEST_CHECK(FindAction(MOTOR_ACTION_SET_REF, MOTOR_YAW)->reference == 0.0f);
+    TEST_CHECK(FindAction(MOTOR_ACTION_SET_REF, MOTOR_MINI_YAW)->reference == 0.0f && dm_pitch_ref == 0.0f);
+}
+
 // 轮速显示底盘旋转，但车体、两轴和 IMU 都不动。有效轮速只说明采样及时，不能证明车体在转。
 static void CheckWheelSlip(void)
 {
@@ -908,6 +1047,26 @@ static void CheckSampledAxis(void)
 int main(int argc, char **argv)
 {
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    if (argc == 2 && strcmp(argv[1], "visual-pitch-weight") == 0)
+    {
+        CheckVisualPitchWeight();
+        return 0;
+    }
+    if (argc == 2 && strcmp(argv[1], "visual-restoring") == 0)
+    {
+        CheckVisualRestoring();
+        return 0;
+    }
+    if (argc == 2 && strcmp(argv[1], "visual-handover") == 0)
+    {
+        CheckVisualHandover();
+        return 0;
+    }
+    if (argc == 2 && strcmp(argv[1], "visual-ripple") == 0)
+    {
+        CheckVisualRipple();
+        return 0;
+    }
     if (argc == 2 && strcmp(argv[1], "travel-reserve") == 0)
     {
         CheckTravelReserve();

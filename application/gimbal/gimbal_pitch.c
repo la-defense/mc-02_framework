@@ -151,6 +151,11 @@ uint8_t GimbalPitchSetReferenceDeg(float target_deg, uint8_t sampled)
     if (target_deg > pitch_config.max_deg)
         target_deg = pitch_config.max_deg;
     pitch_target_rad = target_deg * GIMBAL_PITCH_DEG_TO_RAD;
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    // 视觉保持时提高小偏差下的纠偏。不重置上拍输出，交还手动时仍从原来的参考限速。
+    pitch_smc_config.lambda = sampled ? 8.0f : 5.0f;
+    pitch_smc_config.reach_gain = sampled ? 8.0f : 5.0f;
+#endif
     pitch_smc_config.sampled_target = sampled; // 和本拍角度配套；同毫秒的重复调用不推进滑模历史。
     return 1u;
 }
@@ -243,6 +248,20 @@ float GimbalPitchUpdateTrajectory(float pitch_rad, float rate_rad_s, uint32_t sa
     float torque = 0.0f;
     if (pitch_config.smc_enabled)
     {
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+        GimbalSmcTrajectory_t limited;
+        if (trajectory && pitch_smc_config.sampled_target)
+        {
+            // 负载过重时，配平和回正已占用大部分力矩。4° 内保留原轨迹，8° 起只取一成。
+            // 比例不降至零，避免共享控制器把速度来源改回两次目标角的差分。
+            const float error_deg = fabsf(pitch_rad - pitch_target_rad) / GIMBAL_PITCH_DEG_TO_RAD;
+            const float fraction = fminf(1.0f, fmaxf(0.0f, (error_deg - 4.0f) / 4.0f));
+            limited = *trajectory;
+            limited.rate_gain *= 1.0f - 0.9f * fraction;
+            limited.accel_gain *= 1.0f - 0.9f * fraction;
+            trajectory = &limited;
+        }
+#endif
         if (!GimbalSmcUpdateTrajectory(&pitch_smc_state, &pitch_smc_config,
                 pitch_target_rad, pitch_rad, rate_rad_s, now_ms, trajectory, &torque))
         {

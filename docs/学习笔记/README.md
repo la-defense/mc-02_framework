@@ -218,7 +218,7 @@
 
 第 33 篇的 [MC02-0215](../workflow/tickets/MC02-0215-evidence/README.md) 用同样的 1° 角差比较继续偏离、静止和回正时的驱动参考，说明位置死区、速度反馈与电调取整分别影响哪一步。
 
-第 33 篇用 [SV-0001 的轮速反例](../workflow/tickets/SV-0001-evidence/README.md)说明世界角速度的来源，以及怎样用半秒窗区分跟踪误差和行程不足。
+第 33 篇用 [SV-0001 的轮速反例](../workflow/tickets/SV-0001-evidence/README.md)说明世界角速度的来源，以及怎样用半秒窗区分跟踪误差和行程不足。[SV-0002 的固定角差试验](../workflow/tickets/SV-0002-evidence/README.md)用 1° 算出三轴纠偏，解释小轴为什么会隔拍跳动。
 
 第32篇继续补充MC02-0158：HAL毫秒与RTOS拍点不同步时保持有效力矩，保留过期／数值失败／失能立即归零回归。
 

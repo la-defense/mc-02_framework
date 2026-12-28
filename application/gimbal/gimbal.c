@@ -176,6 +176,27 @@ static const GimbalSmcTrajectory_t mini_tracking = {.rate_gain=1.0f, .accel_gain
 static const GimbalSmcTrajectory_t pitch_tracking = {.rate_gain=1.0f, .accel_gain=0.10f};
 // 这是小轴开始给制动让位的余量，不是机械止挡。来自 40 ms 来帧的模型压力试验。
 static const float mini_reserve_deg = 12.0f;
+static float mini_boost; // 视觉小轴增益的混合比例，0 沿用手动系数，1 提高到 15。
+
+// 上拍小轴参考不超过 1000 时允许全部增量，达到 3600 后不再加码。
+// 不能直接把上一拍输出映射成下一拍增益：固定角差下也会在两档驱动值之间跳动。
+static float UpdateMiniBoost(uint32_t now_ms)
+{
+    if (!gimbal_cmd_recv.pitch_sampled || !mini_smc_state.ready)
+    {
+        mini_boost = 0.0f;
+        return 0.0f;
+    }
+    const uint32_t elapsed = now_ms - mini_smc_state.timestamp_ms;
+    if (elapsed && elapsed <= mini_smc_config.max_dt_ms)
+    {
+        const float goal = fminf(1.0f, fmaxf(0.0f, (3600.0f - fabsf(mini_smc_state.output)) / 2600.0f));
+        const float tau_ms = goal > mini_boost ? 12.0f : 8.0f; // 提高得慢一点，接近大输出时更快退回。
+        const float dt_ms = (float)elapsed;
+        mini_boost += dt_ms / (tau_ms + dt_ms) * (goal - mini_boost);
+    }
+    return 5.0f * mini_boost; // 加给两个系数，不直接叠加电机参考。
+}
 #endif
 // 大yaw同样输出GM6020原始驱动值；保守限幅用于首次低幅方向检查，增益待实车整定。
 static const GimbalSmcConfig_t big_smc_config = {
@@ -192,6 +213,9 @@ static void StopAllAxes(void)
     StopAxis(mini_yaw_motor);
     GimbalSmcReset(&mini_smc_state);
     GimbalSmcReset(&big_smc_state);
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    mini_boost = 0.0f;
+#endif
     big_smc_feedback_known = 0u;
     mini_smc_feedback_known = 0u; // 停止后从下一份新反馈建立滑模历史。
     StopAxis(pitch_motor);
@@ -320,8 +344,15 @@ static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, 
         big_smc_feedback_generation=big_feedback.continuity_generation;
         big_smc_feedback_known=1u;
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
-        // 综合视觉版已从末端和小轴分离出大轴世界角速度。大轴只跟随限速后的世界目标，不对随底盘转动的编码器目标二次差分。
-        if (!GimbalSmcUpdate(&big_smc_state, &big_smc_config, big_yaw_target_deg * DEGREE_2_RAD,
+        // 视觉联动时加大边界层内的纠偏，稍降大角差下的位置斜率。手动沿用对照系数。
+        GimbalSmcConfig_t big = big_smc_config;
+        if (gimbal_cmd_recv.pitch_sampled) // 两轴共用的视觉来源位；某一根轴没有可用导数也仍是视觉目标。
+        {
+            big.lambda = 5.5f;
+            big.switch_accel = 3.0f;
+        }
+        // 大轴只跟随限速后的世界目标，不对随底盘转动的编码器目标二次差分。
+        if (!GimbalSmcUpdate(&big_smc_state, &big, big_yaw_target_deg * DEGREE_2_RAD,
                              big_meas * DEGREE_2_RAD, big_world_rate, now_ms, big_ref_rad))
             return 0u;
         *big_ref_rad *= gimbal_config->big_yaw_sign; // 算完世界方向的驱动量，再换回电机正方向。
@@ -350,11 +381,14 @@ static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, 
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
         GimbalSmcTrajectory_t motion = mini_tracking;
         GimbalSmcConfig_t sampled = mini_smc_config;
+        const float extra = UpdateMiniBoost(now_ms);
+        sampled.lambda += extra;
+        sampled.reach_gain += extra;
+        controller = &sampled;
         uint8_t yaw_motion = 0u;
         if (small_cmd <= low || small_cmd >= high || small_rel <= low || small_rel >= high)
         {
             sampled.sampled_target = 1u; // 靠边时不再对钳位后的角速度求导。
-            controller = &sampled;
             if (small_cmd <= low || small_cmd >= high)
                 reference = &motion; // 目标速度和加速度均为零，仍按实测速度制动；向内退出时恢复角度跟随。
         }
@@ -367,7 +401,6 @@ static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, 
             motion.accel_rad_s2 = gimbal_config->mini_yaw_sign * gimbal_config->yaw_sign *
                                   gimbal_cmd_recv.yaw_acc * DEGREE_2_RAD;
             sampled.sampled_target = 1u; // 不再用同一帧的位置跳变量估算加速度。
-            controller = &sampled;
             reference = &motion;
             yaw_motion = 1u;
         }
