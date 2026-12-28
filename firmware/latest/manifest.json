@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "branch": "Mecanum-Infantry",
+  "product": "mecanum",
+  "board": "rm-c",
+  "role": "single",
+  "mcu": "STM32F407IGH6",
+  "shooter": "feedback-only",
+  "preset": "c-vision",
+  "source_commit": "f49443d35156548c307eb0c83bbeb97bb1671ae0",
+  "build_id": "6f5b1376949762aede2dcdf891cbe56cb7bcd214",
+  "flash_base": "0x08000000",
+  "toolchain": {
+    "os": "Ubuntu 22.04.5",
+    "compiler": "arm-none-eabi-gcc 10.3.1 20210621 (15:10.3-2021.07-4)",
+    "cmake": "3.22.1",
+    "generator": "Ninja"
+  },
+  "flashed": false,
+  "physical_validation": false,
+  "images": {
+    "c-observe": {
+      "build_id": "b7054ff70779974552810921873368f6c16f4f91",
+      "flash_base": "0x08000000",
+      "msp": "0x20020000",
+      "reset_vector": "0x800a965",
+      "ram_to_bss_bytes": 7176,
+      "usb_fs_irq": "0x80075b5",
+      "can_tx_linked": false
+    },
+    "c-vision": {
+      "build_id": "6f5b1376949762aede2dcdf891cbe56cb7bcd214",
+      "flash_base": "0x08000000",
+      "msp": "0x20020000",
+      "reset_vector": "0x800aaf5",
+      "ram_to_bss_bytes": 7192,
+      "usb_fs_irq": "0x8007729",
+      "can_tx_linked": true
+    }
+  },
+  "artifacts": {
+    "c-observe.bin": {
+      "size": 53032,
+      "sha256": "7dafec317badd222b487043889613dba8232f054878707bb1ffbad2b1603dd28"
+    },
+    "c-observe.hex": {
+      "size": 149236,
+      "sha256": "6676aa352227f470dcd5cd48d39feba148af5d06ec991a75538be977b0936404"
+    },
+    "c-observe.elf": {
+      "size": 661768,
+      "sha256": "1cb323c29503eca6078e2d4b2686fdf21f86dd20890f52e2413937518286aad4"
+    },
+    "c-vision.bin": {
+      "size": 54184,
+      "sha256": "497eb88c70b42816c4d825713827c390c3ffbfaa4e3c87c1e3bc6bab16d834d1"
+    },
+    "c-vision.hex": {
+      "size": 152476,
+      "sha256": "36a990b7e5c88289fe08a1ac56400332705009b4ae745c603e6d2258107600fe"
+    },
+    "c-vision.elf": {
+      "size": 674080,
+      "sha256": "72df69764a5cfd39dcf3afd0938680c54e8989db95992b7daa6ac7363bf104e1"
+    }
+  }
+}
