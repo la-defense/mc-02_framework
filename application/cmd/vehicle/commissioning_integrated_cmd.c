@@ -23,6 +23,7 @@
 #include "master_process.h"
 #include "vision_control.h"
 #include "sentry_pitch_record.h"
+#include "vision/sentry_attitude_rates.h"
 #endif
 #include <math.h>
 #include <string.h>
@@ -56,29 +57,6 @@ static struct {
     uint8_t eligible; // 本拍是联动档，姿态有效且运动话题已发布。
 } vision_offer;
 
-// 欧拉顺序为 Z-Y-X。取单位旋转矩阵第三行，按当前姿态将机体角速度投影到欧拉角变化率。
-static uint8_t StatusRates(const INS_Control_Snapshot_s *ins, float *yaw_rate, float *pitch_rate)
-{
-    const float w = ins->q[0], x = ins->q[1], y = ins->q[2], z = ins->q[3];
-    const float n = w*w + x*x + y*y + z*z;
-    if (!isfinite(n) || fabsf(n - 1.0f) > 0.02f) return 0u; // 四元数长度偏差约 1% 以上时跳过。
-    const float r32 = 2.0f * (y*z + w*x) / n; // cos(中间角) × sin(X 角)。
-    const float r33 = (w*w - x*x - y*y + z*z) / n; // cos(中间角) × cos(X 角)。
-    const float horizontal = r32*r32 + r33*r33; // 中间角的余弦平方。
-    if (horizontal < 0.01f) return 0u; // 靠近 ±90° 时无法可靠地区分 X 和 Z 角的变化。
-    const float *gyro = ins->gyro_rad_s;
-    const float yaw_dot = (r32 * gyro[Y] + r33 * gyro[Z]) / horizontal; // rad/s，不对跨圈的 yaw 角直接差分。
-    *yaw_rate = yaw_dot;
-#if MC02_IMU_BACKEND_FUSION
-    // Fusion 按标准名称把中间 Y 角称为 pitch。
-    *pitch_rate = (r33 * gyro[Y] - r32 * gyro[Z]) / sqrtf(horizontal);
-#else
-    const float r31 = 2.0f * (x*z - w*y) / n; // 负的中间角正弦。
-    *pitch_rate = gyro[X] - r31 * yaw_dot; // 当前 QuaternionEKF 的 Pitch 是 X 角。
-#endif
-    return isfinite(*yaw_rate) && isfinite(*pitch_rate);
-}
-
 // 读取许可时和提交命令前都复核，防止误用旧版允许发射的策略。
 static uint8_t MotionOnly(const RobotControlPermits_t *permits)
 {
@@ -111,7 +89,7 @@ void CommissioningIntegratedVisionSend(void)
     float yaw_rate, pitch_rate;
     if (!INSGetControlSnapshot(&sample) || !sample.valid || !sample.sequence ||
         !isfinite(sample.yaw_rad) || !isfinite(sample.pitch_rad) || !isfinite(sample.yaw_total_rad) ||
-        !StatusRates(&sample, &yaw_rate, &pitch_rate))
+        !SentryAttitudeRates(&sample, &yaw_rate, &pitch_rate))
         return; // SP 没有单独的姿态有效位，不能用零四元数或旧数据冒充新姿态。
     const uint32_t now = PlatformTimeNowMs();
     if (now - sample.timestamp_ms > GIMBAL_INS_MAX_AGE_MS) return; // 取样时刻不能换成组帧时刻。

@@ -34,6 +34,10 @@
 
 ## 哨兵近期软件交付
 
+- [ ] **SV-0002** [enhancement] [ready-for-agent] 在 SV-0001 上形成禁发射视觉候选 B。验收：对照同工况的保持、跟踪、行程和饱和，验证切源、停止、产品固件和回退包；实车效果另验。
+
+- [x] **SV-0001** [enhancement] 合入 FW-0009 后完成[禁发射视觉对照 A](../docs/workflow/tickets/SV-0001-evidence/README.md)，分离轮速与末端角速度，验证编码器取整、空转、行程余量、失效停止和板内统计。
+
 - [x] **MC02-0215** [enhancement] 离线核对[三轴定点纠偏与回正阻尼](../docs/workflow/tickets/MC02-0215-evidence/README.md)，区分位置死区、速度反馈、限幅与电调取整。复算旧记录并给出保持、跟踪分开验证的方案。未改固件或连接设备。
 - [x] **MC02-0213** [enhancement] [烧录 MC02-0212 并核对启动](../docs/workflow/tickets/MC02-0213-evidence/README.md)。重插后写入一次，校验通过；复位后三次版本相同，遥控双下、零许可，动态跟随另测。
 - [ ] **MC02-0214** [enhancement] [needs-info] [MC02-0212 专用只读工具已离线验证，两次待命均在首行停止](../docs/workflow/tickets/MC02-0214-evidence/README.md)，现场处置优先，未确认停机不再接入。验收：保留旧路径及告警，核对同版双下零输出，按 120 秒连续记录和同次 TX/RX 区分模式 2 请求、实际反馈和力矩，样本不足时说明缺项。

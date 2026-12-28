@@ -34,6 +34,9 @@ typedef struct
     uint32_t timestamp_ms;
     uint32_t sequence;
     uint8_t valid;
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    float q[4]; // 与视觉预设相同，姿态与陀螺来自一份采样。
+#endif
 } INS_Control_Snapshot_s;
 
 attitude_t *INS_GetStorage(void);

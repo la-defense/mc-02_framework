@@ -451,7 +451,7 @@ const Robot_Config_s *VehicleConfigLoad(void)
             .big_yaw_sign = 1, // 实测：左转编码器增大。
 #if defined(MC02_PROFILE_COMMISSIONING_VEHICLE) || defined(MC02_PROFILE_COMMISSIONING_INTEGRATED) || defined(MC02_PROFILE_COMMISSIONING_VISION_GIMBAL)
             .mini_yaw_smc_enabled = 1u, // 整车三轴使用滑模，单独云台仍保留原PID供比较。
-            .big_yaw_smc_enabled = 1u, // 大yaw直接提交原始驱动值；目标导数含底盘转动，仍检查轮速期限。
+            .big_yaw_smc_enabled = 1u, // 大 yaw 直接提交原始驱动值；综合视觉版在世界系计算，轮速过期仍停机。
 #endif
             .big_follow_max_dps = 120.0f, // 匹配人工yaw命令，避免持续转动时小yaw逐渐顶到限位。
             .big_follow_start_deg = 15.0f,

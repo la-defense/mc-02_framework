@@ -105,4 +105,50 @@ void SentryPitchReset(void);
 void SentryPitchBegin(uint32_t now_ms);
 /** @brief 本拍云台计算结束后调用；必要时写一行并最后更新可读序号。 */
 void SentryPitchFinish(void);
+
+/* 同一套 Begin/Finish 还维护联动统计，不改变上面 SPR2 的头部和槽布局。
+ * 模式 0 释放后才可读；上电或新一轮接管即作废。它不提供独立姿态真值。 */
+#define SM_MAGIC 0x314D5653u  // 小端字节 SVM1。只在冻结完成后发布。
+#define SM_WINDOWS 16u        // 最近 16 个 500 ms 窗，末窗可能不足 500 ms。
+#define SM_PERIOD_MS 500u
+#define SM_MAX_GAP_MS 10u     // 超过五个标称周期的空白不纳入同一段统计。
+
+/** @brief 停止原因只用于分辨数据能否比较，不发出停机、使能或电机命令。 */
+enum
+{
+    SM_RELEASE = 1u,  // 新鲜的模式 0 释放帧，遥控、安全状态正常。
+    SM_LOST,          // 未看到正常释放，例如丢帧或换档。
+    SM_INVALID,       // 保护、告警、反馈缺失、代次变化或计算未完成。
+    SM_GAP,           // 样本间隔异常。
+};
+
+/** @brief 仅在本拍内暂存。角度为物理左转、抬头为正；raw 是软件参考，不是实测电流。 */
+typedef struct
+{
+    uint32_t imu_sequence;
+    float yaw_goal_deg, yaw_deg, mini_deg, big_raw, mini_raw;
+    float wheel_v2, wheel_wz; // 四轮推算的平移速率平方 (m/s)² 与偏航角速度 rad/s，不是车体真值。
+    uint8_t yaw_motion, pitch_motion; // 控制器实际收到该轴轨迹，不能只看协议字段。
+} SentryMotionSample_s;
+
+/** @brief 以真实更新次数作分母。残差按同一拍的控制目标计算，不用事后收到的视觉终点。 */
+typedef struct
+{
+    uint32_t first_ms, last_ms;
+    uint16_t count, max_gap_ms, big_sat, mini_sat, pitch_sat, split_imu, yaw_motion, pitch_motion;
+    float yaw_sum2, pitch_sum2, yaw_peak, pitch_peak, mini_peak;
+    float yaw_low, yaw_high, pitch_low, pitch_high; // 统计窗内实际采用的目标范围，°。
+    float wheel_v2, wheel_wz2, big_sum2, mini_sum2, torque_sum2; // 平方和；离线再开方。
+} SentryMotionWindow_s;
+
+typedef struct
+{
+    uint32_t magic, version, bytes, capacity, period_ms;
+    uint32_t session, generation, start_ms, stop_ms, windows, samples;
+    uint32_t reason, alarms, flags, wire, check; // 结束拍的状态。校验覆盖版本到 wire 及完整窗数组。
+    SentryMotionWindow_s data[SM_WINDOWS];
+} SentryMotionLog_s;
+
+extern SentryMotionSample_s sentry_motion_stage;
+extern volatile SentryMotionLog_s sentry_motion_log;
 #endif

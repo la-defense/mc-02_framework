@@ -11,6 +11,7 @@
 #include "gimbal_pitch.h"
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
 #include "sentry_pitch_record.h"
+#include "vision/sentry_attitude_rates.h"
 #endif
 #include "gimbal_follow.h"
 #include "ins_task.h"
@@ -173,6 +174,8 @@ static const GimbalSmcConfig_t mini_smc_config = {
 // 每根轴单独调整。速度取代角度差分，加速度只取限幅后的一成，尚未按实测惯量标定。
 static const GimbalSmcTrajectory_t mini_tracking = {.rate_gain=1.0f, .accel_gain=0.10f};
 static const GimbalSmcTrajectory_t pitch_tracking = {.rate_gain=1.0f, .accel_gain=0.10f};
+// 这是小轴开始给制动让位的余量，不是机械止挡。来自 40 ms 来帧的模型压力试验。
+static const float mini_reserve_deg = 12.0f;
 #endif
 // 大yaw同样输出GM6020原始驱动值；保守限幅用于首次低幅方向检查，增益待实车整定。
 static const GimbalSmcConfig_t big_smc_config = {
@@ -226,6 +229,9 @@ static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, 
         !DJIMotorGetSingleTurnAngle(mini_yaw_motor, &mini_deg, &mini_ms) ||
         (uint32_t)(now_ms - ins.timestamp_ms) > GIMBAL_INS_MAX_AGE_MS ||
         (uint32_t)(now_ms - mini_ms) > DJI_FEEDBACK_MAX_AGE_MS ||
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+        !isfinite(mini_deg) || mini_deg < 0.0f || mini_deg >= 360.0f ||
+#endif
         (gimbal_config->mini_yaw_sign != 1 && gimbal_config->mini_yaw_sign != -1))
         return 0u;
 
@@ -258,13 +264,22 @@ static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, 
     big_yaw_target_deg = GimbalFollowBigStep(&gimbal_follow_state, big_yaw_target_deg, command_deg,
         dt_s, gimbal_config->big_follow_max_dps, gimbal_config->big_follow_start_deg,
         gimbal_config->big_follow_stop_deg);
-    const float small_cmd = GimbalFollowSmallTarget(command_deg, big_meas,
-        gimbal_config->mini_yaw_min_deg, gimbal_config->mini_yaw_max_deg);
+    float low = gimbal_config->mini_yaw_min_deg, high = gimbal_config->mini_yaw_max_deg;
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    if (gimbal_config->big_yaw_smc_enabled)
+    {
+        // 正常从 ±68° 开始留余量。已经进入这段范围时，不再向外追，也不把当前位置突然拉回 68°。
+        low = fmaxf(low, fminf(low + mini_reserve_deg, small_rel));
+        high = fminf(high, fmaxf(high - mini_reserve_deg, small_rel));
+    }
+#endif
+    const float small_cmd = GimbalFollowSmallTarget(command_deg, big_meas, low, high);
     // 世界系跟随误差换到编码器坐标，参考与MOTOR_FEED使用同一机械零点。
     *big_ref_rad = big_feedback.position.value + gimbal_config->big_yaw_sign *
         (big_yaw_target_deg - big_meas) * DEGREE_2_RAD;
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
-    float big_world_rate = 0.0f; // 只有大轴和底盘速度都通过检查时才用于小轴。
+    float big_world_rate = 0.0f; // 大、小轴共用同一拍的大轴世界角速度。
+    ChassisVelocityFeedback_t wheels = {0}; // 用原时间戳检查四轮反馈，同时留给本拍记录。
 #endif
     if (gimbal_config->big_yaw_smc_enabled)
     {
@@ -273,27 +288,49 @@ static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, 
             big_feedback.speed.reference != MOTOR_REFERENCE_OUTPUT_AXIS ||
             (uint32_t)(now_ms-big_feedback.speed.source_time_ms)>DJI_FEEDBACK_MAX_AGE_MS)
             return 0u; // 速度和位置必须取自同一输出轴的新鲜编码器反馈。
-#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+        if (!Chassis_GetVelocityFeedback(&wheels) || !isfinite(wheels.twist.wz_rad_s) ||
+            (uint32_t)(now_ms - wheels.source_time_ms) > DJI_FEEDBACK_MAX_AGE_MS)
+            return 0u; // 打滑不能用于补偿，丢失轮速时仍按原期限停止。
+        // 轮速新鲜不等于底盘真的在转。MC-02 随大小轴一起转，先求末端世界角速度。
+        float total_rate, pitch_rate;
+        if (!isfinite(big_feedback.speed.value) ||
+            !mini_feedback.speed.valid || mini_feedback.speed.unit != MOTOR_UNIT_RAD_S ||
+            mini_feedback.speed.reference != MOTOR_REFERENCE_OUTPUT_AXIS ||
+            (uint32_t)(now_ms - mini_feedback.speed.source_time_ms) > DJI_FEEDBACK_MAX_AGE_MS ||
+            !SentryAttitudeRates(&ins, &total_rate, &pitch_rate))
+            return 0u; // 不能用轮速代替无效的姿态或小轴转速。
+        // 初始化时已核对正向直驱。角度和速度都只乘一次实际装配的方向。
+        const float small_rate = gimbal_config->mini_yaw_sign * mini_feedback.speed.value;
+        big_world_rate = gimbal_config->yaw_sign * total_rate - small_rate;
+        if (!isfinite(big_world_rate)) return 0u;
+        // 大轴速度也使用了小轴反馈。小轴换段时，两边都从零开始建立时基。
+        if (!mini_smc_feedback_known || mini_smc_feedback_generation != mini_feedback.continuity_generation)
+            big_smc_feedback_known = 0u;
+#elif defined(MC02_PROFILE_COMMISSIONING_INTEGRATED)
         Motor_Signal_Snapshot_s compensation;
         if (ReadChassisYawCompensation(gimbal_config,&compensation)!=MOTOR_FEEDBACK_OK ||
             !compensation.valid || compensation.unit!=MOTOR_UNIT_RAD_S ||
             compensation.reference!=MOTOR_REFERENCE_OUTPUT_AXIS ||
             (uint32_t)(now_ms-compensation.source_time_ms)>DJI_FEEDBACK_MAX_AGE_MS)
             return 0u; // 整车旋转时沿用原始轮速期限，过期不能继续补偿。
-#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
-        // compensation 是抵消底盘旋转的电机速度。减去它，得到大轴在世界系的实测速率。
-        big_world_rate = gimbal_config->big_yaw_sign * (big_feedback.speed.value - compensation.value);
-        if (!isfinite(big_world_rate)) return 0u;
-#endif
 #endif
         if (!big_smc_feedback_known || big_smc_feedback_generation!=big_feedback.continuity_generation)
             GimbalSmcReset(&big_smc_state); // 反馈换段后首帧只建时间基准。
         big_smc_feedback_generation=big_feedback.continuity_generation;
         big_smc_feedback_known=1u;
-        // 目标由世界系误差换算而来，其真实dt差分已含底盘旋转；不再叠加一次轮速前馈。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+        // 综合视觉版已从末端和小轴分离出大轴世界角速度。大轴只跟随限速后的世界目标，不对随底盘转动的编码器目标二次差分。
+        if (!GimbalSmcUpdate(&big_smc_state, &big_smc_config, big_yaw_target_deg * DEGREE_2_RAD,
+                             big_meas * DEGREE_2_RAD, big_world_rate, now_ms, big_ref_rad))
+            return 0u;
+        *big_ref_rad *= gimbal_config->big_yaw_sign; // 算完世界方向的驱动量，再换回电机正方向。
+#else
+        // 其余预设继续在编码器坐标下计算，目标差分已含底盘旋转。
         if (!GimbalSmcUpdate(&big_smc_state,&big_smc_config,*big_ref_rad,
                 big_feedback.position.value,big_feedback.speed.value,now_ms,big_ref_rad))
             return 0u;
+#endif
     }
     // 目标和测量使用同一编码器坐标；有界滑模坐标跨原始360度仍连续。
     *mini_ref_rad = mini_position_rad + gimbal_config->mini_yaw_sign *
@@ -313,9 +350,15 @@ static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, 
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
         GimbalSmcTrajectory_t motion = mini_tracking;
         GimbalSmcConfig_t sampled = mini_smc_config;
-        const float low = gimbal_config->mini_yaw_min_deg, high = gimbal_config->mini_yaw_max_deg;
-        if ((gimbal_cmd_recv.trajectory_axes & GIMBAL_TRAJECTORY_YAW) && gimbal_config->big_yaw_smc_enabled &&
-            small_cmd > low && small_cmd < high && small_rel > low && small_rel < high)
+        uint8_t yaw_motion = 0u;
+        if (small_cmd <= low || small_cmd >= high || small_rel <= low || small_rel >= high)
+        {
+            sampled.sampled_target = 1u; // 靠边时不再对钳位后的角速度求导。
+            controller = &sampled;
+            if (small_cmd <= low || small_cmd >= high)
+                reference = &motion; // 目标速度和加速度均为零，仍按实测速度制动；向内退出时恢复角度跟随。
+        }
+        else if ((gimbal_cmd_recv.trajectory_axes & GIMBAL_TRAJECTORY_YAW) && gimbal_config->big_yaw_smc_enabled)
         {
             // 总偏航目标与实测大轴之差才是小轴目标。两根轴不能各加一遍总角速度。
             const float desired = gimbal_config->yaw_sign * gimbal_cmd_recv.yaw_vel * DEGREE_2_RAD;
@@ -326,11 +369,25 @@ static uint8_t ComputeThreeAxisYawRefs(float *big_ref_rad, float *mini_ref_rad, 
             sampled.sampled_target = 1u; // 不再用同一帧的位置跳变量估算加速度。
             controller = &sampled;
             reference = &motion;
+            yaw_motion = 1u;
         }
 #endif
         if (!GimbalSmcUpdateTrajectory(&mini_smc_state,controller,*mini_ref_rad,
                 mini_position_rad,mini_feedback.speed.value,now_ms,reference,mini_ref_rad))
             return 0u; // 非法反馈或间隔会使上层立即停止整组轴。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+        if (gimbal_cmd_recv.pitch_sampled && gimbal_config->big_yaw_smc_enabled)
+        {
+            // 只暂存控制拍使用的量。任一轴提交失败时，整车记录器会丢弃这拍。
+            const float vx = wheels.twist.vx_m_s, vy = wheels.twist.vy_m_s;
+            sentry_motion_stage = (SentryMotionSample_s){
+                .imu_sequence = ins.sequence, .yaw_goal_deg = command_deg, .yaw_deg = total_deg,
+                .mini_deg = small_rel, .big_raw = *big_ref_rad, .mini_raw = *mini_ref_rad,
+                .wheel_v2 = vx * vx + vy * vy, .wheel_wz = wheels.twist.wz_rad_s,
+                .yaw_motion = yaw_motion,
+            };
+        }
+#endif
     }
     return 1u;
 }
@@ -406,6 +463,7 @@ static void DrivePitch(uint32_t now_ms)
 #if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
     // 就地记录调用参数。没有经过这里的行不能把零力矩解释成一次成功计算。
     SentryPitchBody_s *record = &sentry_pitch_stage;
+    sentry_motion_stage.pitch_motion = reference != NULL;
     if (!(record->flags & SP_PUBLISHED) || record->generation != gimbal_cmd_recv.safety_generation)
         record->flags |= SP_REVOKED; // 旧消息即使角度相同，也不能归到这次发布。
     record->calc_ms = now_ms;
@@ -518,6 +576,19 @@ uint8_t GimbalInit(void)
         return 0u; // 双云台等其他构型尚未接入。
     if (three_axes && !GimbalLimitsUsable(&gimbal_config->gimbal_offset))
         return 0u; // 限位或偏置不能用于换算时不登记电机。
+#if defined(MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION)
+    if (three_axes && gimbal_config->big_yaw_smc_enabled)
+    {
+        // 小轴单圈角直接参与世界角分解，仅支持本车已确认的正向直驱，不猜测其他装配。
+        const Motor_Output_Axis_Config_s *axis = &gimbal_config->mini_yaw_motor_config.output_axis;
+        const float center = gimbal_config->mini_yaw_center_deg;
+        if (!gimbal_config->mini_yaw_smc_enabled || !isfinite(center) || center < 0.0f || center >= 360.0f ||
+            gimbal_config->mini_yaw_min_deg >= -mini_reserve_deg || gimbal_config->mini_yaw_max_deg <= mini_reserve_deg ||
+            (gimbal_config->yaw_sign != 1 && gimbal_config->yaw_sign != -1) ||
+            axis->direction != MOTOR_AXIS_DIRECTION_NORMAL || axis->gear_ratio != 1.0f)
+            return 0u;
+    }
+#endif
     if (INS_GetStorage() == NULL) return 0u; // 先确认 INS 提供姿态存储，实际读数等采样完成。
     Motor_Init_Config_s yaw_config = gimbal_config->yaw_motor_config;
     Motor_Init_Config_s mini_config = gimbal_config->mini_yaw_motor_config;

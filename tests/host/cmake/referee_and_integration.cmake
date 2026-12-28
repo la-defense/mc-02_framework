@@ -142,12 +142,25 @@ add_executable(sentry_pitch_record_test application/vision/sentry_pitch_record_t
 target_include_directories(sentry_pitch_record_test PRIVATE ${MC02_TEST_APPLICATION_GIMBAL_INCLUDES})
 target_compile_options(sentry_pitch_record_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
 mc02_apply_format_diagnostics(sentry_pitch_record_test)
+target_link_libraries(sentry_pitch_record_test PRIVATE m)
 add_test(NAME production_sentry_pitch_record COMMAND sentry_pitch_record_test)
 # 不让 C 和 Python 各自的假样本在字段错位时同时通过。
 add_test(NAME production_sentry_pitch_record_decode
     COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/application/vision/check_sentry_pitch_record.py
             $<TARGET_FILE:sentry_pitch_record_test>)
 set_tests_properties(production_sentry_pitch_record_decode PROPERTIES TIMEOUT 20)
+
+# 只通过原有整车记录入口驱动，不接探针。
+add_executable(sentry_motion_record_test application/vision/sentry_motion_record_test.c ../../application/diagnostics/sentry_pitch_record.c)
+target_include_directories(sentry_motion_record_test PRIVATE ${MC02_TEST_APPLICATION_GIMBAL_INCLUDES})
+target_compile_options(sentry_motion_record_test PRIVATE -Wall -Wextra -Werror -fno-fast-math)
+mc02_apply_format_diagnostics(sentry_motion_record_test)
+target_link_libraries(sentry_motion_record_test PRIVATE m)
+add_test(NAME production_sentry_motion_record COMMAND sentry_motion_record_test)
+add_test(NAME production_sentry_motion_record_decode
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/application/vision/check_sentry_motion_record.py
+            $<TARGET_FILE:sentry_motion_record_test>)
+set_tests_properties(production_sentry_motion_record_decode PROPERTIES TIMEOUT 25)
 add_executable(commissioning_integrated_vision_cmd_test application/commissioning/commissioning_integrated_cmd_test.c
     ../../application/diagnostics/sentry_pitch_record.c
     ../../application/cmd/vehicle/commissioning_integrated_cmd.c ../../application/cmd/vehicle/integrated_rc_mode.c
@@ -212,6 +225,12 @@ foreach(target IN ITEMS integrated_gimbal_test integrated_sampled_gimbal_test)
 endforeach()
 target_compile_definitions(integrated_sampled_gimbal_test PRIVATE MC02_PROFILE_COMMISSIONING_INTEGRATED_VISION=1)
 add_test(NAME production_integrated_sampled_gimbal COMMAND integrated_sampled_gimbal_test sampled-pitch)
+# 反向转动的编码器只改变相对角；大轴世界角不变时检查额外驱动量。
+add_test(NAME production_integrated_inertial_hold COMMAND integrated_sampled_gimbal_test inertial-hold)
+add_test(NAME production_integrated_inertial_wheel_slip COMMAND integrated_sampled_gimbal_test wheel-slip)
+add_test(NAME production_integrated_inertial_config COMMAND integrated_sampled_gimbal_test inertial-config)
+add_test(NAME production_integrated_inertial_reserve COMMAND integrated_sampled_gimbal_test travel-reserve)
+add_test(NAME production_integrated_inertial_log COMMAND integrated_sampled_gimbal_test motion-log)
 add_test(NAME production_integrated_trajectory_gimbal COMMAND integrated_sampled_gimbal_test trajectory)
 add_test(NAME production_integrated_trajectory_ramp COMMAND integrated_sampled_gimbal_test ramp)
 add_test(NAME production_integrated_tracking_chain
