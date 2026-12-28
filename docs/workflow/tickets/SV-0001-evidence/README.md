@@ -18,6 +18,6 @@
 ## 核验
 
 - `python3 -B tools/workflow/check_product_layout.py --branch sentry-vision`、`python3 -B tools/workflow/verify_product.py --parallel 5`：通过产品身份、源码选择和 ARM 链接检查。独立从 ELF 提取 BIN 并逐字节核对。
-- `python3 -B tools/workflow/verify.py --fast --host --firmware --no-wsl --parallel 5`：在 WSL 内执行。工具 338 项，其中跳过 5 项，主机 Debug、Release 各 951 项通过，4 个台架预设通过；6 个未配置正式预设按预期拒绝。
+- `python3 -B tools/workflow/verify.py --fast --host --firmware --no-wsl --parallel 5`：在 WSL 内执行。工具 338 项，其中跳过 5 项，主机 Debug、Release 各 951 项通过，5 个台架预设通过（含 identdiag-debug）；6 个未配置正式预设按预期拒绝。
 - `python3 -B tests/portable/check_targets.py`：检查双板型、双角色的通用对象。主机定向测试覆盖数值反例、输入期限、切换、禁发射、C 与 Python 统计互验、时间回绕、故障及错版拒绝。
 - [统计文件与使用条件](../../specs/commissioning-integrated-vision.md) · [角速度推导和误差口径](../../../学习笔记/33-受限整车联测与统一人工来源.md)。没有接入探针或实车，没有取得独立姿态或力矩。
