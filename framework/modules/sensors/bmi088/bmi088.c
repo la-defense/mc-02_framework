@@ -46,15 +46,15 @@ static void BMI088RecordInitFailureStage(void)
 /* 标定诊断计数可供 Live Watch / OpenOCD 查看重试、采样和超时进度。 */
 volatile uint32_t cali_diag_outer = 0;        /* 外层 do-while 执行次数 */
 volatile uint32_t cali_diag_inner = 0;        /* 内层循环最后一次的 i */
-volatile uint32_t cali_diag_acq_ok = 0;       /* BMI088Acquire 返回 1 次数 */
-volatile uint32_t cali_diag_acq_fail = 0;     /* BMI088Acquire 返回 0 次数 */
+volatile uint32_t cali_diag_acq_ok = 0;       /* 标定时完整读取原始样本的次数 */
+volatile uint32_t cali_diag_acq_fail = 0;     /* 标定时读取失败的次数 */
 volatile uint32_t cali_diag_timeout_hit = 0;  /* 12s 超时分支命中次数 */
 volatile uint32_t cali_diag_diff_break = 0;   /* 因数据跳动过大提前 break 次数 */
 volatile uint32_t cali_diag_elapsed_ms = 0;   /* 进入外层时已耗时(ms) */
 volatile uint32_t cali_diag_finish = 0;       /* 标定函数正常返回次数 */
 volatile float cali_diag_acc_norm = 0.0f;     /* 最近一次 |acc| */
 volatile float cali_diag_gyro_x = 0.0f;       /* 最近一次 gyro[0] */
-volatile uint32_t cali_diag_acq_us_max = 0;   /* BMI088Acquire 单次最大耗时(us) */
+volatile uint32_t cali_diag_acq_us_max = 0;   /* 标定时单次读取最大耗时(us) */
 volatile uint32_t cali_diag_delay_us_max = 0; /* DWT_Delay(0.5ms) 实际最大耗时(us) */
 volatile uint32_t cali_diag_iter_us_max = 0;  /* 内层单轮最大总耗时(us) */
 
@@ -335,13 +335,16 @@ static uint8_t BMI088SampleValuesAreFinite(const BMI088_Data_t *sample)
 }
 
 
-BMI088_AcquireStatus_e BMI088Acquire(BMI088Instance *bmi088, BMI088_Data_t *data_store)
+// 标定时传 NULL，只做单位换算。日常采样只在这里扣除传感器坐标系下的静态零偏。
+static BMI088_AcquireStatus_e BMI088ReadSample(BMI088Instance *bmi088, BMI088_Data_t *data_store,
+                                               const float *gyro_offset)
 {
     if (bmi088 == NULL || data_store == NULL)
         return BMI088_ACQUIRE_NO_DATA;
 
     // 先在局部变量中准备数据；所有检查通过后再一次写入实例和输出。
     BMI088_Data_t staged = {0};
+    float raw_gyro[3]; // 实例缓存和诊断读数保留扣除零偏前的 rad/s。
     uint8_t raw[6] = {0};
     PlatformSpiStatus_t spi_status;
 
@@ -371,7 +374,7 @@ BMI088_AcquireStatus_e BMI088Acquire(BMI088Instance *bmi088, BMI088_Data_t *data
             goto spi_failure;
         // 陀螺仪同样按 x、y、z 顺序读取和换算。
         for (uint8_t i = 0; i < 3u; ++i)
-            staged.gyro[i] = bmi088->BMI088_GYRO_SEN * (float)(int16_t)(((uint16_t)raw[2u * i + 1u] << 8u) | raw[2u * i]);
+            raw_gyro[i] = bmi088->BMI088_GYRO_SEN * (float)(int16_t)(((uint16_t)raw[2u * i + 1u] << 8u) | raw[2u * i]);
 
         spi_status = BMI088AccelRead(bmi088, BMI088_TEMP_M, raw, 2u);
         if (spi_status != PLATFORM_SPI_OK)
@@ -397,7 +400,7 @@ BMI088_AcquireStatus_e BMI088Acquire(BMI088Instance *bmi088, BMI088_Data_t *data
             return BMI088_ACQUIRE_NO_DATA;
         }
         memcpy(staged.acc, bmi088->acc, sizeof(staged.acc));
-        memcpy(staged.gyro, bmi088->gyro, sizeof(staged.gyro));
+        memcpy(raw_gyro, bmi088->gyro, sizeof(raw_gyro));
         spi_status = BMI088AccelRead(bmi088, BMI088_TEMP_M, raw, 2u);
         if (spi_status != PLATFORM_SPI_OK)
             goto spi_failure;
@@ -412,6 +415,20 @@ BMI088_AcquireStatus_e BMI088Acquire(BMI088Instance *bmi088, BMI088_Data_t *data
         return BMI088_ACQUIRE_NO_DATA;
     }
 
+    for (uint8_t axis = 0; axis < 3u; ++axis)
+    {
+        const float offset = gyro_offset != NULL ? gyro_offset[axis] : 0.0f;
+        if (!isfinite(offset) || fabsf(offset) > PARAM_IMU_GYRO_OFFSET_LIMIT_RAD_S)
+        {
+            // 已通过标定的值在运行中损坏时，不发布坏数据，不推进序号。
+            bmi088->last_acquire_status = BMI088_ACQUIRE_INVALID_DATA;
+            return BMI088_ACQUIRE_INVALID_DATA;
+        }
+        staged.gyro[axis] = raw_gyro[axis] - offset; // 两项都是 rad/s，安装方向修正留给 INS。
+    }
+#if defined(MC02_PROFILE_COMMISSIONING_GIMBAL) && MC02_PROFILE_COMMISSIONING_GIMBAL
+    memcpy(staged.raw_gyro, raw_gyro, sizeof(raw_gyro)); // 诊断记录需要同一拍的原始值。
+#endif
     if (!BMI088SampleValuesAreFinite(&staged))
     {
         bmi088->last_acquire_status = BMI088_ACQUIRE_INVALID_DATA;
@@ -426,7 +443,7 @@ BMI088_AcquireStatus_e BMI088Acquire(BMI088Instance *bmi088, BMI088_Data_t *data
     staged.valid = 1u;
 
     memcpy(bmi088->acc, staged.acc, sizeof(staged.acc));
-    memcpy(bmi088->gyro, staged.gyro, sizeof(staged.gyro));
+    memcpy(bmi088->gyro, raw_gyro, sizeof(raw_gyro));
     bmi088->temperature = staged.temperature;
     bmi088->sample_sequence = staged.sequence;
     bmi088->last_acquire_status = BMI088_ACQUIRE_OK;
@@ -511,7 +528,7 @@ uint8_t BMI088CalibrateIMU(BMI088Instance *_bmi088)
             for (uint8_t i = 0; i < 3; i++) // 重置gNorm和零飘
                 _bmi088->gyro_offset[i] = 0;
 
-            // @todo : 这里也有获取bmi088数据的操作,后续与BMI088Acquire合并.注意标定时的工作模式是阻塞,且offset和acc_coef要初始化成0和1,标定完成后再设定为标定值
+            // 每轮都对未扣偏的角速度求平均，不能把旧值或本轮尚未除以样本数的和带回采样。
             while (valid_samples < CaliTimes)
             {
                 uint32_t diag_iter = PlatformProbeStart();
@@ -526,7 +543,7 @@ uint8_t BMI088CalibrateIMU(BMI088Instance *_bmi088)
                 if (((valid_samples % BMI088_CALI_YIELD_INTERVAL) == 0u) && PlatformSchedulerIsRunning())
                     PlatformTaskDelayMs(BMI088_CALI_YIELD_MS);
                 uint32_t diag_acq = PlatformProbeStart();
-                if (BMI088Acquire(_bmi088, &raw_data) != BMI088_ACQUIRE_OK)
+                if (BMI088ReadSample(_bmi088, &raw_data, NULL) != BMI088_ACQUIRE_OK)
                 {
                     cali_diag_acq_fail++;
                     PlatformProbeDelay500Us();
@@ -683,9 +700,15 @@ static uint8_t BMI088HeaterAvailable(void)
 }
 #endif
 
-/**
- * @brief 把一组标定值写进实例(顺带把 acc_coef / 陀螺灵敏度一起算好, 防止漏设)
- */
+BMI088_AcquireStatus_e BMI088Acquire(BMI088Instance *bmi088, BMI088_Data_t *data_store)
+{
+    // 标定状态只属于当前注册的板载实例；失效后保留原始读数，不用残留偏置。
+    const float *offset = (bmi088 != NULL && bmi088 == s_calib_instance && s_calib_ok)
+                              ? bmi088->gyro_offset : NULL;
+    return BMI088ReadSample(bmi088, data_store, offset);
+}
+
+/** @brief 载入标定值，并恢复对应的加速度和角速度换算系数。 */
 static void BMI088ApplyCalib(BMI088Instance *b, const float *off, float gNorm)
 {
     for (uint8_t i = 0; i < 3; ++i)

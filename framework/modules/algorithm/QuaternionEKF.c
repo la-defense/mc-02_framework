@@ -96,6 +96,24 @@ KFStatus_t IMU_QuaternionEKF_InstanceInit(QEKF_INS_t *instance,const float *init
     return KF_OK;
 }
 
+KFStatus_t IMU_QuaternionEKF_AfterCalibration(QEKF_INS_t *instance)
+{
+    if (instance == NULL) return KF_ERROR_ARGUMENT;
+    if (!instance->Initialized || instance->IMU_QuaternionEKF.fatal)
+        return KF_ERROR_STATE; // 标定不能用来清除滤波器故障。
+
+    // 前四项沿用原姿态，末两项是 X、Y 轴在线残差。只清 GyroBias 会在下一拍读回旧估计。
+    float state[6] = {0};
+    memcpy(state, instance->q, sizeof(instance->q));
+    KFStatus_t status = KFReset(&instance->IMU_QuaternionEKF, state, k_initial_P);
+    if (status != KF_OK) return status; // 重设失败时不改动上一拍的缓存。
+    memset(instance->GyroBias, 0, sizeof(instance->GyroBias)); // 第一拍也不能减去旧残差。
+    instance->ConvergeFlag = 0u; // 新标定后重新判断重力方向是否收敛。
+    instance->ErrorCount = 0u;
+    instance->UpdateCount = 0u; // 重新开始加速度低通，保留偏航圈数和上一拍角度。
+    return KF_OK;
+}
+
 KFStatus_t IMU_QuaternionEKF_InstanceUpdate(QEKF_INS_t *instance,float gx,float gy,float gz,float ax,float ay,float az,
     float dt,uint32_t now_ms,uint32_t measurement_ms,uint32_t sequence)
 {
@@ -118,6 +136,7 @@ KFStatus_t IMU_QuaternionEKF_InstanceUpdate(QEKF_INS_t *instance,float gx,float 
     */
     owner->dt = dt;
 
+    // 驱动已处理静态零偏，这里只减去本实例从之后的量测中估出的残差。
     owner->Gyro[0] = gx - owner->GyroBias[0];
     owner->Gyro[1] = gy - owner->GyroBias[1];
     owner->Gyro[2] = gz - owner->GyroBias[2];

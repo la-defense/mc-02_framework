@@ -55,6 +55,10 @@ typedef struct
 extern BMI088HostFixture_t bmi088_host_fixture;
 
 void BMI088HostReset(void);
+/** @brief 设置模拟陀螺仪的三个有符号寄存器读数；后续传输持续返回这组计数。
+ * @param[in] counts 依次为 X、Y、Z 轴原始计数，不能为 NULL。
+ */
+void BMI088HostSetGyroCounts(const int16_t counts[3]);
 void BMI088HostSetKernelRunning(uint8_t running);
 void BMI088HostSetAccelChipId(uint8_t chip_id);
 void BMI088HostModelPostResetDummyRead(uint8_t enabled);

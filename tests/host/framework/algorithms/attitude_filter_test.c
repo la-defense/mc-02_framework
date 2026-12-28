@@ -309,8 +309,42 @@ static void test_variance_budget_is_invariant_to_rotation(void)
     }
 }
 
+/** @brief 先让 EKF 学到非零残差，换标定后用连续零输入检查下一拍和再下一拍。 */
+static void test_recalibration_discards_learned_residual(void)
+{
+    AttitudeFilter_t filter = {0};
+    AttitudeFilterConfig_t config = make_config(ATTITUDE_BACKEND_QUATERNION_EKF);
+    AttitudeFilterState_t state = {0};
+    AttitudeFilterDebugSnapshot_t diag = {0};
+    _Alignas(ATTITUDE_FILTER_STORAGE_ALIGNMENT) uint8_t storage[ATTITUDE_FILTER_STORAGE_BYTES];
+    const float initial[4] = {1, 0, 0, 0};
+    TEST_CHECK(AttitudeFilterInit(&filter, &config, initial, storage, sizeof(storage)) == KF_OK);
+    uint32_t n = 1;
+    for (; n <= 4000u; ++n)
+    {
+        AttitudeFilterInput_t input = make_input(n, n);
+        input.gyroscope_rad_s[0] = 0.008f; // 重力方向固定，但角速度有持续偏差。
+        TEST_CHECK(AttitudeFilterUpdate(&filter, &input, &state) == KF_OK);
+    }
+    AttitudeFilterInput_t zero = make_input(n, n);
+    TEST_CHECK(AttitudeFilterUpdate(&filter, &zero, &state) == KF_OK);
+    TEST_CHECK(AttitudeFilterGetDebugSnapshot(&filter, &diag) == KF_OK && diag.gyro_norm > 1e-6f);
+    const uint32_t reference = state.reference_version;
+    TEST_CHECK(AttitudeFilterAfterCalibration(&filter) == KF_OK);
+    TEST_CHECK(AttitudeFilterUpdate(&filter, &zero, &state) == KF_DUPLICATE_MEASUREMENT);
+    for (unsigned i = 0; i < 3; ++i)
+    {
+        ++n;
+        zero = make_input(n, n);
+        TEST_CHECK(AttitudeFilterUpdate(&filter, &zero, &state) == KF_OK);
+        TEST_CHECK(state.reference_version == reference && state.filter.valid);
+        TEST_CHECK(AttitudeFilterGetDebugSnapshot(&filter, &diag) == KF_OK && diag.gyro_norm < 1e-6f);
+    }
+}
+
 int main(void)
 {
+    test_recalibration_discards_learned_residual();
     test_backend(ATTITUDE_BACKEND_QUATERNION_EKF);
     test_backend(ATTITUDE_BACKEND_FUSION);
     test_fusion_rejection_does_not_force_acceleration();

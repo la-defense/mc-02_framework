@@ -140,7 +140,7 @@ endif()
 # BMI088只替换传输等硬件，其标定使用真实向量算法。
 foreach(target IN ITEMS bmi088_calibration_temperature_test bmi088_heater_degraded_test bmi088_init_failure_test
     bmi088_post_reset_dummy_read_test bmi088_init_write_error_test bmi088_sample_status_test
-    bmi088_numeric_test)
+    bmi088_numeric_test bmi088_gyro_bias_test)
   if(TARGET ${target})
     target_include_directories(${target} PRIVATE ${MC02_TEST_APPLICATION_INCLUDES})
     target_link_libraries(${target} PRIVATE mc02_numeric)

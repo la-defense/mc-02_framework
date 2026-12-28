@@ -367,6 +367,27 @@ static KFStatus_t update_fusion(AttitudeFilter_t *filter,const AttitudeFilterCon
 }
 #endif
 
+KFStatus_t AttitudeFilterAfterCalibration(AttitudeFilter_t *filter)
+{
+    if (filter == NULL) return KF_ERROR_ARGUMENT;
+    if (filter->initialized != ATTITUDE_FILTER_MAGIC || filter->fatal) return KF_ERROR_STATE;
+
+    // Fusion 没有独立的陀螺零偏估计；两个后端都不能沿用标定前的重力校正。
+    filter->has_corrected_measurement = 0u;
+    filter->state.filter = (KFResult_t){.mode = KF_INVALID, .cause = KF_NO_MEASUREMENT};
+    if (filter->backend == ATTITUDE_BACKEND_QUATERNION_EKF)
+    {
+        KFStatus_t status = IMU_QuaternionEKF_AfterCalibration((QEKF_INS_t *)filter->workspace);
+        if (status != KF_OK)
+        {
+            filter->fatal = 1u; // 残差没有清除，不能带着旧估计继续发布。
+            filter->state.filter.cause = status;
+            return status;
+        }
+    }
+    return KF_OK;
+}
+
 KFStatus_t AttitudeFilterUpdate(AttitudeFilter_t *filter,const AttitudeFilterInput_t *input,
     AttitudeFilterState_t *state)
 {

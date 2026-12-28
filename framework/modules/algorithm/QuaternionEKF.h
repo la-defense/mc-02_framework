@@ -35,7 +35,7 @@ typedef struct
     uint64_t UpdateCount;
 
     float q[4];        // 四元数估计值
-    float GyroBias[3]; // 陀螺仪零偏估计值
+    float GyroBias[3]; // 输入角速度剩余的在线偏置估计，不从静态标定值初始化。
 
     float Gyro[3];
     float Accel[3];
@@ -86,6 +86,11 @@ typedef struct {
  */
 KFStatus_t IMU_QuaternionEKF_InstanceInit(QEKF_INS_t *instance,const float *initial_quaternion,
     const QEKFConfig_t *config,void *workspace,size_t bytes);
+/** @brief 陀螺重标定后从当前四元数继续，清除旧的在线偏置估计，保留累计偏航。
+ * @param[in,out] instance 已初始化的实例，须与更新串行调用。
+ * @return 成功返回 KF_OK 并等待新的重力校正；参数无效、已有致命错误或重设失败时返回错误。
+ */
+KFStatus_t IMU_QuaternionEKF_AfterCalibration(QEKF_INS_t *instance);
 /** @brief 更新指定EKF实例；不同实例可并行，同一实例须由调用者串行访问。
  * @param[in,out] instance 已初始化实例。
  * @param[in] gx 陀螺仪x轴角速度，单位rad/s。

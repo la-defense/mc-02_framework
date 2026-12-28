@@ -15,7 +15,7 @@
 /** @brief 按传感器 x/y/z 轴排列的数据；安装方向的修正由使用数据的代码完成。 */
 typedef struct
 {
-    float gyro[3];         /**< x/y/z 轴角速度，单位 rad/s（弧度每秒）。 */
+    float gyro[3];         /**< 传感器各轴角速度，单位 rad/s；标定有效时已扣除静态零偏。 */
     float acc[3];          /**< x/y/z 轴加速度，单位 m/s²，包含重力的影响。 */
     float temperature;     /**< 传感器温度，单位 °C。 */
     uint32_t sequence;     /**< 每次成功采样加1，超过最大值后从1继续；0表示尚无数据。 */
@@ -26,6 +26,7 @@ typedef struct
     uint32_t acc_read_end_us;    /**< 受限云台诊断：加速度寄存器突发读取结束微秒计数低32位。 */
     uint32_t gyro_read_start_us; /**< 受限云台诊断：陀螺仪寄存器突发读取起始微秒计数低32位。 */
     uint32_t gyro_read_end_us;   /**< 受限云台诊断：陀螺仪寄存器突发读取结束微秒计数低32位。 */
+    float raw_gyro[3];           /**< 仅供诊断：同一份读数扣除静态零偏前的 rad/s。 */
 #endif
 } BMI088_Data_t;
 

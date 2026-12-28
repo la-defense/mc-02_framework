@@ -134,6 +134,12 @@ KFStatus_t AttitudeFilterGetWorkspaceRequirements(AttitudeBackend_t backend,
 KFStatus_t AttitudeFilterInit(AttitudeFilter_t *filter,const AttitudeFilterConfig_t *config,
     const float initial_quaternion[4],void *workspace,size_t workspace_bytes);
 
+/** @brief 标定服务结束后丢弃旧偏置和校正许可，保留姿态、累计偏航和已读样本序号。
+ * @param[in,out] filter 已初始化的实例，仅由采样任务在两次更新之间调用。
+ * @return 成功返回 KF_OK，等待下一份有效加速度；已有故障不会清除，重设失败后禁止继续发布。
+ */
+KFStatus_t AttitudeFilterAfterCalibration(AttitudeFilter_t *filter);
+
 /**
  * @brief 使用一份新样本更新后端并复制当前状态。
  * @param[in,out] filter 已初始化实例；不同实例可并行，同一实例由调用者串行访问。
