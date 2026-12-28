@@ -20,6 +20,7 @@
 - [x] **FW-0006** [enhancement] 核对五份分支快照、测试名单与产品来源，拆分工具和测试入口，保留历史交付及可恢复原件。见[五线复核](../docs/workflow/tickets/FW-0006-evidence/README.md)。
 - [x] **FW-0007** [enhancement] 统一五线的 Agent 开发指引，公共修复在主线提交，按实际影响同步，车型适配单独提交。见[分流核对](../docs/workflow/tickets/FW-0007-evidence/README.md)。
 - [x] **FW-0008** [enhancement] 在五线首页提供[新手问答](../docs/学习笔记/00-第一次改配置与编译固件.md)，实测改参数、回退和台架预设，说明产品登记与软件验收。见[练习复查](../docs/workflow/tickets/FW-0008-evidence/README.md)。
+- [x] **FW-0009** [bug] 修复 BMI088 读出标定值却未扣除的问题。重标定后保留姿态、清除旧残差，见[固定输入与恢复测试](../docs/workflow/tickets/FW-0009-evidence/README.md)。关联哨兵视觉 SV-0001。
 
 ## 板载 LCD 决定
 

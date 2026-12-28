@@ -257,6 +257,9 @@ target_link_libraries(ins_heater_degraded_test PRIVATE mc02_kf mc02_numeric)
 add_test(NAME production_ins_auxiliary_heater_degraded COMMAND ins_heater_degraded_test)
 set_tests_properties(production_ins_auxiliary_heater_degraded PROPERTIES TIMEOUT 10)
 add_test(NAME production_ins_filter_validity_and_recovery COMMAND ins_filter_test)
+# 换标定后必须先撤销旧姿态，恢复时保留累计偏航。
+add_test(NAME production_ins_recalibrate COMMAND ins_filter_test --recalibrate)
+set_tests_properties(production_ins_recalibrate PROPERTIES TIMEOUT 10)
 add_test(NAME production_ins_bmi088_registration_failure COMMAND ins_filter_test --bmi-registration-failure)
 add_test(NAME production_ins_unconfigured_sensor COMMAND ins_filter_test --unconfigured)
 add_test(NAME production_ins_numeric_init_failure COMMAND ins_filter_test --math-failure)
@@ -280,6 +283,9 @@ target_compile_definitions(ins_filter_fusion_test PRIVATE MC02_VISION_PROTOCOL_V
   MC02_ATTITUDE_FILTER_ENABLE_BOTH_BACKENDS=1 MC02_IMU_BACKEND_FUSION=1)
 target_link_libraries(ins_filter_fusion_test PRIVATE mc02_kf mc02_numeric)
 add_test(NAME production_ins_fusion_backend_validity_and_recovery COMMAND ins_filter_fusion_test)
+# 换标定后必须先撤销旧姿态，恢复时保留累计偏航。
+add_test(NAME production_ins_fusion_recalibrate COMMAND ins_filter_fusion_test --recalibrate)
+set_tests_properties(production_ins_fusion_recalibrate PROPERTIES TIMEOUT 10)
 add_test(NAME production_ins_fusion_backend_bmi088_registration_failure
   COMMAND ins_filter_fusion_test --bmi-registration-failure)
 add_test(NAME production_ins_fusion_unconfigured_sensor COMMAND ins_filter_fusion_test --unconfigured)

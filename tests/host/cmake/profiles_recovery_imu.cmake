@@ -323,6 +323,29 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND UNIX AND NOT APPLE)
     COMMAND bsp_flash_invalid_layout_test)
   set_tests_properties(production_parameter_flash_rejects_invalid_link_layout PROPERTIES TIMEOUT 10)
 
+  # 只替换硬件传输和存储，使用生产驱动检查三轴校正和重复标定。
+  add_executable(
+    bmi088_gyro_bias_test
+    framework/devices/bmi088_gyro_bias_test.c
+    support/bmi088_host_fixture.c
+    ../../framework/modules/sensors/bmi088/bmi088.c
+    ../../framework/platform/mc02/bsp/adapters/platform_spi_blocking_stm32.c
+    ../../framework/platform/mc02/bsp/adapters/platform_pwm_legacy_stm32.c) # 复用生产 SPI 和旧 PWM 适配。
+  target_include_directories(
+    bmi088_gyro_bias_test
+    BEFORE PRIVATE fakes/bmi088)
+  target_include_directories(
+    bmi088_gyro_bias_test
+    PRIVATE ../../framework/modules/sensors/bmi088)
+  target_compile_definitions(bmi088_gyro_bias_test PRIVATE MC02_PROFILE_COMMISSIONING_GIMBAL=1) # 同时检查原始诊断列。
+  target_compile_options(bmi088_gyro_bias_test PRIVATE -ffunction-sections -fdata-sections)
+  target_link_options(bmi088_gyro_bias_test PRIVATE -Wl,--gc-sections)
+  target_link_libraries(bmi088_gyro_bias_test PRIVATE m)
+  foreach(origin IN ITEMS auto reload invalid)
+    add_test(NAME production_bmi088_gyro_bias_${origin} COMMAND bmi088_gyro_bias_test ${origin})
+    set_tests_properties(production_bmi088_gyro_bias_${origin} PROPERTIES TIMEOUT 10)
+  endforeach()
+
   add_executable(
     bmi088_calibration_temperature_test
     framework/devices/bmi088_calibration_temperature_test.c

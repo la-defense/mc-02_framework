@@ -78,11 +78,11 @@ typedef struct
     PIDInstance heat_pid; // 恒温PID
     void *heat_pwm; // 仅旧温控路径使用的不透明 PWM 设备。
     // IMU数据
-    float gyro[3];     // 陀螺仪 x/y/z 轴角速度，单位 rad/s
+    float gyro[3];     // 寄存器换算值，单位 rad/s，不扣零偏；业务读取 BMI088Acquire 的输出。
     float acc[3];      // 加速度计 x/y/z 轴读数，单位 m/s²，包含重力
     float temperature; // 传感器温度，单位 °C
     // 标定数据
-    float gyro_offset[3]; // 陀螺仪零偏
+    float gyro_offset[3]; // 传感器各轴静止均值，单位 rad/s；标定完成且有效时才用于采样。
     float gNorm;          // 标定时测得的重力加速度大小，单位 m/s²
     float acc_coef;       // 加速度计原始数据转换系数
     // 传感器灵敏度,用于计算实际值(regNdef.h中定义)
@@ -133,7 +133,8 @@ BMI088Instance *BMI088Register(const BMI088_Init_Config_s *config);
 * @param bmi088 已成功注册的传感器实例。
 * @param data_store 用来接收样本的可写对象；读取失败时保持原内容。
 * @return BMI088_ACQUIRE_OK 表示成功；其他值说明没有数据、SPI 忙/超时/失败或数据无效。
-* @note 成功样本的角速度单位为 rad/s、加速度为 m/s²、温度为 °C。
+* @note 角速度单位为 rad/s，当前实例标定有效时已扣除静态零偏，调用方不可重复扣除。
+*       标定失效时返回未扣偏读数供诊断，采样成功不代表标定有效。加速度为 m/s²，温度为 °C。
  */
 BMI088_AcquireStatus_e BMI088Acquire(BMI088Instance *bmi088, BMI088_Data_t *data_store);
 

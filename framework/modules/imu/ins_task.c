@@ -213,7 +213,7 @@ static void INSAttitudeTraceAppend(uint32_t task_start_us, uint32_t acquisition_
     sample->sample_sequence = bmi088_data.sequence;
     sample->sample_timestamp_ms = bmi088_data.timestamp_ms;
     memcpy(sample->raw_acc, bmi088_data.acc, sizeof(sample->raw_acc));
-    memcpy(sample->raw_gyro, bmi088_data.gyro, sizeof(sample->raw_gyro));
+    memcpy(sample->raw_gyro, bmi088_data.raw_gyro, sizeof(sample->raw_gyro));
     memcpy(sample->corrected_acc, INS.Accel, sizeof(sample->corrected_acc));
     memcpy(sample->corrected_gyro, INS.Gyro, sizeof(sample->corrected_gyro));
     sample->filter_status = (uint32_t)(int32_t)filter_status;
@@ -562,6 +562,14 @@ void INS_Task(void)
     if (InsSensorCalibrationService())
     {
         INSInvalidateControlSnapshot();
+        // 标定成功会更换零偏，失败会停用旧值；两种情况都要重新学习剩余偏差。
+        RobotSafetySetImuValid(0u);
+        imu_sample_valid_diag = 0u;
+        filter_elapsed_s = 0.0f; // 不把上次缺样留下的时长算到新标定后的第一拍。
+        const KFStatus_t reset_status = AttitudeFilterAfterCalibration(&attitude_filter);
+        imu_filter_cause_diag = reset_status == KF_OK ? KF_NO_MEASUREMENT : reset_status;
+        imu_filter_mode_diag = KF_INVALID;
+        imu_filter_age_ms_diag = 0u;
         PlatformProbeDeltaSeconds(&INS_DWT_Count); /* 丢掉标定耗时, 否则 EKF 会拿到一个巨大的 dt */
         PlatformProbeDone(&ins_prof_all, probe_all);
         return;
@@ -629,6 +637,7 @@ void INS_Task(void)
         INS.Accel[X] = bmi088_data.acc[X];
         INS.Accel[Y] = bmi088_data.acc[Y];
         INS.Accel[Z] = bmi088_data.acc[Z];
+        // 采样端已处理有效的静态零偏，这里只做比例和安装方向修正。
         INS.Gyro[X] = bmi088_data.gyro[X];
         INS.Gyro[Y] = bmi088_data.gyro[Y];
         INS.Gyro[Z] = bmi088_data.gyro[Z];

@@ -25,6 +25,7 @@ uint8_t RobotBuildModuleStarted(RobotModule_t module)
 static uint32_t now,seq;
 static int scenario,valid,mode,force_off,calib_valid=1;
 static int fail_bmi_registration;
+static uint8_t calibration_pending; // 模拟 INS 取走一次标定请求。
 static unsigned bmi_registration_calls;
 #ifdef INS_TEST_RESOURCE_WRAP
 static int missing_resource;
@@ -81,9 +82,19 @@ uint8_t BMI088Acquire(BMI088Instance *i,BMI088_Data_t *s){
     if(scenario==4)s->acc[0]=NAN;
     if(scenario==5){s->acc[0]=4;s->acc[2]=3;}
     if(scenario==6)s->acc[2]=-9.8f;
+    if(scenario==7)
+    {
+        // 这里模拟驱动已扣过静态零偏的输出，后续发布不能再扣。
+        s->gyro[0]=0.002f; s->gyro[1]=-0.003f; s->gyro[2]=2.0f;
+    }
     if(scenario==3){s->valid=0;return 0;} return BMI088_ACQUIRE_OK;
 }
-uint8_t BMI088CalibService(void){return 0;}
+uint8_t BMI088CalibService(void)
+{
+    uint8_t handled = calibration_pending;
+    calibration_pending = 0u;
+    return handled;
+}
 void RobotSafetySetImuValid(uint8_t v){valid=v;}
 void RobotSafetySetCalibValid(uint8_t v){calib_valid=v;}
 Robot_Status_e RobotSafetyGetState(void){return ROBOT_READY;}
@@ -160,6 +171,32 @@ int main(int argc,char **argv)
         fail_bmi_registration=1;
         TEST_CHECK(INS_Init()==NULL && !valid && !calib_valid && force_off);
         TEST_CHECK(INS_Init()==NULL && bmi_registration_calls==1u);
+        return 0;
+    }
+    if (argc > 1 && strcmp(argv[1], "--recalibrate") == 0)
+    {
+        TEST_CHECK(INS_Init() != NULL);
+        INS_Control_Snapshot_s sample = {0};
+        scenario = 7;
+        for (unsigned i = 0; i < 5000u; ++i) tick(); // 先越过一圈，重标定不能丢掉圈数。
+        TEST_CHECK(INSGetControlSnapshot(&sample));
+        TEST_CHECK(sample.gyro_rad_s[X] == 0.002f && sample.gyro_rad_s[Y] == -0.003f);
+        TEST_CHECK(sample.gyro_rad_s[Z] == 2.0f && sample.attitude.Gyro[Z] == 2.0f);
+        const float previous_yaw = sample.yaw_total_rad;
+        TEST_CHECK(previous_yaw > 6.28f);
+        calibration_pending = 1u;
+        tick();
+        TEST_CHECK(!valid && !INSGetControlSnapshot(&sample));
+        TEST_CHECK(imu_filter_mode_diag == KF_INVALID && imu_filter_cause_diag == KF_NO_MEASUREMENT);
+        scenario = 1; // 没有可用重力方向，不能凭标定前的校正继续发布预测。
+        tick();
+        TEST_CHECK(!valid && !INSGetControlSnapshot(&sample));
+        scenario = 0;
+        tick();
+        TEST_CHECK(valid && INSGetControlSnapshot(&sample));
+        TEST_CHECK(fabsf(sample.yaw_total_rad - previous_yaw) < 0.01f);
+        for (unsigned axis = 0; axis < 3; ++axis)
+            TEST_CHECK(sample.gyro_rad_s[axis] == 0.0f && sample.attitude.Gyro[axis] == 0.0f);
         return 0;
     }
     if(argc>1 && strncmp(argv[1],"--initial-",10)==0)

@@ -38,6 +38,16 @@ void BMI088HostReset(void)
     bmi088_host_fixture.accel_chip_id = BMI088_ACC_CHIP_ID_VALUE;
 }
 
+void BMI088HostSetGyroCounts(const int16_t counts[3])
+{
+    for (unsigned axis = 0; axis < 3; ++axis)
+    {
+        const uint16_t word = (uint16_t)counts[axis]; // 保留负数的补码位。
+        gyroscope_registers[BMI088_GYRO_X_L + 2u * axis] = (uint8_t)word; // 低字节在前。
+        gyroscope_registers[BMI088_GYRO_X_L + 2u * axis + 1u] = (uint8_t)(word >> 8);
+    }
+}
+
 void BMI088HostSetKernelRunning(uint8_t running)
 {
     bmi088_host_fixture.scheduler_running = running;
@@ -332,9 +342,12 @@ uint8_t ParamInit(void)
 ParamResult_e ParamImuCalibrationRead(ParamImuCalibrationGroup_t *output,
                                       uint32_t *source_version)
 {
-    (void)output;
     (void)source_version;
-    return PARAM_RESULT_NOT_FOUND;
+    if (!bmi088_host_fixture.calibration_group_committed)
+        return PARAM_RESULT_NOT_FOUND; // 没有预存参数时仍走首次标定。
+    if (output == NULL) return PARAM_RESULT_INVALID_ARGUMENT;
+    *output = bmi088_host_fixture.committed_calibration_group;
+    return PARAM_RESULT_OK;
 }
 ParamResult_e ParamImuCalibrationStage(const ParamImuCalibrationGroup_t *candidate,
                                        ParamImuCalibrationTransaction_t *transaction)
