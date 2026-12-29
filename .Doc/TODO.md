@@ -34,7 +34,7 @@
 
 ## 哨兵近期软件交付
 
-- [ ] **SV-0003** [enhancement] [ready-for-human] 现场核对视觉 A/B。验收：按[上车手册](../docs/development/哨兵实车上车调试.md)确认隔离、授权和旧版备份，核对两版身份；同工况比较保持、跟踪、峰值、行程、限幅和独立录像，异常则停止并记录原因。
+- [ ] **SV-0003** [enhancement] [ready-for-human] 现场核对视觉 A/B，已完成 [B 版裸板烧录和启动核对](../docs/workflow/tickets/SV-0003-evidence/README.md)。验收：按[上车手册](../docs/development/哨兵实车上车调试.md)确认隔离、授权和旧版备份，核对两版身份；同工况比较保持、跟踪、峰值、行程、限幅和独立录像，异常则停止并记录原因。
 - [x] **SV-0002** [enhancement] 完成[视觉跟踪候选 B 与对照 A](../docs/workflow/tickets/SV-0002-evidence/README.md)的保持、跟踪、饱和、切源和停止测试，核对两套 ARM 镜像的身份和加载内容。实车另验。
 
 - [x] **SV-0001** [enhancement] 合入 FW-0009 后完成[禁发射视觉对照 A](../docs/workflow/tickets/SV-0001-evidence/README.md)，分离轮速与末端角速度，验证编码器取整、空转、行程余量、失效停止和板内统计。
